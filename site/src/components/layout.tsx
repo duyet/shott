@@ -15,7 +15,7 @@ const nav = [
 function Header() {
   return (
     <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
         <a href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <img src="/favicon.png" width="24" height="24" alt="" className="size-6 rounded-md" />
           Shott
@@ -36,7 +36,7 @@ function Footer() {
   return (
     <footer className="mt-16">
       <Separator />
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-8 text-sm text-muted-foreground sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-8 text-sm text-muted-foreground sm:px-6">
         <span>
           Shott is an iPhone app by{" "}
           <a href="https://github.com/duyet/shott" className="underline underline-offset-4 hover:text-foreground">

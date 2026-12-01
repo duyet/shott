@@ -17,7 +17,6 @@ const features = [
   { title: "Spacing and shadow", text: "Set padding, shadow, inset, and the outer and inner corner radius with sliders. Pick auto, 1:1, 4:5, 9:16, or 16:9.", more: "adjust", src: "/screens/adjust.jpg", pos: "50% 92%", alt: "Spacing and shadow in Shott" },
   { title: "Crop", text: "Crop freely or lock an aspect. Zoom up to 16x to check every pixel. Undo and redo each change.", more: "crop", src: "/screens/crop.jpg", pos: "50% 88%", alt: "Crop in Shott" },
   { title: "Copy, save, share", text: "Copy a full-resolution PNG, save it to Photos, or share it. Nothing is watermarked.", more: "export", src: "/screens/editor.jpg", pos: "50% 42%", alt: "Copy, save, share in Shott" },
-  { title: "Share sheet and Shortcuts", text: "Choose Edit in Shott in the share sheet to preview an image and copy it. The same action runs in Shortcuts and from Back Tap.", more: "shortcuts" },
 ];
 
 function More({ id }: { id: string }) {
@@ -33,7 +32,7 @@ function More({ id }: { id: string }) {
 export function Home() {
   return (
     <main>
-      <section id="overview" className="mx-auto max-w-5xl px-4 pt-12 sm:px-6 sm:pt-20">
+      <section id="overview" className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-20">
         <Badge variant="secondary">iPhone app</Badge>
         <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">Backdrops for your screenshots.</h1>
         <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
@@ -47,8 +46,8 @@ export function Home() {
             <a href="#features">See features</a>
           </Button>
         </div>
-        <Card className="mt-12 gap-0 overflow-hidden bg-muted/50 py-0 pt-5 sm:pt-8">
-          <CardContent className="grid grid-cols-3 gap-2.5 px-3 sm:gap-5 sm:px-8">
+        <Card className="mt-12 gap-0 overflow-hidden bg-muted/50 py-0 pt-4 sm:pt-6">
+          <CardContent className="mx-auto grid w-full max-w-5xl grid-cols-3 gap-2.5 px-3 sm:gap-6 sm:px-6">
             {phones.map((p, i) => (
               <img
                 key={p.src}
@@ -63,17 +62,15 @@ export function Home() {
         </Card>
       </section>
 
-      <section id="features" className="mx-auto max-w-5xl px-4 pt-16 sm:px-6 sm:pt-24">
+      <section id="features" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">What Shott does</h2>
         <p className="mt-3 max-w-xl text-lg text-muted-foreground">Five steps cover most edits: open, backdrop, adjust, crop, copy.</p>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((f) => (
-            <Card key={f.title} className="gap-0 overflow-hidden py-0">
-              {f.src ? (
-                <div className="h-80 overflow-hidden border-b sm:h-64 bg-muted">
-                  <img src={f.src} width="640" height="1391" alt={f.alt} loading="lazy" className="size-full object-cover" style={{ objectPosition: f.pos }} />
-                </div>
-              ) : null}
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          {features.map((f, i) => (
+            <Card key={f.title} className={`gap-0 overflow-hidden py-0 ${i < 3 ? "lg:col-span-2" : "lg:col-span-3"}`}>
+              <div className="h-80 overflow-hidden border-b bg-muted sm:h-64">
+                <img src={f.src} width="640" height="1391" alt={f.alt} className="size-full object-cover" style={{ objectPosition: f.pos }} />
+              </div>
               <CardHeader className="pt-6">
                 <CardTitle className="text-lg">{f.title}</CardTitle>
                 <CardDescription className="text-base">{f.text}</CardDescription>
@@ -85,7 +82,18 @@ export function Home() {
           ))}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Share sheet and Shortcuts</CardTitle>
+              <CardDescription className="text-base">
+                Choose Edit in Shott in the share sheet to preview an image and copy it. The same action runs in Shortcuts and from Back Tap.
+              </CardDescription>
+            </CardHeader>
+            <CardFooter className="mt-auto">
+              <More id="shortcuts" />
+            </CardFooter>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Private</CardTitle>
@@ -93,7 +101,7 @@ export function Home() {
                 Images are processed on your iPhone and never uploaded. Shott has no account, no ads, no analytics, and no tracking. It asks for Photos access only when you tap Edit latest screenshot.
               </CardDescription>
             </CardHeader>
-            <CardFooter>
+            <CardFooter className="mt-auto">
               <Button variant="link" size="sm" asChild className="h-auto px-0">
                 <a href="/privacy/">
                   Read the privacy policy <ArrowRightIcon />
@@ -109,7 +117,7 @@ export function Home() {
                 Solid colors, linear gradients, crop, copy, save, and share work without paying. Pro is one purchase with no subscription. It unlocks mesh gradients, 8 wallpapers, and a default backdrop for new screenshots.
               </CardDescription>
             </CardHeader>
-            <CardFooter>
+            <CardFooter className="mt-auto">
               <Button variant="link" size="sm" asChild className="h-auto px-0">
                 <a href="/terms/">
                   Read the terms <ArrowRightIcon />
