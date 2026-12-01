@@ -17,7 +17,8 @@ enum RecentStoreError: Error, Equatable {
 
 /// One folder per edit under `directory`: `source.png` (written once), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
 actor RecentStore {
-    static let shared = RecentStore(directory: URL.applicationSupportDirectory.appending(path: "Recents", directoryHint: .isDirectory))
+    static let shared = RecentStore(
+        directory: URL.applicationSupportDirectory.appending(path: "Recents", directoryHint: .isDirectory))
 
     static let limit = 60
     static let thumbnailMaxPixel = 600
@@ -99,12 +100,15 @@ actor RecentStore {
     /// Newest first. A folder whose document or source is unreadable is deleted rather than listed.
     private func scan() -> [RecentEdit] {
         let manager = FileManager.default
-        guard let folders = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return [] }
+        guard let folders = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+            return []
+        }
         var edits: [RecentEdit] = []
         for folder in folders {
             guard let id = UUID(uuidString: folder.lastPathComponent) else { continue }
             if let stored = readDocument(in: folder), stored.edit.id == id,
-               manager.fileExists(atPath: folder.appending(path: "source.png").path) {
+                manager.fileExists(atPath: folder.appending(path: "source.png").path)
+            {
                 edits.append(stored.edit)
             } else {
                 try? manager.removeItem(at: folder)
@@ -115,10 +119,12 @@ actor RecentStore {
 
     /// JPEG has no alpha, so the render is flattened onto white first.
     private static func jpegData(_ image: CGImage) throws -> Data {
-        guard let ctx = CGContext(
-            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: Raster.srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { throw RecentStoreError.encodingFailed }
+        guard
+            let ctx = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: Raster.srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        else { throw RecentStoreError.encodingFailed }
         let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
         ctx.fill(bounds)
@@ -126,7 +132,10 @@ actor RecentStore {
         guard let flat = ctx.makeImage() else { throw RecentStoreError.encodingFailed }
 
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else {
+        guard
+            let destination = CGImageDestinationCreateWithData(
+                data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil)
+        else {
             throw RecentStoreError.encodingFailed
         }
         CGImageDestinationAddImage(destination, flat, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
