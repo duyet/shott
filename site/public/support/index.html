@@ -4,18 +4,19 @@
 <script>const CONTACT_EMAIL = "lvduit08@gmail.com";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Shott support</title>
-<meta name="description" content="Help and contact for Shott, the iPhone screenshot backdrop app.">
-<meta name="theme-color" content="#2f5bea">
+<meta name="description" content="Answers and contact for Shott, the iPhone screenshot backdrop app.">
+<meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://shott.duyet.net/support/">
+<meta property="og:url" content="https://shott.duyet.net/support/">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Shott">
-<meta property="og:url" content="https://shott.duyet.net/support/">
 <meta property="og:title" content="Shott support">
-<meta property="og:description" content="Help and contact for Shott, the iPhone screenshot backdrop app.">
+<meta property="og:description" content="Answers and contact for Shott, the iPhone screenshot backdrop app.">
 <meta property="og:image" content="https://shott.duyet.net/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,46 +24,57 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
+<header class="bar"><div class="wrap">
   <a class="brand" href="/">Shott</a>
   <nav aria-label="Primary">
+    <a href="/#overview">Overview</a>
+    <a href="/#features">Features</a>
     <a href="/support/">Support</a>
     <a href="/privacy/">Privacy</a>
     <a href="/terms/">Terms</a>
   </nav>
-</header>
-<main>
+</div></header>
+<main class="doc">
   <h1>Support</h1>
-  <p class="lede">Something broken, or something missing? Email <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a>. I read every message.</p>
-  <p>You can also open an issue on <a href="https://github.com/duyet/shott/issues">GitHub</a>.</p>
+  <p class="sub">Email <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a> or open an issue on <a href="https://github.com/duyet/shott/issues">GitHub</a>.</p>
 
-  <h2>How do I open a screenshot?</h2>
-  <p>Tap Edit latest screenshot on the home screen. You can also paste an image, pick one from Photos, or open a file. In Photos, tap Share and choose Edit in Shott to preview an image and copy it.</p>
+  <h2 id="open">How do I open a screenshot?</h2>
+  <p>Tap Edit latest screenshot on the home screen and allow Photos access. You can also tap Paste, Choose from Photos, or Open File.</p>
 
-  <h2>Can I use Shott from Shortcuts or Back Tap?</h2>
-  <p>Yes. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut.</p>
+  <h2 id="photos">Shott cannot open my latest screenshot</h2>
+  <p>Open Settings, Shott, Photos and allow access. If you chose Selected Photos, allow access to all photos so Shott can find your newest screenshot. Paste, Choose from Photos, and Open File work without it.</p>
 
-  <h2>Shott cannot open my latest screenshot</h2>
-  <p>Allow Photos access in Settings, Shott, Photos. If you chose Selected Photos, allow access to all photos so Shott can find your newest screenshot. You can also paste an image, pick one from Photos, or open a file instead.</p>
+  <h2 id="adjust">What can I adjust?</h2>
+  <p>Backdrop, shadow, inset, and the outer and inner corner radius have sliders. The result can be auto, 1:1, 4:5, 9:16, or 16:9.</p>
 
-  <h2>How do I restore Shott Pro on a new iPhone?</h2>
-  <p>Open Settings in Shott (the gear on the home screen) and tap Restore Purchases. Use the same Apple Account you bought with.</p>
+  <h2 id="crop">How does crop work?</h2>
+  <p>Open Crop, then drag the corners or lock an aspect. Pinch to zoom up to 16x. Undo and redo are at the top of the editor.</p>
 
-  <h2>How do I get a refund?</h2>
-  <p>Apple handles refunds. In Shott, open Settings and tap Request a refund. It shows only while Shott Pro is owned. You can also go to <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</p>
+  <h2 id="export">How do I get the result out?</h2>
+  <p>Tap Copy for a full-resolution PNG on the pasteboard. The buttons beside it save to Photos or open the share sheet. Saving asks for add-only access to Photos.</p>
 
-  <h2>What does Shott Pro unlock?</h2>
-  <p>Mesh gradients, wallpapers, and a default backdrop for every new screenshot. It is a one-time purchase with no subscription. Solid colors, linear gradients, crop, copy, save, and share stay free.</p>
+  <h2 id="shortcuts">How do I use the share sheet, Shortcuts, or Back Tap?</h2>
+  <p>In any share sheet, choose Edit in Shott to preview an image and copy it. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut.</p>
 
-  <h2>How do I send beta feedback?</h2>
-  <p>Join the <a href="https://testflight.apple.com/join/6Abrt6K6">TestFlight beta</a>, then use Share Beta Feedback in TestFlight, or email me.</p>
+  <h2 id="pro">What does Shott Pro unlock?</h2>
+  <p>Mesh gradients, 8 wallpapers, and a default backdrop for new screenshots. It is one purchase with no subscription. Solid colors, linear gradients, crop, copy, save, and share work without it.</p>
 
-  <h2>What happens to my screenshots?</h2>
-  <p>They stay on your iPhone. Read the <a href="/privacy/">privacy policy</a>.</p>
+  <h2 id="restore">How do I restore Pro?</h2>
+  <p>Open Settings in Shott (the gear on the home screen) and tap Restore Purchases. Use the Apple Account you bought with.</p>
+
+  <h2 id="refund">How do I get a refund?</h2>
+  <p>Apple handles refunds. In Settings, tap Request a refund. It appears only while Pro is owned. You can also use <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</p>
+
+  <h2 id="beta">How do I send beta feedback?</h2>
+  <p>Join the <a href="https://testflight.apple.com/join/6Abrt6K6">TestFlight beta</a> and use Share Beta Feedback in TestFlight, or email me.</p>
+
+  <h2 id="data">What happens to my screenshots?</h2>
+  <p>They stay on your iPhone. See the <a href="/privacy/">privacy policy</a>.</p>
 </main>
-<footer>
-  <p>Shott is a small iPhone app by <a href="https://github.com/duyet/shott">duyet</a>. Questions: <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a></p>
-</footer>
+<footer><div class="wrap">
+  <span>Shott is an iPhone app by <a href="https://github.com/duyet/shott">duyet</a>. <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a></span>
+  <nav aria-label="Footer"><a href="/support/">Support</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="https://github.com/duyet/shott/issues">GitHub</a></nav>
+</div></footer>
 <script>document.querySelectorAll("[data-contact]").forEach((a) => { a.href = "mailto:" + CONTACT_EMAIL; a.textContent = CONTACT_EMAIL; });</script>
 </body>
 </html>

@@ -4,18 +4,19 @@
 <script>const CONTACT_EMAIL = "lvduit08@gmail.com";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Shott privacy policy</title>
-<meta name="description" content="Shott collects no data. Everything happens on your iPhone.">
-<meta name="theme-color" content="#2f5bea">
+<meta name="description" content="Shott collects no data. Images stay on your iPhone.">
+<meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://shott.duyet.net/privacy/">
+<meta property="og:url" content="https://shott.duyet.net/privacy/">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Shott">
-<meta property="og:url" content="https://shott.duyet.net/privacy/">
 <meta property="og:title" content="Shott privacy policy">
-<meta property="og:description" content="Shott collects no data. Everything happens on your iPhone.">
+<meta property="og:description" content="Shott collects no data. Images stay on your iPhone.">
 <meta property="og:image" content="https://shott.duyet.net/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,47 +24,50 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
+<header class="bar"><div class="wrap">
   <a class="brand" href="/">Shott</a>
   <nav aria-label="Primary">
+    <a href="/#overview">Overview</a>
+    <a href="/#features">Features</a>
     <a href="/support/">Support</a>
     <a href="/privacy/">Privacy</a>
     <a href="/terms/">Terms</a>
   </nav>
-</header>
-<main>
+</div></header>
+<main class="doc">
   <h1>Privacy policy</h1>
-  <p class="meta">Last updated: 1 December 2026</p>
-  <p class="lede">Shott edits screenshots on your iPhone. It does not collect your data, send it to a server, or share it with anyone.</p>
+  <p class="meta">Last updated 1 December 2026</p>
+  <p class="sub">Shott edits screenshots on your iPhone. It does not collect your data, send it to a server, or share it with anyone.</p>
 
   <h2>What Shott can access</h2>
   <ul>
-    <li><strong>Photos.</strong> Shott reads your photo library only when you tap Edit latest screenshot, and only to find your newest screenshot. Saving uses add-only access. If you pick an image with the system picker or open a file, Shott sees only that image. Images are processed on your iPhone and are never uploaded.</li>
-    <li><strong>Pasteboard.</strong> Shott reads the pasteboard only when you tap Paste, and writes to it only when you tap Copy.</li>
-    <li><strong>Preferences on your device.</strong> Shott stores your default backdrop and the date of the last screenshot you opened in the app's own settings. They never leave your iPhone.</li>
+    <li><strong>Photos.</strong> Shott reads your photo library only when you tap Edit latest screenshot, to find your newest screenshot. Saving uses add-only access. If you pick an image or open a file, Shott sees only that image.</li>
+    <li><strong>Pasteboard.</strong> Shott reads the pasteboard when you tap Paste and writes to it when you tap Copy.</li>
+    <li><strong>Preferences.</strong> Shott stores your default backdrop and the date of the last screenshot you opened in the app's own settings on your iPhone.</li>
   </ul>
 
   <h2>What Shott does not do</h2>
-  <p>No account. No analytics. No advertising. No tracking. No third-party code. Shott makes no network requests of its own. If a photo is stored in iCloud, iOS may download it for Shott. Shott does not send anything back.</p>
+  <p>Shott has no account, no analytics, no advertising, no tracking, and no third-party code. It makes no network requests of its own. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
 
   <h2>Purchases</h2>
-  <p>Shott Pro is bought through Apple in-app purchase. Apple processes the payment. Shott does not receive your payment details, your name, or your Apple Account. Refunds are handled by Apple.</p>
+  <p>Apple processes in-app purchases. Shott does not receive your payment details, your name, or your Apple Account. Apple handles refunds.</p>
 
   <h2>Retention and deletion</h2>
-  <p>Shott holds no data about you on any server, so there is nothing for us to delete. Delete the app to remove its preferences from your iPhone.</p>
+  <p>Shott holds no data about you on any server, so there is nothing to delete. Deleting the app removes its preferences from your iPhone.</p>
 
   <h2>Children</h2>
   <p>Shott collects no data from anyone, including children.</p>
 
   <h2>Changes</h2>
-  <p>If this policy changes, the new version will be posted at this address with a new date.</p>
+  <p>A changed policy is posted at this address with a new date.</p>
 
   <h2>Contact</h2>
   <p>Email <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a>.</p>
 </main>
-<footer>
-  <p>Shott is a small iPhone app by <a href="https://github.com/duyet/shott">duyet</a>. Questions: <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a></p>
-</footer>
+<footer><div class="wrap">
+  <span>Shott is an iPhone app by <a href="https://github.com/duyet/shott">duyet</a>. <a data-contact href="mailto:lvduit08@gmail.com">lvduit08@gmail.com</a></span>
+  <nav aria-label="Footer"><a href="/support/">Support</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="https://github.com/duyet/shott/issues">GitHub</a></nav>
+</div></footer>
 <script>document.querySelectorAll("[data-contact]").forEach((a) => { a.href = "mailto:" + CONTACT_EMAIL; a.textContent = CONTACT_EMAIL; });</script>
 </body>
 </html>
