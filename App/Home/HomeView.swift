@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct OpenedShot: Identifiable {
     let id = UUID()
@@ -11,6 +12,7 @@ final class HomeModel {
     var opened: OpenedShot?
     var isLoading = false
     var loadError: String?
+    var isFileImporterPresented = false
     var pickerItem: PhotosPickerItem? {
         didSet {
             guard let pickerItem else { return }
@@ -36,6 +38,22 @@ final class HomeModel {
 
     func open(_ source: SourceImage) {
         opened = OpenedShot(source: source)
+    }
+
+    func openFile(_ result: Result<URL, any Error>) {
+        guard let url = try? result.get() else {
+            loadError = "That file couldn't be opened."
+            return
+        }
+        isLoading = true
+        Task {
+            let image = await Task.detached(priority: .userInitiated) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return try? ImageLoader.decode(contentsOf: url)
+            }.value
+            finishLoading(image)
+        }
     }
 
     private func load(_ item: PhotosPickerItem) async {
@@ -92,6 +110,10 @@ struct HomeView: View {
         .background(alignment: .top) {
             LinearGradient(colors: [Color.accentColor.opacity(0.16), .clear], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea()
+        }
+        .fileImporter(isPresented: $model.isFileImporterPresented,
+                      allowedContentTypes: [.image, .png, .jpeg, .heic]) { result in
+            model.openFile(result)
         }
         .fullScreenCover(item: $model.opened) { shot in
             EditorView(source: shot.source)
@@ -155,7 +177,23 @@ struct HomeView: View {
     }
 
     private var secondaryActions: some View {
-        HStack(spacing: 12) {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
+                    ActionTile(title: "Choose from Photos", symbol: "photo.on.rectangle")
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityIdentifier("home.photos")
+
+                Button {
+                    model.isFileImporterPresented = true
+                } label: {
+                    ActionTile(title: "Open File", symbol: "folder")
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityIdentifier("home.openFile")
+            }
+
             PasteButton(supportedContentTypes: [.image]) { providers in
                 model.paste(providers)
             }
@@ -163,23 +201,13 @@ struct HomeView: View {
             .controlSize(.large)
             .tint(.accentColor)
             .accessibilityIdentifier("home.paste")
-
-            PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
-                Label("Photos", systemImage: "photo.on.rectangle")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            .accessibilityIdentifier("home.photos")
         }
         .disabled(model.isLoading)
     }
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 14) {
-            StepRow(symbol: "photo", title: "Open a screenshot", detail: "Paste it, or pick it from Photos.")
+            StepRow(symbol: "photo", title: "Open a screenshot", detail: "Pick it from Photos or Files, or paste it.")
             StepRow(symbol: "rectangle.inset.filled", title: "Add a backdrop", detail: "Gradients, colors, shadow and rounded corners.")
             StepRow(symbol: "doc.on.doc", title: "Copy", detail: "A full-resolution PNG, ready to paste.")
         }
@@ -260,6 +288,28 @@ private struct HeroCard: View {
         }
         .shadow(color: Color.accentColor.opacity(0.3), radius: 20, y: 10)
         .contentShape(.rect(cornerRadius: 32, style: .continuous))
+    }
+}
+
+private struct ActionTile: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+        .contentShape(.rect(cornerRadius: 24, style: .continuous))
     }
 }
 
