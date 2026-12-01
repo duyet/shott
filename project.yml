@@ -77,6 +77,8 @@ targets:
     platform: iOS
     sources:
       - path: Tests
+      - path: Config/Shott.storekit
+        buildPhase: resources
     excludes:
       - "**/.gitkeep"
     dependencies:
@@ -102,6 +104,8 @@ targets:
         TEST_TARGET_NAME: Shott
 schemes:
   Shott:
+    run:
+      storeKitConfiguration: Config/Shott.storekit
     build:
       targets:
         Shott: all

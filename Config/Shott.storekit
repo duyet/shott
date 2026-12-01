@@ -1,0 +1,32 @@
+{
+  "identifier": "5C1B6D52",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "6760000001",
+      "localizations": [
+        {
+          "description": "Mesh gradients, image backdrops, a default backdrop and every future tool. One-time purchase.",
+          "displayName": "Shott Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "oneni.shott.app.pro",
+      "referenceName": "Shott Pro",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
