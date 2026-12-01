@@ -1,29 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2B2A30"/>
-      <stop offset="1" stop-color="#131316"/>
+    <linearGradient id="bg" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34304A"/>
+      <stop offset="1" stop-color="#17161C"/>
     </linearGradient>
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#565C9E"/>
-      <stop offset="1" stop-color="#3D4280"/>
-    </linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
-      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="26"/>
-      <feOffset dy="26"/>
-      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 0"/>
-      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <g filter="url(#shadow)">
-    <rect x="192" y="192" width="640" height="640" rx="192" fill="#FBEADF"/>
-  </g>
-  <rect x="264" y="264" width="496" height="496" rx="120" fill="url(#tile)"/>
-  <rect x="264" y="264" width="496" height="496" rx="120" fill="url(#sheen)"/>
-  <rect x="392" y="344" width="240" height="336" rx="64" fill="#FBEADF" transform="rotate(10 512 512)"/>
+  <rect x="-200" y="400" width="800" height="900" rx="200" fill="#F6F1F6"/>
+  <path d="M 300 270 H 400 A 330 330 0 0 1 730 600 V 700" fill="none" stroke="#FF8A6E" stroke-width="124" stroke-linecap="round"/>
 </svg>
