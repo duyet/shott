@@ -144,6 +144,7 @@ struct PaywallView: View {
     private var footer: some View {
         HStack(spacing: 16) {
             Link("Terms of Use", destination: AppLinks.terms)
+            Link("EULA", destination: AppLinks.eula)
             Link("Privacy Policy", destination: AppLinks.privacy)
         }
         .font(.footnote)

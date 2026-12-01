@@ -30,7 +30,7 @@ Every sentence in the listing traces to a row here.
 
 1. Review rejects listings that promise features the binary lacks (Guideline 2.3). When Redact, or Text and QR, land in the build you submit, add their sections and keywords back (`pixelate,censor,ocr,qr`, check the 100-byte limit) and delete line 3 of the App Review notes.
 2. Do not name any other app anywhere in the listing (Guideline 2.3.7). The checker fails if one slips in. Keep "free" out of the name, subtitle, keywords, and screenshots.
-3. The privacy and support pages are on GitHub Pages (see URLs below). Confirm they return 200 before you set the URLs.
+3. The privacy and support pages are on shott.duyet.net (see URLs below). Confirm they return 200 before you set the URLs.
 4. Create the `oneni.shott.app.pro` in-app purchase first. See the operator checklist in `docs/app-store.md`.
 
 ## Name
@@ -144,14 +144,14 @@ Count: 304/4000
 
 ## URLs and contact
 
-The privacy and support pages are served by GitHub Pages from `site/`, deployed by `.github/workflows/pages.yml`.
+The pages are served from `site/` by Cloudflare Workers static assets (`site/wrangler.jsonc`) and deployed by `.github/workflows/site.yml`.
 
 | Field | Value |
 | --- | --- |
-| Support URL | `https://duyet.github.io/shott/support/` |
-| Marketing URL | `https://duyet.github.io/shott/` |
-| Privacy Policy URL | `https://duyet.github.io/shott/privacy/` (same one the app links to in `AppLinks.swift`) |
-| Contact email | `lvduit08@gmail.com` (set once in `CONTACT_EMAIL` at the top of each page in `site/`) |
+| Support URL | `https://shott.duyet.net/support/` |
+| Marketing URL | `https://shott.duyet.net/` |
+| Privacy Policy URL | `https://shott.duyet.net/privacy/` (same one the app links to in `AppLinks.swift`) |
+| Contact email | `lvduit08@gmail.com` (set once in `CONTACT_EMAIL` at the top of each page in `site/public/`) |
 | Copyright | `2026 <your name>` (fill in before you submit) |
 
 ## App Privacy

@@ -18,6 +18,7 @@ struct SettingsView: View {
                     Link("Support", destination: AppLinks.support)
                     Link("Privacy Policy", destination: AppLinks.privacy)
                     Link("Terms of Use", destination: AppLinks.terms)
+                    Link("Apple Standard EULA", destination: AppLinks.eula)
                     LabeledContent("Version", value: Self.versionString)
                 }
             }

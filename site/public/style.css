@@ -7,7 +7,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--blue); }
-header, main, footer { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+header, main, .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 0; }
+.button { display: inline-block; padding: 12px 20px; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 600; text-decoration: none; }
+.button[hidden] { display: none; }
+.button:hover, .button:focus-visible { filter: brightness(1.1); }
+@media (prefers-color-scheme: dark) { .button { color: #0f1117; } }
+footer { max-width: 720px; margin: 0 auto; padding: 0 20px; }
 header { display: flex; justify-content: space-between; align-items: center; padding-top: 28px; padding-bottom: 8px; }
 .brand { font-weight: 700; font-size: 1.25rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
 nav { display: flex; gap: 18px; font-size: .95rem; }
