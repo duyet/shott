@@ -6,14 +6,14 @@ import Testing
 @testable import Shott
 
 struct RecentStoreTests {
-    private final class Clock: Sendable {
+    private final class TickClock: Sendable {
         private let tick = Mutex(0)
         func next() -> Date { Date(timeIntervalSince1970: 1_000_000 + Double(tick.withLock { $0 += 1; return $0 })) }
     }
 
     private func makeStore() -> (store: RecentStore, directory: URL) {
         let directory = FileManager.default.temporaryDirectory.appending(path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let clock = Clock()
+        let clock = TickClock()
         return (RecentStore(directory: directory, now: { clock.next() }), directory)
     }
 
