@@ -52,7 +52,7 @@ targets:
       - path: ShottAction
       - path: ShottKit
       - path: App/Editor
-        optional: true
+      - path: App/Resources/Assets.xcassets
     excludes:
       - "**/.gitkeep"
     info:
@@ -69,6 +69,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: ShottAction
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.action
         INFOPLIST_KEY_CFBundleDisplayName: Edit in Shott
         SKIP_INSTALL: YES

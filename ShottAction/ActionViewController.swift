@@ -19,7 +19,7 @@ final class ActionViewController: UIViewController {
         do {
             let image = try await ImageLoader.load(from: providers, maxPixel: Self.maxSourcePixel)
             Self.log.info("loaded \(image.width)x\(image.height), available memory \(os_proc_available_memory() / 1_048_576) MB")
-            root = AnyView(ActionRootView(image: image, onDone: { [weak self] in self?.finish() }))
+            root = AnyView(EditorView(source: SourceImage(image)).environment(\.editorExit, { [weak self] in self?.finish() }))
         } catch {
             root = AnyView(ActionFailedView(onDone: { [weak self] in self?.finish() }))
         }

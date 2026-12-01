@@ -9,6 +9,7 @@ struct EditorView: View {
     @State private var successCount = 0
     @State private var failureCount = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.editorExit) private var editorExit
     @Environment(\.openURL) private var openURL
 
     init(source: SourceImage) {
@@ -31,7 +32,7 @@ struct EditorView: View {
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
             .confirmationDialog("Discard your edits?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                Button("Discard Edits", role: .destructive) { dismiss() }
+                Button("Discard Edits", role: .destructive) { leave() }
                 Button("Keep Editing", role: .cancel) {}
             }
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
@@ -48,7 +49,7 @@ struct EditorView: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 Button {
-                    if model.canUndo { isConfirmingDiscard = true } else { dismiss() }
+                    if model.canUndo { isConfirmingDiscard = true } else { leave() }
                 } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
@@ -150,7 +151,7 @@ struct EditorView: View {
             show(Toast(message: "Copied", symbol: "checkmark.circle.fill"))
             Task {
                 try? await Task.sleep(for: .milliseconds(900))
-                dismiss()
+                leave()
             }
         case .saved:
             successCount += 1
@@ -162,6 +163,10 @@ struct EditorView: View {
             failureCount += 1
             show(Toast(message: "Couldn't save. Try again.", symbol: "exclamationmark.triangle.fill"))
         }
+    }
+
+    private func leave() {
+        if let editorExit { editorExit() } else { dismiss() }
     }
 
     private func show(_ next: Toast) {

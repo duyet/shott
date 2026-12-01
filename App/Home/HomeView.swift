@@ -66,10 +66,9 @@ final class HomeModel {
 }
 
 struct HomeView: View {
-    /// PR6 wires this to the newest screenshot in Photos. Until then the hero opens the picker.
-    var editLatest: (@MainActor () -> Void)?
-
     @State private var model = HomeModel()
+    @State private var latest = LatestScreenshot()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ScrollView {
@@ -100,7 +99,27 @@ struct HomeView: View {
         } message: {
             Text(model.loadError ?? "")
         }
-        .task { model.openFixtureIfRequested() }
+        .task {
+            model.openFixtureIfRequested()
+            openIncoming()
+            latest.refresh()
+        }
+        .onChange(of: IncomingImageInbox.shared.pending) { openIncoming() }
+        .onChange(of: scenePhase) { if scenePhase == .active { latest.refresh() } }
+    }
+
+    private func openIncoming() {
+        if let source = IncomingImageInbox.shared.take() {
+            model.opened = OpenedShot(source: source)
+        }
+    }
+
+    private func openLatest() {
+        Task {
+            if let source = await latest.open() {
+                model.opened = OpenedShot(source: source)
+            }
+        }
     }
 
     private var header: some View {
@@ -115,15 +134,20 @@ struct HomeView: View {
     }
 
     private var hero: some View {
-        Button {
-            if let editLatest { editLatest() } else { model.isPickerPresented = true }
-        } label: {
-            HeroCard(isLoading: model.isLoading)
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: openLatest) {
+                HeroCard(isLoading: model.isLoading || latest.isLoading, hasNewScreenshot: latest.hasNewScreenshot)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(model.isLoading || latest.isLoading)
+            .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
+            .accessibilityIdentifier("home.editLatest")
+
+            if let issue = latest.issue {
+                LatestScreenshotNotice(issue: issue)
+                    .padding(.horizontal, 6)
+            }
         }
-        .buttonStyle(PressableButtonStyle())
-        .disabled(model.isLoading)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.isPickerPresented)
-        .accessibilityIdentifier("home.editLatest")
     }
 
     private var secondaryActions: some View {
@@ -163,6 +187,7 @@ struct HomeView: View {
 
 private struct HeroCard: View {
     let isLoading: Bool
+    let hasNewScreenshot: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -185,7 +210,7 @@ private struct HeroCard: View {
                     Text("Edit latest screenshot")
                         .font(.title2.bold())
                         .multilineTextAlignment(.leading)
-                    Text("Backdrop, crop and copy in a few taps.")
+                    Text(hasNewScreenshot ? "You have a new screenshot." : "Backdrop, crop and copy in a few taps.")
                         .font(.subheadline)
                         .opacity(0.85)
                         .multilineTextAlignment(.leading)
