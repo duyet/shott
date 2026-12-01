@@ -14,9 +14,15 @@ The share sheet extension "Edit in Shott" has its own App ID, `oneni.shott.app.a
 
 release-please reads semantic commits on `main` and opens one pull request, `chore(main): release 0.1.x`. `feat` and `fix` each move the patch number, so the line stays `0.1.x`.
 
-A person merges that pull request. Agents and CI do not. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A tag outside `v0.1.*` is refused.
+Merging that pull request is a manual step: CI never does it. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A person can also push a tag by hand (`git tag v0.1.5 && git push origin v0.1.5`). Any `vX.Y.Z` tag uploads. Other refs are refused.
 
-The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days.
+The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days. XcodeGen is a pinned download, not `brew install`. The archive has no cache: GitHub scopes caches to a ref, so a new tag would never hit one.
+
+## Notifications
+
+When the workflow ends (uploaded, failed or skipped), it comments on the pinned issue **TestFlight builds** (label `release`) and mentions the repo owner. GitHub then sends a push or email. The comment has the version, build number, commit, status, run link and the changelog section. The release notes and the release PR get the same status as before.
+
+Once the build is added to the internal group, Apple's own push reaches internal testers' TestFlight app. That one comes from Apple, not from this repo.
 
 To retry an existing tag:
 

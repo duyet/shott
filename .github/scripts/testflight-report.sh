@@ -28,21 +28,7 @@ case "$PHASE" in
   *) echo "Unknown phase: $PHASE" >&2; exit 1 ;;
 esac
 
-changelog=""
-if [ -f CHANGELOG.md ]; then
-  changelog=$(python3 - "$version" << 'PY'
-import pathlib, sys
-version = sys.argv[1]
-text = pathlib.Path("CHANGELOG.md").read_text()
-start = text.find(f"## [{version}]")
-if start < 0:
-    sys.exit(0)
-rest = text[start:]
-nxt = rest.find("\n## [", 1)
-print(rest[:nxt].strip() if nxt > 0 else rest.strip())
-PY
-)
-fi
+changelog=$(python3 .github/scripts/changelog-section.py "$version")
 
 reason=""
 if [ "$PHASE" = "failed" ] && [ -n "${RUN_ID:-}" ]; then
@@ -96,7 +82,8 @@ fi
   echo "<!-- /testflight-report -->"
 } > /tmp/testflight-report.md
 
-python3 - << 'PY'
+if gh release view "$TAG" >/dev/null 2>&1; then
+  python3 - << 'PY'
 from pathlib import Path
 report = Path("/tmp/testflight-report.md").read_text().strip() + "\n"
 start, end = "<!-- testflight-report -->", "<!-- /testflight-report -->"
@@ -114,7 +101,10 @@ else:
 Path("/tmp/release-notes.md").write_text(updated)
 PY
 
-gh release edit "$TAG" --notes-file /tmp/release-notes.md
+  gh release edit "$TAG" --notes-file /tmp/release-notes.md
+else
+  echo "No GitHub release for $TAG (a tag pushed by hand). Skipping the release notes."
+fi
 
 number=$(gh pr list --state merged --search "chore(main): release ${version} in:title" --json number --jq '.[0].number')
 if [ -n "$number" ] && [ "$number" != "null" ]; then

@@ -4,11 +4,11 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 
 ## Build and ship
 
-- The dev machine has no Mac. GitHub Actions is the compiler. Run CI on a branch with `gh workflow run ci.yml --ref <branch>` and read the run.
+- The dev machine has no Mac. GitHub Actions is the compiler. Run CI on a branch with `gh workflow run ci.yml --ref <branch>` and read the run. CI also runs `swift-format` (`.swift-format`) and `actionlint`. Fix style with `scripts/swift-format.sh fix` (needs Docker), or apply `swift-format.patch` from the failed run's artifact.
 - `project.yml` generates the Xcode project (`xcodegen generate`). Never commit `*.xcodeproj`.
 - Work lands on `main` directly. Push to `main` only after CI is green on your branch and you have rebased on `origin/main`. Never force-push `main`.
 - Use semantic commits (`feat(scope):`, `fix(scope):`, `ci:`, `docs:`). release-please builds `CHANGELOG.md` from `feat` and `fix`.
-- The operator allows agents to merge any PR, including `chore(main): release 0.1.x`. Merging the release PR creates the tag and uploads the build to TestFlight. See `docs/testflight.md`.
+- The operator allows agents to merge any PR, including `chore(main): release 0.1.x`. Merging the release PR creates the tag and uploads the build to TestFlight. A `vX.Y.Z` tag pushed by hand uploads too. Every upload result is commented on the pinned "TestFlight builds" issue, mentioning the owner. See `docs/testflight.md`.
 - The repo is public. Never commit secrets, signing files, or `.env` files.
 
 ## Architecture rules
@@ -30,4 +30,4 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 ## Tests
 
 - Unit tests use Swift Testing in `Tests/ShottKitTests/`. Build fixtures in code.
-- UI tests launch with `-fixture` and attach screenshots, so a reviewer can check the UI from the CI artifact.
+- UI tests launch with `-uitest` (animations off, defaults reset) and `-fixture`, and attach screenshots, so a reviewer can check the UI from the `TestResults` and `ui-screenshots` CI artifacts (7 days). CI retries a failed UI test once.

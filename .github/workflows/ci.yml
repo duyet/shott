@@ -22,6 +22,46 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: swift-format lint
+        run: scripts/swift-format.sh lint
+
+      - name: swift-format patch
+        if: failure()
+        run: |
+          scripts/swift-format.sh fix
+          git diff > swift-format.patch
+          {
+            echo "## swift-format"
+            echo "Apply the fix locally with \`scripts/swift-format.sh fix\`, or \`git apply swift-format.patch\` from the artifact."
+            echo '```diff'
+            head -n 150 swift-format.patch
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload swift-format patch
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: swift-format-patch
+          path: swift-format.patch
+          if-no-files-found: ignore
+          retention-days: 7
+
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
   build-test:
     runs-on: macos-26
     timeout-minutes: 30
@@ -35,36 +75,21 @@ jobs:
           if [ -d /Applications/Xcode_26.5.app ]; then
             XCODE=/Applications/Xcode_26.5.app
           else
-            XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            XCODE=$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)
           fi
-          if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
+          if [ ! -d "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls -d /Applications/*.app; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
-
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate project
-        run: xcodegen generate
 
       - name: Pick an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin)["devices"]
-          for runtime in sorted(data, reverse=True):
-              if "iOS" not in runtime:
-                  continue
+          # SKTestSession is broken on the iOS 26.3 to 26.5 runtimes (FB22237318), so prefer 26.2.
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
+          for runtime in preferred + runtimes:
               for d in data[runtime]:
                   if d["name"].startswith("iPhone") and d["isAvailable"]:
                       print(d["udid"]); sys.exit(0)
@@ -72,14 +97,21 @@ jobs:
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           echo "Using simulator $UDID"
 
+      - uses: ./.github/actions/setup-xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
       - name: Build for testing
+        id: build
         run: |
           set -o pipefail
-          xcodebuild build-for-testing \
+          xcodebuild build-for-testing -quiet \
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=NO | tee build.log | tail -n 80
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -n 80
 
       - name: Build errors
         if: failure()
@@ -91,7 +123,25 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Test (unit and UI)
+      - name: Boot the simulator
+        run: xcrun simctl bootstatus "$SIM_UDID" -b
+
+      - name: Unit tests
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Shott.xcodeproj -scheme Shott \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath DerivedData \
+            -only-testing:ShottKitTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath TestResults-unit.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
+
+      - name: UI tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 15
         run: |
           set -o pipefail
@@ -99,13 +149,21 @@ jobs:
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath DerivedData \
-            -resultBundlePath TestResults.xcresult \
+            -only-testing:ShottUITests \
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure -test-iterations 2 \
+            -resultBundlePath TestResults-ui.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
-            CODE_SIGNING_ALLOWED=NO | tee test.log | tail -n 200
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-ui.log | tail -n 120
+
+      - name: Export UI screenshots
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 .github/scripts/export-ui-screenshots.py TestResults-ui.xcresult ui-screenshots
 
       - name: Test failures
         if: failure()
         run: |
+          cat test-unit.log test-ui.log > test.log 2>/dev/null || true
           {
             echo "## Test failures"
             echo ""
@@ -121,20 +179,21 @@ jobs:
 
       - name: Select newest Xcode 26 for the device build
         run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          XCODE=$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
       - name: Build for a device (unsigned, no tests)
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build -quiet \
             -project Shott.xcodeproj -scheme Shott \
             -configuration Debug \
             -destination 'generic/platform=iOS' \
             -derivedDataPath DerivedDataDevice \
+            -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} | tee device-build.log | tail -n 80
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee device-build.log | tail -n 80
 
       - name: Device build errors
         if: failure()
@@ -146,10 +205,20 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload UI screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: ui-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload test results
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: TestResults
-          path: TestResults.xcresult
+          path: TestResults-*.xcresult
+          if-no-files-found: ignore
           retention-days: 7

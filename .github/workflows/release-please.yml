@@ -41,8 +41,8 @@ jobs:
           TAG: ${{ steps.release.outputs.tag_name }}
         run: |
           case "$TAG" in
-            v0.1.*) ;;
-            *) echo "Refusing to upload $TAG. Only v0.1.x tags ship."; exit 1 ;;
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Refusing to upload $TAG. Only vX.Y.Z tags ship."; exit 1 ;;
           esac
           gh workflow run testflight.yml --ref "$TAG"
 

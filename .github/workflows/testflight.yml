@@ -1,6 +1,6 @@
 name: TestFlight
 
-# A v0.1.x tag uploads. A green CI run on main does not.
+# A vX.Y.Z tag uploads. A green CI run on main does not.
 # release-please creates the tag with GITHUB_TOKEN, which does not start this
 # workflow, then dispatches it. A person can also push the tag, or run this
 # workflow from the Actions tab with that tag selected.
@@ -8,7 +8,7 @@ name: TestFlight
 on:
   workflow_dispatch:
   push:
-    tags: ["v0.1.*"]
+    tags: ["v[0-9]*.[0-9]*.[0-9]*"]
 
 concurrency:
   group: testflight-${{ github.ref_name }}
@@ -22,15 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Accept only a v0.1 tag
+      - name: Accept only a version tag
         run: |
           case "$GITHUB_REF_NAME" in
-            v0.1.*) echo "Uploading $GITHUB_REF_NAME" ;;
+            v[0-9]*.[0-9]*.[0-9]*) echo "Uploading $GITHUB_REF_NAME" ;;
             *)
               {
                 echo "## TestFlight upload refused"
                 echo
-                echo "Got \`$GITHUB_REF_NAME\`. Only a v0.1.x tag uploads."
+                echo "Got \`$GITHUB_REF_NAME\`. Only a vX.Y.Z tag uploads."
               } >> "$GITHUB_STEP_SUMMARY"
               exit 1
               ;;
@@ -77,14 +77,13 @@ jobs:
       - name: Select newest Xcode 26
         if: steps.secrets.outputs.ready == 'true'
         run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
+          XCODE=$(printf '%s\n' /Applications/Xcode_26*.app | grep -v beta | sort -V | tail -1)
+          if [ ! -d "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls -d /Applications/*.app; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
-      - name: Install XcodeGen
+      - uses: ./.github/actions/setup-xcodegen
         if: steps.secrets.outputs.ready == 'true'
-        run: brew install xcodegen
 
       - name: Write API key
         if: steps.secrets.outputs.ready == 'true'
@@ -105,6 +104,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/Shott.xcarchive" \
+            -skipPackagePluginValidation \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
@@ -162,19 +162,13 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-      - name: Comment on the release
+      - name: Work out the result
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          BUILD_NUMBER: ${{ github.run_number }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RUN_ID: ${{ github.run_id }}
           RESULT: ${{ needs.testflight.result }}
           READY: ${{ needs.testflight.outputs.ready }}
         run: |
@@ -185,5 +179,26 @@ jobs:
             cancelled) PHASE=cancelled ;;
             *) PHASE=failed ;;
           esac
-          export PHASE
-          bash .github/scripts/testflight-report.sh
+          echo "PHASE=$PHASE" >> "$GITHUB_ENV"
+
+      - name: Comment on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: bash .github/scripts/testflight-report.sh
+
+      - name: Notify on the TestFlight builds issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/testflight-notify.sh

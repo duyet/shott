@@ -1,0 +1,25 @@
+name: Set up XcodeGen
+description: Download a pinned XcodeGen release instead of brew install.
+
+inputs:
+  version:
+    description: XcodeGen release version
+    default: "2.49.0"
+
+runs:
+  using: composite
+  steps:
+    - name: Download XcodeGen
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        mkdir -p "$HOME/.xcodegen"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+          "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
+        unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$HOME/.xcodegen"
+        BIN=$(find "$HOME/.xcodegen" -name xcodegen -type f | head -1)
+        if [ -z "$BIN" ]; then echo "xcodegen binary not found in the release zip"; exit 1; fi
+        chmod +x "$BIN"
+        dirname "$BIN" >> "$GITHUB_PATH"
+        "$BIN" --version
