@@ -1,0 +1,96 @@
+import CoreGraphics
+import Foundation
+
+/// The decoded screenshot. A class so undo snapshots share one image instead of copying pixels.
+final class SourceImage: Sendable {
+    let cgImage: CGImage
+    init(_ cgImage: CGImage) { self.cgImage = cgImage }
+    var pixelSize: PixelSize { PixelSize(width: cgImage.width, height: cgImage.height) }
+}
+
+extension SourceImage: Equatable {
+    static func == (lhs: SourceImage, rhs: SourceImage) -> Bool { lhs === rhs }
+}
+
+struct PixelSize: Codable, Equatable, Hashable, Sendable {
+    var width: Int
+    var height: Int
+    init(width: Int, height: Int) { self.width = width; self.height = height }
+}
+
+/// A rectangle in source-image pixels, origin top-left.
+struct PixelRect: Codable, Equatable, Hashable, Sendable {
+    var x: Int
+    var y: Int
+    var width: Int
+    var height: Int
+    init(x: Int, y: Int, width: Int, height: Int) {
+        self.x = x; self.y = y; self.width = width; self.height = height
+    }
+    init(_ size: PixelSize) { self.init(x: 0, y: 0, width: size.width, height: size.height) }
+    var cgRect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+}
+
+struct RGBA: Codable, Equatable, Hashable, Sendable {
+    var r: Double, g: Double, b: Double, a: Double
+    init(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) { self.r = r; self.g = g; self.b = b; self.a = a }
+}
+
+enum Aspect: String, Codable, CaseIterable, Sendable {
+    case auto, square, portrait4x5, story9x16, wide16x9
+}
+
+enum GradientStyle: String, Codable, CaseIterable, Sendable { case linear, mesh }
+
+enum Fill: Codable, Equatable, Hashable, Sendable {
+    case solid(RGBA)
+    /// presetID indexes BackdropPresets.gradients. angle in degrees.
+    case gradient(presetID: String, style: GradientStyle, swapped: Bool, angle: Double)
+    /// wallpaperID names an asset in Wallpapers/. blur 0...1.
+    case wallpaper(wallpaperID: String, blur: Double)
+}
+
+/// Every slider is 0...1 so the UI binds them uniformly; the renderer maps them to pixels.
+struct Backdrop: Codable, Equatable, Hashable, Sendable {
+    var padding: Double
+    var shadow: Double
+    var inset: Double
+    var outerRadius: Double
+    var innerRadius: Double
+    var aspect: Aspect
+    /// Drag-to-move, as a fraction of the free space on each axis (-1...1). Recenter sets .zero.
+    var offsetX: Double
+    var offsetY: Double
+    var fill: Fill
+
+    init(padding: Double = 0.5, shadow: Double = 0.3, inset: Double = 0, outerRadius: Double = 0,
+                innerRadius: Double = 0.5, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0,
+                fill: Fill = .gradient(presetID: "ocean", style: .mesh, swapped: false, angle: 0)) {
+        self.padding = padding; self.shadow = shadow; self.inset = inset; self.outerRadius = outerRadius
+        self.innerRadius = innerRadius; self.aspect = aspect; self.offsetX = offsetX; self.offsetY = offsetY; self.fill = fill
+    }
+}
+
+enum RedactMode: String, Codable, CaseIterable, Sendable { case pixelate, erase, textOnly }
+
+struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
+    let id: UUID
+    var rect: PixelRect
+    var mode: RedactMode
+    init(id: UUID = UUID(), rect: PixelRect, mode: RedactMode) { self.id = id; self.rect = rect; self.mode = mode }
+}
+
+/// The whole edit. A value: undo is a stack of these. Redactions burn in only at render time.
+struct ShotDocument: Equatable, Sendable {
+    let source: SourceImage
+    var crop: PixelRect
+    var backdrop: Backdrop?
+    var redactions: [Redaction]
+
+    init(source: SourceImage, backdrop: Backdrop? = nil) {
+        self.source = source
+        self.crop = PixelRect(source.pixelSize)
+        self.backdrop = backdrop
+        self.redactions = []
+    }
+}
