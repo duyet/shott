@@ -71,7 +71,12 @@ struct Backdrop: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-enum RedactMode: String, Codable, CaseIterable, Sendable { case pixelate, erase, textOnly }
+enum RedactMode: Codable, Equatable, Hashable, Sendable {
+    case pixelate
+    case erase
+    /// Word boxes found once by OCR when the redaction is made, so rendering never runs Vision.
+    case textOnly(boxes: [PixelRect])
+}
 
 struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
