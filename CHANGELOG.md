@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/duyet/shott/compare/v0.1.2...v0.1.3) (2026-12-01)
+
+
+### Features
+
+* **ui:** home, editor, backdrop panel, crop and export ([355824b](https://github.com/duyet/shott/commit/355824bdbeaa90a9d1d559d4b92a892011a6b3a8))
+
 ## [0.1.2](https://github.com/duyet/shott/compare/v0.1.1...v0.1.2) (2026-12-01)
 
 
