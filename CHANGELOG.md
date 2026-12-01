@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.4](https://github.com/duyet/shott/compare/v0.1.3...v0.1.4) (2026-12-01)
+
+
+### Features
+
+* **store:** gate Pro backdrops in the editor and add Settings ([cfb44ba](https://github.com/duyet/shott/commit/cfb44ba18b0f13b286be75242feb1a896b44fdea))
+* **store:** Shott Pro one-time purchase ([a816593](https://github.com/duyet/shott/commit/a8165939cb0f7eec909d30d95815f277b4e4dba8))
+* **ui:** open a photo or a file from Home ([9d9d551](https://github.com/duyet/shott/commit/9d9d5512e3664a3867d3d12000527ca472ad6099))
+
+
+### Bug Fixes
+
+* **store:** serialize entitlement refreshes and poll in StoreKit tests ([28f479e](https://github.com/duyet/shott/commit/28f479e45b8dabb1e3e6814eebcdffb0fa1250e2))
+
 ## [0.1.3](https://github.com/duyet/shott/compare/v0.1.2...v0.1.3) (2026-12-01)
 
 
