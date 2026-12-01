@@ -151,7 +151,7 @@ The pages are served from `site/` by Cloudflare Workers static assets (`site/wra
 | Support URL | `https://shott.duyet.net/support/` |
 | Marketing URL | `https://shott.duyet.net/` |
 | Privacy Policy URL | `https://shott.duyet.net/privacy/` (same one the app links to in `AppLinks.swift`) |
-| Contact email | `me@duyet.net` (set once in `CONTACT_EMAIL` at the top of each page in `site/public/`) |
+| Contact email | `me@duyet.net` (set once as `CONTACT_EMAIL` in `site/src/routes.ts`) |
 | Copyright | `2026 <your name>` (fill in before you submit) |
 
 ## App Privacy
