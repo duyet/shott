@@ -8,7 +8,7 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 - `project.yml` generates the Xcode project (`xcodegen generate`). Never commit `*.xcodeproj`.
 - Work lands on `main` directly. Push to `main` only after CI is green on your branch and you have rebased on `origin/main`. Never force-push `main`.
 - Use semantic commits (`feat(scope):`, `fix(scope):`, `ci:`, `docs:`). release-please builds `CHANGELOG.md` from `feat` and `fix`.
-- Agents never merge `chore(main): release 0.1.x` PRs and never push `v0.1.*` tags. When a person merges the release PR, TestFlight uploads. See `docs/testflight.md`.
+- The operator allows agents to merge any PR, including `chore(main): release 0.1.x`. Merging the release PR creates the tag and uploads the build to TestFlight. See `docs/testflight.md`.
 - The repo is public. Never commit secrets, signing files, or `.env` files.
 
 ## Architecture rules
