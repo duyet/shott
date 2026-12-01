@@ -1,10 +1,46 @@
+<p align="center">
+  <img src="docs/launch/appstore/header-3840x1646.png" alt="Shott. Make your screenshot beautiful." width="100%">
+</p>
+
 # Shott
 
-Shott is an iPhone app that makes a raw screenshot presentable in a few taps: open the latest screenshot, add a backdrop, redact, and copy it. It is an early scaffold. The editor is not built yet.
+[![CI](https://github.com/duyet/shott/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/duyet/shott/actions/workflows/ci.yml)
+[![TestFlight](https://github.com/duyet/shott/actions/workflows/testflight.yml/badge.svg)](https://github.com/duyet/shott/actions/workflows/testflight.yml)
 
-## Build
+Shott is an iPhone app that makes a raw screenshot ready to share. Open your latest screenshot, add a backdrop, hide what is private, and copy the result.
 
-There is no Xcode on the main dev machine, so GitHub Actions is the compiler. On a Mac:
+- [Join the beta on TestFlight](https://testflight.apple.com/join/6Abrt6K6)
+- [Visit the website](https://shott.duyet.net)
+
+<p align="center">
+  <img src="docs/launch/readme/home.png" width="24%" alt="Home, with the four tiles that open an image">
+  <img src="docs/launch/readme/editor.png" width="24%" alt="The editor, with a screenshot on a gradient backdrop">
+  <img src="docs/launch/readme/backdrop.png" width="24%" alt="The Backdrop panel, with gradient swatches and sliders">
+  <img src="docs/launch/readme/redact.png" width="24%" alt="The Redact panel, with Pixelate, Erase and Text only">
+</p>
+
+The four images are captures from the UI tests in CI. `scripts/appstore_screens.py` resizes them.
+
+## Why I built it
+
+Shottr is my favorite screenshot tool on the Mac. I wanted the same on my iPhone, so I built one. Shott is a separate project. It shares no code and no assets with Shottr.
+
+## What it does
+
+- **Open.** Tap **Latest screenshot** on Home. You can also pick a photo, open a file, or paste an image.
+- **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size, the shadow, and the corners. More options set the inset and the aspect: auto, square, 4:5, 9:16, or 16:9.
+- **Crop.** Drag the crop frame, or lock an aspect. Undo and redo work on every change.
+- **Redact.** Drag over a name or a number to pixelate it, erase it, or hide only the text. Shott applies a redaction when it exports, so the hidden pixels are not in the file.
+- **Text.** Drag over text or a QR code to copy it. Recognition runs on the iPhone.
+- **Export.** Copy a full-resolution PNG, save it to Photos, or share it.
+- **Recent.** A copied edit stays on Home and reopens with its backdrop.
+- **Share sheet and Shortcuts.** Choose **Edit in Shott** in the share sheet, or add the **Edit in Shott** action to a shortcut.
+
+Shott Pro is a single in-app purchase with no subscription. It unlocks mesh gradients, the 8 bundled wallpapers, and a default backdrop for new screenshots. Everything else works without it, and nothing is watermarked.
+
+## Build from source
+
+You need a Mac with Xcode and the iOS 26 SDK. The Xcode project is not in the repository. XcodeGen makes it from `project.yml`.
 
 ```bash
 brew install xcodegen
@@ -12,4 +48,25 @@ xcodegen generate
 open Shott.xcodeproj
 ```
 
-Shipping to TestFlight is described in [docs/testflight.md](docs/testflight.md).
+Run the **Shott** scheme on an iOS 26 simulator. The app uses Swift 6 and Apple frameworks only, so there are no packages to resolve.
+
+CI builds and tests every push to `main`. The UI tests attach their captures to the run as the `ui-screenshots` artifact.
+
+## Release flow
+
+1. Commits on `main` use semantic prefixes, such as `feat(ui):` and `fix(kit):`.
+2. release-please reads those commits and opens one pull request, `chore(main): release 0.1.x`.
+3. A person merges that pull request. The merge creates the tag `v0.1.x`.
+4. The TestFlight workflow archives the tagged commit, uploads the build, and adds it to the internal test group.
+
+[docs/testflight.md](docs/testflight.md) has the one-time setup and the retry command. [docs/launch](docs/launch/README.md) has the App Store copy, the store art, and the scripts that render and upload them.
+
+## Privacy
+
+Everything happens on your iPhone. Shott has no account, no ads, no tracking, and no analytics. It makes no network requests of its own.
+
+Shott asks for access to your photos only when you tap **Latest screenshot**. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
+
+## Credits
+
+Shott ships no third-party code and no third-party assets. Scripts in this repository generate the wallpapers, the icon, and the line art. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details.
