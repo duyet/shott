@@ -191,27 +191,64 @@ def camera_bold():
     return camera("camera-bold", 5.6)
 
 
+def leaf(d, base, tip, width=0.32):
+    """An almond leaf from base to tip, with a short midrib."""
+    bx, by = base
+    tx, ty = tip
+    dx, dy = tx - bx, ty - by
+    nx, ny = -dy * width, dx * width
+    mid = ((bx + tx) / 2, (by + ty) / 2)
+    d.draw(curve([base, (mid[0] + nx, mid[1] + ny), tip, (mid[0] - nx, mid[1] - ny), base], 2.0), amp=0.4)
+    d.draw(line(base, lerp(base, tip, 0.7), 2.0), amp=0.3)
+
+
+def plant_frame():
+    """Photos: a picture frame with a plant growing in it."""
+    d = Doodle("plant-frame", 120, 120)
+    r = d.rng
+    d.draw(rrect(18, 14, 84, 96, 12, r))
+    d.draw(rrect(28, 24, 64, 76, 6, r), amp=0.6)
+    d.draw(curve([(60, 96), (59, 78), (61, 60), (60, 44)], 2.0), amp=0.5)
+    leaf(d, (60, 82), (40, 68))
+    leaf(d, (60, 74), (80, 58))
+    leaf(d, (60, 62), (44, 46))
+    leaf(d, (60, 52), (72, 34))
+    d.draw(poly([(48, 100), (52, 90), (68, 90), (72, 100)], 2.0), amp=0.4)
+    return d
+
+
+def folder_leaves():
+    """Files: a folder with two sprigs tucked in."""
+    d = Doodle("folder-leaves", 120, 120)
+    d.draw(poly([(12, 52), (12, 44), (18, 38), (44, 38), (54, 50), (100, 50), (108, 58), (108, 100), (100, 108), (20, 108),
+                 (12, 100), (12, 50)]), amp=0.9)
+    d.draw(curve([(66, 50), (68, 34), (76, 18)], 2.0), amp=0.4)
+    leaf(d, (68, 40), (54, 28))
+    leaf(d, (70, 32), (86, 24))
+    leaf(d, (74, 22), (70, 6))
+    d.draw(curve([(86, 50), (90, 40), (98, 32)], 2.0), amp=0.4)
+    leaf(d, (90, 40), (104, 40))
+    leaf(d, (94, 34), (96, 20))
+    face(d, 60, 80)
+    return d
+
+
+def clipboard():
+    """Paste: a clipboard with a few lines on it."""
+    d = Doodle("clipboard", 120, 120)
+    r = d.rng
+    d.draw(rrect(22, 20, 76, 92, 12, r))
+    d.draw(rrect(44, 10, 32, 18, 7, r), amp=0.5)
+    d.draw(line((36, 48), (84, 48)), amp=0.6)
+    d.draw(line((36, 62), (76, 62)), amp=0.6)
+    d.draw(curve([(36, 80), (42, 74), (48, 86), (54, 74), (60, 86), (66, 74), (72, 84), (80, 76)], 2.0), amp=0.4)
+    return d
+
+
 def sparkle_doodle():
     d = Doodle("sparkle", 120, 120, stroke=4.2)
     sparkle(d, 60, 60, 50)
     return d
-
-
-def wordmark():
-    d = Doodle("wordmark", 300, 110, stroke=9.0, amp=1.3)
-    r = d.rng
-    d.draw(curve([(54, 40), (40, 31), (24, 38), (30, 54), (46, 62), (54, 76), (40, 87), (22, 80)]))
-    d.draw(line((80, 8), (80, 86)))
-    d.draw(curve([(80, 62), (88, 44), (104, 42), (112, 58), (112, 86)]))
-    d.draw(circle(152, 62, 23, r))
-    for x in (202, 246):
-        d.draw(curve([(x, 14), (x, 50), (x + 1, 72), (x + 10, 86), (x + 22, 82)]))
-        d.draw(line((x - 16, 40), (x + 20, 37)))
-    d.dot(288, 82, 6.5)
-    return d
-
-
-DOODLES = [shot, camera, camera_bold, sparkle_doodle, wordmark]
 
 
 def check_mark():
@@ -220,6 +257,9 @@ def check_mark():
     d.draw(circle(60, 60, 46, d.rng), amp=1.2)
     d.draw(poly([(38, 62), (54, 78), (84, 42)], 3.0), amp=0.8)
     return d
+
+
+DOODLES = [shot, camera, camera_bold, sparkle_doodle, plant_frame, folder_leaves, clipboard]
 
 
 def by_name(name):

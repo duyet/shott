@@ -3,8 +3,10 @@ import SwiftUI
 /// Shott's hand-drawn line art. `design/doodles/doodles.py` draws every image, and each takes the ink it is given.
 struct Doodle: View {
     enum Name: String {
-        case shot, camera, sparkle, wordmark
+        case shot, camera, sparkle, clipboard
         case cameraBold = "camera-bold"
+        case plantFrame = "plant-frame"
+        case folderLeaves = "folder-leaves"
     }
 
     let name: Name

@@ -137,11 +137,7 @@ private struct ProCard: View {
                     .opacity(0.7)
             }
             Spacer(minLength: 0)
-            Image(systemName: "arrow.up.right")
-                .font(.footnote.weight(.bold))
-                .frame(width: 34, height: 34)
-                .background(Theme.ink.opacity(0.1), in: .circle)
-                .accessibilityHidden(true)
+            ArrowChip()
         }
         .padding(.vertical, 14)
         .contentShape(.rect)

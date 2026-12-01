@@ -26,10 +26,10 @@ SANS = "'SF Pro Text', Inter, sans-serif"
 # One look: pastel cards on a warm page. Each pastel has a light value and a muted one for dark mode.
 INK_LIGHT, INK_DARK = "#141416", "#F4F1EE"
 PASTELS = {
-    "lavender": ("#C3C6F7", "#3A3C63"),
-    "mustard": ("#E6D27A", "#5A4F25"),
-    "mint": ("#BFDCD3", "#2E4841"),
-    "blush": ("#EAD8CF", "#46372F"),
+    "lavender": ("#BFC5F5", "#3A3C63"),
+    "mustard": ("#E8D477", "#5A4F25"),
+    "mint": ("#CFE3DC", "#2E4841"),
+    "blush": ("#EBD9D0", "#46372F"),
     "sky": ("#7FA6E0", "#2E4466"),
     "sage": ("#8FA06A", "#3C4A2B"),
     "coral": ("#E38A72", "#69392D"),
@@ -38,7 +38,7 @@ ACCENT = "#FF6B4A"
 
 
 def theme(dark=False):
-    return dict(dark=dark, bg="#121114" if dark else "#F7F2EF", ink=INK_DARK if dark else INK_LIGHT,
+    return dict(dark=dark, bg="#121114" if dark else "#F3E9E4", ink=INK_DARK if dark else INK_LIGHT,
                 surface="#1D1C20" if dark else "#FFFFFF", cards=[p[1 if dark else 0] for p in PASTELS.values()])
 
 
@@ -182,14 +182,6 @@ def soft_button(x, y, t, name):
     return (f'<circle cx="{x + 22}" cy="{y + 22}" r="22" fill="{t["surface"]}"/>' + icon(name, x + 11, y + 11, 22, t["ink"], 1.8))
 
 
-def home_top(t):
-    ink = t["ink"]
-    o = [status_bar(ink), doodle("wordmark", 22, 62, 104, ink)]
-    o.append(f'<circle cx="296" cy="88" r="22" fill="{ink}"/>' + icon("paste", 285, 77, 22, t["bg"], 1.9))
-    o.append(soft_button(326, 66, t, "gear"))
-    return "".join(o)
-
-
 def headline(x, y, parts, t, size=34):
     """A heading that mixes light and bold weights. Each line is a list of (text, bold) runs."""
     o = []
@@ -200,45 +192,44 @@ def headline(x, y, parts, t, size=34):
     return "".join(o)
 
 
+def eyebrow(x, y, label, t):
+    return text(x, y, label, 13, 500, t["ink"], opacity=0.5)
+
+
 def arrow_button(x, y, t):
     return (f'<circle cx="{x}" cy="{y}" r="17" fill="{t["ink"]}" fill-opacity="0.1"/>'
             f'<g transform="translate({x} {y}) rotate(-45)">' + icon("arrow", -8, -8, 16, t["ink"], 2) + "</g>")
 
 
-def home_bar(t):
-    ink = t["ink"]
-    o = [glass(74, 742, 242, 62, 31, t["dark"])]
-    o.append(icon("photo", 102, 760, 26, ink, 1.8))
-    o.append(icon("folder", 262, 760, 26, ink, 1.8))
-    o.append(rrect(159, 746, 72, 12, 6, "#000", 'opacity="0.35" filter="url(#blur12)" transform="translate(0 54)"'))
-    o.append(rrect(159, 732, 72, 72, 24, ink))
-    o.append(doodle("camera-bold", 173, 746, 44, t["bg"]))
-    return "".join(o)
+def mark(x, y, size, color):
+    """The logo mark, as design/icon/mark.svg draws it: a frame with a tilted card."""
+    k = size / 80
+    return (f'<g transform="translate({x} {y}) scale({k})"><rect x="4.5" y="4.5" width="71" height="71" rx="19.5" fill="none" '
+            f'stroke="{color}" stroke-width="9"/><rect x="25" y="19" width="30" height="42" rx="8" fill="{color}" '
+            f'transform="rotate(10 40 40)"/></g>')
 
 
-def text_card(x, y, w, h, color, ic, title, lines, t):
-    o = [rrect(x, y, w, h, 32, color), icon(ic, x + 20, y + 20, 24, t["ink"], 1.9), text(x + 20, y + 74, title, 17, 700, t["ink"], ROUND)]
+def entry_tile(x, y, w, h, color, lines, art, t, sid, chip="arrow"):
+    """An entry point: the label top-left, the line art peeking from the bottom, a round chip bottom-right."""
+    o = [f'<clipPath id="{sid}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="32"/></clipPath>', rrect(x, y, w, h, 32, color)]
     for i, line in enumerate(lines):
-        o.append(text(x + 20, y + 95 + i * 17, line, 12.5, 400, t["ink"], opacity=0.66))
+        o.append(text(x + 20, y + 36 + i * 21, line, 16.5, 700, t["ink"], ROUND))
+    o.append(f'<g clip-path="url(#{sid})">' + doodle(art, x + 12, y + h - 82, 104, t["ink"]) + "</g>")
+    if chip == "arrow":
+        o.append(arrow_button(x + w - 31, y + h - 31, t))
+    else:
+        o.append(f'<circle cx="{x + w - 31}" cy="{y + h - 31}" r="17" fill="{t["ink"]}"/>' + icon("paste", x + w - 40, y + h - 40, 18, t["bg"], 2))
     return "".join(o)
 
 
-def home_empty(t):
-    ink, c = t["ink"], t["cards"]
-    o = [home_top(t)]
-    o.append(headline(24, 166, [[("Make your", False)], [("screenshots", True), (" shine", False)]], t))
-    # The one illustration on Home: the screenshot card and the camera.
-    o.append(rrect(20, 232, 350, 286, 32, c[0]))
-    o.append(text(42, 272, "Start with a screenshot", 19, 700, ink, ROUND))
-    o.append(text(42, 294, "Tap the camera for your latest one.", 13.5, 400, ink, opacity=0.66))
-    o.append(doodle("shot", 176, 300, 212, ink, rotate=7))
-    o.append(doodle("camera", 44, 388, 112, ink, rotate=-8))
-    o.append(doodle("sparkle", 150, 330, 30, ink))
-    o.append(text_card(20, 526, 171, 136, c[1], "backdrop", "Backdrops", ["Gradients, wallpapers,", "shadow and corners."], t))
-    o.append(text_card(199, 526, 171, 136, c[2], "redact", "Redact", ["Erase, pixelate or hide", "only the text."], t))
-    o.append(f'<rect x="0" y="690" width="{W}" height="154" fill="url(#fadeHome)"/>')
-    o.append(home_bar(t) + home_indicator(ink))
-    return page(fade_defs(t) + "".join(o), t["bg"])
+def home_bar(t):
+    """The floating primary action: a dark rounded square in a glass capsule."""
+    ink = t["ink"]
+    o = [glass(109, 746, 172, 60, 30, t["dark"])]
+    o.append(rrect(115, 752, 48, 48, 16, ink))
+    o.append(doodle("camera-bold", 124, 761, 30, t["bg"]))
+    o.append(text(175, 781, "Edit latest", 15, 700, ink, ROUND))
+    return "".join(o)
 
 
 def fade_defs(t):
@@ -246,32 +237,37 @@ def fade_defs(t):
             f'<stop offset="0.5" stop-color="{t["bg"]}" stop-opacity="0.9"/><stop offset="1" stop-color="{t["bg"]}"/></linearGradient></defs>')
 
 
-def recent_card(x, y, w, h, color, grad, sid, t):
-    o = [rrect(x, y, w, h, 32, color)]
-    bw, bh = w - 60, h - 44
+def recent_thumb(x, y, w, h, grad, sid, t):
+    o = [rrect(x, y, w, h, 22, t["surface"])]
+    bw, bh = w - 20, h - 20
     k = min(bw / 1479, bh / 2856) if grad else min(bw / 1179, bh / 2556)
     cw, ch = (1479 * k, 2856 * k) if grad else (1179 * k, 2556 * k)
-    cx, cy = x + 22, y + (h - ch) / 2
-    o.append(rrect(cx + 2, cy + 6, cw - 4, ch, 8, "#000", 'opacity="0.22" filter="url(#blur6)"'))
+    cx, cy = x + (w - cw) / 2, y + (h - ch) / 2
     if grad:
-        o.append(rrect(cx, cy, cw, ch, 7, f"url(#g-{grad})"))
-        o.append(fixture(cx + 150 * k, cy + 150 * k, 1179 * k, 2556 * k, 5, sid))
+        o.append(rrect(cx, cy, cw, ch, 5, f"url(#g-{grad})"))
+        o.append(fixture(cx + 150 * k, cy + 150 * k, 1179 * k, 2556 * k, 4, sid))
     else:
-        o.append(fixture(cx, cy, cw, ch, 6, sid))
-    o.append(arrow_button(x + w - 31, y + h - 31, t))
+        o.append(fixture(cx, cy, cw, ch, 4, sid))
     return "".join(o)
 
 
-def home_recent(t):
+def home(t, recents=True):
     ink, c = t["ink"], t["cards"]
-    o = [home_top(t)]
-    o.append(headline(24, 166, [[("Pick up where", False)], [("you ", False), ("left off", True)]], t))
-    grads = ["orchid", "sunrise", None, "mint", "ocean", "peach"]
-    cw, ch, gap = 171, 214, 8
-    for i, g in enumerate(grads):
-        x, y = 20 + (i % 2) * (cw + gap), 232 + (i // 2) * (ch + gap)
-        o.append(recent_card(x, y, cw, ch, c[i % len(c)], g, f"rc{i}", t))
-    o.append(f'<rect x="0" y="690" width="{W}" height="154" fill="url(#fadeHome)"/>')
+    o = [status_bar(ink), mark(22, 68, 36, ink), soft_button(326, 64, t, "gear")]
+    o.append(eyebrow(24, 138, "Home", t))
+    o.append(headline(24, 174, [[("Make your screenshot", False)], [("beautiful", True)]], t, 32))
+    gx, gy, cw, ch, gap = 20, 232, 171, 148, 8
+    o.append(entry_tile(gx, gy, cw, ch, c[0], ["Latest", "screenshot"], "shot", t, "tl"))
+    o.append(entry_tile(gx + cw + gap, gy, cw, ch, c[1], ["Photos"], "plant-frame", t, "tp"))
+    o.append(entry_tile(gx, gy + ch + gap, cw, ch, c[2], ["Files"], "folder-leaves", t, "tf"))
+    o.append(entry_tile(gx + cw + gap, gy + ch + gap, cw, ch, c[3], ["Paste"], "clipboard", t, "tc", chip="paste"))
+    o.append(doodle("sparkle", gx + 112, gy + 62, 22, ink))
+    if recents:
+        ry = gy + 2 * ch + gap + 34
+        o.append(eyebrow(24, ry, "Recent", t))
+        for i, g in enumerate(["orchid", "sunrise", None, "mint", "ocean"]):
+            o.append(recent_thumb(20 + i * 100, ry + 14, 92, 128, g, f"rt{i}", t))
+    o.append(f'<rect x="0" y="700" width="{W}" height="144" fill="url(#fadeHome)"/>')
     o.append(home_bar(t) + home_indicator(ink))
     return page(fade_defs(t) + "".join(o), t["bg"])
 
@@ -631,10 +627,9 @@ def settings(t):
 
 
 SCREENS = {
-    "home-empty": lambda: home_empty(LIGHT),
-    "home-empty-dark": lambda: home_empty(DARK),
-    "home-recent": lambda: home_recent(LIGHT),
-    "home-recent-dark": lambda: home_recent(DARK),
+    "home": lambda: home(LIGHT),
+    "home-dark": lambda: home(DARK),
+    "home-first-run": lambda: home(LIGHT, recents=False),
     "editor": lambda: editor_idle(LIGHT),
     "editor-done-menu": lambda: editor_done_menu(LIGHT),
     "editor-backdrop": lambda: editor_backdrop(LIGHT),

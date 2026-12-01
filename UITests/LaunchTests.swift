@@ -2,10 +2,10 @@ import XCTest
 
 @MainActor
 final class LaunchTests: XCTestCase {
-    func testLaunchShowsTheWordmark() {
+    func testLaunchShowsTheMark() {
         let app = XCUIApplication()
         app.launchArguments += ["-uitest"]
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["home.wordmark"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["home.mark"].waitForExistence(timeout: 10))
     }
 }

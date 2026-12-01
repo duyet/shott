@@ -4,7 +4,7 @@ import UIKit
 /// Shott's one look: pastel cards on a warm page, near-black ink, and a single coral accent.
 /// Home, Settings and the paywall follow the system appearance. The editor is always dark.
 enum Theme {
-    static let page = Color(light: 0xF7F2EF, dark: 0x121114)
+    static let page = Color(light: 0xF3E9E4, dark: 0x121114)
     static let ink = Color(light: 0x141416, dark: 0xF4F1EE)
     /// Neutral cards and list rows.
     static let surface = Color(light: 0xFFFFFF, dark: 0x1D1C20)
@@ -22,10 +22,10 @@ enum Theme {
 
         var color: Color {
             switch self {
-            case .lavender: Color(light: 0xC3C6F7, dark: 0x3A3C63)
-            case .mustard: Color(light: 0xE6D27A, dark: 0x5A4F25)
-            case .mint: Color(light: 0xBFDCD3, dark: 0x2E4841)
-            case .blush: Color(light: 0xEAD8CF, dark: 0x46372F)
+            case .lavender: Color(light: 0xBFC5F5, dark: 0x3A3C63)
+            case .mustard: Color(light: 0xE8D477, dark: 0x5A4F25)
+            case .mint: Color(light: 0xCFE3DC, dark: 0x2E4841)
+            case .blush: Color(light: 0xEBD9D0, dark: 0x46372F)
             case .sky: Color(light: 0x7FA6E0, dark: 0x2E4466)
             case .sage: Color(light: 0x8FA06A, dark: 0x3C4A2B)
             case .coral: Color(light: 0xE38A72, dark: 0x69392D)

@@ -215,9 +215,14 @@ struct HomeView: View {
     /// Home itself, with the editor laid over it while an image is open.
     private var screen: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 20) {
                 topBar
-                headline
+                VStack(alignment: .leading, spacing: 4) {
+                    Eyebrow("Home")
+                    Theme.headline("Make your screenshot\n", bold: "beautiful")
+                        .font(.system(.largeTitle, design: .rounded))
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if let issue = latest.issue {
                     LatestScreenshotNotice(issue: issue)
                         .padding(18)
@@ -225,10 +230,12 @@ struct HomeView: View {
                         .card()
                         .transition(.opacity)
                 }
-                if model.recents.isEmpty {
-                    EmptyHome()
-                } else {
-                    RecentGrid(model: model) { document in store.authorize(document) }
+                entryTiles
+                if !model.recents.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Eyebrow("Recent")
+                        RecentRow(model: model) { document in store.authorize(document) }
+                    }
                 }
             }
             .padding(.horizontal, Theme.Space.page)
@@ -271,24 +278,21 @@ struct HomeView: View {
         }
     }
 
+    private func openLatest() {
+        Task {
+            if let source = await latest.open() { model.open(source) }
+        }
+    }
+
     private var topBar: some View {
         HStack(spacing: 10) {
-            Image("Doodles/wordmark")
+            Image("Mark")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 40)
+                .frame(width: 34, height: 34)
                 .accessibilityLabel("Shott")
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("home.wordmark")
+                .accessibilityIdentifier("home.mark")
             Spacer(minLength: 0)
-            PasteButton(supportedContentTypes: [.image]) { providers in
-                model.paste(providers)
-            }
-            .labelStyle(.iconOnly)
-            .buttonBorderShape(.circle)
-            .tint(Theme.ink)
-            .disabled(model.isLoading)
-            .accessibilityIdentifier("home.paste")
             Button {
                 isSettingsPresented = true
             } label: {
@@ -304,162 +308,158 @@ struct HomeView: View {
         .padding(.top, 4)
     }
 
-    private var headline: some View {
-        Group {
-            if model.recents.isEmpty {
-                Theme.headline("Make your\n", bold: "screenshots", " shine")
-            } else {
-                Theme.headline("Pick up where\nyou ", bold: "left off")
+    /// The four ways in, as pastel tiles. Paste carries the system paste button, which needs no permission prompt.
+    private var entryTiles: some View {
+        Grid(horizontalSpacing: Theme.Space.gap, verticalSpacing: Theme.Space.gap) {
+            GridRow {
+                Button(action: openLatest) {
+                    EntryTile(title: "Latest\nscreenshot", doodle: .shot, pastel: .lavender) {
+                        ArrowChip(isBusy: isBusy)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        Doodle(.sparkle, size: 22)
+                            .padding(.top, 52)
+                            .padding(.trailing, 36)
+                    }
+                }
+                .disabled(isBusy)
+                .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
+                .accessibilityLabel("Edit latest screenshot")
+                .accessibilityValue(latest.hasNewScreenshot ? "New screenshot" : "")
+                .accessibilityIdentifier("home.editLatest")
+
+                PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
+                    EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }
+                }
+                .accessibilityLabel("Choose from Photos")
+                .accessibilityIdentifier("home.photos")
+            }
+            GridRow {
+                Button {
+                    model.isFileImporterPresented = true
+                } label: {
+                    EntryTile(title: "Files", doodle: .folderLeaves, pastel: .mint) { ArrowChip() }
+                }
+                .accessibilityLabel("Open File")
+                .accessibilityIdentifier("home.openFile")
+
+                EntryTile(title: "Paste", doodle: .clipboard, pastel: .blush) {
+                    PasteButton(supportedContentTypes: [.image]) { providers in
+                        model.paste(providers)
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonBorderShape(.circle)
+                    .tint(Theme.ink)
+                    .accessibilityIdentifier("home.paste")
+                }
             }
         }
-        .font(.system(.largeTitle, design: .rounded))
-        .accessibilityAddTraits(.isHeader)
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(model.isLoading)
     }
 
     // MARK: Bottom bar
 
-    /// A glass pill with Photos and Files, and the dark square in the middle that opens the latest screenshot.
+    /// The floating primary action: the dark square in a glass capsule. It opens the latest screenshot from
+    /// anywhere on Home, however far the page has scrolled.
     private var bottomBar: some View {
-        HStack(spacing: 0) {
-            PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
-                BarIcon(symbol: "photo.on.rectangle")
+        Button(action: openLatest) {
+            HStack(spacing: 12) {
+                ZStack {
+                    if isBusy {
+                        ProgressView()
+                            .tint(Theme.page)
+                    } else {
+                        Doodle(.cameraBold, size: 30)
+                    }
+                }
+                .foregroundStyle(Theme.page)
+                .frame(width: 48, height: 48)
+                .background(Theme.ink, in: .rect(cornerRadius: 16, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if latest.hasNewScreenshot {
+                        Circle()
+                            .fill(Theme.accent)
+                            .overlay { Circle().strokeBorder(Theme.page, lineWidth: 2) }
+                            .frame(width: 14, height: 14)
+                            .offset(x: 4, y: -4)
+                    }
+                }
+                Text("Edit latest")
+                    .font(Theme.title(.subheadline, weight: .bold))
             }
-            .accessibilityLabel("Choose from Photos")
-            .accessibilityIdentifier("home.photos")
-
-            Color.clear
-                .frame(width: 88, height: 1)
-
-            Button {
-                model.isFileImporterPresented = true
-            } label: {
-                BarIcon(symbol: "folder")
-            }
-            .accessibilityLabel("Open File")
-            .accessibilityIdentifier("home.openFile")
+            .padding(6)
+            .padding(.trailing, 14)
+            .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .padding(.horizontal, 10)
         .glassEffect(.regular, in: .capsule)
-        .overlay { latestButton }
         .foregroundStyle(Theme.ink)
-        .padding(.top, 14)
+        .padding(.top, 12)
         .padding(.bottom, 10)
-        .disabled(model.isLoading)
-    }
-
-    private var latestButton: some View {
-        Button {
-            Task {
-                if let source = await latest.open() { model.open(source) }
-            }
-        } label: {
-            ZStack {
-                if isBusy {
-                    ProgressView()
-                        .tint(Theme.page)
-                } else {
-                    Doodle(.cameraBold, size: 44)
-                }
-            }
-            .foregroundStyle(Theme.page)
-            .frame(width: 72, height: 72)
-            .background(Theme.ink, in: .rect(cornerRadius: 24, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if latest.hasNewScreenshot {
-                    Circle()
-                        .fill(Theme.accent)
-                        .overlay { Circle().strokeBorder(Theme.ink, lineWidth: 2) }
-                        .frame(width: 16, height: 16)
-                        .offset(x: 4, y: -4)
-                }
-            }
-            .shadow(color: .black.opacity(0.22), radius: 10, y: 6)
-            .contentShape(.rect(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(PressScaleButtonStyle())
         .disabled(isBusy)
-        .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
         .accessibilityLabel("Edit latest screenshot")
-        .accessibilityValue(latest.hasNewScreenshot ? "New screenshot" : "")
-        .accessibilityIdentifier("home.editLatest")
+        .accessibilityIdentifier("home.latestBar")
     }
 }
 
-private struct BarIcon: View {
-    let symbol: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.title3.weight(.medium))
-            .frame(width: 68, height: 62)
-            .contentShape(.rect)
-    }
-}
-
-/// The first-run screen: one illustrated card, and two that say what the editor does.
-private struct EmptyHome: View {
-    var body: some View {
-        VStack(spacing: Theme.Space.gap) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Start with a screenshot")
-                    .font(Theme.title(.title3, weight: .bold))
-                Text("Tap the camera for your latest one.")
-                    .font(.subheadline)
-                    .opacity(0.66)
-            }
-            .padding(22)
-            .frame(maxWidth: .infinity, minHeight: 286, alignment: .topLeading)
-            .overlay(alignment: .bottomTrailing) {
-                Doodle(.shot, size: 212)
-                    .rotationEffect(.degrees(7))
-                    .offset(x: 18, y: -6)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Doodle(.camera, size: 112)
-                    .rotationEffect(.degrees(-8))
-                    .offset(x: 24, y: -18)
-            }
-            .overlay(alignment: .bottomLeading) {
-                Doodle(.sparkle, size: 30)
-                    .offset(x: 130, y: -158)
-            }
-            .card(Theme.Pastel.lavender.color)
-
-            HStack(spacing: Theme.Space.gap) {
-                InfoCard(
-                    symbol: "rectangle.inset.filled", title: "Backdrops",
-                    detail: "Gradients, wallpapers, shadow and corners.", pastel: .mustard)
-                InfoCard(
-                    symbol: "eye.slash", title: "Redact", detail: "Erase, pixelate or hide only the text.",
-                    pastel: .mint)
-            }
-        }
-    }
-}
-
-private struct InfoCard: View {
-    let symbol: String
+/// The small gray label above a heading or a section.
+private struct Eyebrow: View {
     let title: String
-    let detail: String
-    let pastel: Theme.Pastel
+
+    init(_ title: String) {
+        self.title = title
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.medium))
-                .padding(.bottom, 14)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(Theme.title(.headline, weight: .bold))
-            Text(detail)
-                .font(.footnote)
-                .opacity(0.66)
-                .fixedSize(horizontal: false, vertical: true)
+        Text(title)
+            .font(.footnote.weight(.medium))
+            .opacity(0.5)
+    }
+}
+
+/// An entry point: the label top-left, line art peeking from the bottom, and a round chip bottom-right.
+private struct EntryTile<Chip: View>: View {
+    let title: String
+    let doodle: Doodle.Name
+    let pastel: Theme.Pastel
+    @ViewBuilder let chip: Chip
+
+    var body: some View {
+        Text(title)
+            .font(Theme.title(.headline, weight: .bold))
+            .multilineTextAlignment(.leading)
+            .padding(20)
+            .frame(maxWidth: .infinity, minHeight: 148, alignment: .topLeading)
+            .overlay(alignment: .bottomLeading) {
+                Doodle(doodle, size: 104)
+                    .offset(x: 12, y: 22)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                chip
+                    .padding(14)
+            }
+            .background(pastel.color)
+            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+}
+
+/// The round arrow every tappable card carries.
+struct ArrowChip: View {
+    var isBusy = false
+
+    var body: some View {
+        ZStack {
+            if isBusy {
+                ProgressView()
+            } else {
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote.weight(.bold))
+            }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
-        .card(pastel.color)
-        .accessibilityElement(children: .combine)
+        .frame(width: 34, height: 34)
+        .background(Theme.ink.opacity(0.1), in: .circle)
+        .accessibilityHidden(true)
     }
 }
