@@ -63,8 +63,7 @@
           "type": "generic",
           "path": "Config/Base.xcconfig"
         }
-      ],
-      "release-as": "1.0.0"
+      ]
     }
   }
 }
