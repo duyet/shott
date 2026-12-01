@@ -173,9 +173,9 @@ jobs:
             echo '```'
             echo "XCTest and the end-of-run list:"
             echo '```'
-            { sed -n '/^Failing tests:/,/^\*\* TEST/p' test.log | head -40; grep -E "error: -\[|Test Case .* failed" test.log | head -40; } | cut -c1-300 || true
+            { sed -n '/^Failing tests:/,/^\*\* TEST/p' test.log | head -40; grep -E "error: -\[|Test Case .* failed" test.log | head -40; } | cut -c1-600 || true
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Select newest Xcode 26 for the device build
         run: |
