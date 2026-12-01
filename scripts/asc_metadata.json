@@ -24,7 +24,7 @@
       "marketingUrl": "https://shott.duyet.net/"
     },
     "reviewDetail": {
-      "contactEmail": "lvduit08@gmail.com",
+      "contactEmail": "me@duyet.net",
       "demoAccountRequired": false,
       "notes": "No account or sign-in is needed. No demo mode is needed.\n\n1. Launch Shott. Tap Edit latest screenshot and allow Photos access (asked only at that tap). If the device has no screenshot, use Choose from Photos, Open File, or Paste instead.\n2. In the editor tap Backdrop, pick a gradient, then tap Done and Copy. The PNG is on the pasteboard. Save to Photos uses add-only access.\n3. Redact and Text appear in the toolbar with a SOON label and do nothing yet.\n\nIn-app purchase (Shott Pro, non-consumable, oneni.shott.app.pro):\nA. Tap the gear on Home, then Unlock Shott Pro. Or open an image, tap Backdrop, choose Mesh or any wallpaper (lock badge), tap Done, then Copy. The paywall appears.\nB. Buy with a sandbox Apple Account. Pro unlocks mesh gradients, the 8 wallpapers, and Set as Default (Backdrop > More menu).\nC. Restore Purchases is in Settings and on the paywall.\nD. Solid colors, linear gradients, crop, Copy, Save and Share work without Pro.\n\nExtensions: In Photos, share an image and choose Edit in Shott (preview and Copy). In the Shortcuts app, add the Edit in Shott action and run it with an image.\n\nShott makes no network requests of its own and collects no data."
     }
@@ -46,12 +46,12 @@
   "testFlight": {
     "localization": {
       "description": "Shott turns a raw iPhone screenshot into something you are happy to share. Open your latest screenshot, add a backdrop, and copy it.\n\nI built Shott for myself because I wanted a quick, private screenshot editor on my iPhone. I would like your help making it good for you too.\n\nWhat works in this beta\n• Open your latest screenshot, paste an image, or pick one from Photos.\n• Add a backdrop: solid colors, 18 gradients (linear or mesh), and 8 wallpapers with blur.\n• Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.\n• Crop, zoom up to 16x, undo, and redo.\n• Copy a full-resolution PNG, save to Photos, or share it.\n• Edit in Shott in the share sheet (preview and copy) and as a Shortcuts action.\n\nWhat is not ready yet\n• Redact and Text show a SOON label. They are next: pixelate, erase, hide text, copy text, and read QR codes.\n• Editing inside the share sheet.\n• Shott Pro. Everything is unlocked in this beta.\n\nPrivacy\nEverything happens on your iPhone. There is no account, no tracking, and no analytics. Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.\n\nThank you for testing. Tell me what feels slow, confusing, or missing.",
-      "feedbackEmail": "lvduit08@gmail.com",
+      "feedbackEmail": "me@duyet.net",
       "privacyPolicyUrl": "https://shott.duyet.net/privacy/",
       "marketingUrl": "https://shott.duyet.net/"
     },
     "reviewDetail": {
-      "contactEmail": "lvduit08@gmail.com"
+      "contactEmail": "me@duyet.net"
     }
   }
 }
