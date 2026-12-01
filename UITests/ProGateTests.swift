@@ -29,7 +29,9 @@ final class ProGateTests: XCTestCase {
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
 
-        XCTAssertTrue(app.buttons["paywall.close"].waitForExistence(timeout: 5), "Copying a mesh backdrop should show the paywall")
+        XCTAssertTrue(
+            app.buttons["paywall.close"].waitForExistence(timeout: 5), "Copying a mesh backdrop should show the paywall"
+        )
         XCTAssertTrue(app.staticTexts["One-time purchase. No subscription."].exists)
         attachScreenshot("2 Paywall", app)
     }

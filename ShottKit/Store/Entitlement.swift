@@ -18,7 +18,8 @@ extension Fill {
         case .gradient(_, let style, _, _):
             style == .mesh ? [.meshGradient] : []
         case .wallpaper(let wallpaperID, _):
-            wallpaperID.hasPrefix(customPhotoWallpaperPrefix) ? [.imageBackdrop, .customPhotoBackdrop] : [.imageBackdrop]
+            wallpaperID.hasPrefix(customPhotoWallpaperPrefix)
+                ? [.imageBackdrop, .customPhotoBackdrop] : [.imageBackdrop]
         }
     }
 }

@@ -55,7 +55,9 @@ final class EditorFlowTests: XCTestCase {
         let size = app.staticTexts["editor.size"]
         XCTAssertTrue(size.waitForExistence(timeout: 10), "Pasting the copied image did not open the editor")
         attachScreenshot("9 Pasted copy", app)
-        let width = try XCTUnwrap(size.label.replacingOccurrences(of: ",", with: "").split(separator: " ").compactMap { Int($0) }.first, "No width in \(size.label)")
+        let width = try XCTUnwrap(
+            size.label.replacingOccurrences(of: ",", with: "").split(separator: " ").compactMap { Int($0) }.first,
+            "No width in \(size.label)")
         XCTAssertGreaterThan(width, 1179, "The copied image should include the backdrop padding")
     }
 

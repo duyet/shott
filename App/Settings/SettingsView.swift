@@ -28,9 +28,12 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $isPaywallPresented) { PaywallView() }
-            .alert("Shott Pro", isPresented: Binding(
-                get: { store.statusMessage != nil && !isPaywallPresented },
-                set: { if !$0 { store.statusMessage = nil } })) {
+            .alert(
+                "Shott Pro",
+                isPresented: Binding(
+                    get: { store.statusMessage != nil && !isPaywallPresented },
+                    set: { if !$0 { store.statusMessage = nil } })
+            ) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(store.statusMessage ?? "")
@@ -82,7 +85,9 @@ struct SettingsView: View {
         Section {
             RefundRow(transactionID: transactionID)
         } footer: {
-            Text("Changed your mind? Request a refund from Apple. Apple reviews each request; customers in the EU and UK can withdraw within 14 days.")
+            Text(
+                "Changed your mind? Request a refund from Apple. Apple reviews each request; customers in the EU and UK can withdraw within 14 days."
+            )
         }
     }
 

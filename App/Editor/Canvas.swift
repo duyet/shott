@@ -9,7 +9,8 @@ struct Checkerboard: View {
             var squares = Path()
             for row in 0..<Int((size.height / tile).rounded(.up)) {
                 for column in 0..<Int((size.width / tile).rounded(.up)) where (row + column).isMultiple(of: 2) {
-                    squares.addRect(CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile))
+                    squares.addRect(
+                        CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile))
                 }
             }
             context.fill(squares, with: .color(Color(.tertiarySystemBackground)))
@@ -73,7 +74,8 @@ struct EditorCanvas: View {
     }
 
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
-        let available = CGSize(width: max(area.width - 2 * Self.margin, 1), height: max(area.height - 2 * Self.margin, 1))
+        let available = CGSize(
+            width: max(area.width - 2 * Self.margin, 1), height: max(area.height - 2 * Self.margin, 1))
         let scale = min(available.width / CGFloat(image.width), available.height / CGFloat(image.height))
         return CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
     }
@@ -84,8 +86,9 @@ struct EditorCanvas: View {
         let limitX = max(0, (fitted.width * zoom - area.width) / 2 + Self.margin)
         let limitY = max(0, (fitted.height * zoom - area.height) / 2 + Self.margin)
         guard zoom > 1 else { return .zero }
-        return CGSize(width: min(max(proposed.width, -limitX), limitX),
-                      height: min(max(proposed.height, -limitY), limitY))
+        return CGSize(
+            width: min(max(proposed.width, -limitX), limitX),
+            height: min(max(proposed.height, -limitY), limitY))
     }
 
     private func updatePreviewResolution(_ area: CGSize) {
@@ -109,8 +112,10 @@ struct EditorCanvas: View {
                 guard zoom > 1 else { return }
                 let start = panAtGestureStart ?? pan
                 panAtGestureStart = start
-                pan = clampedPan(CGSize(width: start.width + value.translation.width,
-                                        height: start.height + value.translation.height), area: area)
+                pan = clampedPan(
+                    CGSize(
+                        width: start.width + value.translation.width,
+                        height: start.height + value.translation.height), area: area)
             }
             .onEnded { _ in
                 panAtGestureStart = nil

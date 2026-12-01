@@ -3,7 +3,8 @@ import Testing
 @testable import Shott
 
 struct LayoutTests {
-    private func doc(padding: Double, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0) -> ShotDocument {
+    private func doc(padding: Double, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0) -> ShotDocument
+    {
         RenderFixture.document(
             width: 1179, height: 2556,
             backdrop: Backdrop(padding: padding, aspect: aspect, offsetX: offsetX, offsetY: offsetY)
@@ -36,7 +37,8 @@ struct LayoutTests {
 
         #expect(layout.size.width >= base.width && layout.size.height >= base.height)
         #expect(layout.imageRect.minX >= 0 && layout.imageRect.minY >= 0)
-        #expect(layout.imageRect.maxX <= Double(layout.size.width) && layout.imageRect.maxY <= Double(layout.size.height))
+        #expect(
+            layout.imageRect.maxX <= Double(layout.size.width) && layout.imageRect.maxY <= Double(layout.size.height))
         if let ratio = Layout.ratio(of: aspect) {
             let actual = Double(layout.size.width) / Double(layout.size.height)
             #expect(abs(actual - ratio) < 2.0 / Double(min(layout.size.width, layout.size.height)))

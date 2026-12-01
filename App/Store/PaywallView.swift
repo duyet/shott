@@ -7,9 +7,13 @@ struct PaywallView: View {
 
     private let benefits: [Benefit] = [
         Benefit(symbol: "circle.hexagongrid.fill", title: "Mesh gradients", detail: "Soft, multi-color backdrops."),
-        Benefit(symbol: "photo.fill.on.rectangle.fill", title: "Image backdrops", detail: "Bundled wallpapers or your own photo."),
-        Benefit(symbol: "star.square.fill", title: "Your default look", detail: "New screenshots open with your backdrop."),
-        Benefit(symbol: "wand.and.stars", title: "Every future tool", detail: "Combine, resize, overlays and annotations."),
+        Benefit(
+            symbol: "photo.fill.on.rectangle.fill", title: "Image backdrops",
+            detail: "Bundled wallpapers or your own photo."),
+        Benefit(
+            symbol: "star.square.fill", title: "Your default look", detail: "New screenshots open with your backdrop."),
+        Benefit(
+            symbol: "wand.and.stars", title: "Every future tool", detail: "Combine, resize, overlays and annotations."),
     ]
 
     var body: some View {
@@ -35,7 +39,9 @@ struct PaywallView: View {
                 .ignoresSafeArea()
         }
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: {
+            Button {
+                dismiss()
+            } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .frame(width: 44, height: 44)
@@ -51,9 +57,12 @@ struct PaywallView: View {
         .onChange(of: store.isPro) { _, isPro in
             if isPro { dismiss() }
         }
-        .alert("Shott Pro", isPresented: Binding(
-            get: { store.statusMessage != nil },
-            set: { if !$0 { store.statusMessage = nil } })) {
+        .alert(
+            "Shott Pro",
+            isPresented: Binding(
+                get: { store.statusMessage != nil },
+                set: { if !$0 { store.statusMessage = nil } })
+        ) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(store.statusMessage ?? "")
@@ -67,9 +76,11 @@ struct PaywallView: View {
                 .foregroundStyle(.white)
                 .frame(width: 84, height: 84)
                 .background(
-                    LinearGradient(colors: [Color.accentColor, Color.accentColor.mix(with: .purple, by: 0.4)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: 24, style: .continuous))
+                    LinearGradient(
+                        colors: [Color.accentColor, Color.accentColor.mix(with: .purple, by: 0.4)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: .rect(cornerRadius: 24, style: .continuous)
+                )
                 .shadow(color: Color.accentColor.opacity(0.35), radius: 18, y: 8)
             Text("Shott Pro")
                 .font(.largeTitle.bold())

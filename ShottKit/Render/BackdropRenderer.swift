@@ -16,7 +16,8 @@ enum BackdropRenderer {
         let ctx = Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
 
-        let outerRadius = Layout.clamp(backdrop.outerRadius, 0, 1) * radiusFraction * Double(min(canvas.width, canvas.height))
+        let outerRadius =
+            Layout.clamp(backdrop.outerRadius, 0, 1) * radiusFraction * Double(min(canvas.width, canvas.height))
         if outerRadius > 0 {
             ctx.addPath(Raster.roundedPath(bounds, radius: outerRadius))
             ctx.clip()
@@ -57,9 +58,11 @@ enum BackdropRenderer {
 
     /// angle 0 runs top to bottom; 90 runs left to right (degrees, clockwise).
     private static func drawLinear(_ colors: [RGBA], angle: Double, in ctx: CGContext, bounds: CGRect) {
-        guard let gradient = CGGradient(
-            colorsSpace: Raster.srgb, colors: colors.map { Raster.color($0) } as CFArray, locations: nil
-        ) else { return }
+        guard
+            let gradient = CGGradient(
+                colorsSpace: Raster.srgb, colors: colors.map { Raster.color($0) } as CFArray, locations: nil
+            )
+        else { return }
         let radians = angle * .pi / 180
         let direction = CGVector(dx: sin(radians), dy: -cos(radians))
         let length = abs(bounds.width * sin(radians)) + abs(bounds.height * cos(radians))
@@ -75,7 +78,8 @@ enum BackdropRenderer {
     private static func drawWallpaper(_ wallpaper: CGImage, blur: Double, in ctx: CGContext, bounds: CGRect) {
         let fill = max(bounds.width / Double(wallpaper.width), bounds.height / Double(wallpaper.height))
         let size = CGSize(width: Double(wallpaper.width) * fill, height: Double(wallpaper.height) * fill)
-        let rect = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+        let rect = CGRect(
+            x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
 
         let sigma = Layout.clamp(blur, 0, 1) * wallpaperBlurFraction * Double(min(bounds.width, bounds.height))
         guard sigma > 0.3 else {
@@ -182,7 +186,9 @@ enum BackdropRenderer {
     }
 
     /// A band around the screenshot filled with a blurred, whitened copy of the screenshot itself.
-    private static func drawFrostedFrame(_ image: CGImage, around imageRect: CGRect, width: Double, radius: Double, in ctx: CGContext) {
+    private static func drawFrostedFrame(
+        _ image: CGImage, around imageRect: CGRect, width: Double, radius: Double, in ctx: CGContext
+    ) {
         let frame = imageRect.insetBy(dx: -width, dy: -width)
         let sampleScale = min(1, 512 / Double(max(frame.width, frame.height)))
         let sampleSize = PixelSize(

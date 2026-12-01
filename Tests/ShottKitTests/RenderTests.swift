@@ -36,7 +36,9 @@ struct RenderTests {
         let image = render(Backdrop(padding: 0.1, shadow: 0, innerRadius: 0, fill: .solid(RGBA(0, 0, 1, 1))))
         let grid = PixelGrid(image)
         let center = grid.pixel(53, 103)
-        #expect(center.r == Int(RenderFixture.orange.r) && center.g == Int(RenderFixture.orange.g) && center.b == Int(RenderFixture.orange.b))
+        #expect(
+            center.r == Int(RenderFixture.orange.r) && center.g == Int(RenderFixture.orange.g)
+                && center.b == Int(RenderFixture.orange.b))
         let corner = grid.pixel(1, 1)
         #expect(corner.b == 255 && corner.r == 0)
     }
@@ -62,7 +64,8 @@ struct RenderTests {
 
     @Test func shadowFallsBelowTheImageMoreThanAbove() {
         func column(shadow: Double) -> (above: Int, below: Int) {
-            let grid = PixelGrid(render(Backdrop(padding: 1, shadow: shadow, innerRadius: 0, fill: .solid(RGBA(1, 1, 1, 1)))))
+            let grid = PixelGrid(
+                render(Backdrop(padding: 1, shadow: shadow, innerRadius: 0, fill: .solid(RGBA(1, 1, 1, 1)))))
             // padding 1 is 30px: the image spans y 30..<230 in a 260px canvas.
             return (grid.pixel(80, 25).r, grid.pixel(80, 235).r)
         }
@@ -74,8 +77,10 @@ struct RenderTests {
     }
 
     @Test func insetDrawsAFrostedFrameAroundTheImage() {
-        let plain = PixelGrid(render(Backdrop(padding: 1, shadow: 0, inset: 0, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
-        let framed = PixelGrid(render(Backdrop(padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
+        let plain = PixelGrid(
+            render(Backdrop(padding: 1, shadow: 0, inset: 0, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
+        let framed = PixelGrid(
+            render(Backdrop(padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
         // 4px left of the image edge (x = 30), inside the 10px frame.
         #expect(plain.pixel(26, 130).r == 0)
         #expect(framed.pixel(26, 130).r > 40)
@@ -84,13 +89,15 @@ struct RenderTests {
 
     @Test func linearGradientRunsFirstToLastStopAndSwapReversesIt() {
         func edges(swapped: Bool) -> (left: (r: Int, g: Int, b: Int, a: Int), right: (r: Int, g: Int, b: Int, a: Int)) {
-            let backdrop = Backdrop(padding: 1, shadow: 0, fill: .gradient(presetID: "ocean", style: .linear, swapped: swapped, angle: 90))
+            let backdrop = Backdrop(
+                padding: 1, shadow: 0, fill: .gradient(presetID: "ocean", style: .linear, swapped: swapped, angle: 90))
             let grid = PixelGrid(render(backdrop))
             return (grid.pixel(0, 1), grid.pixel(grid.width - 1, 1))
         }
         let ocean = BackdropPresets.gradients[0].colors
         func close(_ p: (r: Int, g: Int, b: Int, a: Int), _ c: RGBA) -> Bool {
-            abs(p.r - Int((c.r * 255).rounded())) <= 6 && abs(p.g - Int((c.g * 255).rounded())) <= 6 && abs(p.b - Int((c.b * 255).rounded())) <= 6
+            abs(p.r - Int((c.r * 255).rounded())) <= 6 && abs(p.g - Int((c.g * 255).rounded())) <= 6
+                && abs(p.b - Int((c.b * 255).rounded())) <= 6
         }
         let normal = edges(swapped: false)
         #expect(close(normal.left, ocean.first!) && close(normal.right, ocean.last!))
@@ -108,11 +115,14 @@ struct RenderTests {
     }
 
     @Test func unknownGradientIDFallsBackToTheFirstPreset() {
-        #expect(BackdropRenderer.gradientColors(presetID: "nope", swapped: false) == BackdropPresets.gradients[0].colors)
+        #expect(
+            BackdropRenderer.gradientColors(presetID: "nope", swapped: false) == BackdropPresets.gradients[0].colors)
     }
 
     @Test func aMissingWallpaperFallsBackToTheFirstGradient() {
-        let fallback = Backdrop(padding: 1, shadow: 0, fill: .gradient(presetID: BackdropPresets.gradients[0].id, style: .linear, swapped: false, angle: 0))
+        let fallback = Backdrop(
+            padding: 1, shadow: 0,
+            fill: .gradient(presetID: BackdropPresets.gradients[0].id, style: .linear, swapped: false, angle: 0))
         let missing = Backdrop(padding: 1, shadow: 0, fill: .wallpaper(wallpaperID: "no-such-wallpaper", blur: 0.5))
         let expected = PixelGrid(render(fallback))
         let actual = PixelGrid(render(missing))
@@ -137,7 +147,9 @@ struct RenderTests {
         let outside = Redaction(rect: PixelRect(x: 0, y: 0, width: 5, height: 5), mode: .pixelate)
         let text = Redaction(
             rect: PixelRect(x: 20, y: 30, width: 20, height: 10),
-            mode: .textOnly(boxes: [PixelRect(x: 22, y: 31, width: 4, height: 4), PixelRect(x: 0, y: 0, width: 3, height: 3)])
+            mode: .textOnly(boxes: [
+                PixelRect(x: 22, y: 31, width: 4, height: 4), PixelRect(x: 0, y: 0, width: 3, height: 3),
+            ])
         )
         let local = Renderer.cropLocalRedactions([inside, outside, text], crop: crop)
 

@@ -102,7 +102,7 @@ final class LatestScreenshot {
             return nil
         }
         guard let data = await Self.imageData(for: asset),
-              let image = try? await Task.detached(operation: { try ImageLoader.decode(data) }).value
+            let image = try? await Task.detached(operation: { try ImageLoader.decode(data) }).value
         else {
             issue = .loadFailed
             return nil
@@ -115,7 +115,8 @@ final class LatestScreenshot {
 
     private static func newestScreenshot() -> PHAsset? {
         let options = PHFetchOptions()
-        options.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
+        options.predicate = NSPredicate(
+            format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.fetchLimit = 1
         return PHAsset.fetchAssets(with: .image, options: options).firstObject

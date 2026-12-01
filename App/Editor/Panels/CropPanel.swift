@@ -21,8 +21,10 @@ struct CropPanel: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(CropAspect.allCases) { aspect in
-                        AspectChip(aspect: aspect, ratio: aspect.ratio(for: model.document.source.pixelSize),
-                                   isSelected: model.cropAspect == aspect) {
+                        AspectChip(
+                            aspect: aspect, ratio: aspect.ratio(for: model.document.source.pixelSize),
+                            isSelected: model.cropAspect == aspect
+                        ) {
                             model.setCropAspect(aspect)
                         }
                     }

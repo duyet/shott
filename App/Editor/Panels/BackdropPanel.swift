@@ -94,11 +94,13 @@ struct BackdropPanel: View {
     }
 
     private var kindBinding: Binding<FillKind> {
-        Binding(get: { kind }, set: { next in
-            kind = next
-            guard FillKind(backdrop.fill) != next, let fill = defaultFill(for: next) else { return }
-            model.apply { $0.backdrop?.fill = fill }
-        })
+        Binding(
+            get: { kind },
+            set: { next in
+                kind = next
+                guard FillKind(backdrop.fill) != next, let fill = defaultFill(for: next) else { return }
+                model.apply { $0.backdrop?.fill = fill }
+            })
     }
 
     private func defaultFill(for kind: FillKind) -> Fill? {
@@ -149,8 +151,9 @@ struct BackdropPanel: View {
     }
 
     private var customColor: Binding<Color> {
-        Binding(get: { currentSolid.map { Color(rgba: $0) } ?? .white },
-                set: { color in model.applyCoalesced { $0.backdrop?.fill = .solid(RGBA(color: color)) } })
+        Binding(
+            get: { currentSolid.map { Color(rgba: $0) } ?? .white },
+            set: { color in model.applyCoalesced { $0.backdrop?.fill = .solid(RGBA(color: color)) } })
     }
 
     // MARK: Colormix
@@ -199,9 +202,12 @@ struct BackdropPanel: View {
             .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
 
             HStack(spacing: 10) {
-                Picker("Style", selection: Binding(
-                    get: { currentGradient?.style ?? .linear },
-                    set: { style in updateGradient { $0.style = style } })) {
+                Picker(
+                    "Style",
+                    selection: Binding(
+                        get: { currentGradient?.style ?? .linear },
+                        set: { style in updateGradient { $0.style = style } })
+                ) {
                     Text("Linear").tag(GradientStyle.linear)
                     Text("Mesh").tag(GradientStyle.mesh)
                 }
@@ -242,13 +248,16 @@ struct BackdropPanel: View {
         let current = currentGradient
         let isSelected = current?.presetID == preset.id
         let angle = isSelected ? current?.angle ?? 0 : 0
-        let colors = (isSelected && current?.swapped == true ? preset.colors.reversed() : preset.colors).map { Color(rgba: $0) }
+        let colors = (isSelected && current?.swapped == true ? preset.colors.reversed() : preset.colors).map {
+            Color(rgba: $0)
+        }
         let radians = angle * .pi / 180
         let start = UnitPoint(x: 0.5 - 0.5 * sin(radians), y: 0.5 - 0.5 * cos(radians))
         let end = UnitPoint(x: 0.5 + 0.5 * sin(radians), y: 0.5 + 0.5 * cos(radians))
         return Button {
             let base = current ?? GradientFill(presetID: preset.id, style: .linear, swapped: false, angle: 0)
-            let fill = GradientFill(presetID: preset.id, style: base.style, swapped: base.swapped, angle: base.angle).fill
+            let fill = GradientFill(presetID: preset.id, style: base.style, swapped: base.swapped, angle: base.angle)
+                .fill
             model.apply { $0.backdrop?.fill = fill }
         } label: {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -282,8 +291,9 @@ struct BackdropPanel: View {
     @ViewBuilder private var wallpapers: some View {
         let ids = BackdropPresets.wallpaperIDs
         if ids.isEmpty {
-            ContentUnavailableView("No Wallpapers Yet", systemImage: "photo.on.rectangle",
-                                   description: Text("Bundled wallpapers arrive in an upcoming build."))
+            ContentUnavailableView(
+                "No Wallpapers Yet", systemImage: "photo.on.rectangle",
+                description: Text("Bundled wallpapers arrive in an upcoming build."))
         } else {
             let rows = stride(from: 0, to: ids.count, by: 4).map { Array(ids[$0..<min($0 + 4, ids.count)]) }
             VStack(alignment: .leading, spacing: 16) {
@@ -296,12 +306,15 @@ struct BackdropPanel: View {
                 }
                 .sensoryFeedback(.selection, trigger: currentWallpaper?.id)
 
-                SliderCell(title: "Image Blur", identifier: "backdrop.slider.blur", value: Binding(
-                    get: { currentWallpaper?.blur ?? 0 },
-                    set: { blur in
-                        guard let id = currentWallpaper?.id else { return }
-                        model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
-                    }), model: model)
+                SliderCell(
+                    title: "Image Blur", identifier: "backdrop.slider.blur",
+                    value: Binding(
+                        get: { currentWallpaper?.blur ?? 0 },
+                        set: { blur in
+                            guard let id = currentWallpaper?.id else { return }
+                            model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
+                        }), model: model
+                )
                 .disabled(currentWallpaper == nil)
             }
         }
@@ -321,8 +334,10 @@ struct BackdropPanel: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        LinearGradient(colors: [Color(.systemGray4), Color(.systemGray6)], startPoint: .top, endPoint: .bottom)
-                            .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
+                        LinearGradient(
+                            colors: [Color(.systemGray4), Color(.systemGray6)], startPoint: .top, endPoint: .bottom
+                        )
+                        .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
                     }
                 }
                 .clipShape(.rect(cornerRadius: 10, style: .continuous))
@@ -344,18 +359,21 @@ struct BackdropPanel: View {
     // MARK: Sliders
 
     private func value(_ keyPath: WritableKeyPath<Backdrop, Double>) -> Binding<Double> {
-        Binding(get: { model.document.backdrop?[keyPath: keyPath] ?? 0 },
-                set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
+        Binding(
+            get: { model.document.backdrop?[keyPath: keyPath] ?? 0 },
+            set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
     private var sliders: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
             : AnyLayout(GridLayout(horizontalSpacing: 20, verticalSpacing: 16))
         let isCentered = backdrop.offsetX == 0 && backdrop.offsetY == 0
         return layout {
             GridRow {
-                SliderCell(title: "Backdrop", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
+                SliderCell(
+                    title: "Backdrop", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
                 SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
             }
             GridRow {
@@ -375,8 +393,12 @@ struct BackdropPanel: View {
                 .accessibilityIdentifier("backdrop.recenter")
             }
             GridRow {
-                SliderCell(title: "Outer Radius", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius), model: model)
-                SliderCell(title: "Inner Radius", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius), model: model)
+                SliderCell(
+                    title: "Outer Radius", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
+                    model: model)
+                SliderCell(
+                    title: "Inner Radius", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
+                    model: model)
             }
         }
     }
@@ -386,9 +408,12 @@ struct BackdropPanel: View {
             Text("Aspect")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Picker("Aspect", selection: Binding(
-                get: { backdrop.aspect },
-                set: { aspect in model.apply { $0.backdrop?.aspect = aspect } })) {
+            Picker(
+                "Aspect",
+                selection: Binding(
+                    get: { backdrop.aspect },
+                    set: { aspect in model.apply { $0.backdrop?.aspect = aspect } })
+            ) {
                 ForEach(Aspect.allCases, id: \.self) { aspect in
                     Text(aspect.displayName).tag(aspect)
                 }
@@ -417,9 +442,12 @@ private struct SliderCell: View {
             }
             .font(.subheadline)
             .lineLimit(1)
-            Slider(value: $value, in: 0...1, onEditingChanged: { editing in
-                if editing { model.beginGesture() } else { model.endGesture() }
-            })
+            Slider(
+                value: $value, in: 0...1,
+                onEditingChanged: { editing in
+                    if editing { model.beginGesture() } else { model.endGesture() }
+                }
+            )
             .accessibilityLabel(title)
             .accessibilityIdentifier(identifier)
         }

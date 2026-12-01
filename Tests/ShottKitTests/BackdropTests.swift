@@ -10,8 +10,9 @@ struct BackdropTests {
             .wallpaper(wallpaperID: "dune", blur: 0.7),
         ]
         for fill in fills {
-            let backdrop = Backdrop(padding: 0.4, shadow: 0.6, inset: 0.2, outerRadius: 0.3, innerRadius: 0.8,
-                                    aspect: .story9x16, offsetX: -0.5, offsetY: 0.25, fill: fill)
+            let backdrop = Backdrop(
+                padding: 0.4, shadow: 0.6, inset: 0.2, outerRadius: 0.3, innerRadius: 0.8,
+                aspect: .story9x16, offsetX: -0.5, offsetY: 0.25, fill: fill)
             let data = try JSONEncoder().encode(backdrop)
             #expect(try JSONDecoder().decode(Backdrop.self, from: data) == backdrop)
         }
@@ -23,12 +24,16 @@ struct BackdropTests {
         #expect(Set(BackdropPresets.gradients.map(\.id)).count == 18)
         #expect(BackdropPresets.gradients.allSatisfy { (2...4).contains($0.colors.count) })
         #expect(BackdropPresets.solids.count == 8)
-        #expect(BackdropPresets.wallpaperIDs == ["dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora"])
+        #expect(
+            BackdropPresets.wallpaperIDs == [
+                "dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora",
+            ])
     }
 
     @Test(arguments: BackdropPresets.gradients, GradientStyle.allCases)
     func everyPresetRendersWithoutBlackFrames(preset: GradientPreset, style: GradientStyle) throws {
-        let backdrop = Backdrop(padding: 1, shadow: 0.5, fill: .gradient(presetID: preset.id, style: style, swapped: false, angle: 45))
+        let backdrop = Backdrop(
+            padding: 1, shadow: 0.5, fill: .gradient(presetID: preset.id, style: style, swapped: false, angle: 45))
         let document = RenderFixture.document(width: 200, height: 300, backdrop: backdrop, stripes: true)
         let image = Renderer.render(document, maxPixel: 400)
         let grid = PixelGrid(image)

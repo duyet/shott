@@ -4,9 +4,10 @@ import Testing
 
 struct EntitlementTests {
     private static func document(fill: Fill?) -> ShotDocument {
-        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpaceCreateDeviceRGB(),
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let backdrop = fill.map { Backdrop(fill: $0) }
         return ShotDocument(source: SourceImage(context.makeImage()!), backdrop: backdrop)
     }

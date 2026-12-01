@@ -32,7 +32,10 @@ struct EditorToolbar: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .contentShape(Rectangle())
-                    .foregroundStyle(tool.isAvailable ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
+                    .foregroundStyle(
+                        tool.isAvailable
+                            ? AnyShapeStyle(HierarchicalShapeStyle.primary)
+                            : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
                 }
                 .buttonStyle(.plain)
                 .disabled(!tool.isAvailable)

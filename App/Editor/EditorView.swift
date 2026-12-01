@@ -77,7 +77,9 @@ struct EditorView: View {
 
                 Spacer(minLength: 8)
 
-                Button { model.undo() } label: {
+                Button {
+                    model.undo()
+                } label: {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.body.weight(.semibold))
                         .frame(width: 44, height: 44)
@@ -88,7 +90,9 @@ struct EditorView: View {
                 .accessibilityLabel("Undo")
                 .accessibilityIdentifier("editor.undo")
 
-                Button { model.redo() } label: {
+                Button {
+                    model.redo()
+                } label: {
                     Image(systemName: "arrow.uturn.forward")
                         .font(.body.weight(.semibold))
                         .frame(width: 44, height: 44)

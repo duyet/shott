@@ -27,7 +27,9 @@ enum BackdropPresets {
         GradientPreset(id: "midnight", name: "Midnight", colors: [c(0x0F172A), c(0x1E1B4B), c(0x581C87)]),
     ]
 
-    static let solids: [RGBA] = [c(0xFFFFFF), c(0xF4F4F5), c(0x18181B), c(0x000000), c(0xFF6B5E), c(0x3B82F6), c(0x22C55E), c(0xFACC15)]
+    static let solids: [RGBA] = [
+        c(0xFFFFFF), c(0xF4F4F5), c(0x18181B), c(0x000000), c(0xFF6B5E), c(0x3B82F6), c(0x22C55E), c(0xFACC15),
+    ]
 
     /// Asset names in the Wallpapers/ folder of the asset catalog.
     static let wallpaperIDs = ["dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora"]

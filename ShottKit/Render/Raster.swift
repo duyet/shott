@@ -9,10 +9,12 @@ enum Raster {
     static var srgb: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB)! }
 
     static func makeContext(width: Int, height: Int) -> CGContext {
-        guard let ctx = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
+        guard
+            let ctx = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else {
             preconditionFailure("Cannot allocate a \(width)x\(height) bitmap")
         }
         ctx.interpolationQuality = .high

@@ -49,7 +49,11 @@ struct HistoryTests {
     @Test func snapshotsShareTheSourceImage() {
         var history = makeHistory()
         let source = history.current.source
-        for i in 1...5 { history.apply { $0.redactions.append(Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), mode: .erase)) } }
+        for i in 1...5 {
+            history.apply {
+                $0.redactions.append(Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), mode: .erase))
+            }
+        }
         #expect(history.current.source === source)
         while history.canUndo {
             history.undo()

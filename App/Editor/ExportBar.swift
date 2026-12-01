@@ -61,16 +61,20 @@ struct ExportBar: View {
             .accessibilityIdentifier("export.copy")
 
             share
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Share")
-            .accessibilityIdentifier("export.share")
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Share")
+                .accessibilityIdentifier("export.share")
         }
     }
 
     @ViewBuilder private var share: some View {
         if isLocked {
-            Button { store.authorize(model.document) } label: { shareLabel }
+            Button {
+                store.authorize(model.document)
+            } label: {
+                shareLabel
+            }
         } else {
             ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) { shareLabel }
         }

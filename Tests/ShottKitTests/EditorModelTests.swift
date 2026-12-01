@@ -7,8 +7,10 @@ import Testing
 struct EditorModelTests {
     private func makeSource(width: Int = 40, height: Int = 80) throws -> SourceImage {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let context = try #require(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(red: 0.2, green: 0.4, blue: 0.8, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return SourceImage(try #require(context.makeImage()))

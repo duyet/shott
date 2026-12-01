@@ -12,8 +12,12 @@ enum SampleScreenshot {
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor(white: 0.97, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            draw("9:41", in: CGRect(x: 110, y: 50, width: 300, height: 80), font: .systemFont(ofSize: 50, weight: .semibold), color: .black)
-            draw("Messages", in: CGRect(x: 60, y: 210, width: 1000, height: 140), font: .systemFont(ofSize: 100, weight: .bold), color: .black)
+            draw(
+                "9:41", in: CGRect(x: 110, y: 50, width: 300, height: 80),
+                font: .systemFont(ofSize: 50, weight: .semibold), color: .black)
+            draw(
+                "Messages", in: CGRect(x: 60, y: 210, width: 1000, height: 140),
+                font: .systemFont(ofSize: 100, weight: .bold), color: .black)
 
             let blue = UIColor(red: 0.0, green: 0.48, blue: 1.0, alpha: 1)
             let gray = UIColor(white: 0.89, alpha: 1)
@@ -31,19 +35,23 @@ enum SampleScreenshot {
                     with: CGSize(width: 760, height: CGFloat.greatestFiniteMagnitude),
                     options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil)
                 let width = ceil(bounds.width) + 64
-                let bubble = CGRect(x: isMine ? size.width - width - 60 : 60, y: y, width: width, height: ceil(bounds.height) + 44)
+                let bubble = CGRect(
+                    x: isMine ? size.width - width - 60 : 60, y: y, width: width, height: ceil(bounds.height) + 44)
                 (isMine ? blue : gray).setFill()
                 UIBezierPath(roundedRect: bubble, cornerRadius: 44).fill()
                 draw(text, in: bubble.insetBy(dx: 32, dy: 22), font: font, color: isMine ? .white : .black)
                 y = bubble.maxY + 36
             }
         }
-        guard let cgImage = image.cgImage else { preconditionFailure("UIGraphicsImageRenderer always backs its image with a CGImage") }
+        guard let cgImage = image.cgImage else {
+            preconditionFailure("UIGraphicsImageRenderer always backs its image with a CGImage")
+        }
         return cgImage
     }
 
     private static func draw(_ text: String, in rect: CGRect, font: UIFont, color: UIColor) {
-        (text as NSString).draw(with: rect, options: .usesLineFragmentOrigin,
-                                attributes: [.font: font, .foregroundColor: color], context: nil)
+        (text as NSString).draw(
+            with: rect, options: .usesLineFragmentOrigin,
+            attributes: [.font: font, .foregroundColor: color], context: nil)
     }
 }

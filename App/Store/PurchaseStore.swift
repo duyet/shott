@@ -60,8 +60,9 @@ final class PurchaseStore {
         var owned: UInt64?
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  transaction.productID == Self.proProductID,
-                  transaction.revocationDate == nil else { continue }
+                transaction.productID == Self.proProductID,
+                transaction.revocationDate == nil
+            else { continue }
             owned = transaction.id
         }
         latestTransactionID = owned

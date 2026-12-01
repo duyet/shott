@@ -14,7 +14,9 @@ private let storeKitTestSessionWorks: Bool = {
 }()
 
 /// Runs against Config/Shott.storekit through StoreKitTest, so no App Store connection is needed.
-@MainActor @Suite(.serialized, .enabled(if: storeKitTestSessionWorks, "SKTestSession is broken on the iOS 26.3 to 26.5 simulators"))
+@MainActor
+@Suite(
+    .serialized, .enabled(if: storeKitTestSessionWorks, "SKTestSession is broken on the iOS 26.3 to 26.5 simulators"))
 struct PurchaseStoreTests {
     private func makeSession() throws -> SKTestSession {
         let url = try #require(Bundle(for: BundleToken.self).url(forResource: "Shott", withExtension: "storekit"))

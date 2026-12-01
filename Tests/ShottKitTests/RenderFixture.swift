@@ -4,9 +4,13 @@ import CoreGraphics
 enum RenderFixture {
     static let orange = (r: UInt8(230), g: UInt8(120), b: UInt8(60))
 
-    static func image(width: Int, height: Int, color: (r: UInt8, g: UInt8, b: UInt8) = orange, stripes: Bool = false) -> CGImage {
+    static func image(width: Int, height: Int, color: (r: UInt8, g: UInt8, b: UInt8) = orange, stripes: Bool = false)
+        -> CGImage
+    {
         let ctx = Raster.makeContext(width: width, height: height)
-        ctx.setFillColor(CGColor(srgbRed: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255, alpha: 1))
+        ctx.setFillColor(
+            CGColor(srgbRed: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255, alpha: 1)
+        )
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         if stripes {
             ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.8))
@@ -17,7 +21,9 @@ enum RenderFixture {
         return Raster.finish(ctx)
     }
 
-    static func document(width: Int = 100, height: Int = 200, backdrop: Backdrop? = nil, stripes: Bool = false) -> ShotDocument {
+    static func document(width: Int = 100, height: Int = 200, backdrop: Backdrop? = nil, stripes: Bool = false)
+        -> ShotDocument
+    {
         ShotDocument(source: SourceImage(image(width: width, height: height, stripes: stripes)), backdrop: backdrop)
     }
 }

@@ -12,14 +12,17 @@ enum ImageLoadError: Error, Equatable {
 /// Turns share-sheet items, intent files and photo data into a `CGImage`, capping the longest side so extensions stay under their memory limit.
 enum ImageLoader {
     static func decode(_ data: Data, maxPixel: Int? = nil) throws -> CGImage {
-        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+        guard
+            let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else {
             throw ImageLoadError.undecodable
         }
         return try decode(source, maxPixel: maxPixel)
     }
 
     static func decode(contentsOf url: URL, maxPixel: Int? = nil) throws -> CGImage {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else {
             throw ImageLoadError.undecodable
         }
         return try decode(source, maxPixel: maxPixel)
@@ -27,9 +30,9 @@ enum ImageLoader {
 
     private static func decode(_ source: CGImageSource, maxPixel: Int?) throws -> CGImage {
         guard CGImageSourceGetCount(source) > 0,
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
         else { throw ImageLoadError.undecodable }
         let longest = max(width, height)
         let options: [CFString: Any] = [
@@ -58,34 +61,37 @@ enum ImageLoader {
         if let typeID = provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .image) == true }) {
             return try await withCheckedThrowingContinuation { continuation in
                 provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, error in
-                    continuation.resume(with: Result {
-                        guard let data else { throw error ?? ImageLoadError.noImage }
-                        return try decode(data, maxPixel: maxPixel)
-                    })
+                    continuation.resume(
+                        with: Result {
+                            guard let data else { throw error ?? ImageLoadError.noImage }
+                            return try decode(data, maxPixel: maxPixel)
+                        })
                 }
             }
         }
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             return try await withCheckedThrowingContinuation { continuation in
                 provider.loadObject(ofClass: URL.self) { url, error in
-                    continuation.resume(with: Result {
-                        guard let url else { throw error ?? ImageLoadError.noImage }
-                        let scoped = url.startAccessingSecurityScopedResource()
-                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                        return try decode(contentsOf: url, maxPixel: maxPixel)
-                    })
+                    continuation.resume(
+                        with: Result {
+                            guard let url else { throw error ?? ImageLoadError.noImage }
+                            let scoped = url.startAccessingSecurityScopedResource()
+                            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                            return try decode(contentsOf: url, maxPixel: maxPixel)
+                        })
                 }
             }
         }
         if provider.canLoadObject(ofClass: UIImage.self) {
             return try await withCheckedThrowingContinuation { continuation in
                 _ = provider.loadObject(ofClass: UIImage.self) { object, error in
-                    continuation.resume(with: Result {
-                        guard let image = object as? UIImage, let cgImage = upright(image) else {
-                            throw error ?? ImageLoadError.noImage
-                        }
-                        return cgImage
-                    })
+                    continuation.resume(
+                        with: Result {
+                            guard let image = object as? UIImage, let cgImage = upright(image) else {
+                                throw error ?? ImageLoadError.noImage
+                            }
+                            return cgImage
+                        })
                 }
             }
         }

@@ -43,16 +43,21 @@ enum CropGeometry {
 
     static func centeredRect(ratio: CGFloat, in size: PixelSize) -> PixelRect {
         let width = CGFloat(size.width), height = CGFloat(size.height)
-        let fitted = width / height > ratio
+        let fitted =
+            width / height > ratio
             ? CGSize(width: height * ratio, height: height)
             : CGSize(width: width, height: width / ratio)
-        return pixelRect(CGRect(x: (width - fitted.width) / 2, y: (height - fitted.height) / 2,
-                                width: fitted.width, height: fitted.height))
+        return pixelRect(
+            CGRect(
+                x: (width - fitted.width) / 2, y: (height - fitted.height) / 2,
+                width: fitted.width, height: fitted.height))
     }
 
     /// The crop after dragging a handle by a translation. A corner drag keeps the opposite corner fixed,
     /// never leaves bounds, and keeps the ratio when one is set.
-    static func adjust(_ start: CGRect, handle: CropHandle, by translation: CGSize, ratio: CGFloat?, bounds: CGRect) -> CGRect {
+    static func adjust(_ start: CGRect, handle: CropHandle, by translation: CGSize, ratio: CGFloat?, bounds: CGRect)
+        -> CGRect
+    {
         let anchor: CGPoint
         let corner: CGPoint
         switch handle {
@@ -80,13 +85,15 @@ enum CropGeometry {
         if let ratio {
             if width / height > ratio { width = height * ratio } else { height = width / ratio }
         }
-        return CGRect(x: towardMinX ? anchor.x - width : anchor.x,
-                      y: towardMinY ? anchor.y - height : anchor.y,
-                      width: width, height: height)
+        return CGRect(
+            x: towardMinX ? anchor.x - width : anchor.x,
+            y: towardMinY ? anchor.y - height : anchor.y,
+            width: width, height: height)
     }
 
     static func pixelRect(_ rect: CGRect) -> PixelRect {
-        PixelRect(x: Int(rect.minX.rounded()), y: Int(rect.minY.rounded()),
-                  width: Int(rect.width.rounded()), height: Int(rect.height.rounded()))
+        PixelRect(
+            x: Int(rect.minX.rounded()), y: Int(rect.minY.rounded()),
+            width: Int(rect.width.rounded()), height: Int(rect.height.rounded()))
     }
 }

@@ -111,17 +111,22 @@ struct HomeView: View {
             LinearGradient(colors: [Color.accentColor.opacity(0.16), .clear], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea()
         }
-        .fileImporter(isPresented: $model.isFileImporterPresented,
-                      allowedContentTypes: [.image, .png, .jpeg, .heic]) { result in
+        .fileImporter(
+            isPresented: $model.isFileImporterPresented,
+            allowedContentTypes: [.image, .png, .jpeg, .heic]
+        ) { result in
             model.openFile(result)
         }
         .fullScreenCover(item: $model.opened) { shot in
             EditorView(source: shot.source)
         }
         .sheet(isPresented: $isSettingsPresented) { SettingsView() }
-        .alert("Couldn't Open Image", isPresented: Binding(
-            get: { model.loadError != nil },
-            set: { if !$0 { model.loadError = nil } })) {
+        .alert(
+            "Couldn't Open Image",
+            isPresented: Binding(
+                get: { model.loadError != nil },
+                set: { if !$0 { model.loadError = nil } })
+        ) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.loadError ?? "")
@@ -149,7 +154,9 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button { isSettingsPresented = true } label: {
+            Button {
+                isSettingsPresented = true
+            } label: {
                 Image(systemName: "gearshape")
                     .font(.body.weight(.semibold))
                     .frame(width: 44, height: 44)
@@ -208,7 +215,9 @@ struct HomeView: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 14) {
             StepRow(symbol: "photo", title: "Open a screenshot", detail: "Pick it from Photos or Files, or paste it.")
-            StepRow(symbol: "rectangle.inset.filled", title: "Add a backdrop", detail: "Gradients, colors, shadow and rounded corners.")
+            StepRow(
+                symbol: "rectangle.inset.filled", title: "Add a backdrop",
+                detail: "Gradients, colors, shadow and rounded corners.")
             StepRow(symbol: "doc.on.doc", title: "Copy", detail: "A full-resolution PNG, ready to paste.")
         }
         .padding(18)
@@ -271,8 +280,11 @@ private struct HeroCard: View {
         .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(LinearGradient(colors: [Color.accentColor, Color.accentColor.mix(with: .purple, by: 0.35)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(
+                    LinearGradient(
+                        colors: [Color.accentColor, Color.accentColor.mix(with: .purple, by: 0.35)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
                 .overlay(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(.white.opacity(0.18))
