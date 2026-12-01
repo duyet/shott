@@ -94,8 +94,8 @@ Apple reviews the first build that goes to external testers. Fill these before y
 | Field | Value |
 | --- | --- |
 | Feedback email | `<your email>` |
-| Marketing URL | `https://shott.oneni.vn` (placeholder) |
-| Privacy Policy URL | `https://shott.oneni.vn/privacy` (placeholder) |
+| Marketing URL | `https://duyet.github.io/shott/` |
+| Privacy Policy URL | `https://duyet.github.io/shott/privacy/` |
 | Sign-in required | No |
 | Contact | `<your name, phone, email>` |
 

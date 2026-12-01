@@ -17,8 +17,8 @@ The same ID is hard-coded in `App/Store/PurchaseStore.swift` and declared in `Co
 
 ## What is free and what is Pro
 
-- Free: solid colors, linear gradients, every backdrop slider, crop, pixelate, erase, text hide, OCR and QR, Copy, Save, Share, the share-sheet extension. No watermark.
-- Pro: mesh gradients, image backdrops (bundled wallpapers and your own photo), Set as default, and the future tools (combine, resize, overlays, annotations).
+- Free: solid colors, linear gradients, every backdrop slider, crop, Copy, Save, Share, the share-sheet extension. No watermark.
+- Pro: mesh gradients, the 8 bundled wallpapers, and Set as default. Do not promise anything else in the paywall, the IAP text, or the listing until it ships.
 
 Pro swatches stay visible with a lock badge. Tapping one previews it on the canvas. The paywall appears when the user taps Copy, Save or Share with a Pro backdrop applied. Set as Default shows it too.
 
@@ -30,11 +30,12 @@ Do these in order. Steps 1 to 3 block everything else.
 2. **Banking and tax.** Add a bank account and complete the tax forms in the same place. Until the status is Active, the product cannot be approved or sold.
 3. **Small Business Program.** Enroll at developer.apple.com/app-store/small-business-program to pay the 15% commission instead of 30%. Check the eligibility rules there first.
 4. **Create the IAP.** App Store Connect, the Shott app, Monetization, In-App Purchases, add a Non-Consumable with the values in the Product table. Leave Family Sharing off. Apple does not let you turn it off again after enabling it.
-5. **Localize the IAP.** Display name `Shott Pro`. Description: "Mesh gradients, image backdrops, a default backdrop and every future tool. One-time purchase." Set availability to all storefronts you ship in.
-6. **Review screenshot.** Upload a screenshot of the paywall (Settings, Unlock Shott Pro, or tap Copy with a Pro swatch selected). Add a review note: "Pro unlocks mesh gradients and image backdrops. Select any lock-badged swatch in the Backdrop panel, then tap Copy."
+5. **Localize the IAP.** Display name `Shott Pro`. Description (45 characters max): "Mesh gradients, wallpapers, default backdrop." Set availability to all storefronts you ship in.
+6. **Review screenshot.** Upload a screenshot of the paywall (Settings, Unlock Shott Pro, or tap Copy with a Pro swatch selected). Add a review note: "Pro unlocks mesh gradients, the 8 wallpapers and Set as Default. Select any lock-badged swatch in the Backdrop panel, then tap Copy."
 7. **Privacy.** App Privacy: choose **Data Not Collected**. Shott has no accounts, analytics or network calls of its own. Purchases go through Apple.
-8. **Privacy policy URL.** Set it under App Information. The app links to `https://shott.oneni.vn/privacy`, a placeholder constant in `App/Store/AppLinks.swift`. Publish a page there, or change the constant, before you submit.
-9. **Submit.** The first IAP must ship with an app version. On the version page, add `oneni.shott.app.pro` under In-App Purchases and Subscriptions, then submit both for review. The IAP status must be Ready to Submit.
+8. **Privacy policy and support URLs.** GitHub Pages serves them from `site/` (workflow `.github/workflows/pages.yml`). Privacy: `https://duyet.github.io/shott/privacy/`. Support: `https://duyet.github.io/shott/support/`. Marketing: `https://duyet.github.io/shott/`. The app links to the same URLs from `App/Store/AppLinks.swift`. Check they return 200, then set them under App Information and the version page.
+9. **Device family and privacy manifests.** The build is iPhone only and both bundles carry `PrivacyInfo.xcprivacy`. CI fails the device build if either is wrong. Do not add iPad screenshots.
+10. **Submit.** The first IAP must ship with an app version. On the version page, add `oneni.shott.app.pro` under In-App Purchases and Subscriptions, then submit both for review. The IAP status must be Ready to Submit.
 
 ## Refunds
 
