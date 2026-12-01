@@ -20,7 +20,7 @@ The same ID is hard-coded in `App/Store/PurchaseStore.swift` and declared in `Co
 - Free: solid colors, linear gradients, every backdrop slider, crop, pixelate, erase, text hide, OCR and QR, Copy, Save, Share, the share-sheet extension. No watermark.
 - Pro: mesh gradients, image backdrops (bundled wallpapers and your own photo), Set as default, and the future tools (combine, resize, overlays, annotations).
 
-Pro swatches stay visible with a lock badge. Tapping one previews it on the canvas. The paywall appears when the user taps Copy, Save, Share or Done with a Pro backdrop applied.
+Pro swatches stay visible with a lock badge. Tapping one previews it on the canvas. The paywall appears when the user taps Copy, Save or Share with a Pro backdrop applied. Set as Default shows it too.
 
 ## Operator checklist
 
