@@ -28,4 +28,5 @@ jobs:
         run: npx -y wrangler@latest deploy
       - name: Skipped
         if: env.CLOUDFLARE_API_TOKEN == ''
-        run: echo "Skipped: add the CLOUDFLARE_API_TOKEN repository secret to deploy site/ from CI." >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Skipped. Add the CLOUDFLARE_API_TOKEN repository secret to deploy site/ from CI." >> "$GITHUB_STEP_SUMMARY"
