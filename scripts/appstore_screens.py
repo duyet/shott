@@ -1,185 +1,139 @@
 #!/usr/bin/env python3
-"""Compose 6.9-inch App Store screenshots (1320x2868) from simulator UI-test PNGs.
+"""Compose the App Store screenshots from the real simulator PNGs of the CI artifact "ui-screenshots".
 
-    uv run --with pillow --with cairosvg python scripts/appstore_screens.py [SCREENSHOT_DIR] \
-        [--out DIR] [--slides beautify,backdrops,...]
+    gh run download <run-id> -R duyet/shott -n ui-screenshots -D /tmp/ui-shots
+    SHOTT_FONT_DIR=~/.cache/shott-fonts uv run --with pillow --with cairosvg \
+        python scripts/appstore_screens.py /tmp/ui-shots
 
-SCREENSHOT_DIR holds the PNGs the UI tests attach (the CI artifact "ui-screenshots"). Each slide
-picks the first file whose name matches its patterns in SLIDES below. A slide with no match is
-rendered from an SVG in design/mockups/ when one matches, else from a drawn placeholder, and the
-output goes to a "-placeholder" folder so it can not be uploaded by mistake.
+Writes, under docs/launch/:
 
-Slides that show a feature still marked "coming soon" (redact, text, pro) are in COMING_SOON.
-Leave them out with --slides until the build has the feature. Apple rejects screenshots of
-features the binary lacks.
+    appstore/iphone-69/NN-key.png   1320 x 2868, the 6.9-inch set (display type APP_IPHONE_67)
+    appstore/iphone-61/NN-key.png   1206 x 2622, the 6.3 and 6.1-inch set (display type APP_IPHONE_61)
+    appstore/iap-review.png         the paywall as captured, for the in-app purchase review
+    readme/NAME.png                 600 px wide captures for README.md
 
-Output is RGB with no alpha, as App Store Connect requires. The device frame is drawn here.
-Headlines, fonts and colors follow the Midnight Iris identity in launch_common.py.
+Every app screen is a capture. The script stops when a slide has no matching file, so it can not
+ship an invented screen. Each slide picks the first file whose name matches its patterns in SLIDES.
+
+Captions follow Guideline 2.3.7: no prices and no price words. The script checks them.
+Output is RGB with no alpha, as App Store Connect requires. The phone is drawn here.
 """
 
 from __future__ import annotations
 
 import argparse
-import fnmatch
-import io
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import cairosvg
 from PIL import Image, ImageDraw
 
-import launch_common as c
+import store_kit as k
 
-ROOT = Path(__file__).resolve().parent.parent
-MOCKUPS = ROOT / "design" / "mockups"
-OUT_DIR = ROOT / "docs" / "launch" / "art" / "appstore"
-
+OUT_DIR = k.ROOT / "docs" / "launch"
 SIZE = (1320, 2868)
-SCREEN_RATIO = 1179 / 2556  # iPhone screen width over height
-COMING_SOON = {"redact", "text", "pro"}
+SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
+PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
+PAYWALL = ("*paywall*",)
+README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
+          "backdrop": ("*3-backdrop-panel*",), "redact": ("*2-line-erased*",)}
 
 
 @dataclass(frozen=True)
 class Slide:
     key: str
-    lines: tuple[str, str]
-    patterns: tuple[str, ...]  # matched against file names, case-insensitive
-    colors: tuple[tuple, tuple, tuple]  # the backdrop of the placeholder
-    glow: tuple[float, float]  # where the background light sits
+    lines: tuple[str, ...]  # *stars* mark the bold words
+    sub: str
+    patterns: tuple[str, ...]
+    pastel: str
 
 
+# The crop panel is not a slide: its "Free" chip reads as a price word in a store screenshot.
 SLIDES = [
-    Slide("beautify", ("Beautify a screenshot", "in a few taps"), ("*beautify*", "*editor*", "01*"),
-          (c.IRIS_LIGHT, c.IRIS, c.CYAN), (0.3, 0.9)),
-    Slide("backdrops", ("Gradients, wallpapers,", "and your own colors"), ("*backdrop*", "*gradient*", "02*"),
-          ((251, 146, 60), (236, 72, 153), (124, 58, 237)), (0.7, 0.9)),
-    Slide("redact", ("Hide what is", "private"), ("*redact*", "*pixelate*", "03*"),
-          (c.INDIGO, c.IRIS, (232, 121, 249)), (0.3, 0.85)),
-    Slide("text", ("Copy text and", "read QR codes"), ("*text*", "*ocr*", "*qr*", "04*"),
-          ((45, 212, 191), (14, 165, 233), (30, 58, 138)), (0.7, 0.85)),
-    Slide("share", ("Open from the", "share sheet"), ("*share*", "*action*", "05*"),
-          ((244, 114, 182), (192, 132, 252), (96, 165, 250)), (0.3, 0.9)),
-    Slide("pro", ("Pay once.", "Keep it for good."), ("*pro*", "*paywall*", "*unlock*", "06*"),
-          (c.DEEP, c.IRIS, c.IRIS_LIGHT), (0.7, 0.9)),
+    Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Add a backdrop, hide what is private, then copy.",
+          ("*6-ready-to-copy*",), "lavender"),
+    Slide("backdrop", ("Pick a", "*backdrop*"), "Colors, gradients, shadow and rounded corners.",
+          ("*3-backdrop-panel*",), "mustard"),
+    Slide("redact", ("Hide what is", "*private*"), "Pixelate, erase, or hide only the text.",
+          ("*2-line-erased*",), "mint"),
+    # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
+    # the run's timing, so look at the frames before you render from a new artifact.
+    Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
+          ("*7-copied-frame-3*",), "blush"),
+    Slide("text", ("*Copy text*", "out of a capture"), "Recognized on your iPhone. QR codes too.",
+          ("*2-text-copied*",), "lavender"),
+    Slide("recent", ("Reopen any", "*recent edit*"), "Every copied edit stays on Home.",
+          ("*home-recent*",), "mustard"),
+    Slide("open", ("Start from your", "*latest* capture"), "Or paste, pick a photo, or open a file.",
+          ("*home-empty-light*",), "sky"),
+    Slide("dark", ("Easy on the eyes", "*after dark*"), "Shott follows your system appearance.",
+          ("*home-empty-dark*",), "sage"),
 ]
 
 
-def mesh_colors(a, b, c3) -> list[list[tuple]]:
-    def mix(p, q):
-        return tuple((x + y) // 2 for x, y in zip(p, q))
-    return [[a, mix(a, b), b, mix(b, c3)], [mix(a, b), b, mix(b, c3), c3], [b, mix(b, c3), c3, c3]]
+def check_captions() -> None:
+    for slide in SLIDES:
+        text = " ".join(slide.lines + (slide.sub,)).lower()
+        hit = [word for word in PRICE_WORDS if word in text]
+        if hit:
+            raise SystemExit(f"slide {slide.key}: caption has price words {hit} (Guideline 2.3.7)")
 
 
-def find_file(directory: Path | None, slide: Slide, exts: tuple[str, ...]) -> Path | None:
-    if not directory or not directory.is_dir():
-        return None
-    files = sorted(p for p in directory.rglob("*") if p.suffix.lower() in exts)
-    for pattern in slide.patterns:
-        for path in files:
-            if fnmatch.fnmatch(path.stem.lower(), pattern):
-                return path
-    return None
+MARGIN = 100
+CARD_TOP = 690
 
 
-def load_screen(path: Path, width: int, height: int) -> Image.Image:
-    if path.suffix.lower() == ".svg":
-        png = cairosvg.svg2png(url=str(path), output_width=width)
-        img = Image.open(io.BytesIO(png)).convert("RGBA")
-    else:
-        img = Image.open(path).convert("RGBA")
-    if abs(img.width / img.height - SCREEN_RATIO) > 0.03:
-        print(f"  warning: {path.name} is {img.width}x{img.height}, not an iPhone portrait ratio. Cropping.")
-    scale = width / img.width
-    img = img.resize((width, round(img.height * scale)), Image.LANCZOS)
-    return img.crop((0, 0, width, height)) if img.height >= height else _pad(img, width, height)
+def type_size() -> float:
+    """One headline size for the whole set, so the slides line up in the store row."""
+    return k.fit_rich([line for slide in SLIDES for line in slide.lines], SIZE[0] - MARGIN * 2, 132)
 
 
-def _pad(img: Image.Image, width: int, height: int) -> Image.Image:
-    out = Image.new("RGBA", (width, height), (242, 242, 247, 255))
-    out.alpha_composite(img, (0, 0))
-    return out
-
-
-def placeholder_screen(slide: Slide, width: int, height: int) -> Image.Image:
-    screen = c.beautified((width, height), mesh_colors(*slide.colors), redact=slide.key == "redact")
-    if slide.key in {"beautify", "backdrops", "pro", "text"}:
-        bar = c.copy_bar(round(width * 0.84), width / 400)
-        screen.alpha_composite(bar, (round((width - bar.width) / 2), round(height - bar.height - width * 0.075)))
-    if slide.key == "text":
-        toast = c.chip("Copied 3 lines", c.font("semibold", width * 0.05), (255, 255, 255, 235), text_fill=c.BG, pad=(width * 0.05, width * 0.025))
-        screen.alpha_composite(toast, (round((width - toast.width) / 2), round(height * 0.052)))
-    if slide.key == "share":
-        sheet = Image.new("RGBA", (width, round(height * 0.26)), (0, 0, 0, 0))
-        ImageDraw.Draw(sheet).rounded_rectangle((0, 0, width - 1, sheet.height + width * 0.1), radius=width * 0.06, fill=(250, 250, 253, 255))
-        ImageDraw.Draw(sheet).text((width * 0.08, sheet.height * 0.3), "Edit in Shott", font=c.font("semibold", width * 0.055), fill=c.BG, anchor="lm")
-        screen.alpha_composite(sheet, (0, height - sheet.height))
-    return screen
-
-
-def fit_font(weight: str, text: str, max_width: float, start: float) -> object:
-    size = start
-    while size > 40 and c.font(weight, size).getlength(text) > max_width:
-        size -= 2
-    return c.font(weight, size)
-
-
-def compose(slide: Slide, index: int, screen_img: Image.Image | None, sw: int, sh: int) -> Image.Image:
+def compose(slide: Slide, shot: Path, size: float) -> Image.Image:
     w, h = SIZE
-    gx, gy = slide.glow
-    img = c.night_background(SIZE, 40 + index, [
-        (gx, gy, 0.75, c.IRIS, 0.7), (1 - gx, 1.0, 0.5, c.CYAN, 0.28),
-        (0.5, 0.0, 0.5, c.INDIGO, 0.5), (gx, 0.55, 0.35, c.IRIS_LIGHT, 0.18)])
-    c.sparkles(img, [(0.1 if index % 2 else 0.9, 0.3, 46), (0.88 if index % 2 else 0.12, 0.2, 30)])
-    first, second = slide.lines
-    f = fit_font("bold", max(slide.lines, key=len), w - 180, 118)
-    c.draw_text(img, (w / 2, 250), first, f, c.WHITE, "ms")
-    c.draw_gradient_text(img, (w / 2, 250 + f.size * 1.12), second, f, [c.IRIS_LIGHT, (112, 140, 255), c.CYAN], "ms")
-    bezel = round(sw * 0.02)
-    screen = screen_img or placeholder_screen(slide, sw, sh)
-    body = c.phone(screen, bezel, sw * 0.15 + bezel)
-    framed = c.with_shadow(body, blur=60, dy=40, color=(30, 20, 150), alpha=0.6)
-    top = 640
-    img.alpha_composite(framed, (round(w / 2 - framed.width / 2), top - (framed.height - body.height) // 2))
-    return c.finish(img, SIZE)
+    img = Image.new("RGBA", SIZE, k.PAGE + (255,))
+    for i, line in enumerate(slide.lines):
+        k.draw_rich(img, (MARGIN, 300 + i * size * 1.14), line, size, k.INK)
+    sub_y = 300 + (len(slide.lines) - 1) * size * 1.14 + 104
+    ImageDraw.Draw(img).text((MARGIN + 4, sub_y), slide.sub, font=k.sans(46, 400), fill=k.MUTED, anchor="ls")
+    k.card(img, (56, CARD_TOP, w - 56, h + 200), 130, k.PASTELS[slide.pastel])
+    phone_top = CARD_TOP + 100
+    height = h + 30 - phone_top  # the phone runs just past the bottom edge
+    k.place_phone(img, shot, (w / 2, phone_top + height / 2), height)
+    return img.convert("RGB")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("directory", nargs="?", type=Path, help="folder with the simulator UI-test PNGs")
+    parser.add_argument("directory", type=Path, help="folder with the ui-screenshots artifact")
     parser.add_argument("--out", type=Path, default=OUT_DIR)
-    parser.add_argument("--slides", default=",".join(s.key for s in SLIDES), help="comma list of slide keys")
     args = parser.parse_args()
-
-    wanted = [k.strip() for k in args.slides.split(",") if k.strip()]
-    unknown = set(wanted) - {s.key for s in SLIDES}
-    if unknown:
-        parser.error(f"unknown slides: {sorted(unknown)}")
-    sw = 1000
-    sh = round(sw / SCREEN_RATIO)
-    print(f"font: {c.font_family()[0]}")
-    placeholders = 0
+    check_captions()
+    store = args.out / "appstore"
+    for name in SETS:
+        (store / name).mkdir(parents=True, exist_ok=True)
+        for old in (store / name).glob("*.png"):
+            old.unlink()
+    type_px = type_size()
     for index, slide in enumerate(SLIDES, 1):
-        if slide.key not in wanted:
-            continue
-        real = find_file(args.directory, slide, (".png", ".jpg", ".jpeg"))
-        mock = None if real else find_file(MOCKUPS, slide, (".svg", ".png"))
-        source = real or mock
-        screen = load_screen(source, sw, sh) if source else None
-        label = f"{source}" if source else "placeholder"
-        out_dir = args.out if source else args.out.with_name(args.out.name + "-placeholder")
-        out_dir.mkdir(parents=True, exist_ok=True)
-        image = compose(slide, index, screen, sw, sh)
-        assert image.size == SIZE and image.mode == "RGB"
-        path = out_dir / f"{index:02d}-{slide.key}.png"
-        image.save(path, optimize=True)
-        note = " (feature is coming soon, check the build before you upload)" if slide.key in COMING_SOON else ""
-        print(f"wrote {path} from {label}{note}")
-        placeholders += source is None
-    if placeholders:
-        print(f"{placeholders} slide(s) used placeholders. Rerun with the CI artifact once it exists:\n"
-              f"  gh run download <run-id> -n ui-screenshots -D /tmp/ui-shots\n"
-              f"  uv run --with pillow --with cairosvg python scripts/appstore_screens.py /tmp/ui-shots")
+        shot = k.find_shot(args.directory, slide.patterns)
+        image = compose(slide, shot, type_px)
+        for name, size in SETS.items():
+            out = image if size == SIZE else image.resize(size, Image.LANCZOS)
+            assert out.size == size and out.mode == "RGB"
+            out.save(store / name / f"{index:02d}-{slide.key}.png", optimize=True)
+        print(f"{index:02d}-{slide.key}: {shot.name}")
+
+    paywall = k.find_shot(args.directory, PAYWALL)
+    Image.open(paywall).convert("RGB").save(store / "iap-review.png", optimize=True)
+    print(f"iap-review: {paywall.name}")
+
+    readme = args.out / "readme"
+    readme.mkdir(parents=True, exist_ok=True)
+    for name, patterns in README.items():
+        shot = k.find_shot(args.directory, patterns)
+        capture = Image.open(shot).convert("RGB")
+        capture.resize((600, round(600 * capture.height / capture.width)), Image.LANCZOS).save(readme / f"{name}.png", optimize=True)
+        print(f"readme/{name}: {shot.name}")
     return 0
 
 
