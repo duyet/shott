@@ -5,6 +5,7 @@ final class HomeTests: XCTestCase {
     /// A first-time user can open an image without granting any permission: both pickers sit on the first screen.
     func testHomeOffersPhotosAndFileOnLaunch() {
         let app = XCUIApplication()
+        app.launchArguments += ["-uitest"]
         app.launch()
 
         let photos = app.buttons["home.photos"]

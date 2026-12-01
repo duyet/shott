@@ -9,7 +9,7 @@ final class ProGateTests: XCTestCase {
     /// Experience first: a Pro backdrop previews freely, and the paywall appears only when the user tries to export it.
     func testMeshBackdropShowsThePaywallOnCopy() {
         let app = XCUIApplication()
-        app.launchArguments = ["-fixture"]
+        app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["editor.canvas"].waitForExistence(timeout: 15))

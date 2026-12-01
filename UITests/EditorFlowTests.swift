@@ -9,7 +9,7 @@ final class EditorFlowTests: XCTestCase {
     /// The v0.1 core loop: open a screenshot, add a gradient backdrop with a shadow, copy, and get a padded PNG.
     func testBackdropThenCopyPutsAPaddedImageOnThePasteboard() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-fixture"]
+        app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["editor.canvas"].waitForExistence(timeout: 15))
