@@ -1,0 +1,189 @@
+name: TestFlight
+
+# A v0.1.x tag uploads. A green CI run on main does not.
+# release-please creates the tag with GITHUB_TOKEN, which does not start this
+# workflow, then dispatches it. A person can also push the tag, or run this
+# workflow from the Actions tab with that tag selected.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v0.1.*"]
+
+concurrency:
+  group: testflight-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Accept only a v0.1 tag
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v0.1.*) echo "Uploading $GITHUB_REF_NAME" ;;
+            *)
+              {
+                echo "## TestFlight upload refused"
+                echo
+                echo "Got \`$GITHUB_REF_NAME\`. Only a v0.1.x tag uploads."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+
+  testflight:
+    needs: gate
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      UPLOAD_SHA: ${{ github.sha }}
+    steps:
+      - name: Check secrets
+        id: secrets
+        run: |
+          missing=""
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            {
+              echo "## TestFlight upload skipped"
+              echo
+              echo "Missing repository secrets:$missing"
+              echo
+              echo "Add them as described in docs/testflight.md, then run this workflow again."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          ref: ${{ env.UPLOAD_SHA }}
+
+      - name: Select newest Xcode 26
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        if: steps.secrets.outputs.ready == 'true'
+        run: brew install xcodegen
+
+      - name: Write API key
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Generate project
+        if: steps.secrets.outputs.ready == 'true'
+        run: xcodegen generate
+
+      - name: Archive
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Shott.xcodeproj -scheme Shott \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Shott.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -n 200
+
+      - name: Export and upload to TestFlight
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          sed -e "s|__TEAM_ID__|$APPLE_TEAM_ID|" scripts/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Shott.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -n 100
+          {
+            echo "## TestFlight upload"
+            echo
+            echo "Build number: ${{ github.run_number }}"
+            echo "The next step adds the build to the internal group once Apple marks it valid."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Add the build to the internal TestFlight group
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          BUILD_NUMBER: ${{ github.run_number }}
+          TAG: ${{ github.ref_name }}
+          CHANGELOG: CHANGELOG.md
+        run: python3 .github/scripts/testflight-distribute.py
+
+      - name: Upload dSYMs
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Shott-dSYMs
+          path: ${{ runner.temp }}/Shott.xcarchive/dSYMs
+          retention-days: 30
+
+      - name: Delete API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+  report:
+    needs: [gate, testflight]
+    if: always() && needs.gate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Comment on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.testflight.result }}
+          READY: ${{ needs.testflight.outputs.ready }}
+        run: |
+          case "$RESULT" in
+            success)
+              if [ "$READY" = "false" ]; then PHASE=skipped; else PHASE=uploaded; fi
+              ;;
+            cancelled) PHASE=cancelled ;;
+            *) PHASE=failed ;;
+          esac
+          export PHASE
+          bash .github/scripts/testflight-report.sh
