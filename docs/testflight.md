@@ -1,0 +1,25 @@
+# Ship Shott to TestFlight
+
+CI uploads TestFlight builds. Xcode creates the certificate, App ID and profile itself through an App Store Connect API key, so no signing files go in the repo.
+
+## One-time steps (you)
+
+1. In App Store Connect, Apps, New App: platform iOS, name **Shott**, bundle ID `oneni.shott.app` (register it under Identifiers first if it is not listed), any SKU. The API cannot create app records.
+2. In the app's TestFlight tab, create an **Internal Testing** group and add yourself.
+3. The four repository secrets are already set: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`. Check with `gh secret list`.
+
+## Shipping a build
+
+release-please reads semantic commits on `main` and opens one pull request, `chore(main): release 0.1.x`. `feat` and `fix` each move the patch number, so the line stays `0.1.x`.
+
+A person merges that pull request. Agents and CI do not. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A tag outside `v0.1.*` is refused.
+
+The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days.
+
+To retry an existing tag:
+
+```bash
+gh workflow run testflight.yml --ref v0.1.1
+```
+
+Then install the TestFlight app on the iPhone, sign in with the same Apple ID, and install Shott.
