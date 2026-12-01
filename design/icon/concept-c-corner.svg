@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D5CCFF"/>
+      <stop offset="0.5" stop-color="#FFD3DA"/>
+      <stop offset="1" stop-color="#FFE9C9"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF8E6E"/>
+      <stop offset="1" stop-color="#FF5A3A"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="36"/>
+      <feOffset dx="10" dy="30"/>
+      <feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.22  0 0 0 0 0.50  0 0 0 0.38 0"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect x="-200" y="330" width="860" height="900" rx="190" fill="#FFFFFF" filter="url(#shadow)"/>
+  <path d="M 470 196 H 640 A 190 190 0 0 1 830 386 V 556" fill="none" stroke="url(#coral)" stroke-width="92" stroke-linecap="round"/>
+</svg>

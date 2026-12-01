@@ -1,4 +1,4 @@
-"""Generates Shott's wallpapers and app icon. No third-party assets.
+"""Generates Shott's wallpapers. No third-party assets.
 
 Run: uv run --with pillow --with numpy python scripts/wallpapers.py
 """
@@ -242,61 +242,5 @@ def squircle_mask(size, n=5.0, ss=2):
     return Image.fromarray(m).resize((size, size), Image.LANCZOS)
 
 
-def sparkle(draw, cx, cy, r, fill):
-    pts = []
-    for i in range(8):
-        ang = np.pi / 4 * i - np.pi / 2
-        rad = r if i % 2 == 0 else r * 0.22
-        pts.append((cx + rad * np.cos(ang), cy + rad * np.sin(ang)))
-    draw.polygon(pts, fill=fill)
-
-
-def build_icon():
-    S = 1024
-    y, x = np.mgrid[0:S, 0:S].astype(np.float32) / (S - 1)
-    t = np.clip((x * 0.35 + y * 0.65), 0, 1)
-    bg = ramp(t, [(0, "#ff7a6b"), (0.55, "#ff6a4d"), (1, "#ffa24a")])
-    bg = bg + 0.12 * np.exp(-(((x - 0.3) ** 2 + (y - 0.2) ** 2) / 0.12))[..., None]
-    bg = np.clip(bg, 0, 1)
-    base = Image.fromarray((bg * 255).astype(np.uint8), "RGB").convert("RGBA")
-
-    card_w, card_h, r = 470, 620, 96
-    ss = 2
-    card = Image.new("RGBA", (card_w * ss, card_h * ss), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(card)
-    cd.rounded_rectangle([0, 0, card_w * ss - 1, card_h * ss - 1], r * ss, fill=(255, 255, 255, 255))
-    inner = 44 * ss
-    cd.rounded_rectangle([inner, inner, card_w * ss - inner, card_h * ss * 0.62],
-                         56 * ss, fill=(255, 140, 96, 255))
-    cd.rounded_rectangle([inner, card_h * ss * 0.72, card_w * ss * 0.7, card_h * ss * 0.72 + 30 * ss],
-                         15 * ss, fill=(236, 226, 222, 255))
-    cd.rounded_rectangle([inner, card_h * ss * 0.72 + 56 * ss, card_w * ss * 0.48,
-                          card_h * ss * 0.72 + 86 * ss], 15 * ss, fill=(240, 233, 230, 255))
-    card = card.resize((card_w, card_h), Image.LANCZOS).rotate(-9, resample=Image.BICUBIC, expand=True)
-
-    pos = ((S - card.width) // 2 - 10, (S - card.height) // 2 + 4)
-    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    alpha = card.split()[3].point(lambda a: int(a * 0.38))
-    shadow.paste(Image.new("RGBA", card.size, (120, 30, 20, 255)), (pos[0] + 8, pos[1] + 34), alpha)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(34))
-    base = Image.alpha_composite(base, shadow)
-    base.alpha_composite(card, pos)
-
-    sp = Image.new("RGBA", (S * 2, S * 2), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sp)
-    sparkle(sd, 760 * 2, 300 * 2, 120 * 2, (255, 255, 255, 255))
-    sparkle(sd, 860 * 2, 430 * 2, 46 * 2, (255, 255, 255, 235))
-    sp = sp.resize((S, S), Image.LANCZOS)
-    glow = sp.filter(ImageFilter.GaussianBlur(14))
-    base = Image.alpha_composite(base, glow)
-    base = Image.alpha_composite(base, sp)
-
-    out = base.convert("RGB")
-    out.save(ASSETS / "AppIcon.appiconset/AppIcon.png", "PNG", optimize=True)
-    out.resize((256, 256), Image.LANCZOS).save("/tmp/icon_preview.png") if False else None
-    return out
-
-
 if __name__ == "__main__":
     build_wallpapers()
-    build_icon()
