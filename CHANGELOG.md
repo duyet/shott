@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.1.5](https://github.com/duyet/shott/compare/v0.1.4...v0.1.5) (2026-12-01)
+
+
+### Features
+
+* **design:** line art and target mockups for the pastel redesign ([58d6254](https://github.com/duyet/shott/commit/58d625414e6465dbe8f05b6bc9b23c87fc275d55))
+* **icon:** new pastel app icon with dark and tinted appearances ([2dbf137](https://github.com/duyet/shott/commit/2dbf137ac5700465e00eb2213b7b17e0e7821a85))
+* **icon:** switch to the flat corner icon ([db47e71](https://github.com/duyet/shott/commit/db47e71fdb60d047f327d2cdcafe57a17f84895f))
+* **kit:** pixelate, erase, text hide, OCR and QR ([e7d4d1c](https://github.com/duyet/shott/commit/e7d4d1c7e92cd5ab62bc0ad47c3d2447e3133836))
+* **kit:** store recent edits ([cdf7a63](https://github.com/duyet/shott/commit/cdf7a63d525f05e6351efe0b8c549ec4215e2a9d))
+* **site:** add the landing, privacy, and support pages on GitHub Pages ([d1646eb](https://github.com/duyet/shott/commit/d1646eb0d0f45128241e6e83314056fe477849d8))
+* **site:** host the site on Cloudflare Workers at shott.duyet.net ([f9389ce](https://github.com/duyet/shott/commit/f9389ce12c5dd8945997255477c7798da320a50a))
+* **site:** rebuild marketing site with shadcn/ui ([a204817](https://github.com/duyet/shott/commit/a2048179db32d1cde66b7b7a8730507e5499f6d3))
+* **site:** redo the site in the Apple developer style with real screenshots ([a2ecb22](https://github.com/duyet/shott/commit/a2ecb22bf3c566f40a87e673679db13b1d9bbdd0))
+* **ui:** Home as pastel entry tiles with line art ([4a9f722](https://github.com/duyet/shott/commit/4a9f7226a4384faee6c80229c2d9320c92de5537))
+* **ui:** pastel Home, compact system-style editor, Recent, Redact and Text ([87f0813](https://github.com/duyet/shott/commit/87f0813c7ffd129dd8a98c5df0a020bcd614f997))
+
+
+### Bug Fixes
+
+* **app:** ship iPhone only with privacy manifests and honest Pro copy ([39c048a](https://github.com/duyet/shott/commit/39c048a98ffd20ff4871d5330358f554076c4fb3))
+* **site:** tidy feature grid and enlarge hero screenshots ([11a16ec](https://github.com/duyet/shott/commit/11a16ec9ac062643ab59955dbd11d3a41ae72c50))
+
+
+### Chores
+
+* keep releases on the 0.1.x line ([140033f](https://github.com/duyet/shott/commit/140033f10a8b3da850aad2db3d4f923249aaa3f0))
+* release 1.0.0 as the App Store launch version ([50e325c](https://github.com/duyet/shott/commit/50e325cbf210e2384f62780b2816e9c587fccc8a))
+
 ## [0.1.4](https://github.com/duyet/shott/compare/v0.1.3...v0.1.4) (2026-12-01)
 
 
