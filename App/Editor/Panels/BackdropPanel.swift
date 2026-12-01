@@ -5,7 +5,9 @@ struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
 
+    @Environment(PurchaseStore.self) private var store
     @State private var kind: FillKind = .colormix
+    @State private var isPaywallPresented = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum FillKind: String, CaseIterable, Identifiable {
@@ -48,6 +50,7 @@ struct BackdropPanel: View {
             .padding(.bottom, 32)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .sheet(isPresented: $isPaywallPresented) { PaywallView() }
         .onAppear { kind = FillKind(backdrop.fill) }
         .onChange(of: model.document.backdrop?.fill) { _, fill in
             if let fill { kind = FillKind(fill) }
@@ -60,7 +63,11 @@ struct BackdropPanel: View {
                 .font(.title3.bold())
             Spacer(minLength: 0)
             Menu {
-                Button("Set as Default", systemImage: "star") {
+                Button("Set as Default", systemImage: store.isPro ? "star" : "lock.fill") {
+                    guard store.isPro else {
+                        isPaywallPresented = true
+                        return
+                    }
                     if model.setBackdropAsDefault() { onToast("New screenshots use this backdrop", "star.fill") }
                 }
                 Button("Clear Default", systemImage: "star.slash") {
@@ -99,7 +106,7 @@ struct BackdropPanel: View {
         case .solid:
             BackdropPresets.solids.first.map { .solid($0) }
         case .colormix:
-            BackdropPresets.gradients.first.map { .gradient(presetID: $0.id, style: .mesh, swapped: false, angle: 0) }
+            BackdropPresets.gradients.first.map { .gradient(presetID: $0.id, style: .linear, swapped: false, angle: 0) }
         case .image:
             BackdropPresets.wallpaperIDs.first.map { .wallpaper(wallpaperID: $0, blur: 0) }
         }
@@ -193,13 +200,14 @@ struct BackdropPanel: View {
 
             HStack(spacing: 10) {
                 Picker("Style", selection: Binding(
-                    get: { currentGradient?.style ?? .mesh },
+                    get: { currentGradient?.style ?? .linear },
                     set: { style in updateGradient { $0.style = style } })) {
                     Text("Linear").tag(GradientStyle.linear)
                     Text("Mesh").tag(GradientStyle.mesh)
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 200)
+                .overlay(alignment: .topTrailing) { ProBadge().offset(x: 6, y: -6) }
                 .accessibilityIdentifier("gradient.style")
 
                 Spacer(minLength: 0)
@@ -239,7 +247,7 @@ struct BackdropPanel: View {
         let start = UnitPoint(x: 0.5 - 0.5 * sin(radians), y: 0.5 - 0.5 * cos(radians))
         let end = UnitPoint(x: 0.5 + 0.5 * sin(radians), y: 0.5 + 0.5 * cos(radians))
         return Button {
-            let base = current ?? GradientFill(presetID: preset.id, style: .mesh, swapped: false, angle: 0)
+            let base = current ?? GradientFill(presetID: preset.id, style: .linear, swapped: false, angle: 0)
             let fill = GradientFill(presetID: preset.id, style: base.style, swapped: base.swapped, angle: base.angle).fill
             model.apply { $0.backdrop?.fill = fill }
         } label: {
@@ -318,6 +326,7 @@ struct BackdropPanel: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                .overlay(alignment: .bottomTrailing) { ProBadge().padding(6) }
                 .padding(3)
                 .overlay {
                     if isSelected {

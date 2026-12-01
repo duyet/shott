@@ -42,11 +42,7 @@ final class PurchaseStore {
 
     func loadProduct() async {
         guard product == nil else { return }
-        do {
-            product = try await Product.products(for: [Self.proProductID]).first
-        } catch {
-            statusMessage = "Couldn't reach the App Store. Check your connection and try again."
-        }
+        product = try? await Product.products(for: [Self.proProductID]).first
     }
 
     /// Refreshes run one after another, so a slow earlier pass can never overwrite a newer result.
@@ -111,10 +107,12 @@ final class PurchaseStore {
     }
 
     /// True when the document can be exported. Otherwise shows the paywall and returns false.
+    @discardableResult
     func authorize(_ doc: ShotDocument) -> Bool {
         authorize(requiresPro(doc))
     }
 
+    @discardableResult
     func authorize(_ features: Set<ProFeature>) -> Bool {
         guard !features.isEmpty, !isPro else { return true }
         isPaywallPresented = true

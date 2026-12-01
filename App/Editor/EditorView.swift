@@ -28,6 +28,7 @@ struct EditorView: View {
                     .presentationBackgroundInteraction(.enabled(upThrough: .height(tool.panelHeight)))
                     .presentationDragIndicator(.visible)
             }
+            .paywallSheet()
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
             .confirmationDialog("Discard your edits?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {

@@ -65,6 +65,7 @@ final class HomeModel {
 struct HomeView: View {
     @State private var model = HomeModel()
     @State private var latest = LatestScreenshot()
+    @State private var isSettingsPresented = false
     @Environment(\.scenePhase) private var scenePhase
     private let inbox = IncomingImageInbox.shared
 
@@ -95,6 +96,7 @@ struct HomeView: View {
         .fullScreenCover(item: $model.opened) { shot in
             EditorView(source: shot.source)
         }
+        .sheet(isPresented: $isSettingsPresented) { SettingsView() }
         .alert("Couldn't Open Image", isPresented: Binding(
             get: { model.loadError != nil },
             set: { if !$0 { model.loadError = nil } })) {
@@ -116,12 +118,24 @@ struct HomeView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Shott")
-                .font(.largeTitle.bold())
-            Text("Beautify a screenshot, then copy it anywhere.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Shott")
+                    .font(.largeTitle.bold())
+                Text("Beautify a screenshot, then copy it anywhere.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button { isSettingsPresented = true } label: {
+                Image(systemName: "gearshape")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("home.settings")
         }
         .padding(.top, 8)
     }

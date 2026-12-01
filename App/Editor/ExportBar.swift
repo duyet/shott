@@ -13,8 +13,11 @@ struct ExportBar: View {
     let model: EditorModel
     let onResult: (ExportResult) -> Void
 
+    @Environment(PurchaseStore.self) private var store
     @State private var isCopying = false
     @State private var isSaving = false
+
+    private var isLocked: Bool { !store.isPro && !requiresPro(model.document).isEmpty }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -45,7 +48,7 @@ struct ExportBar: View {
                         ProgressView()
                             .tint(.white)
                     } else {
-                        Image(systemName: "doc.on.doc.fill")
+                        Image(systemName: isLocked ? "lock.fill" : "doc.on.doc.fill")
                     }
                     Text("Copy")
                 }
@@ -57,16 +60,26 @@ struct ExportBar: View {
             .disabled(isCopying)
             .accessibilityIdentifier("export.copy")
 
-            ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.title3.weight(.medium))
-                    .frame(width: 52, height: 52)
-            }
+            share
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .accessibilityLabel("Share")
             .accessibilityIdentifier("export.share")
         }
+    }
+
+    @ViewBuilder private var share: some View {
+        if isLocked {
+            Button { store.authorize(model.document) } label: { shareLabel }
+        } else {
+            ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) { shareLabel }
+        }
+    }
+
+    private var shareLabel: some View {
+        Image(systemName: "square.and.arrow.up")
+            .font(.title3.weight(.medium))
+            .frame(width: 52, height: 52)
     }
 
     private var sharePreview: SharePreview<Image, Never> {
@@ -78,7 +91,7 @@ struct ExportBar: View {
     }
 
     private func copy() {
-        guard !isCopying else { return }
+        guard !isCopying, store.authorize(model.document) else { return }
         isCopying = true
         Task {
             let png = await model.exportPNG()
@@ -89,7 +102,7 @@ struct ExportBar: View {
     }
 
     private func save() {
-        guard !isSaving else { return }
+        guard !isSaving, store.authorize(model.document) else { return }
         isSaving = true
         Task {
             let png = await model.exportPNG()

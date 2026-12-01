@@ -51,6 +51,7 @@ targets:
     sources:
       - path: ShottAction
       - path: ShottKit
+      - path: App/Store
       - path: App/Editor
         optional: true
     excludes:

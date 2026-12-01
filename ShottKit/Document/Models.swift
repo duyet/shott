@@ -65,7 +65,7 @@ struct Backdrop: Codable, Equatable, Hashable, Sendable {
 
     init(padding: Double = 0.5, shadow: Double = 0.3, inset: Double = 0, outerRadius: Double = 0,
                 innerRadius: Double = 0.5, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0,
-                fill: Fill = .gradient(presetID: "ocean", style: .mesh, swapped: false, angle: 0)) {
+                fill: Fill = .gradient(presetID: "ocean", style: .linear, swapped: false, angle: 0)) {
         self.padding = padding; self.shadow = shadow; self.inset = inset; self.outerRadius = outerRadius
         self.innerRadius = innerRadius; self.aspect = aspect; self.offsetX = offsetX; self.offsetY = offsetY; self.fill = fill
     }
