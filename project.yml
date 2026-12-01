@@ -27,10 +27,11 @@ targets:
     platform: iOS
     sources:
       - path: App
-      # Pure engine code. Lane D compiles it into the action extension too.
       - path: ShottKit
     excludes:
       - "**/.gitkeep"
+    dependencies:
+      - target: ShottAction
     info:
       path: App/Info.plist
       properties:
@@ -44,6 +45,33 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+  ShottAction:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShottAction
+      - path: ShottKit
+      - path: App/Editor
+        optional: true
+    excludes:
+      - "**/.gitkeep"
+    info:
+      path: ShottAction/Info.plist
+      properties:
+        CFBundleDisplayName: Edit in Shott
+        NSPhotoLibraryAddUsageDescription: Shott saves edited screenshots to your Photos.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ui-services
+          NSExtensionPrincipalClass: ShottActionViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_NAME: ShottAction
+        PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.action
+        INFOPLIST_KEY_CFBundleDisplayName: Edit in Shott
+        SKIP_INSTALL: YES
   ShottKitTests:
     type: bundle.unit-test
     platform: iOS
