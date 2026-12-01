@@ -42,14 +42,20 @@ final class EditorFlowTests: XCTestCase {
         attachScreenshot("6 Ready to copy", app)
 
         copy.tap()
-        if app.staticTexts["Copied"].waitForExistence(timeout: 5) {
-            attachScreenshot("7 Copied", app)
+        // The confirmation lasts under a second, and app.screenshot() waits for the app to idle and misses it.
+        // A screen capture does not wait, so a short burst catches the checkmark and the toast.
+        for frame in 1...6 {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = "7 Copied frame \(frame)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            Thread.sleep(forTimeInterval: 0.15)
         }
         XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10))
         attachScreenshot("8 Back home", app)
 
         // Read the pasteboard back through the app's own Paste button: a read from the test runner would raise the system paste prompt.
-        let paste = app.buttons["Paste"]
+        let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()
         let size = app.staticTexts["editor.size"]

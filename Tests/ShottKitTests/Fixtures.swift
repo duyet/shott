@@ -59,8 +59,9 @@ enum Fixtures {
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
-        context.setFillColor(red: CGFloat(background.0) / 255, green: CGFloat(background.1) / 255,
-                             blue: CGFloat(background.2) / 255, alpha: 1)
+        context.setFillColor(
+            red: CGFloat(background.0) / 255, green: CGFloat(background.1) / 255,
+            blue: CGFloat(background.2) / 255, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let font = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
         let attributes: [CFString: Any] = [
@@ -91,7 +92,8 @@ enum Fixtures {
         context.setFillColor(gray: 1, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: side, height: side))
         context.interpolationQuality = .none
-        context.draw(small, in: CGRect(x: quiet * module, y: quiet * module, width: modules * module, height: modules * module))
+        context.draw(
+            small, in: CGRect(x: quiet * module, y: quiet * module, width: modules * module, height: modules * module))
         return context.makeImage()!
     }
 

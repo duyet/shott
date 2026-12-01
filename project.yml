@@ -53,6 +53,7 @@ targets:
       - path: ShottAction
       - path: ShottKit
       - path: App/Store
+      - path: App/Design
       - path: App/Editor
         optional: true
     excludes:

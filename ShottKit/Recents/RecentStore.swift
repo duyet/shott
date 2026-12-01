@@ -47,7 +47,7 @@ actor RecentStore {
             try Exporter.pngData(doc.source.cgImage).write(to: sourceURL, options: .atomic)
         }
 
-        let rendered = Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel)
+        let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel)
         try Self.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
 
         let date = now()

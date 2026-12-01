@@ -1,11 +1,12 @@
 import SwiftUI
 
+/// Shows through the transparent parts of the image only. The screen around the image stays plain.
 struct Checkerboard: View {
-    var tile: CGFloat = 12
+    var tile: CGFloat = 9
 
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(.secondarySystemBackground)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: 0x1A1A1E)))
             var squares = Path()
             for row in 0..<Int((size.height / tile).rounded(.up)) {
                 for column in 0..<Int((size.width / tile).rounded(.up)) where (row + column).isMultiple(of: 2) {
@@ -13,7 +14,7 @@ struct Checkerboard: View {
                         CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile))
                 }
             }
-            context.fill(squares, with: .color(Color(.tertiarySystemBackground)))
+            context.fill(squares, with: .color(Color(hex: 0x2A2A30)))
         }
         .accessibilityHidden(true)
     }
@@ -29,7 +30,8 @@ struct EditorCanvas: View {
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
 
-    private static let margin: CGFloat = 20
+    /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
+    private static let margin: CGFloat = 24
     private static let maxZoom: CGFloat = 16
     /// Past this zoom the preview is rendered at full resolution so real pixels show.
     private static let fullResolutionZoom: CGFloat = 1.5
@@ -40,18 +42,20 @@ struct EditorCanvas: View {
             ZStack {
                 if let preview = model.preview {
                     let fitted = fittedSize(of: preview, in: area)
-                    Image(decorative: preview, scale: 1)
+                    Image(preview, scale: 1, label: Text("Edited screenshot"))
                         .resizable()
                         .interpolation(zoom > 4 ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
+                        .background { Checkerboard() }
                         .overlay {
                             if model.isCropping {
                                 CropOverlay(model: model, displaySize: fitted)
+                            } else if model.isSelecting {
+                                SelectionOverlay(model: model, displaySize: fitted)
                             }
                         }
                         .scaleEffect(zoom)
                         .offset(pan)
-                        .accessibilityLabel("Edited screenshot")
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -59,12 +63,12 @@ struct EditorCanvas: View {
             }
             .frame(width: area.width, height: area.height)
             .contentShape(Rectangle())
-            .gesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
+            .gesture(zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all)
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
         }
-        .onChange(of: model.isCropping) {
+        .onChange(of: model.isCropping || model.isSelecting) {
             withAnimation(.snappy) {
                 zoom = 1
                 pan = .zero
@@ -247,10 +251,10 @@ private struct CornerHandle: View {
             path.addLine(to: CGPoint(x: 20, y: 20))
             path.addLine(to: CGPoint(x: 40, y: 20))
         }
-        .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
         .frame(width: 44, height: 44)
         .rotationEffect(rotation)
-        .shadow(color: .black.opacity(0.3), radius: 2)
+        .shadow(color: .black.opacity(0.35), radius: 2)
         .accessibilityHidden(true)
     }
 }

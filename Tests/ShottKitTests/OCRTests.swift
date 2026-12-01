@@ -66,7 +66,7 @@ struct OCRTests {
         let boxes = try await TextFinder.wordBoxes(in: image, rect: full)
         #expect(!boxes.isEmpty)
 
-        let erased = Redactor.apply([Redaction(rect: full, mode: .textOnly(boxes: boxes))], to: image)
+        let erased = try Redactor.apply([Redaction(rect: full, mode: .textOnly(boxes: boxes))], to: image)
         let after = try await recognizeLogged(erased, "after-erase")
         let text = normalized(after)
         #expect(!text.contains("hello"))
@@ -88,13 +88,14 @@ struct OCRTests {
         for _ in 0..<5 {
             let start = ContinuousClock.now
             let boxes = try await TextFinder.wordBoxes(in: image, rect: region)
-            _ = Redactor.apply([Redaction(rect: region, mode: .textOnly(boxes: boxes))], to: image)
+            _ = try Redactor.apply([Redaction(rect: region, mode: .textOnly(boxes: boxes))], to: image)
             let elapsed = ContinuousClock.now - start
             samples.append(Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15)
             wordCount = boxes.count
         }
         let median = samples.sorted()[2]
-        print("perf texthide_ms=\(Int(median.rounded())) words=\(wordCount) samples=\(samples.map { Int($0.rounded()) })")
+        print(
+            "perf texthide_ms=\(Int(median.rounded())) words=\(wordCount) samples=\(samples.map { Int($0.rounded()) })")
         #expect(wordCount > 0)
         #expect(median < 6000)
     }

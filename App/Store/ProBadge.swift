@@ -8,10 +8,10 @@ struct ProBadge: View {
         if !store.isPro {
             Image(systemName: "lock.fill")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: 18, height: 18)
-                .background(.black.opacity(0.55), in: .circle)
-                .overlay { Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1) }
+                .background(Theme.accent, in: .circle)
+                .overlay { Circle().strokeBorder(.black.opacity(0.25), lineWidth: 0.5) }
                 .accessibilityLabel("Shott Pro")
         }
     }

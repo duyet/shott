@@ -25,15 +25,40 @@ enum EditorTool: String, CaseIterable, Identifiable {
         }
     }
 
-    var isAvailable: Bool { self == .backdrop || self == .crop }
-
     /// The sheet's resting height; the canvas shrinks by this much so the image stays visible above it.
     var panelHeight: CGFloat {
         switch self {
-        case .backdrop: 380
-        case .crop, .redact, .text: 190
+        case .backdrop: 348
+        case .crop: 140
+        case .redact: 184
+        case .text: 172
         }
     }
+}
+
+enum RedactKind: String, CaseIterable, Identifiable {
+    case pixelate, erase, textOnly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .pixelate: "Pixelate"
+        case .erase: "Erase"
+        case .textOnly: "Text only"
+        }
+    }
+}
+
+/// A one-line message for the editor to show. The id makes two equal messages in a row distinct.
+struct EditorNotice: Equatable {
+    let id = UUID()
+    let message: String
+}
+
+enum ExportError: Error {
+    /// A redaction could not be burned in. Nothing is exported, so hidden pixels never leave the app.
+    case redactionFailed
 }
 
 @Observable @MainActor
@@ -47,21 +72,50 @@ final class EditorModel {
         didSet {
             guard panel != oldValue else { return }
             endGesture()
+            selectedRedactionID = nil
+            if panel != .text { recognized = nil }
             scheduleRender()
         }
     }
     var cropAspect: CropAspect = .free
     private(set) var preview: CGImage?
     var previewMaxPixel: Int? { didSet { if previewMaxPixel != oldValue { scheduleRender() } } }
+    /// The Recent entry this edit is kept in, once it has been saved or when it was reopened from Home.
+    private(set) var recentID: UUID?
+    /// Erase is the default: pixelated text can sometimes be read back.
+    var redactKind: RedactKind = .erase
+    private(set) var selectedRedactionID: UUID?
+    /// The area Vision is reading right now. The canvas shows a spinner there.
+    private(set) var pendingSelection: PixelRect?
+    private(set) var recognized: RecognizedCopy?
+    private(set) var notice: EditorNotice?
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let recents: RecentStore
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
 
-    init(source: SourceImage, defaults: UserDefaults = .standard, previewMaxPixel: Int? = 1600) {
+    init(
+        source: SourceImage, defaults: UserDefaults = .standard, previewMaxPixel: Int? = 1600,
+        recents: RecentStore = .shared
+    ) {
         self.defaults = defaults
+        self.recents = recents
         self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
+        self.previewMaxPixel = previewMaxPixel
+        scheduleRender()
+    }
+
+    /// Reopens a Recent edit exactly as it was left. The stored default backdrop is not applied again.
+    init(
+        document: ShotDocument, recentID: UUID, defaults: UserDefaults = .standard, previewMaxPixel: Int? = 1600,
+        recents: RecentStore = .shared
+    ) {
+        self.defaults = defaults
+        self.recents = recents
+        self.recentID = recentID
+        self.history = History(document)
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
     }
@@ -71,6 +125,8 @@ final class EditorModel {
     var canRedo: Bool { history.canRedo }
     var outputSize: PixelSize { Layout.canvas(for: document).size }
     var isCropping: Bool { panel == .crop }
+    /// The Redact and Text tools take drags on the image.
+    var isSelecting: Bool { panel == .redact || panel == .text }
     var isCropped: Bool { document.crop != PixelRect(document.source.pixelSize) }
 
     func apply(_ change: (inout ShotDocument) -> Void) {
@@ -115,7 +171,6 @@ final class EditorModel {
     }
 
     func open(_ tool: EditorTool) {
-        guard tool.isAvailable else { return }
         if tool == .backdrop, document.backdrop == nil {
             apply { $0.backdrop = Self.storedDefault(in: defaults) ?? Backdrop() }
         }
@@ -156,21 +211,104 @@ final class EditorModel {
         apply { $0.crop = PixelRect($0.source.pixelSize) }
     }
 
-    func exportPNG() async -> Data {
+    func exportPNG() async throws -> Data {
         endGesture()
         let document = document
-        return await Task.detached(priority: .userInitiated) {
-            Exporter.pngData(Renderer.render(document))
+        let png = await Task.detached(priority: .userInitiated) {
+            try? Exporter.pngData(Renderer.render(document))
         }.value
+        guard let png else { throw ExportError.redactionFailed }
+        return png
+    }
+
+    // MARK: Redact
+
+    /// Adds a redaction over `rect`, in source pixels. Text only asks Vision for the word boxes once and stores them.
+    func redact(_ rect: PixelRect) async {
+        let mode: RedactMode
+        switch redactKind {
+        case .pixelate:
+            mode = .pixelate
+        case .erase:
+            mode = .erase
+        case .textOnly:
+            pendingSelection = rect
+            let boxes = try? await TextFinder.wordBoxes(in: document.source.cgImage, rect: rect)
+            pendingSelection = nil
+            guard let boxes, !boxes.isEmpty else {
+                notice = EditorNotice(message: "No text found there.")
+                return
+            }
+            mode = .textOnly(boxes: boxes)
+        }
+        let redaction = Redaction(rect: rect, mode: mode)
+        apply { $0.redactions.append(redaction) }
+        selectedRedactionID = redaction.id
+    }
+
+    /// Selects the topmost redaction under a source-pixel point, or clears the selection.
+    func selectRedaction(at point: CGPoint) {
+        selectedRedactionID = document.redactions.last { $0.rect.cgRect.contains(point) }?.id
+    }
+
+    func deleteSelectedRedaction() {
+        guard let id = selectedRedactionID else { return }
+        apply { $0.redactions.removeAll { $0.id == id } }
+        selectedRedactionID = nil
+    }
+
+    // MARK: Text
+
+    /// Reads the text and QR codes in `rect`, in source pixels. The editor copies the result.
+    func recognize(_ rect: PixelRect) async {
+        pendingSelection = rect
+        let items = try? await TextFinder.recognize(in: document.source.cgImage, rect: rect)
+        pendingSelection = nil
+        guard let copy = RecognizedCopy(items ?? []) else {
+            notice = EditorNotice(message: "No text or QR code found there.")
+            return
+        }
+        recognized = copy
+    }
+
+    func recognizeAll() async {
+        await recognize(document.crop)
+    }
+
+    func joinRecognizedLines() {
+        recognized = recognized?.joiningLines()
+    }
+
+    func clearRecognized() {
+        recognized = nil
+    }
+
+    /// Keeps the edit in Recent. The first save makes the entry and later saves update it.
+    @discardableResult
+    func saveToRecents() async -> Bool {
+        endGesture()
+        guard let edit = try? await recents.save(document, id: recentID) else { return false }
+        recentID = edit.id
+        return true
+    }
+
+    func deleteFromRecents() async {
+        guard let recentID else { return }
+        try? await recents.delete(recentID)
+        self.recentID = nil
     }
 
     /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go.
     private var renderInput: ShotDocument {
-        guard isCropping else { return document }
-        var full = document
-        full.crop = PixelRect(full.source.pixelSize)
-        full.backdrop = nil
-        return full
+        var input = document
+        if isCropping {
+            input.crop = PixelRect(input.source.pixelSize)
+            input.backdrop = nil
+        } else if isSelecting {
+            // The crop alone, so a drag on screen maps straight to source pixels.
+            input.backdrop = nil
+        }
+        return input
     }
 
     private func cancelPendingCommit() {
@@ -190,10 +328,11 @@ final class EditorModel {
             let maxPixel = previewMaxPixel
             if let lastRender, lastRender.document == input, lastRender.maxPixel == maxPixel { break }
             let image = await Task.detached(priority: .userInitiated) {
-                Renderer.render(input, maxPixel: maxPixel)
+                try? Renderer.render(input, maxPixel: maxPixel)
             }.value
             lastRender = (input, maxPixel)
-            preview = image
+            // A failed render keeps the last good preview. Export fails with its own error.
+            if let image { preview = image }
         }
         renderTask = nil
     }

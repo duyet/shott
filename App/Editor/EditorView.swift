@@ -1,40 +1,61 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
+/// The editor follows the system screenshot editor: a plain dark screen, Done on the left, export on the right, and
+/// one compact bottom bar with the four tools and Copy. It is always dark, whatever the system appearance.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
-    @State private var isConfirmingDiscard = false
     @State private var isPhotosAccessDenied = false
+    @State private var isCopying = false
+    @State private var isSaving = false
+    @State private var didCopy = false
     @State private var successCount = 0
     @State private var failureCount = 0
-    @Environment(\.dismiss) private var dismiss
+    @Environment(PurchaseStore.self) private var store
     @Environment(\.openURL) private var openURL
+    private let onClose: () -> Void
 
-    init(source: SourceImage) {
+    init(source: SourceImage, onClose: @escaping () -> Void) {
         _model = State(initialValue: EditorModel(source: source))
+        self.onClose = onClose
+    }
+
+    init(document: ShotDocument, recentID: UUID, onClose: @escaping () -> Void) {
+        _model = State(initialValue: EditorModel(document: document, recentID: recentID))
+        self.onClose = onClose
     }
 
     var body: some View {
         EditorCanvas(model: model)
-            .background { Checkerboard().ignoresSafeArea() }
+            .background { Theme.canvas.ignoresSafeArea() }
             .safeAreaInset(edge: .top, spacing: 0) { topBar }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+            .overlay { copiedHUD }
             .overlay(alignment: .top) { toastView }
+            .overlay(alignment: .top) { textResultBar }
+            .onChange(of: model.notice) { _, notice in
+                if let notice { show(Toast(message: notice.message, symbol: "info.circle.fill")) }
+            }
+            .onChange(of: model.recognized) { _, copy in
+                guard let copy else { return }
+                UIPasteboard.general.string = copy.text
+                successCount += 1
+            }
             .animation(.snappy, value: model.panel)
             .sheet(item: $model.panel) { tool in
                 panel(for: tool)
-                    .presentationDetents([.height(tool.panelHeight), .large])
+                    .presentationDetents([.height(tool.panelHeight)])
                     .presentationBackgroundInteraction(.enabled(upThrough: .height(tool.panelHeight)))
                     .presentationDragIndicator(.visible)
+                    .preferredColorScheme(.dark)
+                    .tint(Theme.accent)
             }
-            .paywallSheet()
+            .preferredColorScheme(.dark)
+            .tint(Theme.accent)
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
-            .confirmationDialog("Discard your edits?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                Button("Discard Edits", role: .destructive) { dismiss() }
-                Button("Keep Editing", role: .cancel) {}
-            }
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -45,84 +66,168 @@ struct EditorView: View {
             }
     }
 
+    // MARK: Top bar
+
+    /// One row: Done and history on the left, the output size in the middle, export on the right.
     private var topBar: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
-                Button {
-                    if model.canUndo { isConfirmingDiscard = true } else { dismiss() }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
+                doneControl
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("editor.done")
+
+                HStack(spacing: 0) {
+                    historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
+                        .accessibilityIdentifier("editor.undo")
+                    historyButton("arrow.uturn.forward", label: "Redo", isEnabled: model.canRedo) { model.redo() }
+                        .accessibilityIdentifier("editor.redo")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Close")
-                .accessibilityIdentifier("editor.close")
+                .glassEffect(.regular, in: .capsule)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
+                sizeLabel
+                Spacer(minLength: 0)
 
-                let size = model.outputSize
-                Text(verbatim: "\(size.width)×\(size.height) px")
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .fixedSize()
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: size)
-                    .lineLimit(1)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassEffect(.regular, in: .capsule)
-                    .accessibilityLabel(Text(verbatim: "Output size \(size.width) by \(size.height) pixels"))
-                    .accessibilityIdentifier("editor.size")
-
-                Spacer(minLength: 8)
-
-                Button {
-                    model.undo()
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .disabled(!model.canUndo)
-                .accessibilityLabel("Undo")
-                .accessibilityIdentifier("editor.undo")
-
-                Button {
-                    model.redo()
-                } label: {
-                    Image(systemName: "arrow.uturn.forward")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .disabled(!model.canRedo)
-                .accessibilityLabel("Redo")
-                .accessibilityIdentifier("editor.redo")
+                exportMenu
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Share")
+                    .accessibilityIdentifier("export.share")
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.vertical, 4)
     }
 
+    private var sizeLabel: some View {
+        let size = model.outputSize
+        return Text(verbatim: "\(size.width) × \(size.height)")
+            .font(.caption.weight(.medium).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: size)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityLabel(Text(verbatim: "Output size \(size.width) by \(size.height) pixels"))
+            .accessibilityIdentifier("editor.size")
+    }
+
+    /// With edits, Done asks what to do with them, as the system editor does. Without edits it just closes.
+    @ViewBuilder private var doneControl: some View {
+        if model.canUndo {
+            Menu {
+                Button("Copy and Close", systemImage: "doc.on.doc") { copy() }
+                Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
+                Button("Keep in Recent", systemImage: "clock.arrow.circlepath") { keepAndClose() }
+                Button("Delete", systemImage: "trash", role: .destructive) { deleteAndClose() }
+            } label: {
+                doneLabel
+            }
+        } else {
+            Button(action: onClose) { doneLabel }
+        }
+    }
+
+    private var doneLabel: some View {
+        Text("Done")
+            .font(.body.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 30)
+    }
+
+    private func historyButton(
+        _ symbol: String, label: String, isEnabled: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .frame(width: 42, height: 44)
+                .contentShape(.rect)
+                .opacity(isEnabled ? 1 : 0.6)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityLabel(label)
+    }
+
+    private var isLocked: Bool { !store.isPro && !requiresPro(model.document).isEmpty }
+
+    /// Share, Save and Copy in one menu, so the bottom bar keeps only the fastest one.
+    private var exportMenu: some View {
+        Menu {
+            if isLocked {
+                Button("Share", systemImage: "square.and.arrow.up") { store.authorize(model.document) }
+            } else {
+                ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
+                .accessibilityIdentifier("export.save")
+            Button("Copy", systemImage: "doc.on.doc") { copy() }
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.body.weight(.semibold))
+                .frame(width: 30, height: 30)
+        }
+    }
+
+    private var sharePreview: SharePreview<Image, Never> {
+        if let preview = model.preview {
+            SharePreview("Screenshot", image: Image(decorative: preview, scale: 1))
+        } else {
+            SharePreview("Screenshot", image: Image(systemName: "photo"))
+        }
+    }
+
+    // MARK: Bottom bar
+
+    /// One compact glass bar: the four tools, and Copy at the trailing end. The canvas gets the rest of the screen.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
                 .frame(height: panel.panelHeight)
         } else {
-            GlassEffectContainer(spacing: 12) {
-                VStack(spacing: 12) {
-                    EditorToolbar(model: model)
-                    ExportBar(model: model, onResult: handle)
-                }
+            HStack(spacing: 8) {
+                EditorTools(model: model)
+                Spacer(minLength: 0)
+                copyButton
             }
+            .padding(.leading, 6)
+            .padding(.trailing, 6)
+            .frame(height: 52)
+            .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    /// Copy is the fastest way out: it renders at full resolution, so it shows progress and ignores repeat taps.
+    private var copyButton: some View {
+        Button {
+            copy()
+        } label: {
+            HStack(spacing: 6) {
+                if isCopying {
+                    ProgressView()
+                        .tint(Theme.onAccent)
+                } else {
+                    Image(systemName: didCopy ? "checkmark" : isLocked ? "lock.fill" : "doc.on.doc.fill")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                Text(didCopy ? "Copied" : "Copy")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .background(Theme.accent, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(isCopying)
+        .accessibilityIdentifier("export.copy")
     }
 
     @ViewBuilder private func panel(for tool: EditorTool) -> some View {
@@ -131,42 +236,73 @@ struct EditorView: View {
             BackdropPanel(model: model) { message, symbol in show(Toast(message: message, symbol: symbol)) }
         case .crop:
             CropPanel(model: model)
-        case .redact, .text:
-            ContentUnavailableView(tool.title, systemImage: tool.symbol, description: Text("Coming soon."))
+        case .redact:
+            RedactPanel(model: model)
+        case .text:
+            TextPanel(model: model)
+        }
+    }
+
+    // MARK: Feedback
+
+    @ViewBuilder private var copiedHUD: some View {
+        if didCopy {
+            CopiedHUD()
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+        }
+    }
+
+    /// The Text tool's result. The text is already on the clipboard. The bar offers what can be done with it next.
+    @ViewBuilder private var textResultBar: some View {
+        if let copy = model.recognized {
+            HStack(spacing: 10) {
+                Label {
+                    Text(copy.lineCount == 1 ? "Copied 1 line" : "Copied \(copy.lineCount) lines")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.green)
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(copy.text)
+                .accessibilityIdentifier("text.result")
+
+                if copy.canJoinLines {
+                    Button("Join lines") { model.joinRecognizedLines() }
+                        .accessibilityIdentifier("text.join")
+                }
+                if let link = copy.link {
+                    Button("Open link") { openURL(link) }
+                        .accessibilityIdentifier("text.openLink")
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 60)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
     @ViewBuilder private var toastView: some View {
         if let toast {
-            Label(toast.message, systemImage: toast.symbol)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .glassEffect(.regular, in: .capsule)
-                .padding(.top, 64)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .accessibilityIdentifier("toast")
-        }
-    }
-
-    private func handle(_ result: ExportResult) {
-        switch result {
-        case .copied:
-            successCount += 1
-            show(Toast(message: "Copied", symbol: "checkmark.circle.fill"))
-            Task {
-                try? await Task.sleep(for: .milliseconds(900))
-                dismiss()
+            Label {
+                Text(toast.message)
+            } icon: {
+                Image(systemName: toast.symbol)
+                    .foregroundStyle(toast.isSuccess ? Color.green : Color.primary)
             }
-        case .saved:
-            successCount += 1
-            show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill"))
-        case .photosDenied:
-            failureCount += 1
-            isPhotosAccessDenied = true
-        case .saveFailed:
-            failureCount += 1
-            show(Toast(message: "Couldn't save. Try again.", symbol: "exclamationmark.triangle.fill"))
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 60)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityIdentifier("toast")
         }
     }
 
@@ -179,10 +315,124 @@ struct EditorView: View {
             }
         }
     }
+
+    // MARK: Actions
+
+    private func copy() {
+        guard !isCopying, !didCopy, store.authorize(model.document) else { return }
+        isCopying = true
+        Task {
+            guard let png = try? await model.exportPNG() else {
+                isCopying = false
+                exportFailed()
+                return
+            }
+            UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
+            isCopying = false
+            successCount += 1
+            withAnimation(.snappy) { didCopy = true }
+            let shown = ContinuousClock.now
+            await model.saveToRecents()
+            let remaining = Duration.milliseconds(1000) - shown.duration(to: .now)
+            if remaining > .zero { try? await Task.sleep(for: remaining) }
+            onClose()
+        }
+    }
+
+    private func save() {
+        guard !isSaving, store.authorize(model.document) else { return }
+        isSaving = true
+        Task {
+            guard let png = try? await model.exportPNG() else {
+                isSaving = false
+                exportFailed()
+                return
+            }
+            let result = await PhotoLibrary.add(png)
+            if result == .saved { await model.saveToRecents() }
+            isSaving = false
+            switch result {
+            case .saved:
+                successCount += 1
+                show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
+            case .photosDenied:
+                failureCount += 1
+                isPhotosAccessDenied = true
+            case .saveFailed:
+                failureCount += 1
+                show(Toast(message: "Couldn't save. Try again.", symbol: "exclamationmark.triangle.fill"))
+            }
+        }
+    }
+
+    /// A redaction that cannot be burned in blocks the export. Hidden pixels never leave the app.
+    private func exportFailed() {
+        failureCount += 1
+        show(
+            Toast(
+                message: "Couldn't hide the redacted areas, so nothing was exported.",
+                symbol: "exclamationmark.triangle.fill"))
+    }
+
+    private func keepAndClose() {
+        Task {
+            if await model.saveToRecents() {
+                onClose()
+            } else {
+                failureCount += 1
+                show(Toast(message: "Couldn't keep this edit. Try again.", symbol: "exclamationmark.triangle.fill"))
+            }
+        }
+    }
+
+    private func deleteAndClose() {
+        Task {
+            await model.deleteFromRecents()
+            onClose()
+        }
+    }
+}
+
+/// The Copied confirmation: a hand-drawn check that draws itself, with two sparkles.
+private struct CopiedHUD: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var progress: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            DoodleCheck()
+                .trim(from: 0, to: progress)
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                .frame(width: 76, height: 76)
+                .overlay(alignment: .topTrailing) { sparkle(18).offset(x: 16, y: -8) }
+                .overlay(alignment: .bottomLeading) { sparkle(11).offset(x: -14, y: 2) }
+            Text("Copied")
+                .font(Theme.title(.headline, weight: .bold))
+        }
+        .padding(.horizontal, 34)
+        .padding(.vertical, 24)
+        .glassEffect(.regular, in: .rect(cornerRadius: 36, style: .continuous))
+        .onAppear {
+            if reduceMotion {
+                progress = 1
+            } else {
+                withAnimation(.easeOut(duration: 0.45)) { progress = 1 }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sparkle(_ size: CGFloat) -> some View {
+        DoodleSparkle()
+            .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+            .frame(width: size, height: size)
+            .opacity(progress)
+    }
 }
 
 private struct Toast: Equatable {
     let id = UUID()
     let message: String
     let symbol: String
+    var isSuccess = false
 }

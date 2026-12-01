@@ -1,6 +1,7 @@
 import SwiftUI
 
-struct EditorToolbar: View {
+/// The four tools, as icons. They sit in the editor's one bottom bar, next to Copy.
+struct EditorTools: View {
     let model: EditorModel
 
     var body: some View {
@@ -9,42 +10,31 @@ struct EditorToolbar: View {
                 Button {
                     model.open(tool)
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tool.symbol)
-                            .font(.system(size: 20, weight: .medium))
-                            .frame(height: 26)
-                            .overlay(alignment: .topTrailing) {
-                                if !tool.isAvailable {
-                                    Text("SOON")
-                                        .font(.system(size: 8, weight: .heavy))
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .foregroundStyle(.white)
-                                        .background(Color.accentColor, in: .capsule)
-                                        .fixedSize()
-                                        .offset(x: 18, y: -4)
-                                }
-                            }
-                        Text(tool.title)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .contentShape(Rectangle())
-                    .foregroundStyle(
-                        tool.isAvailable
-                            ? AnyShapeStyle(HierarchicalShapeStyle.primary)
-                            : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
+                    Image(systemName: tool.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .frame(width: 50, height: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(!tool.isAvailable)
+                .accessibilityLabel(tool.title)
                 .accessibilityIdentifier("tool.\(tool.rawValue)")
-                .accessibilityLabel(tool.isAvailable ? tool.title : "\(tool.title), coming soon")
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .glassEffect(.regular, in: .capsule)
+    }
+}
+
+/// Done, for the tool panels. The label takes the on-accent color, because a theme's accent can be very light.
+struct PanelDoneButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Done")
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.onAccent)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .accessibilityIdentifier("panel.done")
     }
 }

@@ -8,6 +8,7 @@ struct BackdropPanel: View {
     @Environment(PurchaseStore.self) private var store
     @State private var kind: FillKind = .colormix
     @State private var isPaywallPresented = false
+    @State private var showsMore = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum FillKind: String, CaseIterable, Identifiable {
@@ -28,7 +29,7 @@ struct BackdropPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Self.gap) {
                 header
                 Picker("Fill", selection: kindBinding) {
                     ForEach(FillKind.allCases) { Text($0.rawValue).tag($0) }
@@ -43,11 +44,14 @@ struct BackdropPanel: View {
                 }
 
                 sliders
-                aspect
+                if showsMore {
+                    aspect
+                    recenter
+                }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 32)
+            .padding(.horizontal, Self.inset)
+            .padding(.top, 16)
+            .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
         .sheet(isPresented: $isPaywallPresented) { PaywallView() }
@@ -57,10 +61,14 @@ struct BackdropPanel: View {
         }
     }
 
+    /// One 8 point rhythm between the rows, so the three main sliders fit above the fold.
+    private static let gap: CGFloat = 8
+    private static let inset: CGFloat = 16
+
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Self.gap) {
             Text("Backdrop")
-                .font(.title3.bold())
+                .font(Theme.title(.title3, weight: .bold))
             Spacer(minLength: 0)
             Menu {
                 Button("Set as Default", systemImage: store.isPro ? "star" : "lock.fill") {
@@ -76,20 +84,20 @@ struct BackdropPanel: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 36, height: 36)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 20, height: 20)
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.bordered)
             .buttonBorderShape(.circle)
+            .tint(Color.primary)
             .accessibilityLabel("More")
             .accessibilityIdentifier("backdrop.more")
 
             Button("Remove", role: .destructive) { model.removeBackdrop() }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("backdrop.remove")
-            Button("Done") { model.panel = nil }
-                .buttonStyle(.glassProminent)
-                .accessibilityIdentifier("panel.done")
+            PanelDoneButton { model.panel = nil }
         }
     }
 
@@ -182,26 +190,32 @@ struct BackdropPanel: View {
         model.apply { $0.backdrop?.fill = fill }
     }
 
-    private static let gradientColumns = 6
+    private static let swatchSide: CGFloat = 40
+    private static let swatchRing: CGFloat = 3
+
+    /// One row of swatches that scrolls sideways and bleeds to the panel's edges.
+    private func swatchRow(@ViewBuilder _ swatches: () -> some View) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 2) {
+                swatches()
+            }
+            .padding(.horizontal, Self.inset - Self.swatchRing)
+        }
+        .scrollIndicators(.hidden)
+        .frame(height: Self.swatchSide + 2 * Self.swatchRing)
+        .padding(.horizontal, -Self.inset)
+    }
 
     private var gradients: some View {
-        let presets = BackdropPresets.gradients
-        let rows = stride(from: 0, to: presets.count, by: Self.gradientColumns).map {
-            Array(presets.indices[$0..<min($0 + Self.gradientColumns, presets.count)])
-        }
-        return VStack(spacing: 14) {
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(rows, id: \.first) { row in
-                    GridRow {
-                        ForEach(row, id: \.self) { index in
-                            gradientSwatch(presets[index], index: index)
-                        }
-                    }
+        VStack(spacing: Self.gap) {
+            swatchRow {
+                ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
+                    gradientSwatch(preset, index: index)
                 }
             }
             .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
 
-            HStack(spacing: 10) {
+            HStack(spacing: Self.gap) {
                 Picker(
                     "Style",
                     selection: Binding(
@@ -212,7 +226,7 @@ struct BackdropPanel: View {
                     Text("Mesh").tag(GradientStyle.mesh)
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 200)
+                .frame(maxWidth: 180)
                 .overlay(alignment: .topTrailing) { ProBadge().offset(x: 6, y: -6) }
                 .accessibilityIdentifier("gradient.style")
 
@@ -222,10 +236,12 @@ struct BackdropPanel: View {
                     updateGradient { $0.swapped.toggle() }
                 } label: {
                     Image(systemName: "arrow.left.arrow.right")
-                        .frame(width: 36, height: 36)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.circle)
+                .tint(Color.primary)
                 .accessibilityLabel("Swap colors")
                 .accessibilityIdentifier("gradient.swap")
 
@@ -233,10 +249,12 @@ struct BackdropPanel: View {
                     updateGradient { $0.angle = ($0.angle + 45).truncatingRemainder(dividingBy: 360) }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .frame(width: 36, height: 36)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.circle)
+                .tint(Color.primary)
                 .accessibilityLabel("Rotate 45 degrees")
                 .accessibilityIdentifier("gradient.rotate")
             }
@@ -260,17 +278,20 @@ struct BackdropPanel: View {
                 .fill
             model.apply { $0.backdrop?.fill = fill }
         } label: {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
                 .fill(LinearGradient(colors: colors, startPoint: start, endPoint: end))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
                         .strokeBorder(.primary.opacity(0.12), lineWidth: 0.5)
                 }
-                .aspectRatio(1, contentMode: .fit)
-                .padding(3)
+                .overlay {
+                    if isSelected { SelectionMark() }
+                }
+                .frame(width: Self.swatchSide, height: Self.swatchSide)
+                .padding(Self.swatchRing)
                 .overlay {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
                             .strokeBorder(Color.accentColor, lineWidth: 2.5)
                     }
                 }
@@ -295,14 +316,9 @@ struct BackdropPanel: View {
                 "No Wallpapers Yet", systemImage: "photo.on.rectangle",
                 description: Text("Bundled wallpapers arrive in an upcoming build."))
         } else {
-            let rows = stride(from: 0, to: ids.count, by: 4).map { Array(ids[$0..<min($0 + 4, ids.count)]) }
-            VStack(alignment: .leading, spacing: 16) {
-                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                    ForEach(rows, id: \.self) { row in
-                        GridRow {
-                            ForEach(row, id: \.self) { id in wallpaperTile(id) }
-                        }
-                    }
+            VStack(alignment: .leading, spacing: Self.gap) {
+                swatchRow {
+                    ForEach(ids, id: \.self) { id in wallpaperTile(id) }
                 }
                 .sensoryFeedback(.selection, trigger: currentWallpaper?.id)
 
@@ -327,7 +343,7 @@ struct BackdropPanel: View {
             model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
         } label: {
             Color.clear
-                .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                .frame(width: Self.swatchSide, height: Self.swatchSide)
                 .overlay {
                     if let image = UIImage(named: id) {
                         Image(uiImage: image)
@@ -340,12 +356,15 @@ struct BackdropPanel: View {
                         .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
                     }
                 }
-                .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                .overlay(alignment: .bottomTrailing) { ProBadge().padding(6) }
-                .padding(3)
+                .clipShape(.rect(cornerRadius: Theme.Radius.swatch, style: .continuous))
+                .overlay {
+                    if isSelected { SelectionMark() }
+                }
+                .overlay(alignment: .bottomTrailing) { ProBadge().padding(2) }
+                .padding(Self.swatchRing)
                 .overlay {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
                             .strokeBorder(Color.accentColor, lineWidth: 2.5)
                     }
                 }
@@ -364,43 +383,63 @@ struct BackdropPanel: View {
             set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
+    /// Size, Shadow and Corners cover most backdrops. The rest waits behind More.
     private var sliders: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-            : AnyLayout(GridLayout(horizontalSpacing: 20, verticalSpacing: 16))
-        let isCentered = backdrop.offsetX == 0 && backdrop.offsetY == 0
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.gap))
+            : AnyLayout(GridLayout(horizontalSpacing: 16, verticalSpacing: Self.gap))
         return layout {
             GridRow {
-                SliderCell(
-                    title: "Backdrop", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
+                SliderCell(title: "Size", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
                 SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
             }
             GridRow {
-                SliderCell(title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model)
+                SliderCell(
+                    title: "Corners", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
+                    model: model)
                 Button {
-                    model.apply {
-                        $0.backdrop?.offsetX = 0
-                        $0.backdrop?.offsetY = 0
-                    }
+                    withAnimation(.snappy) { showsMore.toggle() }
                 } label: {
-                    Label("Recenter", systemImage: "scope")
-                        .font(.subheadline.weight(.medium))
+                    HStack(spacing: 6) {
+                        Text("More")
+                        Image(systemName: "chevron.down")
+                            .rotationEffect(.degrees(showsMore ? 180 : 0))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .buttonStyle(.borderless)
-                .disabled(isCentered)
-                .gridCellAnchor(.bottomLeading)
-                .accessibilityIdentifier("backdrop.recenter")
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Color.primary)
+                .gridCellAnchor(.bottom)
+                .accessibilityValue(showsMore ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("backdrop.advanced")
             }
-            GridRow {
-                SliderCell(
-                    title: "Outer Radius", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
-                    model: model)
-                SliderCell(
-                    title: "Inner Radius", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
-                    model: model)
+            if showsMore {
+                GridRow {
+                    SliderCell(title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model)
+                    SliderCell(
+                        title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
+                        model: model)
+                }
             }
         }
+    }
+
+    private var recenter: some View {
+        Button {
+            model.apply {
+                $0.backdrop?.offsetX = 0
+                $0.backdrop?.offsetY = 0
+            }
+        } label: {
+            Label("Recenter", systemImage: "scope")
+                .font(.subheadline.weight(.medium))
+        }
+        .buttonStyle(.borderless)
+        .disabled(backdrop.offsetX == 0 && backdrop.offsetY == 0)
+        .accessibilityIdentifier("backdrop.recenter")
     }
 
     private var aspect: some View {
@@ -424,6 +463,17 @@ struct BackdropPanel: View {
     }
 }
 
+private struct SelectionMark: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 20, height: 20)
+            .background(.black.opacity(0.35), in: .circle)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A labelled 0–1 slider. A drag is one undo step; ticks at each quarter.
 private struct SliderCell: View {
     let title: String
@@ -432,7 +482,7 @@ private struct SliderCell: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
                 Spacer(minLength: 4)

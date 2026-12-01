@@ -26,10 +26,12 @@ extension PixelBuffer {
         let rowWeight = Float(r.height) / Float(r.width + r.height)
         for j in 0..<r.height {
             for i in 0..<r.width {
-                let horizontal: SIMD4<Float>? = hasRows
+                let horizontal: SIMD4<Float>? =
+                    hasRows
                     ? lerp(hasLeft ? left[j] : nil, hasRight ? right[j] : nil, Float(i + 1) / Float(r.width + 1))
                     : nil
-                let vertical: SIMD4<Float>? = hasColumns
+                let vertical: SIMD4<Float>? =
+                    hasColumns
                     ? lerp(hasTop ? top[i] : nil, hasBottom ? bottom[i] : nil, Float(j + 1) / Float(r.height + 1))
                     : nil
                 let value: SIMD4<Float>

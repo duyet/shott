@@ -1,0 +1,109 @@
+import XCTest
+
+@MainActor
+final class RedactFlowTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// Erased text must be gone from the exported image itself: the copy is pasted back and read with OCR.
+    func testErasedLineIsMissingFromTheCopiedImage() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let redact = app.buttons["tool.redact"]
+        XCTAssertTrue(redact.waitForExistence(timeout: 15))
+        redact.tap()
+        attachScreenshot("1 Redact panel", app)
+        let image = try imageFrame(app)
+
+        // The first bubble of the fixture, "Did the build go out?", spans about y 16-21% and x 5-55% of the image.
+        drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
+        XCTAssertTrue(
+            app.buttons["redact.delete"].waitForExistence(timeout: 5), "A drag should add a selected redaction")
+        attachScreenshot("2 Line erased", app)
+
+        app.buttons["panel.done"].tap()
+        let copy = app.buttons["export.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+        XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 15))
+
+        let paste = app.buttons["home.paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
+        let text = app.buttons["tool.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 15), "Pasting the copied image did not open the editor")
+        text.tap()
+        let copyAll = app.buttons["text.copyAll"]
+        XCTAssertTrue(copyAll.waitForExistence(timeout: 5))
+        copyAll.tap()
+
+        let recognized = try recognizedText(app)
+        attachScreenshot("3 Copied image read back", app)
+        XCTAssertTrue(recognized.contains("testflight"), "OCR should still read the other lines: \(recognized)")
+        XCTAssertFalse(recognized.contains("build go out"), "The erased line is still readable: \(recognized)")
+    }
+
+    /// The Text tool reads the dragged area and puts the text on the clipboard.
+    func testDraggingOverABubbleCopiesItsText() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let text = app.buttons["tool.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 15))
+        text.tap()
+        attachScreenshot("1 Text panel", app)
+        let image = try imageFrame(app)
+
+        // The second bubble, "Yes, it's in TestFlight now.", spans about y 22-26% and x 34-95% of the image.
+        drag(app, in: image, from: CGVector(dx: 0.30, dy: 0.212), to: CGVector(dx: 0.98, dy: 0.268))
+        let recognized = try recognizedText(app)
+        attachScreenshot("2 Text copied", app)
+        XCTAssertTrue(recognized.contains("testflight"), "The dragged bubble should be read: \(recognized)")
+        XCTAssertFalse(recognized.contains("ship it"), "Only the dragged area should be read: \(recognized)")
+    }
+
+    /// The frame of the displayed image, in screen points. The accessibility element on the canvas can be the image
+    /// or the whole canvas. In the canvas the fixture is fitted with the editor's 24 point margin.
+    private func imageFrame(_ app: XCUIApplication) throws -> CGRect {
+        let predicate = NSPredicate(
+            format: "identifier == %@ OR label BEGINSWITH %@ OR label == %@ OR identifier == %@",
+            "editor.selection", "Drag to ", "Edited screenshot", "editor.canvas")
+        let element = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "The canvas offers no selection area")
+        let frame = element.frame
+        let fixture = CGSize(width: 1179, height: 2556)
+        if abs(frame.width / frame.height - fixture.width / fixture.height) < 0.02 { return frame }
+        let scale = min((frame.width - 48) / fixture.width, (frame.height - 48) / fixture.height)
+        let size = CGSize(width: fixture.width * scale, height: fixture.height * scale)
+        return CGRect(
+            x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// Drags across the image. Both points are fractions of the image, from its top-left corner.
+    private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func point(_ fraction: CGVector) -> XCUICoordinate {
+            origin.withOffset(
+                CGVector(dx: image.minX + fraction.dx * image.width, dy: image.minY + fraction.dy * image.height))
+        }
+        point(start).press(forDuration: 0.2, thenDragTo: point(end))
+    }
+
+    /// Vision takes a few seconds on a CI simulator, so the result bar gets a long wait.
+    private func recognizedText(_ app: XCUIApplication) throws -> String {
+        let result = app.descendants(matching: .any)["text.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "The Text tool showed no result")
+        return try XCTUnwrap(result.value as? String).lowercased()
+    }
+
+    private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

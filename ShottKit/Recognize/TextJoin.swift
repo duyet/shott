@@ -15,7 +15,8 @@ enum TextJoin {
                 paragraphs[paragraphs.count - 1].append(contentsOf: words)
             }
         }
-        return paragraphs
+        return
+            paragraphs
             .filter { !$0.isEmpty }
             .map { $0.joined(separator: " ") }
             .joined(separator: "\n\n")

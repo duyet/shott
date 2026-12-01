@@ -17,6 +17,7 @@ struct ShottApp: App {
         WindowGroup {
             HomeView()
                 .environment(store)
+                .tint(Theme.ink)
         }
     }
 }

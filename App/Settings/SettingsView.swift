@@ -10,18 +10,26 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                proSection
-                if let transactionID = store.latestTransactionID {
-                    refundSection(transactionID: transactionID)
+                Group {
+                    proSection
+                    if let transactionID = store.latestTransactionID {
+                        refundSection(transactionID: transactionID)
+                    }
+                    Section {
+                        Link("Support", destination: AppLinks.support)
+                        Link("Privacy Policy", destination: AppLinks.privacy)
+                        Link("Terms of Use", destination: AppLinks.terms)
+                        Link("Apple Standard EULA", destination: AppLinks.eula)
+                        LabeledContent("Version", value: Self.versionString)
+                    } header: {
+                        header("About")
+                    }
                 }
-                Section("About") {
-                    Link("Support", destination: AppLinks.support)
-                    Link("Privacy Policy", destination: AppLinks.privacy)
-                    Link("Terms of Use", destination: AppLinks.terms)
-                    Link("Apple Standard EULA", destination: AppLinks.eula)
-                    LabeledContent("Version", value: Self.versionString)
-                }
+                .listRowBackground(Theme.surface)
             }
+            .scrollContentBackground(.hidden)
+            .background { Theme.page.ignoresSafeArea() }
+            .foregroundStyle(Theme.ink)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -41,46 +49,61 @@ struct SettingsView: View {
                 Text(store.statusMessage ?? "")
             }
         }
+        .tint(Theme.ink)
     }
 
-    private var proSection: some View {
-        Section {
-            if store.isPro {
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .foregroundStyle(Theme.ink.opacity(0.6))
+    }
+
+    @ViewBuilder private var proSection: some View {
+        if store.isPro {
+            Section {
                 Label("Shott Pro is unlocked", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(Color.accentColor)
                     .accessibilityIdentifier("settings.proStatus")
-            } else {
+                restoreButton
+            } header: {
+                header("Shott Pro")
+            }
+        } else {
+            Section {
                 Button {
                     isPaywallPresented = true
                 } label: {
-                    Label("Unlock Shott Pro", systemImage: "sparkles")
+                    ProCard()
                 }
+                .buttonStyle(PressScaleButtonStyle())
+                .listRowBackground(Theme.Pastel.lavender.color)
                 .accessibilityIdentifier("settings.unlock")
             }
-            Button {
-                isRestoring = true
-                Task {
-                    await store.restore()
-                    isRestoring = false
-                }
-            } label: {
-                HStack {
-                    Text("Restore Purchases")
-                    if isRestoring {
-                        Spacer()
-                        ProgressView()
-                    }
-                }
-            }
-            .disabled(isRestoring)
-            .accessibilityIdentifier("settings.restore")
-        } header: {
-            Text("Shott Pro")
-        } footer: {
-            if !store.isPro {
+            Section {
+                restoreButton
+            } footer: {
                 Text("One-time purchase. No subscription.")
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
         }
+    }
+
+    private var restoreButton: some View {
+        Button {
+            isRestoring = true
+            Task {
+                await store.restore()
+                isRestoring = false
+            }
+        } label: {
+            HStack {
+                Text("Restore Purchases")
+                if isRestoring {
+                    Spacer()
+                    ProgressView()
+                }
+            }
+        }
+        .disabled(isRestoring)
+        .accessibilityIdentifier("settings.restore")
     }
 
     private func refundSection(transactionID: UInt64) -> some View {
@@ -90,6 +113,7 @@ struct SettingsView: View {
             Text(
                 "Changed your mind? Request a refund from Apple. Apple reviews each request; customers in the EU and UK can withdraw within 14 days."
             )
+            .foregroundStyle(Theme.ink.opacity(0.6))
         }
     }
 
@@ -98,6 +122,29 @@ struct SettingsView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// The Settings entry to the paywall: the lavender card, the headline and the round arrow.
+private struct ProCard: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Theme.headline("Unlock ", bold: "Shott Pro")
+                    .font(.system(.title2, design: .rounded))
+                Text("Mesh gradients and wallpapers.")
+                    .font(.subheadline)
+                    .opacity(0.7)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "arrow.up.right")
+                .font(.footnote.weight(.bold))
+                .frame(width: 34, height: 34)
+                .background(Theme.ink.opacity(0.1), in: .circle)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 14)
+        .contentShape(.rect)
     }
 }
 

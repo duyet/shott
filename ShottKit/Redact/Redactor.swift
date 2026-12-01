@@ -1,13 +1,16 @@
 import CoreGraphics
 
+enum RedactorError: Error, Equatable {
+    case unreadablePixels
+    case unbuildableImage
+}
+
 enum Redactor {
     /// Burns `redactions` into a copy of `image`. Rects are pixels of `image`, origin top-left.
-    /// Fails closed: if the pixels cannot be edited, it traps rather than return the unredacted image.
-    static func apply(_ redactions: [Redaction], to image: CGImage) -> CGImage {
+    /// Fails closed: if the pixels cannot be edited, it throws rather than return the unredacted image.
+    static func apply(_ redactions: [Redaction], to image: CGImage) throws -> CGImage {
         guard !redactions.isEmpty, image.width > 0, image.height > 0 else { return image }
-        guard var buffer = PixelBuffer(image) else {
-            preconditionFailure("Redactor cannot read the image pixels; refusing to return it unredacted")
-        }
+        guard var buffer = PixelBuffer(image) else { throw RedactorError.unreadablePixels }
         for redaction in redactions {
             switch redaction.mode {
             case .pixelate:
@@ -20,9 +23,7 @@ enum Redactor {
                 }
             }
         }
-        guard let output = buffer.makeImage() else {
-            preconditionFailure("Redactor cannot build the redacted image; refusing to return it unredacted")
-        }
+        guard let output = buffer.makeImage() else { throw RedactorError.unbuildableImage }
         return output
     }
 }

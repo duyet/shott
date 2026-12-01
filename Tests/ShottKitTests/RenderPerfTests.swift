@@ -12,20 +12,20 @@ struct RenderPerfTests {
         Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
     }
 
-    private static func sample(_ work: () -> Void) -> Double {
+    private static func sample(_ work: () throws -> Void) rethrows -> Double {
         var samples: [Double] = []
-        for _ in 0..<10 { samples.append(milliseconds(ContinuousClock().measure(work))) }
+        for _ in 0..<10 { samples.append(milliseconds(try ContinuousClock().measure(work))) }
         return median(samples)
     }
 
-    @Test func previewAndExportStayFastOnAnIPhoneScreenshot() {
+    @Test func previewAndExportStayFastOnAnIPhoneScreenshot() throws {
         let backdrop = Backdrop(fill: .gradient(presetID: "ocean", style: .mesh, swapped: false, angle: 30))
         let document = RenderFixture.document(width: 1179, height: 2556, backdrop: backdrop, stripes: true)
-        _ = Renderer.render(document, maxPixel: 1200)
-        _ = Renderer.render(document)
+        _ = try Renderer.render(document, maxPixel: 1200)
+        _ = try Renderer.render(document)
 
-        let preview = Self.sample { _ = Renderer.render(document, maxPixel: 1200) }
-        let export = Self.sample { _ = Renderer.render(document) }
+        let preview = try Self.sample { _ = try Renderer.render(document, maxPixel: 1200) }
+        let export = try Self.sample { _ = try Renderer.render(document) }
         let line = "perf preview_ms=\(String(format: "%.1f", preview)) export_ms=\(String(format: "%.1f", export))"
         print(line)
         Attachment.record(Data(line.utf8), named: "perf.txt")

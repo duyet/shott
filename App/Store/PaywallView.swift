@@ -6,47 +6,46 @@ struct PaywallView: View {
     @State private var isRestoring = false
 
     private let benefits: [Benefit] = [
-        Benefit(symbol: "circle.hexagongrid.fill", title: "Mesh gradients", detail: "Soft, multi-color backdrops."),
+        Benefit(symbol: "circle.hexagongrid", title: "Mesh gradients", detail: "Soft, multi-color backdrops."),
         Benefit(
-            symbol: "photo.fill.on.rectangle.fill", title: "Wallpaper backdrops",
+            symbol: "photo.on.rectangle", title: "Wallpaper backdrops",
             detail: "Eight bundled wallpapers."),
-        Benefit(
-            symbol: "star.square.fill", title: "Your default look", detail: "New screenshots open with your backdrop."),
+        Benefit(symbol: "star", title: "Your default look", detail: "New screenshots open with your backdrop."),
     ]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: 22) {
                 header
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(benefits) { BenefitRow(benefit: $0) }
                 }
-                .padding(20)
+                .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+                .card()
                 purchaseSection
                 footer
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 40)
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.top, 20)
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(alignment: .top) {
-            LinearGradient(colors: [Color.accentColor.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
-        }
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.ink)
+        .background { Theme.page.ignoresSafeArea() }
         .overlay(alignment: .topTrailing) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 32, height: 32)
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
-            .padding(16)
+            .padding(.top, 30)
+            .padding(.trailing, 30)
             .accessibilityLabel("Close")
             .accessibilityIdentifier("paywall.close")
         }
@@ -67,25 +66,37 @@ struct PaywallView: View {
         }
     }
 
+    /// The same illustration as Home, on the same lavender card.
     private var header: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 38, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 84, height: 84)
-                .background(
-                    LinearGradient(
-                        colors: [Color.accentColor, Color.accentColor.mix(with: .purple, by: 0.4)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: 24, style: .continuous)
-                )
-                .shadow(color: Color.accentColor.opacity(0.35), radius: 18, y: 8)
-            Text("Shott Pro")
-                .font(.largeTitle.bold())
-            Text("Unlock mesh gradients and wallpapers, once.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 16) {
+            Color.clear
+                .frame(height: 232)
+                .overlay(alignment: .bottom) {
+                    Doodle(.shot, size: 196)
+                        .rotationEffect(.degrees(6))
+                        .offset(x: 46, y: -14)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Doodle(.camera, size: 100)
+                        .rotationEffect(.degrees(-9))
+                        .offset(x: 32, y: -28)
+                }
+                .overlay(alignment: .topLeading) {
+                    Doodle(.sparkle, size: 30)
+                        .offset(x: 84, y: 38)
+                }
+                .card(Theme.Pastel.lavender.color)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Theme.headline("Unlock ", bold: "Shott Pro")
+                    .font(.system(.largeTitle, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Unlock mesh gradients and wallpapers, once.")
+                    .font(.callout)
+                    .opacity(0.6)
+            }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -97,12 +108,13 @@ struct PaywallView: View {
                 } label: {
                     Group {
                         if store.isPurchasing {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(Theme.page)
                         } else {
                             Text("Unlock for \(product.displayPrice)")
                         }
                     }
                     .font(.headline)
+                    .foregroundStyle(Theme.page)
                     .frame(maxWidth: .infinity, minHeight: 54)
                 }
                 .buttonStyle(.glassProminent)
@@ -124,7 +136,7 @@ struct PaywallView: View {
 
             Text("One-time purchase. No subscription.")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
+                .opacity(0.6)
 
             Button {
                 isRestoring = true
@@ -148,7 +160,7 @@ struct PaywallView: View {
             Link("Privacy Policy", destination: AppLinks.privacy)
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .opacity(0.7)
     }
 }
 
@@ -165,15 +177,15 @@ private struct BenefitRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: benefit.symbol)
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
+                .font(.title3.weight(.medium))
                 .frame(width: 32)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(benefit.title)
                     .font(.subheadline.weight(.semibold))
                 Text(benefit.detail)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .opacity(0.7)
             }
             Spacer(minLength: 0)
         }

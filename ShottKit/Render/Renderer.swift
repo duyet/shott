@@ -3,11 +3,12 @@ import CoreGraphics
 enum Renderer {
     /// crop, then redactions, then backdrop. Preview and export both call this, so they cannot drift.
     /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
-    static func render(_ doc: ShotDocument, maxPixel: Int? = nil) -> CGImage {
+    /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
+    static func render(_ doc: ShotDocument, maxPixel: Int? = nil) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
         let source = doc.source.cgImage
         let cropped = crop == PixelRect(doc.source.pixelSize) ? source : (source.cropping(to: crop.cgRect) ?? source)
-        let redacted = Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
+        let redacted = try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
 
         let layout = Layout.canvas(for: doc)
         let longest = max(layout.size.width, layout.size.height)

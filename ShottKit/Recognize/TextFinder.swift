@@ -63,7 +63,8 @@ enum TextFinder {
             let bounds = CGRect(x: 0, y: 0, width: source.width, height: source.height)
             let clipped = rect.cgRect.intersection(bounds).integral.intersection(bounds)
             guard !clipped.isNull, clipped.width >= 1, clipped.height >= 1,
-                  let cropped = source.cropping(to: clipped) else { throw TextFinderError.emptyRegion }
+                let cropped = source.cropping(to: clipped)
+            else { throw TextFinderError.emptyRegion }
             image = cropped
             x = Int(clipped.minX)
             y = Int(clipped.minY)
@@ -115,8 +116,10 @@ enum TextFinder {
     }
 
     private static func joinedText(from observations: [VNRecognizedTextObservation]) -> String {
-        let lines = observations
-            .compactMap { observation in observation.topCandidates(1).first.map { (observation.boundingBox, $0.string) } }
+        let lines =
+            observations
+            .compactMap { observation in observation.topCandidates(1).first.map { (observation.boundingBox, $0.string) }
+            }
             .sorted { $0.0.maxY > $1.0.maxY }
         var out = ""
         var previous: CGRect?

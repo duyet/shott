@@ -20,10 +20,12 @@ struct PixelBuffer {
         for space in spaces {
             var data = [UInt8](repeating: 0, count: w * h * 4)
             let drawn = data.withUnsafeMutableBytes { raw -> Bool in
-                guard let context = CGContext(
-                    data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8,
-                    bytesPerRow: w * 4, space: space, bitmapInfo: Self.bitmapInfo
-                ) else { return false }
+                guard
+                    let context = CGContext(
+                        data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                        bytesPerRow: w * 4, space: space, bitmapInfo: Self.bitmapInfo
+                    )
+                else { return false }
                 context.setBlendMode(.copy)
                 context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
                 return true

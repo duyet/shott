@@ -35,7 +35,7 @@ struct BackdropTests {
         let backdrop = Backdrop(
             padding: 1, shadow: 0.5, fill: .gradient(presetID: preset.id, style: style, swapped: false, angle: 45))
         let document = RenderFixture.document(width: 200, height: 300, backdrop: backdrop, stripes: true)
-        let image = Renderer.render(document, maxPixel: 400)
+        let image = try Renderer.render(document, maxPixel: 400)
         let grid = PixelGrid(image)
 
         for (x, y) in [(3, 3), (grid.width - 4, 3), (3, grid.height - 4), (grid.width - 4, grid.height - 4)] {

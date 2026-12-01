@@ -4,18 +4,18 @@ struct CropPanel: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text("Crop")
-                    .font(.title3.bold())
+                    .font(Theme.title(.title3, weight: .bold))
                 Spacer(minLength: 0)
                 Button("Reset") { model.resetCrop() }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(Color.primary)
                     .disabled(!model.isCropped && model.cropAspect == .free)
                     .accessibilityIdentifier("crop.reset")
-                Button("Done") { model.panel = nil }
-                    .buttonStyle(.glassProminent)
-                    .accessibilityIdentifier("panel.done")
+                PanelDoneButton { model.panel = nil }
             }
 
             ScrollView(.horizontal) {
@@ -34,8 +34,8 @@ struct CropPanel: View {
             .scrollIndicators(.hidden)
             .sensoryFeedback(.selection, trigger: model.cropAspect)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
     }
 }
 
@@ -50,12 +50,14 @@ private struct AspectChip: View {
             HStack(spacing: 6) {
                 glyph
                 Text(aspect.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
-            .background(isSelected ? Color.accentColor : Color.primary.opacity(0.08), in: .capsule)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
+            .background(
+                isSelected ? Theme.accent : Color.primary.opacity(0.09), in: .rect(cornerRadius: 10, style: .continuous)
+            )
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
