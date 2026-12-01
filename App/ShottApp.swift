@@ -4,7 +4,7 @@ import SwiftUI
 struct ShottApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
         }
     }
 }

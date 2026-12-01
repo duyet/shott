@@ -1,0 +1,251 @@
+import SwiftUI
+
+struct Checkerboard: View {
+    var tile: CGFloat = 12
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(.secondarySystemBackground)))
+            var squares = Path()
+            for row in 0..<Int((size.height / tile).rounded(.up)) {
+                for column in 0..<Int((size.width / tile).rounded(.up)) where (row + column).isMultiple(of: 2) {
+                    squares.addRect(CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile))
+                }
+            }
+            context.fill(squares, with: .color(Color(.tertiarySystemBackground)))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom.
+struct EditorCanvas: View {
+    let model: EditorModel
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var zoom: CGFloat = 1
+    @State private var zoomAtGestureStart: CGFloat?
+    @State private var pan: CGSize = .zero
+    @State private var panAtGestureStart: CGSize?
+
+    private static let margin: CGFloat = 20
+    private static let maxZoom: CGFloat = 16
+    /// Past this zoom the preview is rendered at full resolution so real pixels show.
+    private static let fullResolutionZoom: CGFloat = 1.5
+
+    var body: some View {
+        GeometryReader { geometry in
+            let area = geometry.size
+            ZStack {
+                if let preview = model.preview {
+                    let fitted = fittedSize(of: preview, in: area)
+                    Image(decorative: preview, scale: 1)
+                        .resizable()
+                        .interpolation(zoom > 4 ? .none : .high)
+                        .frame(width: fitted.width, height: fitted.height)
+                        .overlay {
+                            if model.isCropping {
+                                CropOverlay(model: model, displaySize: fitted)
+                            }
+                        }
+                        .scaleEffect(zoom)
+                        .offset(pan)
+                        .accessibilityLabel("Edited screenshot")
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                }
+            }
+            .frame(width: area.width, height: area.height)
+            .contentShape(Rectangle())
+            .gesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
+            .onAppear { updatePreviewResolution(area) }
+            .onChange(of: area) { updatePreviewResolution(area) }
+            .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
+        }
+        .onChange(of: model.isCropping) {
+            withAnimation(.snappy) {
+                zoom = 1
+                pan = .zero
+            }
+        }
+        .accessibilityIdentifier("editor.canvas")
+    }
+
+    private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
+        let available = CGSize(width: max(area.width - 2 * Self.margin, 1), height: max(area.height - 2 * Self.margin, 1))
+        let scale = min(available.width / CGFloat(image.width), available.height / CGFloat(image.height))
+        return CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+    }
+
+    private func clampedPan(_ proposed: CGSize, area: CGSize) -> CGSize {
+        guard let preview = model.preview else { return .zero }
+        let fitted = fittedSize(of: preview, in: area)
+        let limitX = max(0, (fitted.width * zoom - area.width) / 2 + Self.margin)
+        let limitY = max(0, (fitted.height * zoom - area.height) / 2 + Self.margin)
+        guard zoom > 1 else { return .zero }
+        return CGSize(width: min(max(proposed.width, -limitX), limitX),
+                      height: min(max(proposed.height, -limitY), limitY))
+    }
+
+    private func updatePreviewResolution(_ area: CGSize) {
+        let screenPixels = Int((max(area.width, area.height) * displayScale).rounded(.up))
+        model.previewMaxPixel = zoom > Self.fullResolutionZoom ? nil : screenPixels
+    }
+
+    private func zoomGestures(area: CGSize) -> some Gesture {
+        let magnify = MagnifyGesture()
+            .onChanged { value in
+                let start = zoomAtGestureStart ?? zoom
+                zoomAtGestureStart = start
+                zoom = min(max(start * value.magnification, 1), Self.maxZoom)
+                pan = clampedPan(pan, area: area)
+            }
+            .onEnded { _ in
+                zoomAtGestureStart = nil
+            }
+        let drag = DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard zoom > 1 else { return }
+                let start = panAtGestureStart ?? pan
+                panAtGestureStart = start
+                pan = clampedPan(CGSize(width: start.width + value.translation.width,
+                                        height: start.height + value.translation.height), area: area)
+            }
+            .onEnded { _ in
+                panAtGestureStart = nil
+            }
+        let doubleTap = TapGesture(count: 2)
+            .onEnded {
+                withAnimation(.snappy) {
+                    if zoom > 1 {
+                        zoom = 1
+                        pan = .zero
+                    } else {
+                        zoom = 2
+                    }
+                }
+            }
+        return SimultaneousGesture(SimultaneousGesture(magnify, drag), doubleTap)
+    }
+}
+
+/// Dims outside the crop, draws a rule-of-thirds grid, and lets the four corners and the inside be dragged.
+struct CropOverlay: View {
+    let model: EditorModel
+    let displaySize: CGSize
+
+    @State private var dragStart: CGRect?
+
+    private var pixelSize: PixelSize { model.document.source.pixelSize }
+    private var pointsPerPixel: CGFloat { displaySize.width / CGFloat(pixelSize.width) }
+
+    var body: some View {
+        let k = pointsPerPixel
+        let crop = model.document.crop.cgRect
+        let rect = CGRect(x: crop.minX * k, y: crop.minY * k, width: crop.width * k, height: crop.height * k)
+        ZStack(alignment: .topLeading) {
+            Path { path in
+                path.addRect(CGRect(origin: .zero, size: displaySize))
+                path.addRect(rect)
+            }
+            .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
+            .allowsHitTesting(false)
+
+            ThirdsGrid()
+                .stroke(.white.opacity(0.55), lineWidth: 0.5)
+                .frame(width: rect.width, height: rect.height)
+                .position(x: rect.midX, y: rect.midY)
+                .allowsHitTesting(false)
+
+            Rectangle()
+                .strokeBorder(.white, lineWidth: 1.5)
+                .contentShape(Rectangle())
+                .frame(width: rect.width, height: rect.height)
+                .position(x: rect.midX, y: rect.midY)
+                .gesture(drag(.move))
+                .accessibilityLabel("Crop area")
+
+            ForEach([CropHandle.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]) { handle in
+                CornerHandle(handle: handle)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .position(point(of: handle, in: rect))
+                    .gesture(drag(handle))
+            }
+        }
+        .frame(width: displaySize.width, height: displaySize.height, alignment: .topLeading)
+        .sensoryFeedback(.impact(weight: .light), trigger: dragStart == nil)
+    }
+
+    private func point(of handle: CropHandle, in rect: CGRect) -> CGPoint {
+        switch handle {
+        case .topLeading: CGPoint(x: rect.minX, y: rect.minY)
+        case .topTrailing: CGPoint(x: rect.maxX, y: rect.minY)
+        case .bottomLeading: CGPoint(x: rect.minX, y: rect.maxY)
+        case .bottomTrailing, .move: CGPoint(x: rect.maxX, y: rect.maxY)
+        }
+    }
+
+    private func drag(_ handle: CropHandle) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let start = dragStart ?? model.document.crop.cgRect
+                if dragStart == nil {
+                    dragStart = start
+                    model.beginGesture()
+                }
+                let k = pointsPerPixel
+                let size = pixelSize
+                let rect = CropGeometry.adjust(
+                    start, handle: handle,
+                    by: CGSize(width: value.translation.width / k, height: value.translation.height / k),
+                    ratio: model.cropAspect.ratio(for: size),
+                    bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+                model.apply { $0.crop = CropGeometry.pixelRect(rect) }
+            }
+            .onEnded { _ in
+                dragStart = nil
+                model.endGesture()
+            }
+    }
+}
+
+private struct ThirdsGrid: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for fraction in [1.0 / 3.0, 2.0 / 3.0] {
+            path.move(to: CGPoint(x: rect.minX + rect.width * fraction, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.minX + rect.width * fraction, y: rect.maxY))
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * fraction))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * fraction))
+        }
+        return path
+    }
+}
+
+private struct CornerHandle: View {
+    let handle: CropHandle
+
+    private var rotation: Angle {
+        switch handle {
+        case .topLeading, .move: .degrees(0)
+        case .topTrailing: .degrees(90)
+        case .bottomTrailing: .degrees(180)
+        case .bottomLeading: .degrees(270)
+        }
+    }
+
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 20, y: 40))
+            path.addLine(to: CGPoint(x: 20, y: 20))
+            path.addLine(to: CGPoint(x: 40, y: 20))
+        }
+        .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        .frame(width: 44, height: 44)
+        .rotationEffect(rotation)
+        .shadow(color: .black.opacity(0.3), radius: 2)
+        .accessibilityHidden(true)
+    }
+}
