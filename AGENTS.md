@@ -4,7 +4,7 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 
 ## Build and ship
 
-- The dev machine has no Mac. GitHub Actions is the compiler. Run CI on a branch with `gh workflow run ci.yml --ref <branch>` and read the run. CI also runs `swift-format` (`.swift-format`) and `actionlint`. Fix style with `scripts/swift-format.sh fix` (needs Docker), or apply `swift-format.patch` from the failed run's artifact.
+- The dev machine has no Mac. GitHub Actions is the compiler. Run CI on a branch with `gh workflow run ci.yml --ref <branch>` and read the run. Failed assertions print in the Test failures step (`gh run view <id> --log`). CI also runs `swift-format` (`.swift-format`) and `actionlint`. Fix style with `scripts/swift-format.sh fix` (needs Docker), or apply `swift-format.patch` from the failed run's artifact.
 - `project.yml` generates the Xcode project (`xcodegen generate`). Never commit `*.xcodeproj`.
 - Ship directly to `main`. Do not open PRs. Run CI on your branch (`gh workflow run ci.yml --ref <branch>`), rebase on `origin/main`, then push with `git push origin HEAD:main`. Never force-push `main`.
 - To ship a build, merge the open `chore(main): release 0.1.x` PR. That PR is the only one release-please opens. Merging it tags `v0.1.x` and uploads the build to TestFlight.
@@ -23,12 +23,18 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 
 ## UI rules
 
-- Use native iOS 26 Liquid Glass, SF Symbols, Dynamic Type, and light and dark themes. The accent color is `AccentColor`.
-- The core loop is open, beautify or redact, then Copy, in 5 taps or fewer. Every new control must serve that loop.
-- Ask for Photos read access only when the user taps **Edit latest screenshot**. Saving uses add-only access.
-- Keep a planned control visible but disabled until it works. Never hide it.
+- One look: pastel cards on a warm page, near-black ink and one coral accent (`AccentColor`, #FF6B4A). Take every color, radius and title font from `App/Design/Theme.swift`. Do not add themes or a second accent.
+- Home, Settings and the paywall follow the system appearance. Headings mix a light weight with one bold phrase (`Theme.headline`). Use few, large cards.
+- Use native iOS 26 Liquid Glass (`.glassEffect`, glass button styles) for floating controls, SF Symbols and Dynamic Type. Never fake glass with a blur.
+- The editor is always dark and follows the system screenshot editor: Done on the left, export on the right, and one compact bottom bar (about 52 points) with the four tools and Copy. Panels are single-detent sheets, and the canvas shrinks above them so the image stays whole. Space rows by 8 points.
+- Line art is rare: the wordmark, the camera on the Home button, and one illustration shared by Home and the paywall. `design/doodles/doodles.py` draws them into `Assets.xcassets/Doodles`, and `design/mockups/build.py` regenerates the target screens. The app icon belongs to the icon lane: do not edit `AppIcon.appiconset` here.
+- The core loop is open, beautify or redact, then Copy, in 5 taps or fewer. Every new control must serve that loop. Advanced options wait behind a More control.
+- Ask for Photos read access only when the user taps the latest-screenshot button. Saving uses add-only access.
+- The editor is an overlay inside Home, not a modal cover. A cover presented while a picker closed came up with no safe area.
+- A redaction that cannot be burned in makes `Renderer.render` throw. Never export when it throws.
+- The action extension compiles `App/Editor`, `App/Store` and `App/Design` without the asset catalog. Views in those folders must still work when a catalog image is missing.
 
 ## Tests
 
 - Unit tests use Swift Testing in `Tests/ShottKitTests/`. Build fixtures in code.
-- UI tests launch with `-uitest` (animations off, defaults reset) and `-fixture`, and attach screenshots, so a reviewer can check the UI from the `TestResults` and `ui-screenshots` CI artifacts (7 days). CI retries a failed UI test once.
+- UI tests launch with `-uitest` (animations off, defaults reset) and `-fixture`, force an appearance with `-appearance dark`, and attach screenshots, so a reviewer can check the UI from the `TestResults` and `ui-screenshots` CI artifacts (7 days). CI retries a failed UI test once.
