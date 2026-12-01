@@ -1,0 +1,206 @@
+import CoreGraphics
+import UIKit
+
+/// Draws the backdrop, frosted frame, shadow and screenshot onto a transparent canvas.
+/// Core Graphics does the composition; Core Image only blurs. All geometry is derived from the canvas size,
+/// so a preview at any maxPixel looks like the export.
+enum BackdropRenderer {
+    static let radiusFraction = 0.25
+    static let insetFraction = 0.1
+    static let shadowBlurFraction = 0.08
+    static let wallpaperBlurFraction = 0.03
+    static let meshSide = 96
+
+    /// imageRect is in canvas pixels with a top-left origin.
+    static func render(image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect) -> CGImage {
+        let ctx = Raster.makeContext(width: canvas.width, height: canvas.height)
+        let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
+
+        let outerRadius = Layout.clamp(backdrop.outerRadius, 0, 1) * radiusFraction * Double(min(canvas.width, canvas.height))
+        if outerRadius > 0 {
+            ctx.addPath(Raster.roundedPath(bounds, radius: outerRadius))
+            ctx.clip()
+        }
+
+        drawFill(backdrop.fill, in: ctx, bounds: bounds)
+        drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
+        return Raster.finish(ctx)
+    }
+
+    // MARK: Fill
+
+    static func gradientColors(presetID: String, swapped: Bool) -> [RGBA] {
+        let preset = BackdropPresets.gradients.first { $0.id == presetID } ?? BackdropPresets.gradients[0]
+        return swapped ? preset.colors.reversed() : preset.colors
+    }
+
+    private static func drawFill(_ fill: Fill, in ctx: CGContext, bounds: CGRect) {
+        switch fill {
+        case .solid(let color):
+            ctx.setFillColor(Raster.color(color))
+            ctx.fill(bounds)
+        case .gradient(let presetID, let style, let swapped, let angle):
+            let colors = gradientColors(presetID: presetID, swapped: swapped)
+            switch style {
+            case .linear: drawLinear(colors, angle: angle, in: ctx, bounds: bounds)
+            case .mesh: ctx.draw(meshImage(colors, angle: angle), in: bounds)
+            }
+        case .wallpaper(let wallpaperID, let blur):
+            guard let wallpaper = UIImage(named: wallpaperID)?.cgImage else {
+                let first = BackdropPresets.gradients[0]
+                drawLinear(first.colors, angle: 0, in: ctx, bounds: bounds)
+                return
+            }
+            drawWallpaper(wallpaper, blur: blur, in: ctx, bounds: bounds)
+        }
+    }
+
+    /// angle 0 runs top to bottom; 90 runs left to right (degrees, clockwise).
+    private static func drawLinear(_ colors: [RGBA], angle: Double, in ctx: CGContext, bounds: CGRect) {
+        guard let gradient = CGGradient(
+            colorsSpace: Raster.srgb, colors: colors.map { Raster.color($0) } as CFArray, locations: nil
+        ) else { return }
+        let radians = angle * .pi / 180
+        let direction = CGVector(dx: sin(radians), dy: -cos(radians))
+        let length = abs(bounds.width * sin(radians)) + abs(bounds.height * cos(radians))
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        ctx.drawLinearGradient(
+            gradient,
+            start: CGPoint(x: center.x - direction.dx * length / 2, y: center.y - direction.dy * length / 2),
+            end: CGPoint(x: center.x + direction.dx * length / 2, y: center.y + direction.dy * length / 2),
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        )
+    }
+
+    private static func drawWallpaper(_ wallpaper: CGImage, blur: Double, in ctx: CGContext, bounds: CGRect) {
+        let fill = max(bounds.width / Double(wallpaper.width), bounds.height / Double(wallpaper.height))
+        let size = CGSize(width: Double(wallpaper.width) * fill, height: Double(wallpaper.height) * fill)
+        let rect = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+
+        let sigma = Layout.clamp(blur, 0, 1) * wallpaperBlurFraction * Double(min(bounds.width, bounds.height))
+        guard sigma > 0.3 else {
+            ctx.draw(wallpaper, in: rect)
+            return
+        }
+        let layer = Raster.makeContext(width: Int(bounds.width), height: Int(bounds.height))
+        layer.draw(wallpaper, in: rect)
+        ctx.draw(Raster.blurred(Raster.finish(layer), sigma: sigma), in: bounds)
+    }
+
+    // MARK: Mesh
+
+    /// MeshGradient needs ImageRenderer, which is main-actor only, so the 3x3 mesh is evaluated here instead:
+    /// eased bilinear blending of nine control colors into a small bitmap that Core Graphics upsamples smoothly.
+    /// It stays synchronous, pure and callable off the main thread.
+    static func meshImage(_ colors: [RGBA], angle: Double, side: Int = meshSide) -> CGImage {
+        let ctx = Raster.makeContext(width: side, height: side)
+        guard let data = ctx.data else { preconditionFailure("Mesh bitmap has no backing store") }
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        let bytesPerRow = ctx.bytesPerRow
+
+        let grid: [[RGBA]] = meshStops.map { row in row.map { color(at: $0, in: colors) } }
+        let radians = angle * .pi / 180
+        let cosA = cos(radians), sinA = sin(radians)
+        let fit = abs(cosA) + abs(sinA)
+
+        for y in 0..<side {
+            for x in 0..<side {
+                let px = (Double(x) + 0.5) / Double(side) - 0.5
+                let py = (Double(y) + 0.5) / Double(side) - 0.5
+                let u = (px * cosA - py * sinA) / fit + 0.5
+                let v = (px * sinA + py * cosA) / fit + 0.5
+                let c = meshColor(grid, u: u, v: v)
+                let offset = y * bytesPerRow + x * 4
+                pixels[offset] = UInt8((c.r * 255).rounded())
+                pixels[offset + 1] = UInt8((c.g * 255).rounded())
+                pixels[offset + 2] = UInt8((c.b * 255).rounded())
+                pixels[offset + 3] = 255
+            }
+        }
+        return Raster.finish(ctx)
+    }
+
+    /// Position along the preset's colors for each control point, rows top to bottom. The wobble off a straight diagonal is what makes it read as a mesh.
+    private static let meshStops: [[Double]] = [
+        [0.00, 0.30, 0.55],
+        [0.25, 0.50, 0.80],
+        [0.45, 0.70, 1.00],
+    ]
+
+    private static func color(at t: Double, in colors: [RGBA]) -> RGBA {
+        guard colors.count > 1 else { return colors[0] }
+        let position = Layout.clamp(t, 0, 1) * Double(colors.count - 1)
+        let index = min(Int(position), colors.count - 2)
+        return mix(colors[index], colors[index + 1], position - Double(index))
+    }
+
+    private static func meshColor(_ grid: [[RGBA]], u: Double, v: Double) -> RGBA {
+        let (col, fx) = cell(u), (row, fy) = cell(v)
+        let top = mix(grid[row][col], grid[row][col + 1], fx)
+        let bottom = mix(grid[row + 1][col], grid[row + 1][col + 1], fx)
+        return mix(top, bottom, fy)
+    }
+
+    private static func cell(_ t: Double) -> (index: Int, eased: Double) {
+        let scaled = Layout.clamp(t, 0, 1) * 2
+        let index = min(Int(scaled), 1)
+        let f = scaled - Double(index)
+        return (index, f * f * (3 - 2 * f))
+    }
+
+    private static func mix(_ a: RGBA, _ b: RGBA, _ t: Double) -> RGBA {
+        RGBA(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+    }
+
+    // MARK: Subject
+
+    private static func drawSubject(_ image: CGImage, backdrop: Backdrop, imageRect: CGRect, in ctx: CGContext) {
+        let shortSide = Double(min(imageRect.width, imageRect.height))
+        let innerRadius = Layout.clamp(backdrop.innerRadius, 0, 1) * radiusFraction * shortSide
+        let frameWidth = Layout.clamp(backdrop.inset, 0, 1) * insetFraction * shortSide
+        let shadow = Layout.clamp(backdrop.shadow, 0, 1)
+
+        ctx.saveGState()
+        if shadow > 0 {
+            let blur = shadow * shadowBlurFraction * shortSide
+            ctx.setShadow(
+                offset: CGSize(width: 0, height: -blur * 0.4), blur: blur,
+                color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.15 + 0.45 * shadow)
+            )
+        }
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        if frameWidth > 0 {
+            drawFrostedFrame(image, around: imageRect, width: frameWidth, radius: innerRadius + frameWidth, in: ctx)
+        }
+        ctx.saveGState()
+        ctx.addPath(Raster.roundedPath(imageRect, radius: innerRadius))
+        ctx.clip()
+        ctx.draw(image, in: imageRect)
+        ctx.restoreGState()
+        ctx.endTransparencyLayer()
+        ctx.restoreGState()
+    }
+
+    /// A band around the screenshot filled with a blurred, whitened copy of the screenshot itself.
+    private static func drawFrostedFrame(_ image: CGImage, around imageRect: CGRect, width: Double, radius: Double, in ctx: CGContext) {
+        let frame = imageRect.insetBy(dx: -width, dy: -width)
+        let sampleScale = min(1, 512 / Double(max(frame.width, frame.height)))
+        let sampleSize = PixelSize(
+            width: max(1, Int((frame.width * sampleScale).rounded())),
+            height: max(1, Int((frame.height * sampleScale).rounded()))
+        )
+        let frosted = Raster.blurred(Raster.scaled(image, to: sampleSize), sigma: max(1, width * 0.5 * sampleScale))
+
+        ctx.saveGState()
+        ctx.addPath(Raster.roundedPath(frame, radius: radius))
+        ctx.clip()
+        ctx.draw(frosted, in: frame)
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.18))
+        ctx.fill(frame)
+        ctx.restoreGState()
+    }
+
+    private static func flipped(_ rect: CGRect, in bounds: CGRect) -> CGRect {
+        CGRect(x: rect.minX, y: bounds.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+}
