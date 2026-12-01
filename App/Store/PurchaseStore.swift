@@ -25,6 +25,7 @@ final class PurchaseStore {
     var statusMessage: String?
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init() {
         updatesTask = Task { [weak self] in
@@ -48,7 +49,18 @@ final class PurchaseStore {
         }
     }
 
+    /// Refreshes run one after another, so a slow earlier pass can never overwrite a newer result.
     func refresh() async {
+        let previous = refreshTask
+        let task = Task { [weak self] in
+            await previous?.value
+            await self?.readEntitlements()
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    private func readEntitlements() async {
         var owned: UInt64?
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,

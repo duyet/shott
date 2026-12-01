@@ -24,6 +24,16 @@ struct PurchaseStoreTests {
         return session
     }
 
+    /// Entitlements can trail a StoreKitTest purchase or refund by a moment, so poll instead of asserting once.
+    private func waitForPro(_ expected: Bool, in store: PurchaseStore) async -> Bool {
+        for _ in 0..<50 {
+            await store.refresh()
+            if store.isPro == expected { return true }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return false
+    }
+
     @Test func productMatchesTheStoreKitConfiguration() async throws {
         let session = try makeSession()
         defer { session.clearTransactions() }
@@ -46,9 +56,8 @@ struct PurchaseStoreTests {
         #expect(store.latestTransactionID == nil)
 
         _ = try await session.buyProduct(productIdentifier: PurchaseStore.proProductID)
-        await store.refresh()
 
-        #expect(store.isPro)
+        #expect(await waitForPro(true, in: store))
         #expect(store.latestTransactionID != nil)
     }
 
@@ -69,14 +78,12 @@ struct PurchaseStoreTests {
         defer { session.clearTransactions() }
         let store = PurchaseStore()
         _ = try await session.buyProduct(productIdentifier: PurchaseStore.proProductID)
-        await store.refresh()
-        #expect(store.isPro)
+        #expect(await waitForPro(true, in: store))
 
         let transaction = try #require(session.allTransactions().first)
         try await session.refundTransaction(identifier: transaction.identifier)
-        await store.refresh()
 
-        #expect(!store.isPro)
+        #expect(await waitForPro(false, in: store))
         #expect(store.latestTransactionID == nil)
     }
 
@@ -88,7 +95,7 @@ struct PurchaseStoreTests {
         let freshInstall = PurchaseStore()
         await freshInstall.restore()
 
-        #expect(freshInstall.isPro)
+        #expect(await waitForPro(true, in: freshInstall))
     }
 
     @Test func authorizeShowsThePaywallOnlyForLockedDocuments() async throws {
@@ -105,7 +112,7 @@ struct PurchaseStoreTests {
 
         store.isPaywallPresented = false
         _ = try await session.buyProduct(productIdentifier: PurchaseStore.proProductID)
-        await store.refresh()
+        #expect(await waitForPro(true, in: store))
         #expect(store.authorize([.meshGradient, .imageBackdrop]))
         #expect(!store.isPaywallPresented)
     }
