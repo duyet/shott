@@ -15,6 +15,7 @@ struct SettingsView: View {
                     refundSection(transactionID: transactionID)
                 }
                 Section("About") {
+                    Link("Support", destination: AppLinks.support)
                     Link("Privacy Policy", destination: AppLinks.privacy)
                     Link("Terms of Use", destination: AppLinks.terms)
                     LabeledContent("Version", value: Self.versionString)

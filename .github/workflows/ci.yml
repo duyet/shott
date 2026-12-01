@@ -195,6 +195,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee device-build.log | tail -n 80
 
+      - name: Check device family and privacy manifests
+        run: |
+          APP=DerivedDataDevice/Build/Products/Debug-iphoneos/Shott.app
+          APPEX="$APP/PlugIns/ShottAction.appex"
+          status=0
+          for BUNDLE in "$APP" "$APPEX"; do
+            FAMILY=$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$BUNDLE/Info.plist" | tr -d ' {}\n' | sed 's/Array//')
+            echo "$BUNDLE UIDeviceFamily: $FAMILY"
+            if echo "$FAMILY" | grep -q 2; then echo "::error::$BUNDLE supports iPad"; status=1; fi
+            if [ ! -f "$BUNDLE/PrivacyInfo.xcprivacy" ]; then echo "::error::$BUNDLE has no PrivacyInfo.xcprivacy"; status=1; fi
+          done
+          exit $status
+
       - name: Device build errors
         if: failure()
         run: |

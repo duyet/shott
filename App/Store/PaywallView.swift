@@ -8,12 +8,10 @@ struct PaywallView: View {
     private let benefits: [Benefit] = [
         Benefit(symbol: "circle.hexagongrid.fill", title: "Mesh gradients", detail: "Soft, multi-color backdrops."),
         Benefit(
-            symbol: "photo.fill.on.rectangle.fill", title: "Image backdrops",
-            detail: "Bundled wallpapers or your own photo."),
+            symbol: "photo.fill.on.rectangle.fill", title: "Wallpaper backdrops",
+            detail: "Eight bundled wallpapers."),
         Benefit(
             symbol: "star.square.fill", title: "Your default look", detail: "New screenshots open with your backdrop."),
-        Benefit(
-            symbol: "wand.and.stars", title: "Every future tool", detail: "Combine, resize, overlays and annotations."),
     ]
 
     var body: some View {
@@ -84,7 +82,7 @@ struct PaywallView: View {
                 .shadow(color: Color.accentColor.opacity(0.35), radius: 18, y: 8)
             Text("Shott Pro")
                 .font(.largeTitle.bold())
-            Text("Unlock every backdrop and tool, once.")
+            Text("Unlock mesh gradients and wallpapers, once.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
