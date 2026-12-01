@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/duyet/shott/compare/v0.1.1...v0.1.2) (2026-12-01)
+
+
+### Features
+
+* **kit:** add layout, renderer, history, backdrop and presets ([6883b26](https://github.com/duyet/shott/commit/6883b2656492271ffbffa6cb3b85c583649b052d))
+
 ## [0.1.1](https://github.com/duyet/shott/compare/v0.1.0...v0.1.1) (2026-12-01)
 
 
