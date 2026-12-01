@@ -88,6 +88,13 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     init(id: UUID = UUID(), rect: PixelRect, mode: RedactMode) { self.id = id; self.rect = rect; self.mode = mode }
 }
 
+/// The editable part of a document. The source image is stored once beside it, so this is all a saved edit needs to encode.
+struct DocumentState: Codable, Equatable, Sendable {
+    var crop: PixelRect
+    var backdrop: Backdrop?
+    var redactions: [Redaction]
+}
+
 /// The whole edit. A value: undo is a stack of these. Redactions burn in only at render time.
 struct ShotDocument: Equatable, Sendable {
     let source: SourceImage
@@ -101,4 +108,13 @@ struct ShotDocument: Equatable, Sendable {
         self.backdrop = backdrop
         self.redactions = []
     }
+
+    init(source: SourceImage, state: DocumentState) {
+        self.source = source
+        self.crop = state.crop
+        self.backdrop = state.backdrop
+        self.redactions = state.redactions
+    }
+
+    var state: DocumentState { DocumentState(crop: crop, backdrop: backdrop, redactions: redactions) }
 }

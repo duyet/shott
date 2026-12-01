@@ -1,0 +1,107 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Synchronization
+import Testing
+@testable import Shott
+
+struct RecentStoreTests {
+    private final class Clock: Sendable {
+        private let tick = Mutex(0)
+        func next() -> Date { Date(timeIntervalSince1970: 1_000_000 + Double(tick.withLock { $0 += 1; return $0 })) }
+    }
+
+    private func makeStore() -> (store: RecentStore, directory: URL) {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let clock = Clock()
+        return (RecentStore(directory: directory, now: { clock.next() }), directory)
+    }
+
+    private func edited() -> ShotDocument {
+        var doc = RenderFixture.document(width: 100, height: 200, backdrop: Backdrop(padding: 0.2, fill: .solid(RGBA(0.1, 0.2, 0.3))))
+        doc.crop = PixelRect(x: 10, y: 20, width: 60, height: 120)
+        doc.redactions = [
+            Redaction(rect: PixelRect(x: 12, y: 30, width: 20, height: 10), mode: .pixelate),
+            Redaction(rect: PixelRect(x: 15, y: 60, width: 30, height: 10), mode: .textOnly(boxes: [PixelRect(x: 15, y: 60, width: 12, height: 10)])),
+        ]
+        return doc
+    }
+
+    @Test func saveListLoadRoundTrips() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doc = edited()
+
+        let saved = try await store.save(doc, id: nil)
+        let listed = await store.list()
+        #expect(listed == [saved])
+        #expect(saved.pixelSize == Layout.canvas(for: doc).size)
+
+        let loaded = try await store.load(saved.id)
+        #expect(loaded.state == doc.state)
+        #expect(loaded.source.pixelSize == doc.source.pixelSize)
+
+        let thumb = try Data(contentsOf: store.thumbnailURL(saved.id))
+        #expect(Array(thumb.prefix(2)) == [0xFF, 0xD8])
+        let image = try #require(CGImageSourceCreateWithData(thumb as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        #expect(max(image.width, image.height) <= RecentStore.thumbnailMaxPixel)
+    }
+
+    @Test func updateKeepsIDAndBumpsUpdatedAt() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doc = edited()
+        let first = try await store.save(doc, id: nil)
+
+        let sentinel = Data("kept".utf8)
+        try sentinel.write(to: directory.appending(path: "\(first.id.uuidString)/source.png"))
+        var changed = doc
+        changed.crop = PixelRect(doc.source.pixelSize)
+        let second = try await store.save(changed, id: first.id)
+
+        #expect(second.id == first.id)
+        #expect(second.createdAt == first.createdAt)
+        #expect(second.updatedAt > first.updatedAt)
+        #expect(await store.list().count == 1)
+        let source = try Data(contentsOf: directory.appending(path: "\(first.id.uuidString)/source.png"))
+        #expect(source == sentinel, "the source is written once, not on every save")
+    }
+
+    @Test func pruningKeepsTheSixtyNewest() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doc = RenderFixture.document(width: 20, height: 20)
+        var saved: [RecentEdit] = []
+        for _ in 0..<(RecentStore.limit + 2) { saved.append(try await store.save(doc, id: nil)) }
+
+        let listed = await store.list()
+        #expect(listed.count == RecentStore.limit)
+        #expect(listed.map(\.id) == saved.suffix(RecentStore.limit).reversed().map(\.id))
+        for pruned in saved.prefix(2) {
+            #expect(!FileManager.default.fileExists(atPath: directory.appending(path: pruned.id.uuidString).path))
+        }
+    }
+
+    @Test func deleteRemovesTheFiles() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = try await store.save(edited(), id: nil)
+
+        try await store.delete(saved.id)
+
+        #expect(await store.list().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: saved.id.uuidString).path))
+        await #expect(throws: (any Error).self) { try await store.load(saved.id) }
+    }
+
+    @Test func corruptDocumentIsSkippedAndDeleted() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let good = try await store.save(edited(), id: nil)
+        let bad = try await store.save(edited(), id: nil)
+        try Data("{not json".utf8).write(to: directory.appending(path: "\(bad.id.uuidString)/document.json"))
+
+        #expect(await store.list() == [good])
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: bad.id.uuidString).path))
+    }
+}
