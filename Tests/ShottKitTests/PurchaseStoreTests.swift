@@ -5,8 +5,16 @@ import Testing
 
 private final class BundleToken {}
 
+/// SKTestSession fails with SKInternalErrorDomain Code=3 (no products load) on the iOS 26.3 to 26.5 simulator
+/// runtimes, including GitHub's macos-26 image (Apple FB22237318). It works on 26.2 and earlier.
+/// Pin the CI simulator to the iOS 26.2 runtime, or run these in Xcode, to exercise them.
+private let storeKitTestSessionWorks: Bool = {
+    let version = ProcessInfo.processInfo.operatingSystemVersion
+    return !(version.majorVersion == 26 && version.minorVersion >= 3)
+}()
+
 /// Runs against Config/Shott.storekit through StoreKitTest, so no App Store connection is needed.
-@MainActor @Suite(.serialized)
+@MainActor @Suite(.serialized, .enabled(if: storeKitTestSessionWorks, "SKTestSession is broken on the iOS 26.3 to 26.5 simulators"))
 struct PurchaseStoreTests {
     private func makeSession() throws -> SKTestSession {
         let url = try #require(Bundle(for: BundleToken.self).url(forResource: "Shott", withExtension: "storekit"))
