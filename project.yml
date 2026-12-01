@@ -1,0 +1,85 @@
+name: Shott
+options:
+  bundleIdPrefix: oneni.shott
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+    SUPPORTS_MACCATALYST: NO
+  configs:
+    Release:
+      DEAD_CODE_STRIPPING: YES
+      SWIFT_COMPILATION_MODE: wholemodule
+      SWIFT_OPTIMIZATION_LEVEL: -O
+      STRIP_INSTALLED_PRODUCT: YES
+      ENABLE_TESTABILITY: NO
+# No SPM packages: Apple frameworks only.
+targets:
+  Shott:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      # Pure engine code. Lane D compiles it into the action extension too.
+      - path: ShottKit
+    excludes:
+      - "**/.gitkeep"
+    info:
+      path: App/Info.plist
+      properties:
+        NSPhotoLibraryUsageDescription: Shott opens your latest screenshot so you can edit it.
+        NSPhotoLibraryAddUsageDescription: Shott saves edited screenshots to your Photos.
+        UILaunchScreen: {}
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+  ShottKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    excludes:
+      - "**/.gitkeep"
+    dependencies:
+      - target: Shott
+    settings:
+      base:
+        PRODUCT_NAME: ShottKitTests
+        PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.tests
+        INFOPLIST_KEY_CFBundleDisplayName: ShottKitTests
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Shott.app/Shott"
+  ShottUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Shott
+    settings:
+      base:
+        PRODUCT_NAME: ShottUITests
+        PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.uitests
+        TEST_TARGET_NAME: Shott
+schemes:
+  Shott:
+    build:
+      targets:
+        Shott: all
+        ShottKitTests: [test]
+        ShottUITests: [test]
+    test:
+      targets:
+        - ShottKitTests
+        - ShottUITests
