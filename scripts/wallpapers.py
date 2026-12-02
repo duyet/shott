@@ -231,6 +231,20 @@ def build_wallpapers():
         img.save(folder / f"{name}.jpg", "JPEG", quality=85, optimize=True)
         write_json(folder / "Contents.json",
                    {"images": [{"filename": f"{name}.jpg", "idiom": "universal"}], **INFO})
+        write_thumb(img, name)
+
+
+THUMB = 160
+
+
+def write_thumb(img, name):
+    """A small copy for the panel's tiles. Eight full 2048 px decodes would not fit the share extension's memory."""
+    folder = ASSETS / f"Wallpapers/{name}-thumb.imageset"
+    folder.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").resize((THUMB, THUMB), Image.LANCZOS).save(
+        folder / f"{name}-thumb.jpg", "JPEG", quality=85, optimize=True)
+    write_json(folder / "Contents.json",
+               {"images": [{"filename": f"{name}-thumb.jpg", "idiom": "universal"}], **INFO})
 
 
 def squircle_mask(size, n=5.0, ss=2):

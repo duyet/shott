@@ -325,7 +325,8 @@ struct BackdropPanel: View {
             Color.clear
                 .frame(width: Self.swatchSide, height: Self.swatchSide)
                 .overlay {
-                    if let image = UIImage(named: id) {
+                    // The small copy: a full wallpaper per tile would not fit the share extension's memory.
+                    if let image = UIImage(named: "\(id)-thumb") {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
