@@ -72,3 +72,13 @@ extension Color {
             })
     }
 }
+
+extension View {
+    /// Floating bars and buttons: a solid card on the page with a soft shadow, the way Home's cards sit. Shott draws
+    /// its own controls instead of Liquid Glass, so every control shares the pastel look.
+    func floatingCard<S: Shape>(_ shape: S) -> some View {
+        background(Theme.surface, in: shape)
+            .overlay { shape.stroke(Theme.ink.opacity(0.06), lineWidth: 1) }
+            .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
+    }
+}

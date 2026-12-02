@@ -75,31 +75,33 @@ struct EditorView: View {
 
     /// One row: Done and history on the left, the output size in the middle, export on the right.
     private var topBar: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                doneControl
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.capsule)
-                    .accessibilityIdentifier("editor.done")
-
-                HStack(spacing: 0) {
-                    historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
-                        .accessibilityIdentifier("editor.undo")
-                    historyButton("arrow.uturn.forward", label: "Redo", isEnabled: model.canRedo) { model.redo() }
-                        .accessibilityIdentifier("editor.redo")
-                }
-                .glassEffect(.regular, in: .capsule)
-
-                Spacer(minLength: 0)
-                sizeLabel
-                Spacer(minLength: 0)
-
-                exportMenu
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .accessibilityLabel("Share")
-                    .accessibilityIdentifier("export.share")
+        HStack(spacing: 8) {
+            Button(action: close) {
+                Text("Done")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .frame(height: 44)
+                    .floatingCard(Capsule())
+                    .contentShape(.capsule)
             }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityIdentifier("editor.done")
+
+            HStack(spacing: 0) {
+                historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
+                    .accessibilityIdentifier("editor.undo")
+                historyButton("arrow.uturn.forward", label: "Redo", isEnabled: model.canRedo) { model.redo() }
+                    .accessibilityIdentifier("editor.redo")
+            }
+            .floatingCard(Capsule())
+
+            Spacer(minLength: 0)
+            sizeLabel
+            Spacer(minLength: 0)
+
+            exportMenu
+                .accessibilityLabel("Share")
+                .accessibilityIdentifier("export.share")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
@@ -118,30 +120,14 @@ struct EditorView: View {
             .accessibilityIdentifier("editor.size")
     }
 
-    /// With edits, Done asks what to do with them, as the system editor does. Without edits it just closes.
-    @ViewBuilder private var doneControl: some View {
-        if model.canUndo {
-            Menu {
-                Button("Copy and Close", systemImage: "doc.on.doc") { copy() }
-                Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
-                if model.keepsRecents {
-                    Button("Keep in Recent", systemImage: "clock.arrow.circlepath") { keepAndClose() }
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleteAndClose() }
-                } else {
-                    Button("Discard", systemImage: "trash", role: .destructive) { onClose() }
-                }
-            } label: {
-                doneLabel
-            }
-        } else {
-            Button(action: onClose) { doneLabel }
+    /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. The share extension has no
+    /// Recent, so there Done just closes.
+    private func close() {
+        guard model.canUndo, model.keepsRecents else { return onClose() }
+        Task {
+            await model.saveToRecents()
+            onClose()
         }
-    }
-
-    private var doneLabel: some View {
-        Text("Done")
-            .font(.body.weight(.semibold))
-            .frame(minWidth: 44, minHeight: 30)
     }
 
     private func historyButton(
@@ -177,7 +163,9 @@ struct EditorView: View {
         } label: {
             Image(systemName: "square.and.arrow.up")
                 .font(.body.weight(.semibold))
-                .frame(width: 30, height: 30)
+                .frame(width: 44, height: 44)
+                .floatingCard(Circle())
+                .contentShape(.circle)
         }
     }
 
@@ -193,8 +181,8 @@ struct EditorView: View {
 
     private static let barHeight: CGFloat = 56
 
-    /// One compact glass bar: the four tools, and Copy at the trailing end. A box picked on the image adds its own
-    /// bar above, to switch how it hides. The canvas gets the rest of the screen.
+    /// One compact card: the four tools, and Copy at the trailing end. A box picked on the image gets its own bar next
+    /// to it, from the canvas. The canvas gets the rest of the screen.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
@@ -207,15 +195,7 @@ struct EditorView: View {
             }
             .padding(.horizontal, 6)
             .frame(height: Self.barHeight)
-            .glassEffect(.regular, in: .capsule)
-            // Floats above the bar instead of taking space, so the image keeps its size when a box is picked.
-            .overlay(alignment: .bottom) {
-                if model.selectedRedaction != nil {
-                    RedactionBar(model: model)
-                        .offset(y: -(Self.barHeight + 10))
-                        .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
-                }
-            }
+            .floatingCard(Capsule())
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -301,7 +281,7 @@ struct EditorView: View {
             .padding(.leading, 16)
             .padding(.trailing, 8)
             .padding(.vertical, 8)
-            .glassEffect(.regular, in: .capsule)
+            .floatingCard(Capsule())
             .padding(.top, 60)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
@@ -318,7 +298,7 @@ struct EditorView: View {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
-            .glassEffect(.regular, in: .capsule)
+            .floatingCard(Capsule())
             .padding(.top, 60)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("toast")
@@ -399,24 +379,6 @@ struct EditorView: View {
                 message: "Couldn't hide the redacted areas, so nothing was exported.",
                 symbol: "exclamationmark.triangle.fill"))
     }
-
-    private func keepAndClose() {
-        Task {
-            if await model.saveToRecents() {
-                onClose()
-            } else {
-                failureCount += 1
-                show(Toast(message: "Couldn't keep this edit. Try again.", symbol: "exclamationmark.triangle.fill"))
-            }
-        }
-    }
-
-    private func deleteAndClose() {
-        Task {
-            await model.deleteFromRecents()
-            onClose()
-        }
-    }
 }
 
 /// The Copied confirmation: a hand-drawn check that draws itself, with two sparkles.
@@ -437,7 +399,7 @@ private struct CopiedHUD: View {
         }
         .padding(.horizontal, 34)
         .padding(.vertical, 24)
-        .glassEffect(.regular, in: .rect(cornerRadius: 36, style: .continuous))
+        .floatingCard(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .onAppear {
             if reduceMotion {
                 progress = 1

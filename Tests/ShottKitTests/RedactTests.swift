@@ -3,8 +3,10 @@ import Testing
 @testable import Shott
 
 struct RedactTests {
-    private func redact(_ mode: RedactMode, _ rect: PixelRect, in image: CGImage) throws -> [UInt8] {
-        try Fixtures.pixels(Redactor.apply([Redaction(rect: rect, mode: mode)], to: image))
+    private func redact(
+        _ style: RedactStyle, _ rect: PixelRect, target: RedactTarget = .area, in image: CGImage
+    ) throws -> [UInt8] {
+        try Fixtures.pixels(Redactor.apply([Redaction(rect: rect, style: style, target: target)], to: image))
     }
 
     private func inside(_ x: Int, _ y: Int, _ r: PixelRect) -> Bool {
@@ -103,12 +105,14 @@ struct RedactTests {
         #expect(colors.count <= firstPassBlocks / 2)
     }
 
-    @Test func textOnlyLeavesPixelsOutsideTheBoxesByteIdentical() throws {
+    @Test(arguments: RedactStyle.allCases)
+    func textTargetLeavesPixelsOutsideTheWordBoxesByteIdentical(style: RedactStyle) throws {
         let image = Fixtures.noise(width: 200, height: 100)
         let boxes = [PixelRect(x: 10, y: 10, width: 30, height: 20), PixelRect(x: 100, y: 50, width: 40, height: 20)]
         let before = Fixtures.pixels(image)
-        let after = try redact(.textOnly(boxes: boxes), PixelRect(x: 0, y: 0, width: 200, height: 100), in: image)
-        let inflated = boxes.map { PixelRect(x: $0.x - 2, y: $0.y - 2, width: $0.width + 4, height: $0.height + 4) }
+        let after = try redact(
+            style, PixelRect(x: 0, y: 0, width: 200, height: 100), target: .text(boxes: boxes), in: image)
+        let inflated = boxes.map(Redactor.padded)
         var changed = 0
         for y in 0..<100 {
             for x in 0..<200 {
@@ -157,7 +161,7 @@ struct RedactTests {
         let image = Fixtures.text(
             ["Secret 4821"], width: 600, height: 160, fontSize: 72, background: (255, 255, 255))
         let rect = PixelRect(x: 0, y: 0, width: 600, height: 160)
-        let blurred = try Redactor.apply([Redaction(rect: rect, mode: .blur)], to: image)
+        let blurred = try Redactor.apply([Redaction(rect: rect, style: .blur)], to: image)
         let pixels = Fixtures.pixels(blurred)
         // Dark text on white: after the blur no pixel is near black, so no glyph edge is left to read.
         var darkest = 255

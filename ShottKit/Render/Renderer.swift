@@ -41,8 +41,8 @@ enum Renderer {
             guard let rect = local(redaction.rect, crop: crop) else { return nil }
             var result = redaction
             result.rect = rect
-            if case .textOnly(let boxes) = redaction.mode {
-                result.mode = .textOnly(boxes: boxes.compactMap { local($0, crop: crop) })
+            if case .text(let boxes) = redaction.target {
+                result.target = .text(boxes: boxes.compactMap { local($0, crop: crop) })
             }
             return result
         }

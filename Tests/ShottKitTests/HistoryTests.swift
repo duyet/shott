@@ -51,7 +51,7 @@ struct HistoryTests {
         let source = history.current.source
         for i in 1...5 {
             history.apply {
-                $0.redactions.append(Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), mode: .erase))
+                $0.redactions.append(Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), style: .erase))
             }
         }
         #expect(history.current.source === source)

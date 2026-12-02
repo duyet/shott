@@ -298,10 +298,12 @@ struct HomeView: View {
             } label: {
                 Image(systemName: "gearshape")
                     .font(.body.weight(.semibold))
-                    .frame(width: 32, height: 32)
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .floatingCard(Circle())
+                    .contentShape(.circle)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(PressScaleButtonStyle())
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("home.settings")
         }
@@ -360,41 +362,41 @@ struct HomeView: View {
 
     // MARK: Bottom bar
 
-    /// The floating primary action: the dark square in a glass capsule. It opens the latest screenshot from
-    /// anywhere on Home, however far the page has scrolled.
+    /// The floating primary action: one ink capsule with the camera drawn inside it. It opens the latest screenshot
+    /// from anywhere on Home, however far the page has scrolled.
     private var bottomBar: some View {
         Button(action: openLatest) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ZStack {
                     if isBusy {
                         ProgressView()
                             .tint(Theme.page)
                     } else {
-                        Doodle(.cameraBold, size: 30)
+                        Doodle(.cameraBold, size: 28)
                     }
                 }
-                .foregroundStyle(Theme.page)
-                .frame(width: 48, height: 48)
-                .background(Theme.ink, in: .rect(cornerRadius: 16, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if latest.hasNewScreenshot {
-                        Circle()
-                            .fill(Theme.accent)
-                            .overlay { Circle().strokeBorder(Theme.page, lineWidth: 2) }
-                            .frame(width: 14, height: 14)
-                            .offset(x: 4, y: -4)
-                    }
-                }
+                .frame(width: 30, height: 30)
                 Text("Edit latest")
-                    .font(Theme.title(.subheadline, weight: .bold))
+                    .font(Theme.title(.headline, weight: .bold))
             }
-            .padding(6)
-            .padding(.trailing, 14)
+            .foregroundStyle(Theme.page)
+            .padding(.leading, 18)
+            .padding(.trailing, 24)
+            .frame(height: 56)
+            .background(Theme.ink, in: .capsule)
+            .overlay(alignment: .topTrailing) {
+                if latest.hasNewScreenshot {
+                    Circle()
+                        .fill(Theme.accent)
+                        .overlay { Circle().strokeBorder(Theme.page, lineWidth: 2) }
+                        .frame(width: 14, height: 14)
+                        .offset(x: -2, y: 2)
+                }
+            }
+            .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .glassEffect(.regular, in: .capsule)
-        .foregroundStyle(Theme.ink)
         .padding(.top, 12)
         .padding(.bottom, 10)
         .disabled(isBusy)

@@ -4,7 +4,7 @@ struct RedactPanel: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             PanelHeader(title: Theme.headline("Hide ", bold: "details")) {
                 if model.selectedRedaction != nil {
                     PanelPillButton(title: "Delete", role: .destructive) { model.deleteSelectedRedaction() }
@@ -13,7 +13,8 @@ struct RedactPanel: View {
                 PanelDoneButton { model.panel = nil }
             }
 
-            RedactModePicker(model: model)
+            RedactScopeToggle(model: model, current: scope, stretches: true)
+            RedactStylePicker(model: model, current: style)
 
             Text(hint)
                 .font(.footnote)
@@ -26,8 +27,10 @@ struct RedactPanel: View {
         .animation(.snappy, value: model.selectedRedactionID)
     }
 
+    private var style: RedactStyle { model.selectedRedaction?.style ?? model.redactStyle }
+    private var scope: RedactScope { model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope }
+
     private var hint: String {
-        let kind = model.selectedRedaction.map { RedactKind($0.mode) } ?? model.redactKind
-        return "Drag over what you want to hide, or tap a box to change it. \(kind.hint)"
+        "Drag over what you want to hide, or tap a box to change it. \(scope.hint) \(style.hint)"
     }
 }

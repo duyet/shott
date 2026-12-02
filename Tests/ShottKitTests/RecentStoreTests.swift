@@ -30,10 +30,10 @@ struct RecentStoreTests {
             width: 100, height: 200, backdrop: Backdrop(padding: 0.2, fill: .solid(RGBA(0.1, 0.2, 0.3))))
         doc.crop = PixelRect(x: 10, y: 20, width: 60, height: 120)
         doc.redactions = [
-            Redaction(rect: PixelRect(x: 12, y: 30, width: 20, height: 10), mode: .pixelate),
+            Redaction(rect: PixelRect(x: 12, y: 30, width: 20, height: 10), style: .pixelate),
             Redaction(
-                rect: PixelRect(x: 15, y: 60, width: 30, height: 10),
-                mode: .textOnly(boxes: [PixelRect(x: 15, y: 60, width: 12, height: 10)])),
+                rect: PixelRect(x: 15, y: 60, width: 30, height: 10), style: .blur,
+                target: .text(boxes: [PixelRect(x: 15, y: 60, width: 12, height: 10)])),
         ]
         return doc
     }

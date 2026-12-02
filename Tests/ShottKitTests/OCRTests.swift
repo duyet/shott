@@ -60,14 +60,16 @@ struct OCRTests {
         }
     }
 
-    @Test func erasedWordsAreNoLongerFound() async throws {
+    /// A text box hides only the words, in every style. Blur is the default, so it must leave nothing OCR can read.
+    @Test(arguments: RedactStyle.allCases)
+    func hiddenWordsAreNoLongerFound(style: RedactStyle) async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
         let full = PixelRect(x: 0, y: 0, width: image.width, height: image.height)
         let boxes = try await TextFinder.wordBoxes(in: image, rect: full)
         #expect(!boxes.isEmpty)
 
-        let erased = try Redactor.apply([Redaction(rect: full, mode: .textOnly(boxes: boxes))], to: image)
-        let after = try await recognizeLogged(erased, "after-erase")
+        let erased = try Redactor.apply([Redaction(rect: full, style: style, target: .text(boxes: boxes))], to: image)
+        let after = try await recognizeLogged(erased, "after-\(style.rawValue)")
         let text = normalized(after)
         #expect(!text.contains("hello"))
         #expect(!text.contains("shot"))
@@ -88,7 +90,7 @@ struct OCRTests {
         for _ in 0..<5 {
             let start = ContinuousClock.now
             let boxes = try await TextFinder.wordBoxes(in: image, rect: region)
-            _ = try Redactor.apply([Redaction(rect: region, mode: .textOnly(boxes: boxes))], to: image)
+            _ = try Redactor.apply([Redaction(rect: region, style: .blur, target: .text(boxes: boxes))], to: image)
             let elapsed = ContinuousClock.now - start
             samples.append(Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15)
             wordCount = boxes.count

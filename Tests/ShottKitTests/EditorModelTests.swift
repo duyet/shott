@@ -87,27 +87,45 @@ struct EditorModelTests {
         #expect(model.outputSize == PixelSize(width: 100, height: 200))
     }
 
-    @Test func aBoxSwitchesModeAsOneUndoStepAndTheModeIsRemembered() async throws {
+    /// New boxes blur the words in them by default, so the rest of the screenshot stays as it was.
+    @Test func newBoxesBlurTextByDefault() throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        #expect(model.redactStyle == .blur)
+        #expect(model.redactScope == .text)
+    }
+
+    /// A text box over a spot with no words still hides what it was drawn over, so a drag never silently does nothing.
+    @Test func aTextBoxWithNoWordsCoversTheWholeBox() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        #expect(model.selectedRedaction?.target == .area)
+        #expect(model.selectedRedaction?.style == .blur)
+        #expect(model.notice != nil)
+    }
+
+    @Test func aBoxSwitchesStyleAsOneUndoStepAndTheChoiceIsRemembered() async throws {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults, recents: nil)
-        #expect(model.redactKind == .erase)
-
+        await model.chooseRedactScope(.area)
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
-        #expect(model.selectedRedaction?.mode == .erase)
+        #expect(model.selectedRedaction?.style == .blur)
 
-        await model.chooseRedactKind(.blur)
-        #expect(model.selectedRedaction?.mode == .blur)
+        model.chooseRedactStyle(.erase)
+        #expect(model.selectedRedaction?.style == .erase)
         #expect(model.document.redactions.count == 1)
 
         model.undo()
-        #expect(model.document.redactions.first?.mode == .erase)
+        #expect(model.document.redactions.first?.style == .blur)
 
-        // The next editor starts with the mode picked last.
-        #expect(EditorModel(source: try makeSource(), defaults: defaults, recents: nil).redactKind == .blur)
+        // The next editor starts with the choices made last.
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: nil)
+        #expect(next.redactStyle == .erase)
+        #expect(next.redactScope == .area)
     }
 
     @Test func movingABoxIsOneUndoStep() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        await model.chooseRedactScope(.area)
         let start = PixelRect(x: 4, y: 4, width: 20, height: 20)
         await model.redact(start)
 

@@ -32,6 +32,7 @@ struct EditorCanvas: View {
     @State private var zoomAtGestureStart: CGFloat?
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
+    @State private var barSize = CGSize(width: 340, height: 50)
     @Environment(\.colorScheme) private var colorScheme
 
     /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
@@ -66,6 +67,12 @@ struct EditorCanvas: View {
                         }
                         .scaleEffect(zoom)
                         .offset(pan)
+                    if model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
+                        RedactionBar(model: model)
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0 }
+                            .position(barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area))
+                            .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    }
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -88,6 +95,32 @@ struct EditorCanvas: View {
             }
         }
         .accessibilityIdentifier("editor.canvas")
+    }
+
+    /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
+    private func boxFrame(_ rect: PixelRect, fitted: CGSize, area: CGSize) -> CGRect {
+        let image = imageFrame(in: fitted)
+        let local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: Layout.effectiveCrop(model.document))
+            .offsetBy(dx: image.minX, dy: image.minY)
+        let center = CGPoint(x: area.width / 2, y: area.height / 2)
+        func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(
+                x: center.x + (x - fitted.width / 2) * zoom + pan.width,
+                y: center.y + (y - fitted.height / 2) * zoom + pan.height)
+        }
+        let a = place(local.minX, local.minY), b = place(local.maxX, local.maxY)
+        return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+    }
+
+    /// The picked box's bar sits just above it, or just below when there is no room above, inside the canvas.
+    private func barCenter(for box: CGRect, area: CGSize) -> CGPoint {
+        let gap: CGFloat = 12, edge: CGFloat = 8
+        let half = CGSize(width: barSize.width / 2, height: barSize.height / 2)
+        var y = box.minY - gap - half.height
+        if y - half.height < edge { y = box.maxY + gap + half.height }
+        y = min(max(y, half.height + edge), area.height - half.height - edge)
+        let x = min(max(box.midX, half.width + edge), max(area.width - half.width - edge, half.width + edge))
+        return CGPoint(x: x, y: y)
     }
 
     /// Where the screenshot sits in the displayed render. With no panel open the render carries the backdrop.

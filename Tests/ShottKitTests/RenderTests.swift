@@ -149,11 +149,11 @@ struct RenderTests {
 
     @Test func redactionsAreClippedAndShiftedIntoTheCrop() throws {
         let crop = PixelRect(x: 10, y: 20, width: 50, height: 50)
-        let inside = Redaction(rect: PixelRect(x: 0, y: 0, width: 30, height: 40), mode: .erase)
-        let outside = Redaction(rect: PixelRect(x: 0, y: 0, width: 5, height: 5), mode: .pixelate)
+        let inside = Redaction(rect: PixelRect(x: 0, y: 0, width: 30, height: 40), style: .erase)
+        let outside = Redaction(rect: PixelRect(x: 0, y: 0, width: 5, height: 5), style: .pixelate)
         let text = Redaction(
-            rect: PixelRect(x: 20, y: 30, width: 20, height: 10),
-            mode: .textOnly(boxes: [
+            rect: PixelRect(x: 20, y: 30, width: 20, height: 10), style: .blur,
+            target: .text(boxes: [
                 PixelRect(x: 22, y: 31, width: 4, height: 4), PixelRect(x: 0, y: 0, width: 3, height: 3),
             ])
         )
@@ -162,6 +162,6 @@ struct RenderTests {
         #expect(local.count == 2)
         #expect(local[0].id == inside.id && local[0].rect == PixelRect(x: 0, y: 0, width: 20, height: 20))
         #expect(local[1].rect == PixelRect(x: 10, y: 10, width: 20, height: 10))
-        #expect(local[1].mode == .textOnly(boxes: [PixelRect(x: 12, y: 11, width: 4, height: 4)]))
+        #expect(local[1].target == .text(boxes: [PixelRect(x: 12, y: 11, width: 4, height: 4)]))
     }
 }

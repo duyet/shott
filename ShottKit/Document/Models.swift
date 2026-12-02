@@ -74,20 +74,31 @@ struct Backdrop: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-enum RedactMode: Codable, Equatable, Hashable, Sendable {
-    /// A heavy blur confined to the rect. Strong enough that text inside cannot be read back.
+/// How a redaction hides what it covers.
+enum RedactStyle: String, Codable, CaseIterable, Sendable {
+    /// A heavy blur confined to the covered pixels. Strong enough that text inside cannot be read back.
     case blur
     case pixelate
+    /// Fills from the surrounding edges, so nothing of the covered pixels is left.
     case erase
-    /// Word boxes found once by OCR when the redaction is made, so rendering never runs Vision.
-    case textOnly(boxes: [PixelRect])
+}
+
+/// What a redaction covers inside its box.
+enum RedactTarget: Codable, Equatable, Hashable, Sendable {
+    /// The whole box.
+    case area
+    /// Only the words OCR found in the box when it was made, so rendering never runs Vision.
+    case text(boxes: [PixelRect])
 }
 
 struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var rect: PixelRect
-    var mode: RedactMode
-    init(id: UUID = UUID(), rect: PixelRect, mode: RedactMode) { self.id = id; self.rect = rect; self.mode = mode }
+    var style: RedactStyle
+    var target: RedactTarget
+    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area) {
+        self.id = id; self.rect = rect; self.style = style; self.target = target
+    }
 }
 
 /// The editable part of a document. The source image is stored once beside it, so this is all a saved edit needs to encode.

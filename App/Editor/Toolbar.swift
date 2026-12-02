@@ -12,13 +12,12 @@ extension EditorTool {
     }
 }
 
-extension RedactKind {
+extension RedactStyle {
     var pastel: Theme.Pastel {
         switch self {
         case .blur: .lavender
         case .pixelate: .mustard
         case .erase: .mint
-        case .textOnly: .blush
         }
     }
 }

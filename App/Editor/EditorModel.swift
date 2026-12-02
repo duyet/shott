@@ -30,50 +30,63 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: 356
         case .crop: 150
-        case .redact: 236
+        case .redact: 300
         case .text: 184
         }
     }
 }
 
-enum RedactKind: String, CaseIterable, Identifiable {
-    case blur, pixelate, erase, textOnly
+/// What a new box hides: the words in it, or all of it. A text box keeps its OCR word boxes in `RedactTarget`.
+enum RedactScope: String, CaseIterable, Identifiable {
+    case text, area
 
     var id: String { rawValue }
 
-    init(_ mode: RedactMode) {
-        switch mode {
-        case .blur: self = .blur
-        case .pixelate: self = .pixelate
-        case .erase: self = .erase
-        case .textOnly: self = .textOnly
+    init(_ target: RedactTarget) {
+        switch target {
+        case .area: self = .area
+        case .text: self = .text
         }
     }
+
+    var title: String {
+        switch self {
+        case .text: "Text"
+        case .area: "Area"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .text: "textformat"
+        case .area: "rectangle.dashed"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .text: "Text hides only the words Shott finds in the box."
+        case .area: "Area hides the whole box."
+        }
+    }
+}
+
+extension RedactStyle: Identifiable {
+    var id: String { rawValue }
 
     var title: String {
         switch self {
         case .blur: "Blur"
         case .pixelate: "Pixelate"
         case .erase: "Erase"
-        case .textOnly: "Hide text"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .blur: "drop.halffull"
-        case .pixelate: "squareshape.split.3x3"
-        case .erase: "eraser"
-        case .textOnly: "text.badge.xmark"
         }
     }
 
     var hint: String {
         switch self {
-        case .blur: "Blur smudges the area into soft color. Use Erase for passwords and codes."
-        case .pixelate: "Pixelate turns the area into big blocks. Use Erase for passwords and codes."
-        case .erase: "Erase fills the area from its edges, so nothing of it is exported."
-        case .textOnly: "Hide text erases only the words Shott finds in the box and keeps the rest."
+        case .blur: "Blur smudges it into soft color."
+        case .pixelate: "Pixelate turns it into big blocks."
+        case .erase: "Erase fills it from its edges, so nothing of it is exported. Best for passwords and codes."
         }
     }
 }
@@ -92,7 +105,8 @@ enum ExportError: Error {
 @Observable @MainActor
 final class EditorModel {
     static let defaultBackdropKey = "defaultBackdrop"
-    static let redactKindKey = "redactKind"
+    static let redactStyleKey = "redactStyle"
+    static let redactScopeKey = "redactScope"
 
     private(set) var history: History { didSet { scheduleRender() } }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -112,9 +126,10 @@ final class EditorModel {
     var previewMaxPixel: Int? { didSet { if previewMaxPixel != oldValue { scheduleRender() } } }
     /// The Recent entry this edit is kept in, once it has been saved or when it was reopened from Home.
     private(set) var recentID: UUID?
-    /// The mode new boxes get. Erase is the default, because pixelated text can sometimes be read back. The last
-    /// mode picked is remembered.
-    private(set) var redactKind: RedactKind
+    /// How new boxes hide, and what they cover. New boxes blur the words in them, so the rest of the screenshot stays
+    /// as it was. The last choice is remembered.
+    private(set) var redactStyle: RedactStyle
+    private(set) var redactScope: RedactScope
     private(set) var selectedRedactionID: UUID?
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
@@ -134,7 +149,8 @@ final class EditorModel {
     ) {
         self.defaults = defaults
         self.recents = recents
-        self.redactKind = Self.storedRedactKind(in: defaults)
+        self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
+        self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
@@ -147,7 +163,8 @@ final class EditorModel {
     ) {
         self.defaults = defaults
         self.recents = recents
-        self.redactKind = Self.storedRedactKind(in: defaults)
+        self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
+        self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.recentID = recentID
         self.history = History(document)
         self.previewMaxPixel = previewMaxPixel
@@ -163,6 +180,8 @@ final class EditorModel {
     var isSelecting: Bool { panel == .redact || panel == .text }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
+    /// A box is being moved or resized. Its bar hides until the drag ends.
+    var isReshaping: Bool { draft != nil && selectedRedactionID != nil }
     /// Whether Done can keep the edit in Recent.
     var keepsRecents: Bool { recents != nil }
     var isCropped: Bool { document.crop != PixelRect(document.source.pixelSize) }
@@ -266,21 +285,29 @@ final class EditorModel {
         return document.redactions.first { $0.id == id }
     }
 
-    /// Adds a redaction over `rect`, in source pixels, in the current mode, and selects it.
+    /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
-        guard let mode = await mode(for: redactKind, over: rect) else { return }
-        let redaction = Redaction(rect: rect, mode: mode)
+        let target = await target(for: redactScope, over: rect)
+        let redaction = Redaction(rect: rect, style: redactStyle, target: target)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
     }
 
-    /// Picks the mode for new boxes. When a box is selected, it switches that box too.
-    func chooseRedactKind(_ kind: RedactKind) async {
-        redactKind = kind
-        defaults.set(kind.rawValue, forKey: Self.redactKindKey)
-        guard let selected = selectedRedaction, RedactKind(selected.mode) != kind else { return }
-        guard let mode = await mode(for: kind, over: selected.rect) else { return }
-        setMode(mode, of: selected.id)
+    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
+    func chooseRedactStyle(_ style: RedactStyle) {
+        redactStyle = style
+        defaults.set(style.rawValue, forKey: Self.redactStyleKey)
+        guard let selected = selectedRedaction, selected.style != style else { return }
+        update(selected.id) { $0.style = style }
+    }
+
+    /// Sets what new boxes cover. When a box is selected, it switches that box too. Text finds the words in it.
+    func chooseRedactScope(_ scope: RedactScope) async {
+        redactScope = scope
+        defaults.set(scope.rawValue, forKey: Self.redactScopeKey)
+        guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
+        let target = await target(for: scope, over: selected.rect)
+        update(selected.id) { $0.target = target }
     }
 
     /// Moves or resizes the selected box during a drag. Call `beginGesture` first and `finishReshape` at the end.
@@ -292,13 +319,12 @@ final class EditorModel {
         }
     }
 
-    /// Ends a move or resize as one undo step. A Hide text box finds its words again in the new area, and erases
-    /// the whole area when it finds none, so a word it hid before never shows again.
+    /// Ends a move or resize as one undo step. A text box finds its words again in the new area, and covers the whole
+    /// area when it finds none, so a word it hid before never shows again.
     func finishReshape() async {
-        if let selected = selectedRedaction, case .textOnly = selected.mode, draft != nil {
-            let boxes = await wordBoxes(in: selected.rect)
-            let mode: RedactMode = if let boxes { .textOnly(boxes: boxes) } else { .erase }
-            setMode(mode, of: selected.id)
+        if let selected = selectedRedaction, case .text = selected.target, draft != nil {
+            let target = await target(for: .text, over: selected.rect)
+            update(selected.id) { $0.target = target }
         }
         endGesture()
     }
@@ -312,19 +338,15 @@ final class EditorModel {
         selectedRedactionID = nil
     }
 
-    /// The stored mode for a kind. Hide text asks Vision for the word boxes once, so rendering never runs it.
-    private func mode(for kind: RedactKind, over rect: PixelRect) async -> RedactMode? {
-        switch kind {
-        case .blur: return .blur
-        case .pixelate: return .pixelate
-        case .erase: return .erase
-        case .textOnly:
-            guard let boxes = await wordBoxes(in: rect) else {
-                notice = EditorNotice(message: "No text found there.")
-                return nil
-            }
-            return .textOnly(boxes: boxes)
+    /// The stored target for a scope. Text asks Vision for the word boxes once, so rendering never runs it. With no
+    /// words in the box it covers the whole box, so a drag always hides what it was drawn over.
+    private func target(for scope: RedactScope, over rect: PixelRect) async -> RedactTarget {
+        guard scope == .text else { return .area }
+        guard let boxes = await wordBoxes(in: rect) else {
+            notice = EditorNotice(message: "No text found, so the whole box is hidden.")
+            return .area
         }
+        return .text(boxes: boxes)
     }
 
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
@@ -335,15 +357,11 @@ final class EditorModel {
         return boxes
     }
 
-    private func setMode(_ mode: RedactMode, of id: UUID) {
+    private func update(_ id: UUID, _ change: (inout Redaction) -> Void) {
         apply { document in
             guard let index = document.redactions.firstIndex(where: { $0.id == id }) else { return }
-            document.redactions[index].mode = mode
+            change(&document.redactions[index])
         }
-    }
-
-    private static func storedRedactKind(in defaults: UserDefaults) -> RedactKind {
-        defaults.string(forKey: redactKindKey).flatMap(RedactKind.init(rawValue:)) ?? .erase
     }
 
     func deleteSelectedRedaction() {
@@ -385,12 +403,6 @@ final class EditorModel {
         guard let recents, let edit = try? await recents.save(document, id: recentID) else { return false }
         recentID = edit.id
         return true
-    }
-
-    func deleteFromRecents() async {
-        guard let recents, let recentID else { return }
-        try? await recents.delete(recentID)
-        self.recentID = nil
     }
 
     /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go.
