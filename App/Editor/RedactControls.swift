@@ -171,7 +171,7 @@ struct RedactionBar: View {
         let style = model.selectedRedaction?.style ?? model.redactStyle
         let scope = model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope
         let tint = model.selectedRedaction?.tint ?? model.redactTint
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             RedactScopeToggle(model: model, current: scope)
 
             HStack(spacing: 4) {
@@ -181,7 +181,7 @@ struct RedactionBar: View {
                         model.chooseRedactStyle(option)
                     } label: {
                         RedactStyleGlyph(style: option, color: isSelected ? Theme.page : Theme.ink)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 36, height: 36)
                             .background(isSelected ? Theme.ink : option.pastel.color, in: .circle)
                             .contentShape(.circle)
                     }
@@ -200,8 +200,8 @@ struct RedactionBar: View {
                     Circle()
                         .fill(tint.color)
                         .overlay { Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1) }
-                        .frame(width: 26, height: 26)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 24, height: 24)
+                        .frame(width: 36, height: 36)
                         .background(Theme.ink.opacity(0.07), in: .circle)
                         .contentShape(.circle)
                 }
@@ -218,7 +218,7 @@ struct RedactionBar: View {
                 Image(systemName: "trash")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.red)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 36, height: 36)
                     .background(Theme.ink.opacity(0.07), in: .circle)
                     .contentShape(.circle)
             }
@@ -226,7 +226,7 @@ struct RedactionBar: View {
             .accessibilityLabel("Delete")
             .accessibilityIdentifier("redact.delete")
         }
-        .padding(5)
+        .padding(4)
         .floatingCard(Capsule())
         .animation(.snappy(duration: 0.2), value: style)
         .sensoryFeedback(.selection, trigger: style)

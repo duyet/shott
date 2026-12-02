@@ -67,12 +67,17 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(barShown, "A drag on the image should add a picked box")
         XCTAssertTrue(blur.isSelected, "New boxes blur")
         XCTAssertTrue(app.buttons["redact.scope.text"].isSelected, "New boxes hide the text in them")
+        attachScreenshot("2 Box drawn", app)
         let tint = app.buttons["redact.tint"]
         XCTAssertTrue(tint.exists, "Blurred text offers a bar color")
         XCTAssertEqual(tint.value as? String, "Gray")
         tint.tap()
         XCTAssertEqual(tint.value as? String, "Black")
-        attachScreenshot("2 Box drawn", app)
+        tint.tap()
+        tint.tap()
+        tint.tap()
+        tint.tap()
+        XCTAssertEqual(tint.value as? String, "Gray", "The colors cycle back to gray")
 
         app.buttons["redact.scope.area"].tap()
         XCTAssertTrue(app.buttons["redact.scope.area"].isSelected, "The picked box should cover its whole area")
