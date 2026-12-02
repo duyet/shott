@@ -154,6 +154,7 @@ struct HomeView: View {
     @State private var model = HomeModel()
     @State private var latest = LatestScreenshot()
     @State private var isSettingsPresented = false
+    @State private var hasClipboardImage = UIPasteboard.general.hasImages
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let inbox = IncomingImageInbox.shared
@@ -195,11 +196,16 @@ struct HomeView: View {
             .task {
                 model.openFixtureIfRequested()
                 latest.refresh()
+                refreshClipboard()
                 await model.reloadRecents()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+                refreshClipboard()
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 latest.refresh()
+                refreshClipboard()
                 // The share extension may have kept an edit while the app was in the background.
                 Task { await model.reloadRecents() }
             }
@@ -276,6 +282,11 @@ struct HomeView: View {
         }
     }
 
+    /// `hasImages` does not show the paste prompt. The pasteboard contents are never read here.
+    private func refreshClipboard() {
+        hasClipboardImage = UIPasteboard.general.hasImages
+    }
+
     private func openLatest() {
         Task {
             if let source = await latest.open() { model.open(source, from: .latest) }
@@ -313,19 +324,22 @@ struct HomeView: View {
         Grid(horizontalSpacing: Theme.Space.gap, verticalSpacing: Theme.Space.gap) {
             GridRow {
                 Button(action: openLatest) {
-                    EntryTile(title: "Latest\nscreenshot", doodle: .shot, pastel: .lavender) {
+                    EntryTile(title: "Latest\nscreenshot", doodle: .shot, pastel: .lavender, preview: latest.thumbnail) {
                         ArrowChip(isBusy: isBusy)
                     }
                     .overlay(alignment: .topTrailing) {
-                        Doodle(.sparkle, size: 22)
-                            .padding(.top, 52)
-                            .padding(.trailing, 36)
+                        if latest.thumbnail == nil {
+                            Doodle(.sparkle, size: 22)
+                                .padding(.top, 52)
+                                .padding(.trailing, 36)
+                        }
                     }
                 }
                 .disabled(isBusy)
                 .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
                 .accessibilityLabel("Edit latest screenshot")
-                .accessibilityValue(latest.hasNewScreenshot ? "New screenshot" : "")
+                .accessibilityValue(
+                    EntryTileValue.latest(hasPreview: latest.thumbnail != nil, isNew: latest.hasNewScreenshot))
                 .accessibilityIdentifier("home.editLatest")
 
                 PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
@@ -343,13 +357,14 @@ struct HomeView: View {
                 .accessibilityLabel("Open File")
                 .accessibilityIdentifier("home.openFile")
 
-                EntryTile(title: "Paste", doodle: .clipboard, pastel: .blush) {
+                EntryTile(title: "Paste", doodle: .clipboard, pastel: .blush, isMuted: !hasClipboardImage) {
                     PasteButton(supportedContentTypes: [.image]) { providers in
                         model.paste(providers)
                     }
                     .labelStyle(.iconOnly)
                     .buttonBorderShape(.circle)
                     .tint(Theme.ink)
+                    .accessibilityValue(EntryTileValue.paste(hasImage: hasClipboardImage))
                     .accessibilityIdentifier("home.paste")
                 }
             }
@@ -423,23 +438,49 @@ private struct EntryTile<Chip: View>: View {
     let title: String
     let doodle: Doodle.Name
     let pastel: Theme.Pastel
+    var preview: UIImage?
+    var isMuted = false
     @ViewBuilder let chip: Chip
 
     var body: some View {
         Text(title)
             .font(Theme.title(.headline, weight: .bold))
+            .foregroundStyle(preview == nil ? Theme.ink : Color.white)
             .multilineTextAlignment(.leading)
             .padding(20)
             .frame(maxWidth: .infinity, minHeight: 148, alignment: .topLeading)
+            .background(alignment: .top) {
+                if preview != nil {
+                    LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 90)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
-                Doodle(doodle, size: 104)
-                    .offset(x: 12, y: 22)
+                if preview == nil {
+                    Doodle(doodle, size: 104)
+                        .saturation(isMuted ? 0 : 1)
+                        .opacity(isMuted ? 0.4 : 1)
+                        .offset(x: 12, y: 22)
+                }
             }
             .overlay(alignment: .bottomTrailing) {
                 chip
+                    .background(Theme.page.opacity(preview == nil ? 0 : 0.9), in: .circle)
                     .padding(14)
             }
-            .background(pastel.color)
+            .background {
+                if let preview {
+                    // Fills the card and crops from the middle. The gradient above keeps the title readable.
+                    Color.clear.overlay {
+                        Image(uiImage: preview)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                } else {
+                    pastel.color
+                }
+            }
+            .opacity(isMuted ? 0.6 : 1)
             .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }

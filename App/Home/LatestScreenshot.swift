@@ -58,6 +58,19 @@ enum LatestScreenshotDates {
     }
 }
 
+/// What VoiceOver reads after an entry tile's label, so a preview or an empty clipboard is not only visual.
+enum EntryTileValue {
+    static func latest(hasPreview: Bool, isNew: Bool) -> String {
+        [isNew ? "New screenshot" : nil, hasPreview ? "Preview shown" : nil]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+    }
+
+    static func paste(hasImage: Bool) -> String {
+        hasImage ? "" : "No image on the clipboard"
+    }
+}
+
 /// The newest screenshot in the photo library. Asks for read access only inside `open()`, which the Home hero calls on tap.
 @MainActor
 @Observable
@@ -67,8 +80,14 @@ final class LatestScreenshot {
     private(set) var issue: LatestScreenshotIssue?
     private(set) var isLoading = false
     private(set) var hasNewScreenshot = false
+    /// A small preview of the newest screenshot for the Home tile. Only set while read access is already granted.
+    private(set) var thumbnail: UIImage?
+
+    private static let thumbnailSide: CGFloat = 512
 
     private let defaults: UserDefaults
+    private var thumbnailAssetID: String?
+    private var thumbnailTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -76,13 +95,34 @@ final class LatestScreenshot {
 
     private var lastOpened: Date? { defaults.object(forKey: Self.lastOpenedKey) as? Date }
 
-    /// Never prompts. Updates `hasNewScreenshot` only when read access was already granted.
+    /// Never prompts. Updates `hasNewScreenshot` and `thumbnail` only when read access was already granted.
     func refresh() {
         guard PhotosAccess(PHPhotoLibrary.authorizationStatus(for: .readWrite)).canRead else {
             hasNewScreenshot = false
+            clearThumbnail()
             return
         }
-        hasNewScreenshot = LatestScreenshotDates.isNew(Self.newestScreenshot()?.creationDate, since: lastOpened)
+        let asset = Self.newestScreenshot()
+        hasNewScreenshot = LatestScreenshotDates.isNew(asset?.creationDate, since: lastOpened)
+        guard let asset else {
+            clearThumbnail()
+            return
+        }
+        guard asset.localIdentifier != thumbnailAssetID || thumbnail == nil else { return }
+        thumbnailTask?.cancel()
+        thumbnailAssetID = asset.localIdentifier
+        thumbnailTask = Task {
+            let image = await Self.thumbnail(for: asset)
+            guard !Task.isCancelled, thumbnailAssetID == asset.localIdentifier else { return }
+            thumbnail = image
+        }
+    }
+
+    private func clearThumbnail() {
+        thumbnailTask?.cancel()
+        thumbnailTask = nil
+        thumbnailAssetID = nil
+        thumbnail = nil
     }
 
     func open() async -> SourceImage? {
@@ -120,6 +160,27 @@ final class LatestScreenshot {
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.fetchLimit = 1
         return PHAsset.fetchAssets(with: .image, options: options).firstObject
+    }
+
+    private struct ImageBox: @unchecked Sendable {
+        let image: UIImage?
+    }
+
+    /// One callback only: no network, a fast resize, and no degraded first pass.
+    private static func thumbnail(for asset: PHAsset) async -> UIImage? {
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = false
+        let side = thumbnailSide
+        let box = await withCheckedContinuation { (continuation: CheckedContinuation<ImageBox, Never>) in
+            PHImageManager.default().requestImage(
+                for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFill, options: options
+            ) { image, _ in
+                continuation.resume(returning: ImageBox(image: image))
+            }
+        }
+        return box.image
     }
 
     private static func imageData(for asset: PHAsset) async -> Data? {
