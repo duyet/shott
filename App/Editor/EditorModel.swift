@@ -434,6 +434,24 @@ final class EditorModel {
         return true
     }
 
+    /// Recent edits other than this one, newest first, for the stack button. Empty until `reloadRecentEdits` runs.
+    private(set) var recentEdits: [RecentEdit] = []
+
+    func reloadRecentEdits() async {
+        recentEdits = await recents.list()
+    }
+
+    var hasOtherRecentEdits: Bool { recentEdits.contains { $0.id != recentID } }
+
+    /// A new editor for another Recent edit. This edit is kept in Recent first when it has changes. Returns nil when the
+    /// chosen edit can no longer be loaded, so the caller stays where it is.
+    func switched(to id: UUID) async -> EditorModel? {
+        if canUndo { await saveToRecents() }
+        guard id != recentID, let document = try? await recents.load(id) else { return nil }
+        return EditorModel(
+            document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents)
+    }
+
     /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go.
     private var renderInput: ShotDocument {
         var input = document
