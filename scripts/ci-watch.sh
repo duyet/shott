@@ -7,13 +7,12 @@ while :; do
   status=$(gh run view "$id" --json status -q .status)
   if [ "$status" = completed ]; then
     jobs=$(gh run view "$id" --json jobs -q '.jobs[] | "\(.name)=\(.conclusion)"')
-    if echo "$jobs" | grep -q '=cancelled' && [ $reruns -lt 3 ] && \
-       gh run view "$id" --log-failed 2>/dev/null | grep -qi 'not acquired by Runner\|lost communication'; then
-      reruns=$((reruns+1)); echo "rerun $reruns (runner capacity)"; gh run rerun "$id" --failed; sleep 30; continue
+    if echo "$jobs" | grep -q '=cancelled' && [ $reruns -lt 3 ]; then
+      reruns=$((reruns+1)); echo "rerun $reruns (cancelled, usually runner capacity)"; gh run rerun "$id" --failed; sleep 30; continue
     fi
     echo "$jobs"
     if echo "$jobs" | grep -qv '=success'; then
-      gh run view "$id" --log-failed 2>/dev/null | grep -E 'error:|failed|XCTAssert|Expectation|recorded an issue' | grep -v '^\s*$' | cut -c1-260 | head -40
+      gh run view "$id" --log 2>/dev/null | grep -E 'error: -\[|: error:|recorded an issue|Test Case .*failed' | sort -u | grep -v '^\s*$' | cut -c1-260 | head -40
     fi
     exit 0
   fi

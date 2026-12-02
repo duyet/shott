@@ -85,21 +85,30 @@ struct OCRTests {
         ]
         let image = Fixtures.text(lines, width: 1179, height: 800, fontSize: 56)
         let region = PixelRect(x: 0, y: 0, width: 1179, height: 800)
-        var samples: [Double] = []
+        func milliseconds(_ duration: Duration) -> Double {
+            Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
+        }
+        var ocrSamples: [Double] = []
+        var burnSamples: [Double] = []
         var wordCount = 0
         for _ in 0..<5 {
             let start = ContinuousClock.now
             let boxes = try await TextFinder.wordBoxes(in: image, rect: region)
+            let found = ContinuousClock.now
             _ = try Redactor.apply([Redaction(rect: region, style: .blur, target: .text(boxes: boxes))], to: image)
-            let elapsed = ContinuousClock.now - start
-            samples.append(Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15)
+            ocrSamples.append(milliseconds(found - start))
+            burnSamples.append(milliseconds(ContinuousClock.now - found))
             wordCount = boxes.count
         }
-        let median = samples.sorted()[2]
-        print(
-            "perf texthide_ms=\(Int(median.rounded())) words=\(wordCount) samples=\(samples.map { Int($0.rounded()) })")
+        let ocr = ocrSamples.sorted()[2]
+        let burn = burnSamples.sorted()[2]
+        print("perf texthide ocr_ms=\(Int(ocr.rounded())) burn_ms=\(Int(burn.rounded())) words=\(wordCount)")
         #expect(wordCount > 0)
-        #expect(median < 6000)
+        // Burning every word box in is Shott's own work and must feel instant.
+        #expect(burn < 400)
+        // Vision runs on the CPU in a CI simulator, several times slower than on an iPhone. This ceiling catches
+        // a runaway (a second pass, the whole image instead of the box), not normal runner speed.
+        #expect(ocr < 10000)
     }
 }
 
