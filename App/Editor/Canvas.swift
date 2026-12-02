@@ -51,6 +51,9 @@ struct EditorCanvas: View {
                         .resizable()
                         .interpolation(zoom > 4 ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
+                        // On the image only: an identifier on a container replaces its children's, and the box bar
+                        // and handles need their own.
+                        .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
                         .overlay {
@@ -103,7 +106,6 @@ struct EditorCanvas: View {
                 pan = .zero
             }
         }
-        .accessibilityIdentifier("editor.canvas")
     }
 
     /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
