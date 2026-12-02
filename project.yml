@@ -54,6 +54,8 @@ targets:
       - path: ShottKit
       - path: App/Store
       - path: App/Design
+      # The editor reports usage through Analytics, which does nothing inside an app extension.
+      - path: App/Analytics
       - path: App/Editor
         optional: true
       # The editor's wallpapers, line art and accent, so the extension looks and renders as the app does.

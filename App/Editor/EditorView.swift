@@ -329,6 +329,7 @@ struct EditorView: View {
             UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
             isCopying = false
             successCount += 1
+            Analytics.shared.track(.exported(.copy))
             withAnimation(.snappy) { didCopy = true }
             let shown = ContinuousClock.now
             await model.saveToRecents()
@@ -353,6 +354,7 @@ struct EditorView: View {
             switch result {
             case .saved:
                 successCount += 1
+                Analytics.shared.track(.exported(.save))
                 show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
             case .photosDenied:
                 failureCount += 1

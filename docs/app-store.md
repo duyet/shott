@@ -10,7 +10,7 @@ Do these in order. Steps 1 to 3 block everything else.
 2. **Banking and tax.** Add a bank account and complete the tax forms in the same place. Until the status is Active, a paid app cannot be sold.
 3. **Small Business Program.** Enroll at developer.apple.com/app-store/small-business-program to pay the 15% commission instead of 30%. Check the eligibility rules there first.
 4. **Price.** On the Shott app, Pricing and Availability, pick the one-time price for the app and the storefronts you ship in.
-5. **Privacy.** App Privacy: choose **Data Not Collected**. Shott has no accounts, analytics or network calls of its own.
+5. **Privacy.** App Privacy: choose **Data Collected**, with Product Interaction and Crash Data, not linked to the user and not used for tracking (details in `docs/launch/app-store.md`). Shott has no accounts. It sends anonymous usage counts and crash reports that Settings turns off.
 6. **Privacy policy and support URLs.** Cloudflare Workers serves them from `site/` (`site/wrangler.jsonc`, deployed by `.github/workflows/site.yml`). Privacy: `https://shott.duyet.net/privacy/`. Support: `https://shott.duyet.net/support/`. Marketing: `https://shott.duyet.net/`. The app links to the same URLs from `App/Store/AppLinks.swift`. Terms: `https://shott.duyet.net/terms/`. Check they return 200, then set them under App Information and the version page.
 7. **Device family and privacy manifests.** The build is iPhone only and both bundles carry `PrivacyInfo.xcprivacy`. CI fails the device build if either is wrong. Do not add iPad screenshots.
 8. **Submit.** Add the build to the version page and submit it for review.

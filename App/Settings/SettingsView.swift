@@ -2,11 +2,22 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    private let analytics = Analytics.shared
 
     var body: some View {
         NavigationStack {
             List {
                 Group {
+                    Section {
+                        Toggle(
+                            "Share anonymous usage",
+                            isOn: Binding(get: { analytics.isEnabled }, set: { analytics.setEnabled($0) })
+                        )
+                        .accessibilityIdentifier("settings.analytics")
+                    } footer: {
+                        Text("Counts which tools you use and crash reports. Never your screenshots, text or files.")
+                            .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
                     Section {
                         Link("Support", destination: AppLinks.support)
                         Link("Privacy Policy", destination: AppLinks.privacy)
