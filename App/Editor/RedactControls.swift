@@ -108,6 +108,60 @@ struct RedactStylePicker: View {
     }
 }
 
+extension RedactTint {
+    var title: String {
+        switch self {
+        case .gray: "Gray"
+        case .ink: "Black"
+        case .white: "White"
+        case .coral: "Coral"
+        case .blue: "Blue"
+        }
+    }
+
+    var color: Color { Color(hex: rgb) }
+
+    var next: RedactTint {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+}
+
+/// The bar colors for blurred text, as a row of dots, for the Redact panel.
+struct RedactTintPicker: View {
+    let model: EditorModel
+    let current: RedactTint
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Bar color")
+                .font(.subheadline)
+                .opacity(0.6)
+            Spacer(minLength: 0)
+            ForEach(RedactTint.allCases, id: \.self) { tint in
+                let isSelected = tint == current
+                Button {
+                    model.chooseRedactTint(tint)
+                } label: {
+                    Circle()
+                        .fill(tint.color)
+                        .overlay { Circle().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1) }
+                        .padding(isSelected ? 4 : 0)
+                        .overlay { if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: 2) } }
+                        .frame(width: 32, height: 32)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityLabel(tint.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("redact.tint.\(tint.rawValue)")
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: current)
+        .sensoryFeedback(.selection, trigger: current)
+    }
+}
+
 /// Floats next to the picked box: what it hides, how, and delete. The canvas places it above the box, or below it
 /// when there is no room above.
 struct RedactionBar: View {
@@ -116,6 +170,7 @@ struct RedactionBar: View {
     var body: some View {
         let style = model.selectedRedaction?.style ?? model.redactStyle
         let scope = model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope
+        let tint = model.selectedRedaction?.tint ?? model.redactTint
         HStack(spacing: 6) {
             RedactScopeToggle(model: model, current: scope)
 
@@ -135,6 +190,26 @@ struct RedactionBar: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityIdentifier("redact.style.\(option.rawValue)")
                 }
+            }
+
+            // Blurred text sits under a colored bar. One tap moves to the next color.
+            if style == .blur, scope == .text {
+                Button {
+                    model.chooseRedactTint(tint.next)
+                } label: {
+                    Circle()
+                        .fill(tint.color)
+                        .overlay { Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1) }
+                        .frame(width: 26, height: 26)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.ink.opacity(0.07), in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityLabel("Bar color")
+                .accessibilityValue(tint.title)
+                .accessibilityHint("Switches to the next color")
+                .accessibilityIdentifier("redact.tint")
             }
 
             Button {

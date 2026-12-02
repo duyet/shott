@@ -131,6 +131,23 @@ struct EditorModelTests {
         #expect(next.redactScope == .area)
     }
 
+    @Test func newBoxesUseGrayBarsAndAPickedColorRecolorsTheBoxAndIsRemembered() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(model.redactTint == .gray)
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        #expect(model.selectedRedaction?.tint == .gray)
+
+        model.chooseRedactTint(.coral)
+        #expect(model.selectedRedaction?.tint == .coral)
+        model.undo()
+        #expect(model.document.redactions.first?.tint == .gray, "A color change is one undo step")
+
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(next.redactTint == .coral)
+    }
+
     /// The toolbar's box button adds a picked box in the middle of the image, so a box can be made without a drag.
     @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())

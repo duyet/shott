@@ -30,7 +30,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: 396
         case .crop: 150
-        case .redact: 300
+        case .redact: 340
         case .text: 184
         }
     }
@@ -107,6 +107,7 @@ final class EditorModel {
     static let defaultBackdropKey = "defaultBackdrop"
     static let redactStyleKey = "redactStyle"
     static let redactScopeKey = "redactScope"
+    static let redactTintKey = "redactTint"
 
     private(set) var history: History { didSet { scheduleRender() } }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -130,6 +131,8 @@ final class EditorModel {
     /// as it was. The last choice is remembered.
     private(set) var redactStyle: RedactStyle
     private(set) var redactScope: RedactScope
+    /// The bar color for blurred text. Gray until the user picks another, then remembered.
+    private(set) var redactTint: RedactTint
     private(set) var selectedRedactionID: UUID?
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
@@ -150,6 +153,7 @@ final class EditorModel {
         self.recents = recents
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
+        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
         self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
@@ -164,6 +168,7 @@ final class EditorModel {
         self.recents = recents
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
+        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
         self.recentID = recentID
         self.history = History(document)
         self.previewMaxPixel = previewMaxPixel
@@ -303,7 +308,7 @@ final class EditorModel {
     /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
         let target = await target(for: redactScope, over: rect)
-        let redaction = Redaction(rect: rect, style: redactStyle, target: target)
+        let redaction = Redaction(rect: rect, style: redactStyle, target: target, tint: redactTint)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
         Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
@@ -327,6 +332,14 @@ final class EditorModel {
         defaults.set(style.rawValue, forKey: Self.redactStyleKey)
         guard let selected = selectedRedaction, selected.style != style else { return }
         update(selected.id) { $0.style = style }
+    }
+
+    /// Sets the bar color for blurred text. When a box is selected, it recolors that box too, as one undo step.
+    func chooseRedactTint(_ tint: RedactTint) {
+        redactTint = tint
+        defaults.set(tint.rawValue, forKey: Self.redactTintKey)
+        guard let selected = selectedRedaction, selected.tint != tint else { return }
+        update(selected.id) { $0.tint = tint }
     }
 
     /// Sets what new boxes cover. When a box is selected, it switches that box too. Text finds the words in it.

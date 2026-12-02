@@ -15,6 +15,9 @@ struct RedactPanel: View {
 
             RedactScopeToggle(model: model, current: scope, stretches: true)
             RedactStylePicker(model: model, current: style)
+            if style == .blur, scope == .text {
+                RedactTintPicker(model: model, current: tint)
+            }
 
             Text(hint)
                 .font(.footnote)
@@ -28,6 +31,7 @@ struct RedactPanel: View {
     }
 
     private var style: RedactStyle { model.selectedRedaction?.style ?? model.redactStyle }
+    private var tint: RedactTint { model.selectedRedaction?.tint ?? model.redactTint }
     private var scope: RedactScope { model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope }
 
     private var hint: String {

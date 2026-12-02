@@ -111,13 +111,43 @@ enum RedactTarget: Codable, Equatable, Hashable, Sendable {
     case text(boxes: [PixelRect])
 }
 
+/// The color of the soft bar a text blur lays over each line of words. Gray by default.
+enum RedactTint: String, Codable, CaseIterable, Sendable {
+    case gray, ink, white, coral, blue
+
+    /// sRGB, 0xRRGGBB.
+    var rgb: UInt32 {
+        switch self {
+        case .gray: 0x8E8E93
+        case .ink: 0x1C1C1E
+        case .white: 0xF2F2F7
+        case .coral: 0xFF6B4A
+        case .blue: 0x3B82F6
+        }
+    }
+}
+
 struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var rect: PixelRect
     var style: RedactStyle
     var target: RedactTarget
-    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area) {
-        self.id = id; self.rect = rect; self.style = style; self.target = target
+    /// Used by a blur over text only.
+    var tint: RedactTint
+    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area, tint: RedactTint = .gray) {
+        self.id = id; self.rect = rect; self.style = style; self.target = target; self.tint = tint
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, rect, style, target, tint }
+
+    /// Edits saved before tints existed open with the gray bar.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        rect = try c.decode(PixelRect.self, forKey: .rect)
+        style = try c.decode(RedactStyle.self, forKey: .style)
+        target = try c.decode(RedactTarget.self, forKey: .target)
+        tint = try c.decodeIfPresent(RedactTint.self, forKey: .tint) ?? .gray
     }
 }
 

@@ -6,6 +6,12 @@ extension PixelBuffer {
     /// border pixels are closer to the pixel being filled.
     mutating func erase(_ rect: PixelRect) {
         guard let r = clamped(rect) else { return }
+        // Most covered things sit on a flat ground (a bubble, a card, a page). Filling with that one color leaves
+        // no trace; the blend below is for busy surroundings.
+        if let ground = dominantSurrounding(r) {
+            fill(r, with: ground)
+            return
+        }
         let hasLeft = r.x > 0
         let hasRight = r.x + r.width < width
         let hasTop = r.y > 0
@@ -43,6 +49,41 @@ extension PixelBuffer {
                 }
                 setPixel(r.x + i, r.y + j, value)
             }
+        }
+    }
+
+    /// The color most of a thin ring around `r` shares, when at least 60% of the ring is that color (within a small
+    /// tolerance). nil when the surroundings are busy or there is no ring.
+    func dominantSurrounding(_ r: PixelRect) -> SIMD4<Float>? {
+        var counts: [UInt32: (count: Int, sum: SIMD4<Float>)] = [:]
+        var total = 0
+        func sample(_ x: Int, _ y: Int) {
+            guard x >= 0, y >= 0, x < width, y < height else { return }
+            let p = pixel(x, y)
+            let key = (UInt32(p[0]) >> 4) << 12 | (UInt32(p[1]) >> 4) << 8 | (UInt32(p[2]) >> 4) << 4 | UInt32(p[3]) >> 4
+            let entry = counts[key] ?? (0, .zero)
+            counts[key] = (entry.count + 1, entry.sum + p)
+            total += 1
+        }
+        for d in 1...3 {
+            for x in (r.x - d)..<(r.x + r.width + d) {
+                sample(x, r.y - d)
+                sample(x, r.y + r.height - 1 + d)
+            }
+            for y in r.y..<(r.y + r.height) {
+                sample(r.x - d, y)
+                sample(r.x + r.width - 1 + d, y)
+            }
+        }
+        guard total > 0, let top = counts.values.max(by: { $0.count < $1.count }),
+            Double(top.count) >= 0.6 * Double(total)
+        else { return nil }
+        return top.sum / Float(top.count)
+    }
+
+    mutating func fill(_ r: PixelRect, with color: SIMD4<Float>) {
+        for j in 0..<r.height {
+            for i in 0..<r.width { setPixel(r.x + i, r.y + j, color) }
         }
     }
 
