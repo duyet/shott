@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/duyet/shott/compare/v0.1.7...v0.1.8) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** archive unsigned and sign at export ([f329916](https://github.com/duyet/shott/commit/f3299168586419e75f9877bc41c201039c9871b6))
+
 ## [0.1.7](https://github.com/duyet/shott/compare/v0.1.6...v0.1.7) (2026-12-02)
 
 
