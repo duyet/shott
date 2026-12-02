@@ -192,4 +192,40 @@ struct EditorModelTests {
         #expect(listed.count == 1)
         #expect(listed.first?.id == inExtension.recentID)
     }
+
+    @Test func switchingKeepsTheEditAndOpensTheChosenOne() async throws {
+        let recents = makeRecents()
+        let defaults = try makeDefaults()
+        let first = EditorModel(source: try makeSource(), defaults: defaults, recents: recents)
+        first.apply { $0.backdrop = Backdrop() }
+        #expect(await first.saveToRecents())
+        let firstID = try #require(first.recentID)
+
+        let second = EditorModel(source: try makeSource(width: 40, height: 30), defaults: defaults, recents: recents)
+        second.apply { $0.backdrop = Backdrop() }
+        await second.reloadRecentEdits()
+        #expect(second.hasOtherRecentEdits)
+
+        let next = try #require(await second.switched(to: firstID))
+        #expect(next.recentID == firstID)
+        #expect(next.document.backdrop != nil)
+        let secondID = try #require(second.recentID)
+        #expect(secondID != firstID)
+        #expect(await recents.list().count == 2)
+
+        // Switching back finds the edit that was just kept.
+        let back = try #require(await next.switched(to: secondID))
+        #expect(back.recentID == secondID)
+    }
+
+    @Test func theOpenEditAloneDoesNotOfferAStack() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        model.apply { $0.backdrop = Backdrop() }
+        #expect(await model.saveToRecents())
+        await model.reloadRecentEdits()
+        #expect(!model.hasOtherRecentEdits)
+        let ownID = try #require(model.recentID)
+        #expect(await model.switched(to: ownID) == nil)
+    }
 }

@@ -61,6 +61,46 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { self.recentTiles(app).count == count - 1 }, "Delete should remove the card")
     }
 
+    /// Two copied edits, one reopened: the stack button lists both, and a tap on the other one switches to it.
+    func testStackSwitchesBetweenRecentEdits() throws {
+        let app = XCUIApplication()
+        for _ in 0..<2 {
+            app.launchArguments = ["-fixture", "-uitest"]
+            app.launch()
+            let backdrop = app.buttons["tool.backdrop"]
+            XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+            backdrop.tap()
+            let done = app.buttons["panel.done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+            let copy = app.buttons["export.copy"]
+            XCTAssertTrue(copy.waitForExistence(timeout: 5))
+            copy.tap()
+            XCTAssertTrue(app.buttons["recent.1"].waitForExistence(timeout: 15) || app.buttons["recent.0"].exists)
+            app.terminate()
+        }
+        app.launchArguments = ["-uitest"]
+        app.launch()
+        let newest = app.buttons["recent.0"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 15))
+        XCTAssertGreaterThanOrEqual(recentTiles(app).count, 2)
+        newest.tap()
+
+        let stack = app.buttons["editor.stack"]
+        XCTAssertTrue(stack.waitForExistence(timeout: 10), "With another recent edit, the editor offers the stack")
+        stack.tap()
+        let other = app.buttons["stack.1"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        attachScreenshot("Recent stack", app)
+        other.tap()
+
+        XCTAssertTrue(app.staticTexts["editor.size"].waitForExistence(timeout: 10), "The other edit opens in place")
+        XCTAssertTrue(stack.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["recent.0"].exists, "Switching stays in the editor and does not go back to Home")
+        app.buttons["editor.done"].tap()
+        XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 10), "Done still goes back to Home")
+    }
+
     /// The pastel editor in dark, for the screenshot artifact.
     func testEditorFollowsDarkAppearance() {
         let app = XCUIApplication()

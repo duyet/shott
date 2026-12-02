@@ -11,6 +11,8 @@ struct EditorView: View {
     @State private var isCopying = false
     @State private var isSaving = false
     @State private var didCopy = false
+    @State private var showsStack = false
+    @State private var isSwitching = false
     @State private var successCount = 0
     @State private var failureCount = 0
     @Environment(\.openURL) private var openURL
@@ -29,6 +31,7 @@ struct EditorView: View {
 
     var body: some View {
         EditorCanvas(model: model)
+            .id(ObjectIdentifier(model))
             .background { Theme.page.ignoresSafeArea() }
             .safeAreaInset(edge: .top, spacing: 0) { topBar }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
@@ -44,6 +47,7 @@ struct EditorView: View {
                 successCount += 1
             }
             .onAppear(perform: showDrawHintOnce)
+            .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .animation(.snappy, value: model.panel)
             .animation(.snappy, value: model.selectedRedactionID)
             .sheet(item: $model.panel) { tool in
@@ -54,6 +58,17 @@ struct EditorView: View {
                     .presentationBackground(Theme.page)
                     .presentationDragIndicator(.visible)
                     .tint(Theme.ink)
+            }
+            .sheet(isPresented: $showsStack) {
+                RecentStackSheet(
+                    edits: model.recentEdits, currentID: model.recentID, onPick: switchTo,
+                    onDone: { showsStack = false }
+                )
+                .foregroundStyle(Theme.ink)
+                .presentationDetents([.height(236)])
+                .presentationBackground(Theme.page)
+                .presentationDragIndicator(.visible)
+                .tint(Theme.ink)
             }
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
@@ -85,6 +100,8 @@ struct EditorView: View {
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("editor.done")
 
+            if model.hasOtherRecentEdits { stackButton }
+
             HStack(spacing: 0) {
                 historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
                     .accessibilityIdentifier("editor.undo")
@@ -103,6 +120,25 @@ struct EditorView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+    }
+
+    /// Jumps to another recent edit without going back to Home. It shows only when there is one to jump to.
+    private var stackButton: some View {
+        Button {
+            Task {
+                await model.reloadRecentEdits()
+                showsStack = true
+            }
+        } label: {
+            Image(systemName: "square.stack")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .floatingCard(Circle())
+                .contentShape(.circle)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel("Recent edits")
+        .accessibilityIdentifier("editor.stack")
     }
 
     private var sizeLabel: some View {
@@ -125,6 +161,23 @@ struct EditorView: View {
         Task {
             await model.saveToRecents()
             onClose()
+        }
+    }
+
+    /// Keeps this edit in Recent when it has changes, then opens the chosen one in place. Loading runs in the store, off
+    /// the main thread, as Home's does.
+    private func switchTo(_ edit: RecentEdit) {
+        showsStack = false
+        guard edit.id != model.recentID, !isSwitching else { return }
+        isSwitching = true
+        Task {
+            defer { isSwitching = false }
+            if let next = await model.switched(to: edit.id) {
+                model = next
+            } else {
+                failureCount += 1
+                show(Toast(message: "This edit couldn't be opened.", symbol: "exclamationmark.triangle.fill"))
+            }
         }
     }
 
@@ -373,6 +426,45 @@ struct EditorView: View {
             Toast(
                 message: "Couldn't hide the redacted areas, so nothing was exported.",
                 symbol: "exclamationmark.triangle.fill"))
+    }
+}
+
+/// The editor's stack of recent edits: thumbnails newest first, the open one outlined in the accent.
+private struct RecentStackSheet: View {
+    let edits: [RecentEdit]
+    let currentID: UUID?
+    let onPick: (RecentEdit) -> Void
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PanelHeader(title: Theme.headline("Recent ", bold: "edits")) {
+                PanelDoneButton(action: onDone)
+            }
+            ScrollView(.horizontal) {
+                HStack(spacing: Theme.Space.gap) {
+                    ForEach(Array(edits.enumerated()), id: \.element.id) { index, edit in
+                        Button {
+                            onPick(edit)
+                        } label: {
+                            RecentTile(recent: edit, isCurrent: edit.id == currentID)
+                        }
+                        .buttonStyle(PressScaleButtonStyle())
+                        .accessibilityLabel(
+                            edit.id == currentID
+                                ? "Open edit"
+                                : "Recent edit, \(edit.updatedAt.formatted(.relative(presentation: .named)))"
+                        )
+                        .accessibilityAddTraits(edit.id == currentID ? .isSelected : [])
+                        .accessibilityIdentifier("stack.\(index)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.horizontal, Theme.Space.page)
+        .padding(.top, 20)
     }
 }
 
