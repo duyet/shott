@@ -75,8 +75,10 @@ struct SelectionOverlay: View {
     }
 
     private func span(_ start: CGPoint, _ end: CGPoint) -> CGRect {
-        CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y))
-            .intersection(imageFrame)
+        CGRect(
+            x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x), height: abs(start.y - end.y)
+        )
+        .intersection(imageFrame)
     }
 
     // MARK: Drawing
@@ -86,7 +88,8 @@ struct SelectionOverlay: View {
             Rectangle()
                 .strokeBorder(
                     isSelected ? Theme.accent : Color.white.opacity(0.9),
-                    style: StrokeStyle(lineWidth: isSelected ? 2 : 1.5, dash: isSelected ? [] : [5, 4]))
+                    style: StrokeStyle(lineWidth: isSelected ? 2 : 1.5, dash: isSelected ? [] : [5, 4])
+                )
                 .shadow(color: .black.opacity(0.35), radius: 1)
             if isSelected {
                 ForEach([CropHandle.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]) { handle in

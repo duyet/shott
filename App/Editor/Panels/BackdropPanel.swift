@@ -31,7 +31,8 @@ struct BackdropPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.gap) {
                 header
-                PastelSegmented(options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
+                PastelSegmented(
+                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
 
                 switch kind {
                 case .solid: solids
@@ -207,7 +208,9 @@ struct BackdropPanel: View {
 
             HStack(spacing: Self.gap) {
                 PastelSegmented(
-                    options: [(value: GradientStyle.linear, title: "Linear"), (value: GradientStyle.mesh, title: "Mesh")],
+                    options: [
+                        (value: GradientStyle.linear, title: "Linear"), (value: GradientStyle.mesh, title: "Mesh"),
+                    ],
                     selection: Binding(
                         get: { currentGradient?.style ?? .linear },
                         set: { style in updateGradient { $0.style = style } })

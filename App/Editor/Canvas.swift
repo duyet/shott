@@ -75,7 +75,8 @@ struct EditorCanvas: View {
             .contentShape(Rectangle())
             // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes.
             .simultaneousGesture(
-                zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all)
+                zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all
+            )
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
