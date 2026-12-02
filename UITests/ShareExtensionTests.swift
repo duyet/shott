@@ -16,7 +16,10 @@ final class ShareExtensionTests: XCTestCase {
 
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         photos.launch()
-        for label in ["Continue", "Not Now", "OK"] where photos.buttons[label].waitForExistence(timeout: 2) {
+        // First launch shows What's New, and sometimes a prompt after it.
+        let continueButton = photos.buttons["Continue"]
+        if continueButton.waitForExistence(timeout: 10) { continueButton.tap() }
+        for label in ["Not Now", "OK", "Continue"] where photos.buttons[label].waitForExistence(timeout: 3) {
             photos.buttons[label].tap()
         }
         attach("1 Photos", photos)
