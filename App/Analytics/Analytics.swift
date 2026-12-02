@@ -7,6 +7,8 @@ enum EditorSource: String, Sendable {
     case latest, photos, files, paste, recent
     /// An image handed over by the "Edit in Shott" shortcut or intent.
     case shortcut
+    /// An image shared into the "Edit in Shott" share sheet action.
+    case share
 }
 
 enum ExportMethod: String, Sendable {
@@ -99,7 +101,7 @@ struct PostHogSender: AnalyticsSender {
 ///
 /// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
 /// the app goes to the background. A failed send is dropped. Turning the switch off clears the queue and stops
-/// everything. It does nothing in UI tests, unit tests or the share extension, which cannot read the opt-out.
+/// everything. It does nothing in UI tests and unit tests. The share extension reads the same opt-out and id from the App Group.
 @Observable @MainActor
 final class Analytics {
     static let optOutKey = "analyticsEnabled"
@@ -111,14 +113,12 @@ final class Analytics {
 
     static let shared = Analytics(isActive: !isDisabledByEnvironment)
 
-    /// UI tests (`-uitest`), unit tests hosted in the app, and the share extension, which has no App Group to read the
-    /// opt-out from.
+    /// UI tests (`-uitest`) and unit tests hosted in the app.
     private static var isDisabledByEnvironment: Bool {
         let info = ProcessInfo.processInfo
         return info.arguments.contains("-uitest")
             || info.environment["XCTestConfigurationFilePath"] != nil
             || NSClassFromString("XCTestCase") != nil
-            || Bundle.main.bundleURL.pathExtension == "appex"
     }
 
     private(set) var isEnabled: Bool
@@ -133,7 +133,7 @@ final class Analytics {
     @ObservationIgnored private var timer: Task<Void, Never>?
 
     init(
-        defaults: UserDefaults = .standard, sender: any AnalyticsSender = PostHogSender(),
+        defaults: UserDefaults = SharedContainer.defaults, sender: any AnalyticsSender = PostHogSender(),
         context: AnalyticsContext = .current(), isActive: Bool = true
     ) {
         self.defaults = defaults
@@ -143,7 +143,7 @@ final class Analytics {
         self.isEnabled = defaults.object(forKey: Self.optOutKey) as? Bool ?? true
     }
 
-    /// Starts the 30 second flush. Call once at launch, in the app only.
+    /// Starts the 30 second flush. Call once at launch, in the app. The share extension has no timer and flushes when it closes.
     func start() {
         guard isActive, timer == nil else { return }
         timer = Task { [weak self] in

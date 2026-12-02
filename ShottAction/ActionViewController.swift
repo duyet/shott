@@ -20,6 +20,7 @@ final class ActionViewController: UIViewController {
             let image = try await ImageLoader.load(from: providers, maxPixel: Self.maxSourcePixel)
             Self.log.info(
                 "loaded \(image.width)x\(image.height), available memory \(os_proc_available_memory() / 1_048_576) MB")
+            Analytics.shared.track(.editorOpened(.share))
             root = AnyView(ActionRootView(source: SourceImage(image), onDone: { [weak self] in self?.finish() }))
         } catch {
             root = AnyView(ActionFailedView(onDone: { [weak self] in self?.finish() }))
@@ -41,7 +42,17 @@ final class ActionViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
+    /// The extension has no flush timer and may be suspended once it completes, so the batch goes out first, for at most
+    /// a couple of seconds.
     private func finish() {
-        extensionContext?.completeRequest(returningItems: nil)
+        Task { @MainActor in
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await Analytics.shared.flush() }
+                group.addTask { try? await Task.sleep(for: .seconds(2)) }
+                await group.next()
+                group.cancelAll()
+            }
+            extensionContext?.completeRequest(returningItems: nil)
+        }
     }
 }

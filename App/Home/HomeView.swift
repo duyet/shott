@@ -198,7 +198,10 @@ struct HomeView: View {
                 await model.reloadRecents()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { latest.refresh() }
+                guard phase == .active else { return }
+                latest.refresh()
+                // The share extension may have kept an edit while the app was in the background.
+                Task { await model.reloadRecents() }
             }
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
                 if hasPending, let source = inbox.take() { model.open(source, from: .shortcut) }

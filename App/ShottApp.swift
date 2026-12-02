@@ -10,6 +10,7 @@ struct ShottApp: App {
             if let id = Bundle.main.bundleIdentifier {
                 UserDefaults.standard.removePersistentDomain(forName: id)
             }
+            SharedContainer.resetDefaults()
         }
         Analytics.shared.start()
         CrashReporter.shared.start()

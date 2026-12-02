@@ -137,15 +137,14 @@ final class EditorModel {
     private(set) var notice: EditorNotice?
 
     @ObservationIgnored private let defaults: UserDefaults
-    /// Nil in the share extension: its container is not the app's, so a Recent saved there would never show.
-    @ObservationIgnored private let recents: RecentStore?
+    @ObservationIgnored private let recents: RecentStore
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
 
     init(
-        source: SourceImage, defaults: UserDefaults = .standard, previewMaxPixel: Int? = 1600,
-        recents: RecentStore? = .shared
+        source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
+        recents: RecentStore = .shared
     ) {
         self.defaults = defaults
         self.recents = recents
@@ -158,8 +157,8 @@ final class EditorModel {
 
     /// Reopens a Recent edit exactly as it was left. The stored default backdrop is not applied again.
     init(
-        document: ShotDocument, recentID: UUID, defaults: UserDefaults = .standard, previewMaxPixel: Int? = 1600,
-        recents: RecentStore? = .shared
+        document: ShotDocument, recentID: UUID, defaults: UserDefaults = SharedContainer.defaults,
+        previewMaxPixel: Int? = 1600, recents: RecentStore = .shared
     ) {
         self.defaults = defaults
         self.recents = recents
@@ -182,8 +181,6 @@ final class EditorModel {
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box is being moved or resized. Its bar hides until the drag ends.
     var isReshaping: Bool { draft != nil && selectedRedactionID != nil }
-    /// Whether Done can keep the edit in Recent.
-    var keepsRecents: Bool { recents != nil }
     var isCropped: Bool { document.crop != PixelRect(document.source.pixelSize) }
 
     func apply(_ change: (inout ShotDocument) -> Void) {
@@ -432,7 +429,7 @@ final class EditorModel {
     @discardableResult
     func saveToRecents() async -> Bool {
         endGesture()
-        guard let recents, let edit = try? await recents.save(document, id: recentID) else { return false }
+        guard let edit = try? await recents.save(document, id: recentID) else { return false }
         recentID = edit.id
         return true
     }

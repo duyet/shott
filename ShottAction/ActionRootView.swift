@@ -2,13 +2,14 @@ import SwiftUI
 import UIKit
 
 /// The share sheet's "Edit in Shott": the same editor as the app, with its tools, backdrops and export.
-/// Copy, Save and Share work as in the app. Recent is left out, because this extension's files are not the app's.
+/// Copy, Save and Share work as in the app, and Copy and Done keep the edit in Recent, which is the app's: settings,
+/// Recent and backdrop photos live in the shared App Group.
 struct ActionRootView: View {
     let source: SourceImage
     let onDone: () -> Void
 
     var body: some View {
-        EditorView(source: source, recents: nil, onClose: onDone)
+        EditorView(source: source, onClose: onDone)
     }
 }
 

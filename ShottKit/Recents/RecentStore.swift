@@ -17,8 +17,9 @@ enum RecentStoreError: Error, Equatable {
 
 /// One folder per edit under `directory`: `source.png` (written once), `backdrop-<id>.jpg` (a photo backdrop's copy), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
 actor RecentStore {
+    /// In the App Group, so an edit saved in the share extension shows in the app's Home.
     static let shared = RecentStore(
-        directory: URL.applicationSupportDirectory.appending(path: "Recents", directoryHint: .isDirectory))
+        directory: SharedContainer.directory.appending(path: "Recents", directoryHint: .isDirectory))
 
     static let limit = 60
     static let thumbnailMaxPixel = 600
