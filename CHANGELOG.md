@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.10](https://github.com/duyet/shott/compare/v0.1.9...v0.1.10) (2026-12-02)
+
+
+### Features
+
+* **redact:** hide blurred text under a soft bar and erase with the ground color ([6b225b0](https://github.com/duyet/shott/commit/6b225b0025368d1ebed798cf1bb6b7d667ae0c7a))
+
+
+### Bug Fixes
+
+* **redact:** fit the box bar on screen with the color dot ([fbafa6d](https://github.com/duyet/shott/commit/fbafa6d9f425ce830aa091ab309fa8e345b14b9a))
+
+
+### Performance
+
+* **redact:** tint bars with integer weights, corner math only at the ends ([5aa1cee](https://github.com/duyet/shott/commit/5aa1cee5aaf7200481af8219d37eb7740c9bd074))
+
 ## [0.1.9](https://github.com/duyet/shott/compare/v0.1.8...v0.1.9) (2026-12-02)
 
 
