@@ -128,6 +128,8 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b
           # Apple's marketing status bar, so the store captures read 9:41 with full bars.
           xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          # A screenshot in Photos, so the share sheet test can send it to "Edit in Shott".
+          xcrun simctl addmedia "$SIM_UDID" docs/launch/readme/editor.png
 
       - name: Unit tests
         timeout-minutes: 10

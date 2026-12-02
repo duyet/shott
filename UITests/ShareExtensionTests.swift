@@ -1,0 +1,66 @@
+import XCTest
+
+/// "Edit in Shott" from the Photos share sheet opens the same editor as the app, and Copy keeps the edit in Recent.
+@MainActor
+final class ShareExtensionTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testEditInShottFromPhotosOpensTheFullEditor() throws {
+        // Launch once so the system registers the extension, and reset the shared settings.
+        let shott = XCUIApplication()
+        shott.launchArguments = ["-uitest"]
+        shott.launch()
+        shott.terminate()
+
+        let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        photos.launch()
+        for label in ["Continue", "Not Now", "OK"] where photos.buttons[label].waitForExistence(timeout: 2) {
+            photos.buttons[label].tap()
+        }
+        attach("1 Photos", photos)
+
+        let cells = photos.collectionViews.cells
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 15), "Photos shows no photo")
+        cells.element(boundBy: cells.count - 1).tap()
+        let share = photos.buttons["Share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10), "The photo has no Share button")
+        share.tap()
+        attach("2 Share sheet", photos)
+
+        let action = photos.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Edit in Shott")).firstMatch
+        if !action.waitForExistence(timeout: 5) || !action.isHittable {
+            photos.swipeUp()
+        }
+        XCTAssertTrue(action.waitForExistence(timeout: 10), "The share sheet has no Edit in Shott")
+        attach("3 Edit in Shott listed", photos)
+        action.tap()
+
+        // The extension's UI is hosted by Photos.
+        let redact = photos.descendants(matching: .any)["tool.redact"].firstMatch
+        XCTAssertTrue(redact.waitForExistence(timeout: 20), "Edit in Shott did not open the editor")
+        for tool in ["tool.backdrop", "tool.crop", "tool.text", "export.copy", "editor.done"] {
+            XCTAssertTrue(photos.descendants(matching: .any)[tool].firstMatch.exists, "\(tool) is missing")
+        }
+        attach("4 Editor in the share sheet", photos)
+
+        photos.descendants(matching: .any)["export.copy"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        attach("5 Copied from the share sheet", photos)
+
+        // The copied edit is in the app's Recent.
+        shott.launchArguments = []
+        shott.launch()
+        XCTAssertTrue(shott.buttons["recent.0"].waitForExistence(timeout: 10), "The edit is not in Recent")
+        attach("6 Recent in the app", shott)
+    }
+
+    private func attach(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
