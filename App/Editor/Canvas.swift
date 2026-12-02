@@ -69,9 +69,14 @@ struct EditorCanvas: View {
                         .offset(pan)
                     if model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
                         RedactionBar(model: model)
-                            .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0 }
+                            .onGeometryChange(for: CGSize.self) {
+                                $0.size
+                            } action: {
+                                barSize = $0
+                            }
                             .position(
-                                barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area))
+                                barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area)
+                            )
                             .transition(.scale(scale: 0.9).combined(with: .opacity))
                     }
                 } else {
