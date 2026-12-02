@@ -22,11 +22,16 @@ final class ShareExtensionTests: XCTestCase {
         for label in ["Not Now", "OK", "Continue"] where photos.buttons[label].waitForExistence(timeout: 3) {
             photos.buttons[label].tap()
         }
+        // Photos asks to send notifications; the alert belongs to SpringBoard.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let dontAllow = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
+        if dontAllow.waitForExistence(timeout: 5) { dontAllow.tap() }
         attach("1 Photos", photos)
 
-        let cells = photos.collectionViews.cells
-        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 15), "Photos shows no photo")
-        cells.element(boundBy: cells.count - 1).tap()
+        // The newest photo, the screenshot CI added, is the last in the library grid.
+        let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo"))
+        XCTAssertTrue(images.firstMatch.waitForExistence(timeout: 15), "Photos shows no photo")
+        images.element(boundBy: images.count - 1).tap()
         let share = photos.buttons["Share"]
         XCTAssertTrue(share.waitForExistence(timeout: 10), "The photo has no Share button")
         share.tap()
