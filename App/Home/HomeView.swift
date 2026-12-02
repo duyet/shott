@@ -44,7 +44,7 @@ final class HomeModel {
         guard !didCheckFixture else { return }
         didCheckFixture = true
         guard ProcessInfo.processInfo.arguments.contains(SampleScreenshot.launchArgument) else { return }
-        open(SampleScreenshot.make(), from: .files)
+        open(SourceImage(SampleScreenshot.make()), from: .files)
     }
 
     func paste(_ providers: [NSItemProvider]) {
