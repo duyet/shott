@@ -60,7 +60,8 @@ extension PixelBuffer {
         func sample(_ x: Int, _ y: Int) {
             guard x >= 0, y >= 0, x < width, y < height else { return }
             let p = pixel(x, y)
-            let key = (UInt32(p[0]) >> 4) << 12 | (UInt32(p[1]) >> 4) << 8 | (UInt32(p[2]) >> 4) << 4 | UInt32(p[3]) >> 4
+            let key =
+                (UInt32(p[0]) >> 4) << 12 | (UInt32(p[1]) >> 4) << 8 | (UInt32(p[2]) >> 4) << 4 | UInt32(p[3]) >> 4
             let entry = counts[key] ?? (0, .zero)
             counts[key] = (entry.count + 1, entry.sum + p)
             total += 1

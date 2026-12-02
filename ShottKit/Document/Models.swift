@@ -134,7 +134,8 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     var target: RedactTarget
     /// Used by a blur over text only.
     var tint: RedactTint
-    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area, tint: RedactTint = .gray) {
+    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area, tint: RedactTint = .gray)
+    {
         self.id = id; self.rect = rect; self.style = style; self.target = target; self.tint = tint
     }
 

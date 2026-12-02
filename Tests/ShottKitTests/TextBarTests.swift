@@ -41,7 +41,8 @@ struct TextBarTests {
         #expect(abs(Int(gray[0]) - Int(gray[2])) < 10, "Gray stays neutral")
         #expect(coral[0] > coral[2] + 60, "The coral bar is warm")
         // Outside the padded bar nothing changes.
-        let out = Fixtures.pixels(try Redactor.apply([Redaction(rect: word, style: .blur, target: .text(boxes: [word]))], to: image))
+        let out = Fixtures.pixels(
+            try Redactor.apply([Redaction(rect: word, style: .blur, target: .text(boxes: [word]))], to: image))
         #expect(Array(out[(5 * 200 + 5) * 4..<((5 * 200 + 5) * 4 + 3)]) == [255, 255, 255])
     }
 
