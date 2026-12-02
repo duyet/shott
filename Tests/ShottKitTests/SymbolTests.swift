@@ -4,7 +4,7 @@ import UIKit
 
 /// A misspelled SF Symbol name draws nothing, with no error. Every symbol the editor names must exist.
 struct SymbolTests {
-    @Test(arguments: EditorTool.allCases.map(\.symbol) + RedactScope.allCases.map(\.symbol) + ["eraser.fill"])
+    @Test(arguments: EditorTool.allCases.map(\.symbol) + RedactScope.allCases.map(\.symbol) + ["eraser.fill", "rectangle.badge.plus", "trash"])
     func symbolExists(name: String) {
         #expect(UIImage(systemName: name) != nil, "No SF Symbol named \(name)")
     }

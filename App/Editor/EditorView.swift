@@ -183,6 +183,7 @@ struct EditorView: View {
         } else {
             HStack(spacing: 8) {
                 EditorTools(model: model)
+                BoxButton(model: model)
                 Spacer(minLength: 0)
                 copyButton
             }
@@ -212,7 +213,7 @@ struct EditorView: View {
             }
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.page)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14)
             .frame(height: 44)
             .background(Theme.ink, in: .capsule)
             .contentShape(.capsule)

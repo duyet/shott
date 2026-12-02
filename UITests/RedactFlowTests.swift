@@ -75,6 +75,8 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The picked box should switch to Pixelate")
         attachScreenshot("3 Box pixelated", app)
 
+        XCTAssertTrue(app.buttons["editor.deleteBox"].exists, "With a box picked, the toolbar offers Delete")
+
         app.buttons["tool.redact"].tap()
         XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The Redact panel shows the picked box's style")
@@ -83,6 +85,13 @@ final class RedactFlowTests: XCTestCase {
         app.buttons["panel.done"].tap()
         XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Deleting the box should close its bar")
+
+        // Without knowing about the drag, the toolbar's box button adds one too.
+        app.buttons["editor.addBox"].tap()
+        XCTAssertTrue(app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "The box button adds a picked box")
+        attachScreenshot("5 Box added from the toolbar", app)
+        app.buttons["editor.deleteBox"].tap()
+        XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete in the toolbar removes the picked box")
     }
 
     /// The Text tool reads the dragged area and puts the text on the clipboard.

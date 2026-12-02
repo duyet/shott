@@ -35,7 +35,7 @@ struct EditorTools: View {
                     Image(systemName: tool.symbol)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.ink)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 42, height: 42)
                         .background(tool.pastel.color, in: .rect(cornerRadius: 14, style: .continuous))
                         .contentShape(.rect(cornerRadius: 14, style: .continuous))
                 }
@@ -44,6 +44,38 @@ struct EditorTools: View {
                 .accessibilityIdentifier("tool.\(tool.rawValue)")
             }
         }
+    }
+}
+
+/// Shows that boxes exist, for people who don't know a drag on the image draws one. With nothing picked it adds a
+/// box in the middle of the image. With a box picked it deletes it.
+struct BoxButton: View {
+    let model: EditorModel
+
+    var body: some View {
+        let isDelete = model.selectedRedaction != nil
+        Button {
+            if isDelete {
+                model.deleteSelectedRedaction()
+            } else {
+                Task { await model.addRedactionBox() }
+            }
+        } label: {
+            Image(systemName: isDelete ? "trash" : "rectangle.badge.plus")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(isDelete ? Color.red : Theme.ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 42, height: 42)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Theme.ink.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                }
+                .contentShape(.rect(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(model.pendingSelection != nil)
+        .accessibilityLabel(isDelete ? "Delete box" : "Add a box to hide")
+        .accessibilityIdentifier(isDelete ? "editor.deleteBox" : "editor.addBox")
     }
 }
 

@@ -123,6 +123,19 @@ struct EditorModelTests {
         #expect(next.redactScope == .area)
     }
 
+    /// The toolbar's box button adds a picked box in the middle of the image, so a box can be made without a drag.
+    @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        await model.addRedactionBox()
+        let box = try #require(model.selectedRedaction)
+        let crop = model.document.crop
+        #expect(box.rect.x >= crop.x && box.rect.y >= crop.y)
+        #expect(box.rect.x + box.rect.width <= crop.x + crop.width)
+        #expect(box.rect.y + box.rect.height <= crop.y + crop.height)
+        model.deleteSelectedRedaction()
+        #expect(model.document.redactions.isEmpty)
+    }
+
     @Test func movingABoxIsOneUndoStep() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
         await model.chooseRedactScope(.area)

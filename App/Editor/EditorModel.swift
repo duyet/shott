@@ -312,6 +312,18 @@ final class EditorModel {
         Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
     }
 
+    /// For people who don't know a drag draws a box: adds one across the middle of the image, then selects it so it
+    /// can be moved and resized. It hides with the current style and scope, like a drawn box.
+    func addRedactionBox() async {
+        let crop = Layout.effectiveCrop(document)
+        let width = max(crop.width * 3 / 5, 2 * SelectionGeometry.minimumSide)
+        let height = max(min(crop.height / 8, width / 3), 2 * SelectionGeometry.minimumSide)
+        let rect = PixelRect(
+            x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2,
+            width: min(width, crop.width), height: min(height, crop.height))
+        await redact(rect)
+    }
+
     /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
     func chooseRedactStyle(_ style: RedactStyle) {
         redactStyle = style
