@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.1.9](https://github.com/duyet/shott/compare/v0.1.8...v0.1.9) (2026-12-02)
+
+
+### Features
+
+* **action:** share one App Group between the app and Edit in Shott ([4549460](https://github.com/duyet/shott/commit/45494604e4edab8a42de80b267aac5640f3e5c5a))
+* **analytics:** anonymous usage and crash reports with an opt-out ([080b3bd](https://github.com/duyet/shott/commit/080b3bdc71de3d5b2249d7b3a1b8bd14be2add9e))
+* **backdrop:** drag the screenshot to move it on the backdrop ([84983e3](https://github.com/duyet/shott/commit/84983e3cc816d1e83bb0ba09ebd89204f391ad74))
+* **backdrop:** pick your own photo as the backdrop and remember it ([c2593ca](https://github.com/duyet/shott/commit/c2593ca00c401a19b95cf88b75d10e3d622cc7be))
+* **editor:** add and delete a box from the toolbar ([b93c32a](https://github.com/duyet/shott/commit/b93c32ae5c563425f8446dfd0009deb5b2f328c4))
+* **editor:** hide text or area, with the bar next to the box ([2fc70b4](https://github.com/duyet/shott/commit/2fc70b4622142ec89a434cd99c06763cd26ca1ed))
+* **editor:** jump between recent edits from a stack button ([69dd879](https://github.com/duyet/shott/commit/69dd879e87e7259fb3ee1e45739349c328971765))
+* **home:** preview the latest screenshot and mute Paste without an image ([04ff57f](https://github.com/duyet/shott/commit/04ff57f3e3dcb4955b4d9f2c676fc3009a9cd5aa))
+* **home:** put Paste first, then Photos and Files, with Recent as a grid ([2277243](https://github.com/duyet/shott/commit/2277243c38bbf4b88d99498501bf218e380446af))
+* **home:** show the latest screenshot as a small card on its tile ([17c89ef](https://github.com/duyet/shott/commit/17c89ef14803e40948242bac8003854249861325))
+* **site:** match the app's pastel cards, line-art doodles and dark mode ([b73026a](https://github.com/duyet/shott/commit/b73026a7d33ff539128b76477ec5c36ff3c53ae7))
+* **site:** match the app's pastel look and current features ([6803da3](https://github.com/duyet/shott/commit/6803da3293f6598d6da1ef18c7e23724832a9421))
+* **store:** remove the Pro tier, every feature is open ([477466f](https://github.com/duyet/shott/commit/477466f7b329b90376974102f11bb0023bedc6b7))
+
+
+### Bug Fixes
+
+* **action:** show the Shott mark for Edit in Shott in the share sheet ([043a54f](https://github.com/duyet/shott/commit/043a54fe854d9906b222740f4a9496667dced3e4))
+* **editor:** compile analytics keys off the main actor, wrap long lines ([825d97d](https://github.com/duyet/shott/commit/825d97d2f5b15a419742d785b2189854a0e95b1e))
+* **editor:** keep the canvas id on the image so the box bar keeps its own ids ([3526e7d](https://github.com/duyet/shott/commit/3526e7d7546131751d07f5928928c3d1a95c51a9))
+* **home:** keep the Paste line art clear of its title ([012ce01](https://github.com/duyet/shott/commit/012ce01a4e4ac4bbece50ba7ce8e85188cef0fb9))
+* **home:** open the UI test fixture as a SourceImage ([1cbfbe0](https://github.com/duyet/shott/commit/1cbfbe0f90fc44b597ee8689bc2c0f21a71d3708))
+* **privacy:** ask before sending usage and declare it in both manifests ([5dc1cff](https://github.com/duyet/shott/commit/5dc1cff978769a8a931f22ea56a51c5a48967aa1))
+* **shared:** mark shared defaults nonisolated and apply swift-format ([55b0ed1](https://github.com/duyet/shott/commit/55b0ed1b7a97d3ed0c7f05499b8a8b7f96fee410))
+
+
+### Performance
+
+* **redact:** blur boxes with vImage ([4bb229d](https://github.com/duyet/shott/commit/4bb229d26142c033cffc052b09f48ae560c3e4ad))
+
 ## [0.1.8](https://github.com/duyet/shott/compare/v0.1.7...v0.1.8) (2026-12-02)
 
 
