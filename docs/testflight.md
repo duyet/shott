@@ -16,7 +16,7 @@ release-please reads semantic commits on `main` and opens one pull request, `cho
 
 Merging that pull request is a manual step: CI never does it. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A person can also push a tag by hand (`git tag v0.1.5 && git push origin v0.1.5`). Any `vX.Y.Z` tag uploads. Other refs are refused.
 
-The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days. XcodeGen is a pinned download, not `brew install`. The archive has no cache: GitHub scopes caches to a ref, so a new tag would never hit one.
+The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. When an external group (the public beta) exists, it adds the build there too and submits it for Beta App Review. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days. XcodeGen is a pinned download, not `brew install`. The archive has no cache: GitHub scopes caches to a ref, so a new tag would never hit one.
 
 ## Notifications
 

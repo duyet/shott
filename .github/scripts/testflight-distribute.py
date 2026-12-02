@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""After an upload, wait until the build is valid, write What to Test, and add it to the internal group(s).
+"""After an upload, wait until the build is valid, write What to Test, and add it to the beta groups.
 
-Internal testers can install as soon as the build is valid. No Beta App Review is needed.
+Internal testers can install as soon as the build is valid. External groups (the public beta) also get the build,
+and it is submitted for Beta App Review, which they need first.
 """
 
 import base64
@@ -101,14 +102,17 @@ def find_app_id(auth: str) -> str:
     return rows[0]["id"]
 
 
-def internal_groups(auth: str, app_id: str) -> dict:
+def beta_groups(auth: str, app_id: str) -> tuple[dict, dict]:
+    """Internal and external groups, each as {id: name}."""
     code, data = call(auth, "GET", f"/v1/apps/{app_id}/betaGroups?limit=200")
     if code != 200:
         raise SystemExit(f"Could not list beta groups ({code})")
-    groups = {g["id"]: g["attributes"]["name"] for g in data.get("data", []) if g["attributes"].get("isInternalGroup")}
-    if not groups:
+    internal, external = {}, {}
+    for g in data.get("data", []):
+        (internal if g["attributes"].get("isInternalGroup") else external)[g["id"]] = g["attributes"]["name"]
+    if not internal:
         raise SystemExit("No internal TestFlight group. Create one, see docs/testflight.md")
-    return groups
+    return internal, external
 
 
 def wait_for_build(auth: str, app_id: str, build_number: str) -> str:
@@ -164,6 +168,21 @@ def add_to_group(auth: str, group_id: str, name: str, build_id: str):
     print(f"{name} group was not updated ({code}) {detail[:180]}")
 
 
+def submit_for_beta_review(auth: str, build_id: str):
+    """External testers only get a build after Beta App Review. A build already submitted answers 409."""
+    code, data = call(auth, "POST", "/v1/betaAppReviewSubmissions", {
+        "data": {
+            "type": "betaAppReviewSubmissions",
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
+        },
+    })
+    if code in {200, 201, 409}:
+        print("Submitted for Beta App Review" if code != 409 else "Already submitted for Beta App Review")
+        return
+    detail = (data.get("errors") or [{}])[0].get("detail", "")
+    print(f"Beta App Review was not requested ({code}) {detail[:180]}")
+
+
 def main():
     key = os.environ["ASC_KEY_PATH"]
     auth = token(key, os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"])
@@ -175,11 +194,16 @@ def main():
         changelog = open(path, encoding="utf-8").read()
     notes = whats_new(changelog, version)
     app_id = find_app_id(auth)
-    groups = internal_groups(auth, app_id)
+    internal, external = beta_groups(auth, app_id)
     build_id = wait_for_build(auth, app_id, build_number)
     set_whats_new(auth, build_id, notes)
-    for group_id, name in groups.items():
+    for group_id, name in internal.items():
         add_to_group(auth, group_id, name, build_id)
+    # The public beta: add the build to every external group and ask Apple to review it.
+    for group_id, name in external.items():
+        add_to_group(auth, group_id, name, build_id)
+    if external:
+        submit_for_beta_review(auth, build_id)
 
 
 if __name__ == "__main__":
