@@ -247,6 +247,23 @@ final class EditorModel {
         return true
     }
 
+    /// Saves a picked photo, remembers it for next time and makes it the backdrop. It keeps the blur an image backdrop
+    /// already had. Throws when the data is not an image, and then the backdrop is left as it was.
+    func setBackdropPhoto(_ data: Data) async throws {
+        // The default backdrop's photo must outlive the six-photo limit, or the default would quietly lose its image.
+        let keeping: Set<String>
+        if case .photo(let photoID, _)? = Self.storedDefault(in: defaults)?.fill {
+            keeping = [photoID]
+        } else {
+            keeping = []
+        }
+        let id = try await Task.detached(priority: .userInitiated) {
+            try PhotoBackdropStore.shared.add(data, keeping: keeping)
+        }.value
+        let blur = document.backdrop?.fill.imageBlur ?? 0
+        apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
+    }
+
     func clearDefaultBackdrop() {
         defaults.removeObject(forKey: Self.defaultBackdropKey)
     }

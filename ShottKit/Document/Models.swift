@@ -48,6 +48,26 @@ enum Fill: Codable, Equatable, Hashable, Sendable {
     case gradient(presetID: String, style: GradientStyle, swapped: Bool, angle: Double)
     /// wallpaperID names an asset in Wallpapers/. blur 0...1.
     case wallpaper(wallpaperID: String, blur: Double)
+    /// photoID names a photo in PhotoBackdropStore. The document holds the id, never the pixels. blur 0...1.
+    case photo(photoID: String, blur: Double)
+}
+
+extension Fill {
+    /// The blur of an image backdrop, a wallpaper or a photo. Nil for solid and gradient fills.
+    var imageBlur: Double? {
+        switch self {
+        case .wallpaper(_, let blur), .photo(_, let blur): blur
+        case .solid, .gradient: nil
+        }
+    }
+
+    func settingImageBlur(_ blur: Double) -> Fill {
+        switch self {
+        case .wallpaper(let wallpaperID, _): .wallpaper(wallpaperID: wallpaperID, blur: blur)
+        case .photo(let photoID, _): .photo(photoID: photoID, blur: blur)
+        case .solid, .gradient: self
+        }
+    }
 }
 
 /// Every slider is 0...1 so the UI binds them uniformly; the renderer maps them to pixels.
