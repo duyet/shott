@@ -1,6 +1,6 @@
 # Ship Shott to TestFlight
 
-CI uploads TestFlight builds. Xcode creates the certificate, App ID and profile itself through an App Store Connect API key, so no signing files go in the repo.
+CI uploads TestFlight builds. The archive is unsigned. The export step signs it for the App Store through an App Store Connect API key, and Xcode creates the App ID and profile itself, so no signing files go in the repo. An earlier signed archive step made a new development certificate on every run until the account reached Apple's limit.
 
 ## One-time steps (you)
 
