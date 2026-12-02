@@ -124,7 +124,10 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Boot the simulator
-        run: xcrun simctl bootstatus "$SIM_UDID" -b
+        run: |
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          # Apple's marketing status bar, so the store captures read 9:41 with full bars.
+          xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
       - name: Unit tests
         timeout-minutes: 10
