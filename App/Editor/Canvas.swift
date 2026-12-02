@@ -6,7 +6,7 @@ struct Checkerboard: View {
 
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: 0x1A1A1E)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Self.base))
             var squares = Path()
             for row in 0..<Int((size.height / tile).rounded(.up)) {
                 for column in 0..<Int((size.width / tile).rounded(.up)) where (row + column).isMultiple(of: 2) {
@@ -14,10 +14,13 @@ struct Checkerboard: View {
                         CGRect(x: CGFloat(column) * tile, y: CGFloat(row) * tile, width: tile, height: tile))
                 }
             }
-            context.fill(squares, with: .color(Color(hex: 0x2A2A30)))
+            context.fill(squares, with: .color(Self.square))
         }
         .accessibilityHidden(true)
     }
+
+    private static let base = Color(light: 0xFFFFFF, dark: 0x1A1A1E)
+    private static let square = Color(light: 0xEFE8E4, dark: 0x2A2A30)
 }
 
 /// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom.
@@ -29,6 +32,7 @@ struct EditorCanvas: View {
     @State private var zoomAtGestureStart: CGFloat?
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
     private static let margin: CGFloat = 24
@@ -47,11 +51,17 @@ struct EditorCanvas: View {
                         .interpolation(zoom > 4 ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
                         .background { Checkerboard() }
+                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
                         .overlay {
                             if model.isCropping {
                                 CropOverlay(model: model, displaySize: fitted)
-                            } else if model.isSelecting {
-                                SelectionOverlay(model: model, displaySize: fitted)
+                            } else if model.drawsOnImage {
+                                SelectionOverlay(
+                                    model: model, displaySize: fitted, imageFrame: imageFrame(in: fitted),
+                                    isPinching: zoomAtGestureStart != nil
+                                )
+                                // Zoomed in, a drag pans instead.
+                                .allowsHitTesting(zoom <= 1)
                             }
                         }
                         .scaleEffect(zoom)
@@ -63,7 +73,9 @@ struct EditorCanvas: View {
             }
             .frame(width: area.width, height: area.height)
             .contentShape(Rectangle())
-            .gesture(zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all)
+            // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes.
+            .simultaneousGesture(
+                zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all)
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
@@ -75,6 +87,14 @@ struct EditorCanvas: View {
             }
         }
         .accessibilityIdentifier("editor.canvas")
+    }
+
+    /// Where the screenshot sits in the displayed render. With no panel open the render carries the backdrop.
+    private func imageFrame(in displaySize: CGSize) -> CGRect {
+        guard model.panel == nil else { return CGRect(origin: .zero, size: displaySize) }
+        let layout = Layout.canvas(for: model.document)
+        return SelectionGeometry.imageFrame(
+            canvas: layout.size, imageRect: layout.imageRect, displaySize: displaySize)
     }
 
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {

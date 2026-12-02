@@ -29,6 +29,32 @@ enum SelectionGeometry {
         return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
 
+    /// Where the cropped screenshot sits inside a displayed render of `displaySize` points. With a backdrop, the
+    /// render is the whole canvas and the screenshot is `layout.imageRect` of it. Without one, it fills the render.
+    static func imageFrame(canvas: PixelSize, imageRect: CGRect, displaySize: CGSize) -> CGRect {
+        guard canvas.width > 0, canvas.height > 0 else { return CGRect(origin: .zero, size: displaySize) }
+        let kx = displaySize.width / CGFloat(canvas.width)
+        let ky = displaySize.height / CGFloat(canvas.height)
+        return CGRect(
+            x: imageRect.minX * kx, y: imageRect.minY * ky, width: imageRect.width * kx,
+            height: imageRect.height * ky)
+    }
+
+    /// The corner of `frame` within `reach` points of `point`, if any.
+    static func corner(near point: CGPoint, of frame: CGRect, reach: CGFloat) -> CropHandle? {
+        let corners: [(CropHandle, CGPoint)] = [
+            (.topLeading, CGPoint(x: frame.minX, y: frame.minY)),
+            (.topTrailing, CGPoint(x: frame.maxX, y: frame.minY)),
+            (.bottomLeading, CGPoint(x: frame.minX, y: frame.maxY)),
+            (.bottomTrailing, CGPoint(x: frame.maxX, y: frame.maxY)),
+        ]
+        let near = corners.filter { abs($0.1.x - point.x) <= reach && abs($0.1.y - point.y) <= reach }
+        func distance(_ corner: CGPoint) -> CGFloat {
+            (corner.x - point.x) * (corner.x - point.x) + (corner.y - point.y) * (corner.y - point.y)
+        }
+        return near.min { distance($0.1) < distance($1.1) }?.0
+    }
+
     /// Where a source rect sits on the displayed image.
     static func displayRect(_ rect: PixelRect, displaySize: CGSize, crop: PixelRect) -> CGRect {
         guard crop.width > 0, crop.height > 0 else { return .zero }

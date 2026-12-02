@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The editor follows the system screenshot editor: a plain dark screen, Done on the left, export on the right, and
-/// one compact bottom bar with the four tools and Copy. It is always dark, whatever the system appearance.
+/// The editor sits on the same warm page as Home: Done on the left, export on the right, and one compact bottom bar
+/// with the four pastel tools and Copy. A drag on the image hides an area. It follows the system appearance.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -15,10 +15,12 @@ struct EditorView: View {
     @State private var failureCount = 0
     @Environment(PurchaseStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @AppStorage("didShowDrawHint") private var didShowDrawHint = false
     private let onClose: () -> Void
 
-    init(source: SourceImage, onClose: @escaping () -> Void) {
-        _model = State(initialValue: EditorModel(source: source))
+    /// `recents` is nil in the share extension, where a Recent edit could never be seen.
+    init(source: SourceImage, recents: RecentStore? = .shared, onClose: @escaping () -> Void) {
+        _model = State(initialValue: EditorModel(source: source, recents: recents))
         self.onClose = onClose
     }
 
@@ -29,7 +31,7 @@ struct EditorView: View {
 
     var body: some View {
         EditorCanvas(model: model)
-            .background { Theme.canvas.ignoresSafeArea() }
+            .background { Theme.page.ignoresSafeArea() }
             .safeAreaInset(edge: .top, spacing: 0) { topBar }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .overlay { copiedHUD }
@@ -43,17 +45,20 @@ struct EditorView: View {
                 UIPasteboard.general.string = copy.text
                 successCount += 1
             }
+            .onAppear(perform: showDrawHintOnce)
             .animation(.snappy, value: model.panel)
+            .animation(.snappy, value: model.selectedRedactionID)
             .sheet(item: $model.panel) { tool in
                 panel(for: tool)
+                    .foregroundStyle(Theme.ink)
                     .presentationDetents([.height(tool.panelHeight)])
                     .presentationBackgroundInteraction(.enabled(upThrough: .height(tool.panelHeight)))
+                    .presentationBackground(Theme.page)
                     .presentationDragIndicator(.visible)
-                    .preferredColorScheme(.dark)
-                    .tint(Theme.accent)
+                    .tint(Theme.ink)
             }
-            .preferredColorScheme(.dark)
-            .tint(Theme.accent)
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.ink)
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
@@ -119,8 +124,12 @@ struct EditorView: View {
             Menu {
                 Button("Copy and Close", systemImage: "doc.on.doc") { copy() }
                 Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
-                Button("Keep in Recent", systemImage: "clock.arrow.circlepath") { keepAndClose() }
-                Button("Delete", systemImage: "trash", role: .destructive) { deleteAndClose() }
+                if model.keepsRecents {
+                    Button("Keep in Recent", systemImage: "clock.arrow.circlepath") { keepAndClose() }
+                    Button("Delete", systemImage: "trash", role: .destructive) { deleteAndClose() }
+                } else {
+                    Button("Discard", systemImage: "trash", role: .destructive) { onClose() }
+                }
             } label: {
                 doneLabel
             }
@@ -182,7 +191,8 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    /// One compact glass bar: the four tools, and Copy at the trailing end. The canvas gets the rest of the screen.
+    /// One compact glass bar: the four tools, and Copy at the trailing end. A box picked on the image adds its own
+    /// bar above, to switch how it hides. The canvas gets the rest of the screen.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
@@ -193,10 +203,17 @@ struct EditorView: View {
                 Spacer(minLength: 0)
                 copyButton
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 6)
-            .frame(height: 52)
+            .padding(.horizontal, 6)
+            .frame(height: 56)
             .glassEffect(.regular, in: .capsule)
+            // Floats above the bar instead of taking space, so the image keeps its size when a box is picked.
+            .overlay(alignment: .top) {
+                if model.selectedRedaction != nil {
+                    RedactionBar(model: model)
+                        .alignmentGuide(.top) { $0[.bottom] + 10 }
+                        .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                }
+            }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -211,18 +228,18 @@ struct EditorView: View {
             HStack(spacing: 6) {
                 if isCopying {
                     ProgressView()
-                        .tint(Theme.onAccent)
+                        .tint(Theme.page)
                 } else {
                     Image(systemName: didCopy ? "checkmark" : isLocked ? "lock.fill" : "doc.on.doc.fill")
                         .contentTransition(.symbolEffect(.replace))
                 }
                 Text(didCopy ? "Copied" : "Copy")
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, 16)
-            .frame(height: 40)
-            .background(Theme.accent, in: .capsule)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(Theme.page)
+            .padding(.horizontal, 18)
+            .frame(height: 44)
+            .background(Theme.ink, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -306,10 +323,17 @@ struct EditorView: View {
         }
     }
 
-    private func show(_ next: Toast) {
+    /// The first time the editor opens, it says that a drag on the image hides an area.
+    private func showDrawHintOnce() {
+        guard !didShowDrawHint else { return }
+        didShowDrawHint = true
+        show(Toast(message: "Drag on the image to hide something", symbol: "hand.draw"), for: .seconds(3))
+    }
+
+    private func show(_ next: Toast, for duration: Duration = .seconds(1.8)) {
         withAnimation(.snappy) { toast = next }
         Task {
-            try? await Task.sleep(for: .seconds(1.8))
+            try? await Task.sleep(for: duration)
             if toast == next {
                 withAnimation(.snappy) { toast = nil }
             }

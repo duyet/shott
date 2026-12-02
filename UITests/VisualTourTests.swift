@@ -61,6 +61,20 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { self.recentTiles(app).count == count - 1 }, "Delete should remove the card")
     }
 
+    /// The pastel editor in dark, for the screenshot artifact.
+    func testEditorFollowsDarkAppearance() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest", "-appearance", "dark"]
+        app.launch()
+
+        let backdrop = app.buttons["tool.backdrop"]
+        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+        attachScreenshot("Editor dark", app)
+        backdrop.tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        attachScreenshot("Backdrop dark", app)
+    }
+
     /// Settings and the paywall, in dark, for the screenshot artifact.
     func testSettingsOpensThePaywallInDark() {
         let app = XCUIApplication()

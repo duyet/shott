@@ -24,15 +24,16 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 ## UI rules
 
 - One look: pastel cards on a warm page, near-black ink and one coral accent (`AccentColor`, #FF6B4A). Take every color, radius and title font from `App/Design/Theme.swift`. Do not add themes or a second accent.
-- Home, Settings and the paywall follow the system appearance. Headings mix a light weight with one bold phrase (`Theme.headline`). Use few, large cards.
+- Every screen, the editor included, follows the system appearance. Headings mix a light weight with one bold phrase (`Theme.headline`), panel titles too. Use few, large cards.
 - Use native iOS 26 Liquid Glass (`.glassEffect`, glass button styles) for floating controls, SF Symbols and Dynamic Type. Never fake glass with a blur.
-- The editor is always dark and follows the system screenshot editor: Done on the left, export on the right, and one compact bottom bar (about 52 points) with the four tools and Copy. Panels are single-detent sheets, and the canvas shrinks above them so the image stays whole. Space rows by 8 points.
+- The editor sits on the warm page like Home: Done on the left, export on the right, and one compact glass bar (about 56 points) with the four tools as pastel squares and an ink Copy capsule. Panels are single-detent sheets on `Theme.page` with ink Done buttons and `PastelSegmented` instead of system segmented pickers. The canvas shrinks above them so the image stays whole. Space rows by 8 points.
+- With no panel open, a drag on the image draws a redaction box (mapped through `Layout`, so it works over a backdrop). The picked box shows `RedactionBar` to switch Blur, Pixelate, Erase or Hide text, moves with a drag and resizes from its corners. The last mode picked is remembered.
 - Home is four pastel entry tiles (latest, Photos, Files, Paste), a soft row of Recent thumbnails and one floating action. Each tile carries one line drawing. `design/doodles/doodles.py` draws the line art into `Assets.xcassets/Doodles`, and `design/mockups/build.py` regenerates the target screens. The app icon and the `Mark` image belong to the icon lane (`design/icon`, `scripts/icon.py`).
 - The core loop is open, beautify or redact, then Copy, in 5 taps or fewer. Every new control must serve that loop. Advanced options wait behind a More control.
 - Ask for Photos read access only when the user taps the latest-screenshot button. Saving uses add-only access.
 - The editor is an overlay inside Home, not a modal cover. A cover presented while a picker closed came up with no safe area.
 - A redaction that cannot be burned in makes `Renderer.render` throw. Never export when it throws.
-- The action extension compiles `App/Editor`, `App/Store` and `App/Design` without the asset catalog. Views in those folders must still work when a catalog image is missing.
+- The action extension ("Edit in Shott" in the share sheet) runs the same `EditorView` as the app, with `App/Editor`, `App/Store`, `App/Design` and the asset catalog. Its container is not the app's, so it passes `recents: nil` and hides Recent actions, and its paywall points to the app instead of selling.
 
 ## Tests
 

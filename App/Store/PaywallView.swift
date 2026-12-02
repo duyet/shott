@@ -100,7 +100,20 @@ struct PaywallView: View {
         }
     }
 
-    private var purchaseSection: some View {
+    @ViewBuilder private var purchaseSection: some View {
+        if PurchaseStore.canPurchase {
+            purchaseButtons
+        } else {
+            Text("Open the Shott app to unlock Pro. Every free backdrop, Crop, Redact and Text work here as they are.")
+                .font(.callout.weight(.medium))
+                .multilineTextAlignment(.center)
+                .opacity(0.7)
+                .padding(.horizontal, 8)
+                .accessibilityIdentifier("paywall.openApp")
+        }
+    }
+
+    private var purchaseButtons: some View {
         VStack(spacing: 12) {
             if let product = store.product {
                 Button {

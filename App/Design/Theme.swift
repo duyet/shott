@@ -2,19 +2,16 @@ import SwiftUI
 import UIKit
 
 /// Shott's one look: pastel cards on a warm page, near-black ink, and a single coral accent.
-/// Home, Settings and the paywall follow the system appearance. The editor is always dark.
+/// Every screen, the editor included, follows the system appearance.
 enum Theme {
     static let page = Color(light: 0xF3E9E4, dark: 0x121114)
     static let ink = Color(light: 0x141416, dark: 0xF4F1EE)
     /// Neutral cards and list rows.
     static let surface = Color(light: 0xFFFFFF, dark: 0x1D1C20)
-    /// The one accent: the coral of the AccentColor asset. It is fixed here, because the editor that uses it is
-    /// always dark and the action extension has no asset catalog.
+    /// The one accent: the coral of the AccentColor asset, fixed here so it never follows a tint.
     static let accent = Color(hex: 0xFF6B4A)
     /// Text and symbols on the accent.
     static let onAccent = Color(hex: 0x141416)
-    /// The editor canvas: plain and near black, like the system screenshot editor.
-    static let canvas = Color(hex: 0x0B0B0D)
 
     /// Card grounds. Each has a light value and a muted one for dark mode, and the ink reads on both.
     enum Pastel: CaseIterable {

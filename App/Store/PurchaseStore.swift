@@ -15,6 +15,8 @@ enum PurchaseOutcome: Equatable {
 @Observable @MainActor
 final class PurchaseStore {
     nonisolated static let proProductID = "oneni.shott.app.pro"
+    /// Purchases run in the app only. The share extension shows Pro as locked and points to the app.
+    nonisolated static let canPurchase = Bundle.main.bundleURL.pathExtension != "appex"
 
     private(set) var product: Product?
     private(set) var isPro = false

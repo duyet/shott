@@ -46,6 +46,36 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(recognized.contains("build go out"), "The erased line is still readable: \(recognized)")
     }
 
+    /// With no panel open, a drag on the image hides that area. The picked box gets a bar to switch how it hides.
+    func testDragOnTheImageAddsABoxThatSwitchesMode() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        attachScreenshot("1 Editor", app)
+        let image = try imageFrame(app)
+
+        drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
+        let blur = app.buttons["redact.mode.blur"]
+        XCTAssertTrue(blur.waitForExistence(timeout: 5), "A drag on the image should add a picked box")
+        XCTAssertTrue(app.buttons["redact.mode.erase"].isSelected, "New boxes start as Erase")
+        attachScreenshot("2 Box drawn", app)
+
+        blur.tap()
+        XCTAssertTrue(blur.isSelected, "The picked box should switch to Blur")
+        attachScreenshot("3 Box blurred", app)
+
+        app.buttons["tool.redact"].tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["redact.mode.blur"].isSelected, "The Redact panel shows the picked box's mode")
+        attachScreenshot("4 Redact panel", app)
+        app.buttons["redact.delete"].tap()
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["redact.mode.blur"].exists, "Deleting the box should close its bar")
+    }
+
     /// The Text tool reads the dragged area and puts the text on the clipboard.
     func testDraggingOverABubbleCopiesItsText() throws {
         let app = XCUIApplication()

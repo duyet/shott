@@ -1,32 +1,18 @@
 import SwiftUI
 import UIKit
 
+/// The share sheet's "Edit in Shott": the same editor as the app, with its tools, backdrops, Pro gate and export.
+/// Copy, Save and Share work as in the app. Recent is left out, because this extension's files are not the app's.
 struct ActionRootView: View {
-    let image: CGImage
+    let source: SourceImage
     let onDone: () -> Void
 
-    @State private var copied = false
+    @State private var store = PurchaseStore()
 
     var body: some View {
-        NavigationStack {
-            Image(decorative: image, scale: 1)
-                .resizable()
-                .scaledToFit()
-                .padding()
-                .navigationTitle("Edit in Shott")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done", action: onDone)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(copied ? "Copied" : "Copy") {
-                            UIPasteboard.general.image = UIImage(cgImage: image)
-                            copied = true
-                        }
-                    }
-                }
-        }
+        EditorView(source: source, recents: nil, onClose: onDone)
+            .environment(store)
+            .paywallSheet()
     }
 }
 
@@ -39,8 +25,17 @@ struct ActionFailedView: View {
         } description: {
             Text("Shott could not read an image from this share.")
         } actions: {
-            Button("Done", action: onDone)
-                .buttonStyle(.borderedProminent)
+            Button(action: onDone) {
+                Text("Done")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.page)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 40)
+                    .background(Theme.ink, in: .capsule)
+            }
+            .buttonStyle(PressScaleButtonStyle())
         }
+        .foregroundStyle(Theme.ink)
+        .background { Theme.page.ignoresSafeArea() }
     }
 }

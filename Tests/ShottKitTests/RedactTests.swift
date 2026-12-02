@@ -123,4 +123,45 @@ struct RedactTests {
         }
         #expect(changed > 0)
     }
+
+    @Test func blurSmoothsTheRectAndTouchesNothingOutside() throws {
+        let image = Fixtures.noise(width: 200, height: 120)
+        let rect = PixelRect(x: 20, y: 10, width: 160, height: 90)
+        let before = Fixtures.pixels(image)
+        let after = try redact(.blur, rect, in: image)
+
+        func neighborDifference(_ pixels: [UInt8]) -> Double {
+            var total = 0
+            var count = 0
+            for y in rect.y..<(rect.y + rect.height) {
+                for x in rect.x..<(rect.x + rect.width - 1) {
+                    let i = (y * 200 + x) * 4
+                    total += abs(Int(pixels[i]) - Int(pixels[i + 4]))
+                    count += 1
+                }
+            }
+            return Double(total) / Double(count)
+        }
+        for y in 0..<120 {
+            for x in 0..<200 where !inside(x, y, rect) {
+                let i = (y * 200 + x) * 4
+                #expect(Array(after[i..<(i + 4)]) == Array(before[i..<(i + 4)]), "pixel (\(x),\(y)) outside changed")
+            }
+        }
+        // Noise differs by about 85 between neighbors. A blur strong enough to hide text leaves almost none.
+        #expect(neighborDifference(before) > 50)
+        #expect(neighborDifference(after) < 2)
+    }
+
+    @Test func blurHidesTextSoOCRCannotReadIt() throws {
+        let image = Fixtures.text(
+            ["Secret 4821"], width: 600, height: 160, fontSize: 72, background: (255, 255, 255))
+        let rect = PixelRect(x: 0, y: 0, width: 600, height: 160)
+        let blurred = try Redactor.apply([Redaction(rect: rect, mode: .blur)], to: image)
+        let pixels = Fixtures.pixels(blurred)
+        // Dark text on white: after the blur no pixel is near black, so no glyph edge is left to read.
+        var darkest = 255
+        for i in stride(from: 0, to: pixels.count, by: 4) { darkest = min(darkest, Int(pixels[i])) }
+        #expect(darkest > 150)
+    }
 }

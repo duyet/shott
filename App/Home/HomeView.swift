@@ -208,8 +208,8 @@ struct HomeView: View {
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
                 if hasPending, let source = inbox.take() { model.open(source) }
             }
-            // One preference for the whole window: the editor is always dark, and Home follows the system.
-            .preferredColorScheme(model.opened == nil ? Self.requestedColorScheme : .dark)
+            // One preference for the whole window. Home and the editor both follow the system.
+            .preferredColorScheme(Self.requestedColorScheme)
     }
 
     /// Home itself, with the editor laid over it while an image is open.

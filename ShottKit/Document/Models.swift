@@ -75,6 +75,8 @@ struct Backdrop: Codable, Equatable, Hashable, Sendable {
 }
 
 enum RedactMode: Codable, Equatable, Hashable, Sendable {
+    /// A heavy blur confined to the rect. Strong enough that text inside cannot be read back.
+    case blur
     case pixelate
     case erase
     /// Word boxes found once by OCR when the redaction is made, so rendering never runs Vision.

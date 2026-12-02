@@ -4,16 +4,11 @@ struct CropPanel: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("Crop")
-                    .font(Theme.title(.title3, weight: .bold))
-                Spacer(minLength: 0)
-                Button("Reset") { model.resetCrop() }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(Color.primary)
+        VStack(alignment: .leading, spacing: 12) {
+            PanelHeader(title: Theme.headline("Trim the ", bold: "edges")) {
+                PanelPillButton(title: "Reset") { model.resetCrop() }
                     .disabled(!model.isCropped && model.cropAspect == .free)
+                    .opacity(!model.isCropped && model.cropAspect == .free ? 0.4 : 1)
                     .accessibilityIdentifier("crop.reset")
                 PanelDoneButton { model.panel = nil }
             }
@@ -35,7 +30,7 @@ struct CropPanel: View {
             .sensoryFeedback(.selection, trigger: model.cropAspect)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 16)
+        .padding(.top, 20)
     }
 }
 
@@ -52,12 +47,10 @@ private struct AspectChip: View {
                 Text(aspect.title)
                     .font(.subheadline.weight(.semibold))
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
-            .background(
-                isSelected ? Theme.accent : Color.primary.opacity(0.09), in: .rect(cornerRadius: 10, style: .continuous)
-            )
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .foregroundStyle(isSelected ? Theme.page : Theme.ink)
+            .background(isSelected ? Theme.ink : EditorTool.crop.pastel.color, in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

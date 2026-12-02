@@ -4,17 +4,14 @@ struct TextPanel: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("Text")
-                    .font(Theme.title(.title3, weight: .bold))
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 12) {
+            PanelHeader(title: Theme.headline("Copy ", bold: "text")) {
                 PanelDoneButton { model.panel = nil }
             }
 
             Text("Drag over text or a QR code to copy it.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .opacity(0.6)
 
             Button {
                 Task { await model.recognizeAll() }
@@ -28,16 +25,17 @@ struct TextPanel: View {
                     Text("Copy all text")
                 }
                 .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 34)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(EditorTool.text.pastel.color, in: .capsule)
+                .contentShape(.capsule)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .tint(Color.primary)
+            .buttonStyle(PressScaleButtonStyle())
             .disabled(model.pendingSelection != nil)
             .accessibilityIdentifier("text.copyAll")
         }
         .padding(.horizontal, 16)
-        .padding(.top, 16)
+        .padding(.top, 20)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }

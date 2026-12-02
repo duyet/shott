@@ -48,4 +48,19 @@ struct SelectionGeometryTests {
             displaySize: CGSize(width: 600, height: 1200), crop: crop)
         #expect(small == large)
     }
+
+    @Test func withABackdropTheScreenshotFrameIsScaledFromTheCanvas() {
+        // A 1000 x 2000 canvas with the screenshot at (100, 200), drawn at a fifth of its size.
+        let frame = SelectionGeometry.imageFrame(
+            canvas: PixelSize(width: 1000, height: 2000), imageRect: CGRect(x: 100, y: 200, width: 800, height: 1600),
+            displaySize: CGSize(width: 200, height: 400))
+        #expect(frame == CGRect(x: 20, y: 40, width: 160, height: 320))
+    }
+
+    @Test func theNearestCornerWinsOnASmallBox() {
+        let frame = CGRect(x: 100, y: 100, width: 20, height: 20)
+        #expect(SelectionGeometry.corner(near: CGPoint(x: 104, y: 103), of: frame, reach: 22) == .topLeading)
+        #expect(SelectionGeometry.corner(near: CGPoint(x: 119, y: 121), of: frame, reach: 22) == .bottomTrailing)
+        #expect(SelectionGeometry.corner(near: CGPoint(x: 200, y: 200), of: frame, reach: 22) == nil)
+    }
 }

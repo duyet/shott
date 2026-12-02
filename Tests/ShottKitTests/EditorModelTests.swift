@@ -86,4 +86,56 @@ struct EditorModelTests {
         model.resetCrop()
         #expect(model.outputSize == PixelSize(width: 100, height: 200))
     }
+
+    @Test func aBoxSwitchesModeAsOneUndoStepAndTheModeIsRemembered() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: nil)
+        #expect(model.redactKind == .erase)
+
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        #expect(model.selectedRedaction?.mode == .erase)
+
+        await model.chooseRedactKind(.blur)
+        #expect(model.selectedRedaction?.mode == .blur)
+        #expect(model.document.redactions.count == 1)
+
+        model.undo()
+        #expect(model.document.redactions.first?.mode == .erase)
+
+        // The next editor starts with the mode picked last.
+        #expect(EditorModel(source: try makeSource(), defaults: defaults, recents: nil).redactKind == .blur)
+    }
+
+    @Test func movingABoxIsOneUndoStep() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let start = PixelRect(x: 4, y: 4, width: 20, height: 20)
+        await model.redact(start)
+
+        model.beginGesture()
+        for x in [6, 8, 10] {
+            model.reshapeSelectedRedaction(PixelRect(x: x, y: 4, width: 20, height: 20))
+        }
+        await model.finishReshape()
+        #expect(model.selectedRedaction?.rect == PixelRect(x: 10, y: 4, width: 20, height: 20))
+
+        model.undo()
+        #expect(model.document.redactions.first?.rect == start)
+    }
+
+    @Test func aBoxPickedOnTheImageStaysPickedWhenRedactOpens() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        #expect(model.drawsOnImage)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        model.panel = .redact
+        #expect(model.selectedRedaction != nil)
+        model.panel = nil
+        #expect(model.selectedRedaction == nil)
+    }
+
+    @Test func theShareExtensionKeepsNothingInRecent() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        #expect(!model.keepsRecents)
+        let saved = await model.saveToRecents()
+        #expect(!saved)
+    }
 }

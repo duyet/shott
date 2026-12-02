@@ -13,6 +13,8 @@ enum Redactor {
         guard var buffer = PixelBuffer(image) else { throw RedactorError.unreadablePixels }
         for redaction in redactions {
             switch redaction.mode {
+            case .blur:
+                buffer.blur(redaction.rect)
             case .pixelate:
                 buffer.pixelate(redaction.rect)
             case .erase:

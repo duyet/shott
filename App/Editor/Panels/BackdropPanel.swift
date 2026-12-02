@@ -31,11 +31,7 @@ struct BackdropPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.gap) {
                 header
-                Picker("Fill", selection: kindBinding) {
-                    ForEach(FillKind.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("backdrop.fillKind")
+                PastelSegmented(options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
 
                 switch kind {
                 case .solid: solids
@@ -50,7 +46,7 @@ struct BackdropPanel: View {
                 }
             }
             .padding(.horizontal, Self.inset)
-            .padding(.top, 16)
+            .padding(.top, 20)
             .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -66,10 +62,7 @@ struct BackdropPanel: View {
     private static let inset: CGFloat = 16
 
     private var header: some View {
-        HStack(spacing: Self.gap) {
-            Text("Backdrop")
-                .font(Theme.title(.title3, weight: .bold))
-            Spacer(minLength: 0)
+        PanelHeader(title: Theme.headline("Pick a ", bold: "backdrop")) {
             Menu {
                 Button("Set as Default", systemImage: store.isPro ? "star" : "lock.fill") {
                     guard store.isPro else {
@@ -84,18 +77,15 @@ struct BackdropPanel: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 20, height: 20)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.ink.opacity(0.07), in: .circle)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(Color.primary)
             .accessibilityLabel("More")
             .accessibilityIdentifier("backdrop.more")
 
-            Button("Remove", role: .destructive) { model.removeBackdrop() }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+            PanelPillButton(title: "Remove", role: .destructive) { model.removeBackdrop() }
                 .accessibilityIdentifier("backdrop.remove")
             PanelDoneButton { model.panel = nil }
         }
@@ -216,45 +206,32 @@ struct BackdropPanel: View {
             .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
 
             HStack(spacing: Self.gap) {
-                Picker(
-                    "Style",
+                PastelSegmented(
+                    options: [(value: GradientStyle.linear, title: "Linear"), (value: GradientStyle.mesh, title: "Mesh")],
                     selection: Binding(
                         get: { currentGradient?.style ?? .linear },
                         set: { style in updateGradient { $0.style = style } })
-                ) {
-                    Text("Linear").tag(GradientStyle.linear)
-                    Text("Mesh").tag(GradientStyle.mesh)
-                }
-                .pickerStyle(.segmented)
+                )
                 .frame(maxWidth: 180)
                 .overlay(alignment: .topTrailing) { ProBadge().offset(x: 6, y: -6) }
-                .accessibilityIdentifier("gradient.style")
 
                 Spacer(minLength: 0)
 
                 Button {
                     updateGradient { $0.swapped.toggle() }
                 } label: {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 20, height: 20)
+                    RoundIcon(symbol: "arrow.left.arrow.right")
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .tint(Color.primary)
+                .buttonStyle(PressScaleButtonStyle())
                 .accessibilityLabel("Swap colors")
                 .accessibilityIdentifier("gradient.swap")
 
                 Button {
                     updateGradient { $0.angle = ($0.angle + 45).truncatingRemainder(dividingBy: 360) }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 20, height: 20)
+                    RoundIcon(symbol: "arrow.clockwise")
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .tint(Color.primary)
+                .buttonStyle(PressScaleButtonStyle())
                 .accessibilityLabel("Rotate 45 degrees")
                 .accessibilityIdentifier("gradient.rotate")
             }
@@ -407,11 +384,12 @@ struct BackdropPanel: View {
                             .rotationEffect(.degrees(showsMore ? 180 : 0))
                     }
                     .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(EditorTool.backdrop.pastel.color, in: .capsule)
+                    .contentShape(.capsule)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Color.primary)
+                .buttonStyle(PressScaleButtonStyle())
                 .gridCellAnchor(.bottom)
                 .accessibilityValue(showsMore ? "Expanded" : "Collapsed")
                 .accessibilityIdentifier("backdrop.advanced")
@@ -446,20 +424,28 @@ struct BackdropPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Aspect")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Picker(
-                "Aspect",
+                .opacity(0.6)
+            PastelSegmented(
+                options: Aspect.allCases.map { (value: $0, title: $0.displayName) },
                 selection: Binding(
                     get: { backdrop.aspect },
                     set: { aspect in model.apply { $0.backdrop?.aspect = aspect } })
-            ) {
-                ForEach(Aspect.allCases, id: \.self) { aspect in
-                    Text(aspect.displayName).tag(aspect)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("backdrop.aspect")
+            )
         }
+    }
+}
+
+/// A small round icon button on the soft panel track.
+private struct RoundIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(Theme.ink)
+            .frame(width: 36, height: 36)
+            .background(Theme.ink.opacity(0.07), in: .circle)
+            .contentShape(.circle)
     }
 }
 

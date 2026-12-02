@@ -9,7 +9,7 @@ final class ActionViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = UIColor(Theme.page)
         Task { await start() }
     }
 
@@ -20,7 +20,7 @@ final class ActionViewController: UIViewController {
             let image = try await ImageLoader.load(from: providers, maxPixel: Self.maxSourcePixel)
             Self.log.info(
                 "loaded \(image.width)x\(image.height), available memory \(os_proc_available_memory() / 1_048_576) MB")
-            root = AnyView(ActionRootView(image: image, onDone: { [weak self] in self?.finish() }))
+            root = AnyView(ActionRootView(source: SourceImage(image), onDone: { [weak self] in self?.finish() }))
         } catch {
             root = AnyView(ActionFailedView(onDone: { [weak self] in self?.finish() }))
         }

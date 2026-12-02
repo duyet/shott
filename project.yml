@@ -56,6 +56,8 @@ targets:
       - path: App/Design
       - path: App/Editor
         optional: true
+      # The editor's wallpapers, line art and accent, so the extension looks and renders as the app does.
+      - path: App/Resources/Assets.xcassets
     excludes:
       - "**/.gitkeep"
     info:
@@ -67,12 +69,14 @@ targets:
           NSExtensionPointIdentifier: com.apple.ui-services
           NSExtensionPrincipalClass: ShottActionViewController
           NSExtensionAttributes:
+            NSExtensionActionWantsFullScreenPresentation: true
             NSExtensionActivationRule:
               NSExtensionActivationSupportsImageWithMaxCount: 1
     settings:
       base:
         PRODUCT_NAME: ShottAction
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.action
         INFOPLIST_KEY_CFBundleDisplayName: Edit in Shott
         SKIP_INSTALL: YES

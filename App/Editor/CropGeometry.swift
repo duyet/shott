@@ -55,9 +55,10 @@ enum CropGeometry {
 
     /// The crop after dragging a handle by a translation. A corner drag keeps the opposite corner fixed,
     /// never leaves bounds, and keeps the ratio when one is set.
-    static func adjust(_ start: CGRect, handle: CropHandle, by translation: CGSize, ratio: CGFloat?, bounds: CGRect)
-        -> CGRect
-    {
+    static func adjust(
+        _ start: CGRect, handle: CropHandle, by translation: CGSize, ratio: CGFloat?, bounds: CGRect,
+        minSide: CGFloat = CropGeometry.minSide
+    ) -> CGRect {
         let anchor: CGPoint
         let corner: CGPoint
         switch handle {
