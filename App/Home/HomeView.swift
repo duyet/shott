@@ -445,18 +445,26 @@ private struct EntryTile<Chip: View>: View {
     var body: some View {
         Text(title)
             .font(Theme.title(.headline, weight: .bold))
-            .foregroundStyle(preview == nil ? Theme.ink : Color.white)
+            .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.leading)
             .padding(20)
             .frame(maxWidth: .infinity, minHeight: 148, alignment: .topLeading)
-            .background(alignment: .top) {
-                if preview != nil {
-                    LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 90)
-                }
-            }
             .overlay(alignment: .bottomLeading) {
-                if preview == nil {
+                if let preview {
+                    // The newest screenshot as a small tilted card, top of the screen showing, like a print on the tile.
+                    Image(uiImage: preview)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 66, height: 112, alignment: .top)
+                        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white, lineWidth: 3)
+                        }
+                        .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+                        .rotationEffect(.degrees(-7))
+                        .offset(x: 22, y: 34)
+                        .accessibilityHidden(true)
+                } else {
                     Doodle(doodle, size: 104)
                         .saturation(isMuted ? 0 : 1)
                         .opacity(isMuted ? 0.4 : 1)
@@ -465,21 +473,9 @@ private struct EntryTile<Chip: View>: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 chip
-                    .background(Theme.page.opacity(preview == nil ? 0 : 0.9), in: .circle)
                     .padding(14)
             }
-            .background {
-                if let preview {
-                    // Fills the card and crops from the middle. The gradient above keeps the title readable.
-                    Color.clear.overlay {
-                        Image(uiImage: preview)
-                            .resizable()
-                            .scaledToFill()
-                    }
-                } else {
-                    pastel.color
-                }
-            }
+            .background(pastel.color)
             .opacity(isMuted ? 0.6 : 1)
             .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
