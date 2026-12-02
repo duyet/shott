@@ -31,7 +31,8 @@ final class ShareExtensionTests: XCTestCase {
         // The newest photo, the screenshot CI added, is the last in the library grid.
         let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo"))
         XCTAssertTrue(images.firstMatch.waitForExistence(timeout: 15), "Photos shows no photo")
-        images.element(boundBy: images.count - 1).tap()
+        // Photos' grid tiles report themselves as not hittable, so tap the tile's center.
+        images.element(boundBy: images.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let share = photos.buttons["Share"]
         XCTAssertTrue(share.waitForExistence(timeout: 10), "The photo has no Share button")
         share.tap()
