@@ -51,7 +51,7 @@ Count: 187/280
 ### X post 4 (limit 280, x)
 
 ```text
-Everything runs on your iPhone. No account, no tracking, no analytics. Shott asks for your photos only when you tap Edit latest screenshot.
+Everything runs on your iPhone. No account, no tracking, and anonymous usage stats you can turn off. Shott asks for your photos only when you tap Edit latest screenshot.
 
 Redact and text and QR recognition are next. The buttons are there and say SOON.
 ```
@@ -96,7 +96,7 @@ Shottr is my favorite Mac screenshot tool. It makes a raw screenshot presentable
 Today you can open your latest screenshot, put it on a gradient or wallpaper backdrop, adjust the shadow and corner radius, crop it, and copy a full-resolution PNG. Redaction and text and QR recognition are coming next.
 
 Some choices I made on purpose.
-• Everything runs on the phone. There is no account, no tracking, and no analytics.
+• Everything runs on the phone. There is no account and no tracking, and anonymous usage stats are optional.
 • It asks for your photos only when you tap Edit latest screenshot.
 • It uses Apple frameworks only, with no third-party code. The repo is public: github.com/duyet/shott
 
@@ -143,7 +143,7 @@ What works today:
 
 What does not work yet: Redact and Text (pixelate, erase, hide text, copy text, QR) are in the toolbar with a SOON label. Editing from the share sheet is also not there yet.
 
-Privacy: everything runs on the device. No account, no tracking, no analytics. It asks for photo access only when you tap Edit latest screenshot.
+Privacy: everything runs on the device. No account, no tracking, anonymous usage stats you can turn off. It asks for photo access only when you tap Edit latest screenshot.
 
 It is free. I plan a one-time Pro unlock later, with no subscription. The beta has everything unlocked.
 
@@ -203,7 +203,7 @@ Some details that may interest you. It is Swift 6 and SwiftUI with Apple framewo
 
 Redaction and OCR are not in the app yet. I am building them next, with erase as the default so the hidden pixels are not in the file.
 
-Everything runs on device. There is no account and no analytics, and the app makes no network requests of its own. It needs iOS 26.
+Everything runs on device. There is no account. The only network traffic is anonymous usage stats and crash reports, which Settings turns off. It needs iOS 26.
 
 Source: https://github.com/duyet/shott
 TestFlight: https://testflight.apple.com/join/6Abrt6K6
@@ -240,7 +240,7 @@ Today it can open your latest screenshot, paste an image, or pick one from Photo
 
 Redact and Text and QR are coming next. The buttons show SOON for now.
 
-Everything runs on device. No account, no tracking, no analytics. It is free, with a one-time Pro unlock planned for later. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
+Everything runs on device. No account, no tracking, anonymous usage stats you can turn off. It is free, with a one-time Pro unlock planned for later. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
 
 Join the beta: https://testflight.apple.com/join/6Abrt6K6
 

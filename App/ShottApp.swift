@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ShottApp: App {
     @State private var store = PurchaseStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         if ProcessInfo.processInfo.arguments.contains("-uitest") {
@@ -11,6 +12,8 @@ struct ShottApp: App {
                 UserDefaults.standard.removePersistentDomain(forName: id)
             }
         }
+        Analytics.shared.start()
+        CrashReporter.shared.start()
     }
 
     var body: some Scene {
@@ -18,6 +21,24 @@ struct ShottApp: App {
             HomeView()
                 .environment(store)
                 .tint(Theme.ink)
+                .onChange(of: scenePhase, initial: true) { _, phase in handle(phase) }
+        }
+    }
+
+    private func handle(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            Analytics.shared.appDidBecomeActive()
+        case .background:
+            Analytics.shared.appDidEnterBackground()
+            // The request gets a few seconds of background time, so the batch is not lost with the suspend.
+            let task = UIApplication.shared.beginBackgroundTask(withName: "analytics-flush")
+            Task {
+                await Analytics.shared.flush()
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        default:
+            break
         }
     }
 }

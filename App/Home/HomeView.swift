@@ -44,18 +44,19 @@ final class HomeModel {
         guard !didCheckFixture else { return }
         didCheckFixture = true
         guard ProcessInfo.processInfo.arguments.contains(SampleScreenshot.launchArgument) else { return }
-        open(SampleScreenshot.make())
+        open(SampleScreenshot.make(), from: .files)
     }
 
     func paste(_ providers: [NSItemProvider]) {
         isLoading = true
         Task {
-            finishLoading(try? await ImageLoader.load(from: providers))
+            finishLoading(try? await ImageLoader.load(from: providers), from: .paste)
         }
     }
 
-    func open(_ source: SourceImage) {
+    func open(_ source: SourceImage, from origin: EditorSource) {
         opened = OpenedShot(content: .new(source))
+        Analytics.shared.track(.editorOpened(origin))
     }
 
     func openFile(_ result: Result<URL, any Error>) {
@@ -70,7 +71,7 @@ final class HomeModel {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 return try? ImageLoader.decode(contentsOf: url)
             }.value
-            finishLoading(image)
+            finishLoading(image, from: .files)
         }
     }
 
@@ -88,6 +89,7 @@ final class HomeModel {
                 return
             }
             opened = OpenedShot(content: .recent(document, id: recent.id))
+            Analytics.shared.track(.editorOpened(.recent))
         }
     }
 
@@ -123,6 +125,7 @@ final class HomeModel {
             }.value
             if written {
                 sharedFile = SharedFile(url: url)
+                Analytics.shared.track(.exported(.share))
             } else {
                 loadError = "This edit couldn't be shared."
             }
@@ -136,20 +139,16 @@ final class HomeModel {
             data.flatMap { try? ImageLoader.decode($0) }
         }.value
         pickerItem = nil
-        finishLoading(image)
+        finishLoading(image, from: .photos)
     }
 
-    private func finishLoading(_ image: CGImage?) {
+    private func finishLoading(_ image: CGImage?, from origin: EditorSource) {
         isLoading = false
         guard let image else {
             loadError = "This image couldn't be read. Try another one."
             return
         }
-        open(image)
-    }
-
-    private func open(_ image: CGImage) {
-        open(SourceImage(image))
+        open(SourceImage(image), from: origin)
     }
 }
 
@@ -206,7 +205,7 @@ struct HomeView: View {
                 if phase == .active { latest.refresh() }
             }
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
-                if hasPending, let source = inbox.take() { model.open(source) }
+                if hasPending, let source = inbox.take() { model.open(source, from: .shortcut) }
             }
             // One preference for the whole window. Home and the editor both follow the system.
             .preferredColorScheme(Self.requestedColorScheme)
@@ -280,7 +279,7 @@ struct HomeView: View {
 
     private func openLatest() {
         Task {
-            if let source = await latest.open() { model.open(source) }
+            if let source = await latest.open() { model.open(source, from: .latest) }
         }
     }
 

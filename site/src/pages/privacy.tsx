@@ -4,8 +4,8 @@ export function Privacy() {
   return (
     <DocPage
       title="Privacy policy"
-      meta="Last updated 1 December 2026"
-      intro="Shott edits screenshots on your iPhone. It does not collect your data, send it to a server, or share it with anyone."
+      meta="Last updated 2 December 2026"
+      intro="Shott edits screenshots on your iPhone. It never uploads your images. It sends anonymous usage counts and crash reports, and you can turn that off in Settings."
     >
       <DocSection title="What Shott can access">
         <ul>
@@ -20,17 +20,32 @@ export function Privacy() {
           </li>
         </ul>
       </DocSection>
+      <DocSection title="Anonymous usage and crash reports">
+        <p>Shott sends a few anonymous events to PostHog, a product analytics service, so the developer can see how the app is used and whether it crashes. This is on by default. Turn it off in Settings with Share anonymous usage. Turning it off stops sending and discards anything waiting to be sent.</p>
+        <ul>
+          <li>
+            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste or Recent), which tool you opened, the style and kind of a redaction, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
+          </li>
+          <li>
+            <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.
+          </li>
+          <li>
+            <strong>With every event.</strong> The app version and build, the iOS version, the device family (iPhone), and a random identifier that Shott makes on your iPhone. The identifier is not linked to your name, your Apple Account or your device, and Shott replaces it when you turn sharing off.
+          </li>
+        </ul>
+        <p>Shott never sends your images, the text in them, file names, or anything you type. The share extension, Edit in Shott, sends nothing. Shott does not use this data to track you across other apps or sites.</p>
+      </DocSection>
       <DocSection title="What Shott does not do">
-        <p>Shott has no account, no analytics, no advertising, no tracking, and no third-party code. It makes no network requests of its own. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
+        <p>Shott has no account, no advertising, no tracking, and no third-party code. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
       </DocSection>
       <DocSection title="Purchases">
         <p>Apple processes in-app purchases. Shott does not receive your payment details, your name, or your Apple Account. Apple handles refunds.</p>
       </DocSection>
       <DocSection title="Retention and deletion">
-        <p>Shott holds no data about you on any server, so there is nothing to delete. Deleting the app removes its preferences from your iPhone.</p>
+        <p>Shott holds no account or personal data on any server. The anonymous events are not linked to you, so they cannot be looked up or deleted by person. Turn sharing off to stop them, and delete the app to remove its preferences and random identifier from your iPhone.</p>
       </DocSection>
       <DocSection title="Children">
-        <p>Shott collects no data from anyone, including children.</p>
+        <p>Shott collects only the anonymous usage and crash data above, and nothing that identifies anyone, including children.</p>
       </DocSection>
       <DocSection title="Changes">
         <p>A changed policy is posted at this address with a new date.</p>

@@ -232,6 +232,7 @@ final class EditorModel {
             apply { $0.backdrop = Self.storedDefault(in: defaults) ?? Backdrop() }
         }
         panel = tool
+        Analytics.shared.track(.toolOpened(tool))
     }
 
     func removeBackdrop() {
@@ -291,6 +292,7 @@ final class EditorModel {
         let redaction = Redaction(rect: rect, style: redactStyle, target: target)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
+        Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
     }
 
     /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
@@ -382,6 +384,7 @@ final class EditorModel {
             return
         }
         recognized = copy
+        Analytics.shared.track(.textCopied(lineCount: copy.lineCount))
     }
 
     func recognizeAll() async {

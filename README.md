@@ -63,7 +63,7 @@ CI builds and tests every push to `main`. The UI tests attach their captures to 
 
 ## Privacy
 
-Everything happens on your iPhone. Shott has no account, no ads, no tracking, and no analytics. It makes no network requests of its own.
+Everything happens on your iPhone. Shott has no account, no ads, and no tracking. It sends anonymous usage counts and crash reports, never your images, and Settings turns that off.
 
 Shott asks for access to your photos only when you tap **Latest screenshot**. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
 

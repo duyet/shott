@@ -29,7 +29,9 @@ struct ShotPNG: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { shot in
-            try Exporter.pngData(Renderer.render(shot.document))
+            let png = try Exporter.pngData(Renderer.render(shot.document))
+            await MainActor.run { Analytics.shared.track(.exported(.share)) }
+            return png
         }
         .suggestedFileName("Shott.png")
     }

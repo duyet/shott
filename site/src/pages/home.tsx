@@ -98,7 +98,7 @@ export function Home() {
             <CardHeader>
               <CardTitle className="text-lg">Private</CardTitle>
               <CardDescription className="text-base">
-                Images are processed on your iPhone and never uploaded. Shott has no account, no ads, no analytics, and no tracking. It asks for Photos access only when you tap Edit latest screenshot.
+                Images are processed on your iPhone and never uploaded. Shott has no account, no ads, and no tracking. It shares anonymous usage counts, which Settings turns off. It asks for Photos access only when you tap Edit latest screenshot.
               </CardDescription>
             </CardHeader>
             <CardFooter className="mt-auto">

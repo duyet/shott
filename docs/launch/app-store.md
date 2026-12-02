@@ -21,7 +21,7 @@ Every sentence in the listing traces to a row here.
 | Shortcuts action "Edit in Shott" with an image input | Live | `EditInShottIntent.swift` |
 | Share sheet action "Edit in Shott" (preview and Copy) | Live, copy only | `ShottAction/ActionRootView.swift` |
 | Shott Pro one-time purchase: mesh gradients, wallpapers, Set as Default | Live | `PaywallView.swift`, `PurchaseStore.swift`, `Config/Shott.storekit` |
-| No account, no tracking, no analytics, no network calls of its own | Live | No `URLSession`, analytics, or SDK in `App/`, `ShottKit/`, `ShottAction/`. iOS may download an iCloud photo for Shott, but Shott sends nothing |
+| No account, no tracking, anonymous usage stats that Settings turns off | Live | `App/Analytics` posts batched events and MetricKit crash reports to PostHog over `URLSession`, with no SDK. It does nothing in the share extension, UI tests or unit tests. Images, recognized text and file names are never sent. iOS may download an iCloud photo for Shott |
 | Redact: pixelate, erase, hide text | Not in the listing | Toolbar shows SOON until the redact lane lands |
 | Text and QR: copy text, open QR links | Not in the listing | Toolbar shows SOON until the OCR lane lands |
 | Editing inside the share sheet | Not in the listing | The action does not host the editor |
@@ -60,7 +60,7 @@ You can change this at any time without a new build.
 ### Promotional text (limit 170)
 
 ```text
-Open your latest screenshot, add a backdrop, and copy it. Everything stays on your iPhone. No account, no tracking, no analytics.
+Open your latest screenshot, add a backdrop, and copy it. Everything stays on your iPhone. No account, no tracking. Anonymous usage stats are optional.
 ```
 
 Count: 129/170
@@ -87,7 +87,7 @@ OPEN FROM ANYWHERE
 
 PRIVATE BY DESIGN
 • Everything happens on your iPhone.
-• No account. No ads. No tracking. No analytics.
+• No account. No ads. No tracking. Anonymous usage stats you can turn off.
 • Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
 
 SHOTT PRO
@@ -156,9 +156,9 @@ The pages are served from `site/` by Cloudflare Workers static assets (`site/wra
 
 ## App Privacy
 
-Answer: **Data Not Collected**. Tracking: No.
+Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: No. Pick **Product Interaction** (Analytics) and **Crash Data** (App Functionality, Analytics). Both are "Not linked to the user".
 
-Why this is true on `main`. The app has no accounts, no analytics, no ad SDK, no crash reporter, and no third-party code. It makes no network request of its own. Photos stay on the device. An in-app purchase goes through Apple and gives the developer no personal data. Both bundles ship a `PrivacyInfo.xcprivacy` that declares UserDefaults (reason CA92.1), no tracking, and no collected data. Add a required-reason category there if new code reads file timestamps or disk space.
+Why this is true on `main`. The app has no accounts, no ad SDK, and no third-party code. `App/Analytics` sends anonymous events (app opened, editor source, tool, redaction style and scope, backdrop kind, export method, a line-count bucket) and MetricKit crash reports (exception type, signal, termination reason, app version, top binary name) to PostHog. Each carries a random id kept on the device, the app version, build, iOS version and device family. It never sends images, recognized text or file names. Settings has a switch, on by default, that stops sending and clears the queue. The share extension sends nothing. Photos stay on the device. An in-app purchase goes through Apple and gives the developer no personal data. The app bundle's `PrivacyInfo.xcprivacy` declares UserDefaults (reason CA92.1), no tracking, and the two collected types, not linked to the user. The extension's manifest declares no collection. Add a required-reason category there if new code reads file timestamps or disk space.
 
 ## Other fields
 
@@ -192,7 +192,7 @@ D. Solid colors, linear gradients, crop, Copy, Save and Share work without Pro.
 
 Extensions: In Photos, share an image and choose Edit in Shott (preview and Copy). In the Shortcuts app, add the Edit in Shott action and run it with an image.
 
-Shott makes no network requests of its own and collects no data.
+Shott sends anonymous usage counts and crash reports only, never your images, and Settings turns it off.
 ```
 
 Count: 1176/4000

@@ -16,6 +16,14 @@ struct BackdropPanel: View {
 
         var id: Self { self }
 
+        var analyticsLabel: String {
+            switch self {
+            case .solid: "solid"
+            case .colormix: "gradient"
+            case .image: "wallpaper"
+            }
+        }
+
         init(_ fill: Fill) {
             switch fill {
             case .solid: self = .solid
@@ -99,6 +107,7 @@ struct BackdropPanel: View {
                 kind = next
                 guard FillKind(backdrop.fill) != next, let fill = defaultFill(for: next) else { return }
                 model.apply { $0.backdrop?.fill = fill }
+                Analytics.shared.track(.backdropChosen(kind: next.analyticsLabel))
             })
     }
 
