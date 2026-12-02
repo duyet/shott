@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The editor sits on the same warm page as Home: Done on the left, export on the right, and one compact bottom bar
+/// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
 /// with the four pastel tools and Copy. A drag on the image hides an area. It follows the system appearance.
 struct EditorView: View {
     @State private var model: EditorModel
@@ -86,18 +86,18 @@ struct EditorView: View {
 
     // MARK: Top bar
 
-    /// One row: Done and history on the left, the output size in the middle, export on the right.
+    /// One row: Back and history on the left, the output size in the middle, export on the right.
     private var topBar: some View {
         HStack(spacing: 8) {
             Button(action: close) {
-                Text("Done")
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 18)
-                    .frame(height: 44)
-                    .floatingCard(Capsule())
-                    .contentShape(.capsule)
+                Image(systemName: "chevron.backward")
+                    .font(.body.weight(.bold))
+                    .frame(width: 44, height: 44)
+                    .floatingCard(Circle())
+                    .contentShape(.circle)
             }
             .buttonStyle(PressScaleButtonStyle())
+            .accessibilityLabel("Back")
             .accessibilityIdentifier("editor.done")
 
             if model.hasOtherRecentEdits { stackButton }
@@ -313,17 +313,15 @@ struct EditorView: View {
                 .accessibilityIdentifier("text.result")
 
                 if copy.canJoinLines {
-                    Button("Join lines") { model.joinRecognizedLines() }
+                    PanelPillButton(title: "Join lines") { model.joinRecognizedLines() }
                         .accessibilityIdentifier("text.join")
                 }
                 if let link = copy.link {
-                    Button("Open link") { openURL(link) }
+                    PanelPillButton(title: "Open link") { openURL(link) }
                         .accessibilityIdentifier("text.openLink")
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
             .padding(.leading, 16)
             .padding(.trailing, 8)
             .padding(.vertical, 8)

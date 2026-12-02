@@ -124,7 +124,7 @@ final class VisualTourTests: XCTestCase {
         let settings = app.buttons["home.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 5))
         attachScreenshot("Settings dark", app)
     }
 

@@ -5,7 +5,18 @@ struct SettingsView: View {
     private let analytics = Analytics.shared
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            HStack {
+                Theme.headline("", bold: "Settings")
+                    .font(.system(.title2, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("settings.title")
+                Spacer(minLength: 0)
+                PanelDoneButton { dismiss() }
+            }
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.top, 20)
+            .padding(.bottom, 4)
             List {
                 Group {
                     Section {
@@ -31,16 +42,10 @@ struct SettingsView: View {
                 .listRowBackground(Theme.surface)
             }
             .scrollContentBackground(.hidden)
-            .background { Theme.page.ignoresSafeArea() }
-            .foregroundStyle(Theme.ink)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
+        .foregroundStyle(Theme.ink)
+        .background { Theme.page.ignoresSafeArea() }
+        .presentationBackground(Theme.page)
         .tint(Theme.ink)
     }
 

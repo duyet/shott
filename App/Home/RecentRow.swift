@@ -1,14 +1,13 @@
 import SwiftUI
 import UIKit
 
-/// Recent edits, newest first, as a soft row of thumbnails. A tap reopens the edit with every setting.
+/// Recent edits, newest first, as a grid of thumbnails under the ways in. A tap reopens the edit with every setting.
 /// A long press duplicates, shares or deletes it.
 struct RecentRow: View {
     let model: HomeModel
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.gap) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Theme.Space.gap)], spacing: Theme.Space.gap) {
                 ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, recent in
                     Button {
                         model.open(recent)
@@ -28,11 +27,7 @@ struct RecentRow: View {
                     )
                     .accessibilityIdentifier("recent.\(index)")
                 }
-            }
-            .padding(.horizontal, Theme.Space.page)
         }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, -Theme.Space.page)
     }
 }
 
