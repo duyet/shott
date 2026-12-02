@@ -88,7 +88,8 @@ final class RedactFlowTests: XCTestCase {
 
         // Without knowing about the drag, the toolbar's box button adds one too.
         app.buttons["editor.addBox"].tap()
-        XCTAssertTrue(app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "The box button adds a picked box")
+        XCTAssertTrue(
+            app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "The box button adds a picked box")
         attachScreenshot("5 Box added from the toolbar", app)
         app.buttons["editor.deleteBox"].tap()
         XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete in the toolbar removes the picked box")
