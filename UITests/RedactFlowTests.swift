@@ -62,7 +62,9 @@ final class RedactFlowTests: XCTestCase {
 
         drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
         let blur = app.buttons["redact.style.blur"]
-        XCTAssertTrue(blur.waitForExistence(timeout: 10), "A drag on the image should add a picked box")
+        let barShown = blur.waitForExistence(timeout: 10)
+        if !barShown { attachScreenshot("2 After the drag (no bar)", app) }
+        XCTAssertTrue(barShown, "A drag on the image should add a picked box")
         XCTAssertTrue(blur.isSelected, "New boxes blur")
         XCTAssertTrue(app.buttons["redact.scope.text"].isSelected, "New boxes hide the text in them")
         attachScreenshot("2 Box drawn", app)

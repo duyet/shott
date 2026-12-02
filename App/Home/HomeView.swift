@@ -328,9 +328,10 @@ struct HomeView: View {
     private var entryTiles: some View {
         VStack(spacing: Theme.Space.gap) {
             EntryTile(
-                title: hasClipboardImage ? "Paste\nyour copy" : "Paste",
-                detail: hasClipboardImage ? nil : "Copy a screenshot first",
-                doodle: .clipboard, pastel: .blush, minHeight: 124, isMuted: !hasClipboardImage
+                title: "Paste",
+                detail: hasClipboardImage ? "Your copied image" : "Copy a screenshot first",
+                doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom,
+                isMuted: !hasClipboardImage
             ) {
                 PasteButton(supportedContentTypes: [.image]) { providers in
                     model.paste(providers)
@@ -489,6 +490,8 @@ private struct EntryTile<Chip: View>: View {
     let doodle: Doodle.Name
     let pastel: Theme.Pastel
     var minHeight: CGFloat = 140
+    /// Where the line art peeks in. A wide tile centers it, clear of the title.
+    var doodleAlignment: Alignment = .bottomLeading
     var isMuted = false
     @ViewBuilder let chip: Chip
 
@@ -506,11 +509,11 @@ private struct EntryTile<Chip: View>: View {
         .multilineTextAlignment(.leading)
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .overlay(alignment: .bottomLeading) {
+        .overlay(alignment: doodleAlignment) {
             Doodle(doodle, size: 96)
                 .saturation(isMuted ? 0 : 1)
                 .opacity(isMuted ? 0.4 : 1)
-                .offset(x: 12, y: 22)
+                .offset(x: doodleAlignment == .bottom ? 0 : 12, y: 22)
         }
         .overlay(alignment: .bottomTrailing) {
             chip

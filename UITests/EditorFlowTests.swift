@@ -12,9 +12,9 @@ final class EditorFlowTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let canvas = app.descendants(matching: .any)["editor.canvas"]
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
-        XCTAssertEqual(app.buttons["editor.done"].label, "Back")
+        XCTAssertEqual(app.buttons["editor.done"].firstMatch.label, "Back")
 
         app.buttons["tool.backdrop"].tap()
         let recenter = app.buttons["backdrop.recenter"]
