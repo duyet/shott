@@ -23,7 +23,7 @@ enum SampleScreenshot {
             let gray = UIColor(white: 0.89, alpha: 1)
             let messages: [(String, Bool)] = [
                 ("Did the build go out?", false),
-                ("Yes, it's in TestFlight now.", true),
+                ("Yes, it's live now.", true),
                 ("Send me a screenshot of the new editor", false),
                 ("Here it is, with a backdrop and rounded corners.", true),
                 ("Looks great. Ship it!", false),

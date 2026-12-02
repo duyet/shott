@@ -45,7 +45,7 @@ final class RedactFlowTests: XCTestCase {
 
         let recognized = try recognizedText(app)
         attachScreenshot("3 Copied image read back", app)
-        XCTAssertTrue(recognized.contains("testflight"), "OCR should still read the other lines: \(recognized)")
+        XCTAssertTrue(recognized.contains("live now"), "OCR should still read the other lines: \(recognized)")
         XCTAssertFalse(recognized.contains("build go out"), "The erased line is still readable: \(recognized)")
     }
 
@@ -107,11 +107,11 @@ final class RedactFlowTests: XCTestCase {
         attachScreenshot("1 Text panel", app)
         let image = try imageFrame(app)
 
-        // The second bubble, "Yes, it's in TestFlight now.", spans about y 22-26% and x 34-95% of the image.
+        // The second bubble, "Yes, it's live now.", spans about y 22-26% and x 34-95% of the image.
         drag(app, in: image, from: CGVector(dx: 0.30, dy: 0.212), to: CGVector(dx: 0.98, dy: 0.268))
         let recognized = try recognizedText(app)
         attachScreenshot("2 Text copied", app)
-        XCTAssertTrue(recognized.contains("testflight"), "The dragged bubble should be read: \(recognized)")
+        XCTAssertTrue(recognized.contains("live now"), "The dragged bubble should be read: \(recognized)")
         XCTAssertFalse(recognized.contains("ship it"), "Only the dragged area should be read: \(recognized)")
     }
 

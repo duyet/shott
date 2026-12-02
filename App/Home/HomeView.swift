@@ -234,6 +234,10 @@ struct HomeView: View {
                         .card()
                         .transition(.opacity)
                 }
+                if Analytics.shared.needsConsent {
+                    UsageConsentCard()
+                        .transition(.opacity)
+                }
                 entryTiles
                 if !model.recents.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -415,6 +419,50 @@ struct HomeView: View {
         .disabled(isBusy)
         .accessibilityLabel("Edit latest screenshot")
         .accessibilityIdentifier("home.latestBar")
+    }
+}
+
+/// Asked once, on the first launch: nothing is collected until the user says yes (Guideline 5.1.1(ii)).
+private struct UsageConsentCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Theme.headline("Help make Shott ", bold: "better")
+                .font(.system(.title3, design: .rounded))
+            Text(
+                "Share anonymous counts of the tools you use and crash reports. Never your screenshots, text or "
+                    + "files. You can change this in Settings.")
+                .font(.subheadline)
+                .opacity(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.snappy) { Analytics.shared.setEnabled(true) }
+                } label: {
+                    Text("Share")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.page)
+                        .padding(.horizontal, 20)
+                        .frame(height: 40)
+                        .background(Theme.ink, in: .capsule)
+                }
+                .accessibilityIdentifier("consent.allow")
+                Button {
+                    withAnimation(.snappy) { Analytics.shared.setEnabled(false) }
+                } label: {
+                    Text("No thanks")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(height: 40)
+                        .background(Theme.ink.opacity(0.08), in: .capsule)
+                }
+                .accessibilityIdentifier("consent.decline")
+            }
+            .buttonStyle(PressScaleButtonStyle())
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Pastel.sky.color, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
 

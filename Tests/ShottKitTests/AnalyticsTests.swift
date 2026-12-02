@@ -18,10 +18,12 @@ struct AnalyticsTests {
         try #require(UserDefaults(suiteName: "AnalyticsTests.\(UUID().uuidString)"))
     }
 
+    /// An instance the user has already said yes to, unless `answered` is false.
     private func makeAnalytics(
-        sender: FakeSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true
+        sender: FakeSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true, answered: Bool = true
     ) -> Analytics {
-        Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
+        if answered, defaults.object(forKey: Analytics.optOutKey) == nil { defaults.set(true, forKey: Analytics.optOutKey) }
+        return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
     }
 
     private func distinctID(in body: Data) throws -> String {
@@ -43,6 +45,20 @@ struct AnalyticsTests {
         #expect(analytics.queue.isEmpty)
         await analytics.flush()
         #expect(await sender.bodies.isEmpty)
+    }
+
+    /// Guideline 5.1.1(ii): nothing is collected until the user says yes, and Home asks exactly once.
+    @Test func nothingIsCollectedBeforeTheUserAnswers() throws {
+        let defaults = try makeDefaults()
+        let analytics = makeAnalytics(defaults: defaults, answered: false)
+        #expect(analytics.needsConsent)
+        #expect(!analytics.isEnabled)
+        analytics.track(.appOpened())
+        #expect(analytics.queue.isEmpty)
+
+        analytics.setEnabled(true)
+        #expect(!analytics.needsConsent)
+        #expect(!makeAnalytics(defaults: defaults, answered: false).needsConsent)
     }
 
     @Test func theChoiceIsRemembered() throws {

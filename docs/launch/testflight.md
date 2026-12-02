@@ -28,7 +28,7 @@ What is not ready yet
 • Editing inside the share sheet.
 
 Privacy
-Everything happens on your iPhone. There is no account and no tracking. Anonymous usage stats and crash reports are on by default and Settings turns them off. Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
+Everything happens on your iPhone. There is no account and no tracking. Shott asks before it sends anonymous usage stats and crash reports, and Settings changes the answer. Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```

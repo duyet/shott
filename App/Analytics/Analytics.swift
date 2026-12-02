@@ -97,7 +97,8 @@ struct PostHogSender: AnalyticsSender {
     }
 }
 
-/// Anonymous usage counts and crash reports, on by default and off with one switch in Settings.
+/// Anonymous usage counts and crash reports. Off until the user says yes on Home's first-launch card, and switched
+/// any time in Settings.
 ///
 /// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
 /// the app goes to the background. A failed send is dropped. Turning the switch off clears the queue and stops
@@ -122,6 +123,8 @@ final class Analytics {
     }
 
     private(set) var isEnabled: Bool
+    /// Whether the user has answered the first-launch question. Until then nothing is collected (Guideline 5.1.1(ii)).
+    private(set) var hasAnswered: Bool
 
     @ObservationIgnored private(set) var queue: [AnalyticsEvent] = []
     @ObservationIgnored private let defaults: UserDefaults
@@ -140,7 +143,9 @@ final class Analytics {
         self.sender = sender
         self.context = context
         self.isActive = isActive
-        self.isEnabled = defaults.object(forKey: Self.optOutKey) as? Bool ?? true
+        let answer = defaults.object(forKey: Self.optOutKey) as? Bool
+        self.hasAnswered = answer != nil
+        self.isEnabled = answer ?? false
     }
 
     /// Starts the 30 second flush. Call once at launch, in the app. The share extension has no timer and flushes when it closes.
@@ -154,6 +159,9 @@ final class Analytics {
         }
     }
 
+    /// Home asks once, on the first launch. Tests never see the question.
+    var needsConsent: Bool { isActive && !hasAnswered }
+
     func track(_ event: AnalyticsEvent) {
         guard isActive, isEnabled else { return }
         queue.append(event)
@@ -163,6 +171,7 @@ final class Analytics {
     /// The switch in Settings. Off clears the queue and forgets the random id, so nothing already collected is sent.
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
+        hasAnswered = true
         defaults.set(enabled, forKey: Self.optOutKey)
         if !enabled {
             queue.removeAll()

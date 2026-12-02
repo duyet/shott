@@ -30,7 +30,7 @@ enum LatestScreenshotIssue: Equatable {
         case .denied:
             "Shott needs access to your photos to open your latest screenshot. Allow it in Settings, or paste or pick a screenshot instead."
         case .limitedEmpty:
-            "Shott can only see the photos you selected, and none of them is a screenshot. Allow access to all photos in Settings to open your latest screenshot."
+            "Shott can only see the photos you selected, and none of them is a screenshot. Allow access to all photos in Settings to open your latest screenshot, or use Photos to pick one."
         case .noScreenshot:
             "No screenshots found in your photo library."
         case .loadFailed:
