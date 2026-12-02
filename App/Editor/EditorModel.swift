@@ -28,7 +28,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     /// The sheet's resting height; the canvas shrinks by this much so the image stays visible above it.
     var panelHeight: CGFloat {
         switch self {
-        case .backdrop: 356
+        case .backdrop: 396
         case .crop: 150
         case .redact: 300
         case .text: 184

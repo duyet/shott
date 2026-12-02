@@ -36,6 +36,16 @@ enum Layout {
         )
     }
 
+    /// A backdrop offset after dragging the screenshot by `delta` canvas pixels along an axis with `free` pixels
+    /// of room. The offset spans -1...1 across the room, snaps to the center near it, and stays 0 with no room.
+    static func movedOffset(from start: Double, by delta: Double, free: Double) -> Double {
+        guard free > 0 else { return 0 }
+        let moved = clamp(start + delta / (free / 2), -1, 1)
+        return abs(moved) < centerSnap ? 0 : moved
+    }
+
+    static let centerSnap = 0.04
+
     /// The crop clamped to the source bounds; an empty or out-of-bounds crop falls back to the full image.
     static func effectiveCrop(_ doc: ShotDocument) -> PixelRect {
         let full = PixelRect(doc.source.pixelSize)

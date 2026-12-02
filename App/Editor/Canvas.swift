@@ -56,6 +56,9 @@ struct EditorCanvas: View {
                         .overlay {
                             if model.isCropping {
                                 CropOverlay(model: model, displaySize: fitted)
+                            } else if model.panel == .backdrop, model.document.backdrop != nil {
+                                BackdropMoveOverlay(model: model, displaySize: fitted)
+                                    .allowsHitTesting(zoom <= 1)
                             } else if model.drawsOnImage {
                                 SelectionOverlay(
                                     model: model, displaySize: fitted, imageFrame: imageFrame(in: fitted),
@@ -197,6 +200,52 @@ struct EditorCanvas: View {
                 }
             }
         return SimultaneousGesture(SimultaneousGesture(magnify, drag), doubleTap)
+    }
+}
+
+/// With the Backdrop panel open, a drag on the screenshot slides it across the backdrop. One drag is one undo step.
+struct BackdropMoveOverlay: View {
+    let model: EditorModel
+    let displaySize: CGSize
+
+    @State private var start: (x: Double, y: Double)?
+
+    var body: some View {
+        let layout = Layout.canvas(for: model.document)
+        let k = displaySize.width / CGFloat(max(layout.size.width, 1))
+        let image = layout.imageRect
+        let frame = CGRect(x: image.minX * k, y: image.minY * k, width: image.width * k, height: image.height * k)
+        let isCentered = model.document.backdrop.map { $0.offsetX == 0 && $0.offsetY == 0 } ?? true
+        Color.clear
+            .contentShape(Rectangle())
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { value in
+                        guard let backdrop = model.document.backdrop else { return }
+                        let origin = start ?? (backdrop.offsetX, backdrop.offsetY)
+                        if start == nil {
+                            start = origin
+                            model.beginGesture()
+                        }
+                        let freeX = Double(layout.size.width) - image.width
+                        let freeY = Double(layout.size.height) - image.height
+                        let x = Layout.movedOffset(from: origin.x, by: value.translation.width / k, free: freeX)
+                        let y = Layout.movedOffset(from: origin.y, by: value.translation.height / k, free: freeY)
+                        model.apply {
+                            $0.backdrop?.offsetX = x
+                            $0.backdrop?.offsetY = y
+                        }
+                    }
+                    .onEnded { _ in
+                        start = nil
+                        model.endGesture()
+                    }
+            )
+            .frame(width: displaySize.width, height: displaySize.height)
+            .sensoryFeedback(.selection, trigger: isCentered) { _, centered in centered && start != nil }
+            .accessibilityHidden(true)
     }
 }
 

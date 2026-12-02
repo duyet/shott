@@ -50,9 +50,9 @@ struct BackdropPanel: View {
                 }
 
                 sliders
+                recenter
                 if showsMore {
                     aspect
-                    recenter
                 }
             }
             .padding(.horizontal, Self.inset)
@@ -464,19 +464,22 @@ struct BackdropPanel: View {
         }
     }
 
+    /// The screenshot moves by dragging it on the canvas. This row says so and puts it back in the middle.
     private var recenter: some View {
-        Button {
-            model.apply {
-                $0.backdrop?.offsetX = 0
-                $0.backdrop?.offsetY = 0
+        HStack(spacing: 8) {
+            Label("Drag the screenshot to move it", systemImage: "hand.draw")
+                .font(.footnote)
+                .opacity(0.6)
+            Spacer(minLength: 0)
+            PanelPillButton(title: "Recenter") {
+                model.apply {
+                    $0.backdrop?.offsetX = 0
+                    $0.backdrop?.offsetY = 0
+                }
             }
-        } label: {
-            Label("Recenter", systemImage: "scope")
-                .font(.subheadline.weight(.medium))
+            .disabled(backdrop.offsetX == 0 && backdrop.offsetY == 0)
+            .accessibilityIdentifier("backdrop.recenter")
         }
-        .buttonStyle(.borderless)
-        .disabled(backdrop.offsetX == 0 && backdrop.offsetY == 0)
-        .accessibilityIdentifier("backdrop.recenter")
     }
 
     private var aspect: some View {
