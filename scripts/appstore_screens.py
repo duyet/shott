@@ -9,7 +9,6 @@ Writes, under docs/launch/:
 
     appstore/iphone-69/NN-key.png   1320 x 2868, the 6.9-inch set (display type APP_IPHONE_67)
     appstore/iphone-61/NN-key.png   1206 x 2622, the 6.3 and 6.1-inch set (display type APP_IPHONE_61)
-    appstore/iap-review.png         the paywall as captured, for the in-app purchase review
     readme/NAME.png                 600 px wide captures for README.md
 
 Every app screen is a capture. The script stops when a slide has no matching file, so it can not
@@ -34,7 +33,6 @@ OUT_DIR = k.ROOT / "docs" / "launch"
 SIZE = (1320, 2868)
 SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
 PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
-PAYWALL = ("*paywall*",)
 README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
           "backdrop": ("*3-backdrop-panel*",), "redact": ("*3-box-blurred*",)}
 
@@ -122,10 +120,6 @@ def main() -> int:
             assert out.size == size and out.mode == "RGB"
             out.save(store / name / f"{index:02d}-{slide.key}.png", optimize=True)
         print(f"{index:02d}-{slide.key}: {shot.name}")
-
-    paywall = k.find_shot(args.directory, PAYWALL)
-    Image.open(paywall).convert("RGB").save(store / "iap-review.png", optimize=True)
-    print(f"iap-review: {paywall.name}")
 
     readme = args.out / "readme"
     readme.mkdir(parents=True, exist_ok=True)

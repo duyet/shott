@@ -1,18 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The share sheet's "Edit in Shott": the same editor as the app, with its tools, backdrops, Pro gate and export.
+/// The share sheet's "Edit in Shott": the same editor as the app, with its tools, backdrops and export.
 /// Copy, Save and Share work as in the app. Recent is left out, because this extension's files are not the app's.
 struct ActionRootView: View {
     let source: SourceImage
     let onDone: () -> Void
 
-    @State private var store = PurchaseStore()
-
     var body: some View {
         EditorView(source: source, recents: nil, onClose: onDone)
-            .environment(store)
-            .paywallSheet()
     }
 }
 

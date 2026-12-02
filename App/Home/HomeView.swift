@@ -109,14 +109,12 @@ final class HomeModel {
     }
 
     /// Renders the edit at full size into a temporary PNG and hands it to the share sheet.
-    /// `authorize` shows the paywall and returns false when the edit uses a Pro backdrop.
-    func share(_ recent: RecentEdit, authorize: @escaping @MainActor (ShotDocument) -> Bool) {
+    func share(_ recent: RecentEdit) {
         Task {
             guard let document = try? await store.load(recent.id) else {
                 loadError = "This edit couldn't be opened."
                 return
             }
-            guard authorize(document) else { return }
             let url = FileManager.default.temporaryDirectory.appending(path: "Shott.png")
             let written = await Task.detached(priority: .userInitiated) {
                 (try? Exporter.pngData(Renderer.render(document)).write(to: url, options: .atomic)) != nil
@@ -157,7 +155,6 @@ struct HomeView: View {
     @State private var model = HomeModel()
     @State private var latest = LatestScreenshot()
     @State private var isSettingsPresented = false
-    @Environment(PurchaseStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let inbox = IncomingImageInbox.shared
@@ -186,7 +183,6 @@ struct HomeView: View {
                 ShareSheet(url: file.url)
                     .presentationDetents([.medium, .large])
             }
-            .paywallSheet()
             .alert(
                 "Couldn't Open Image",
                 isPresented: Binding(
@@ -234,7 +230,7 @@ struct HomeView: View {
                 if !model.recents.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Eyebrow("Recent")
-                        RecentRow(model: model) { document in store.authorize(document) }
+                        RecentRow(model: model)
                     }
                 }
             }

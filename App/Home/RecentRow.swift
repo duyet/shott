@@ -5,7 +5,6 @@ import UIKit
 /// A long press duplicates, shares or deletes it.
 struct RecentRow: View {
     let model: HomeModel
-    let authorize: @MainActor (ShotDocument) -> Bool
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -20,7 +19,7 @@ struct RecentRow: View {
                     .contextMenu {
                         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(recent) }
                         Button("Share", systemImage: "square.and.arrow.up") {
-                            model.share(recent, authorize: authorize)
+                            model.share(recent)
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { model.delete(recent) }
                     }

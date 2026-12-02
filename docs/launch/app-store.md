@@ -11,7 +11,6 @@ Every sentence in the listing traces to a row here.
 | Claim | Status on main | Evidence |
 | --- | --- | --- |
 | Backdrop: 8 solid colors, 18 gradients with Linear or Mesh, 8 bundled wallpapers with blur | Live | `ShottKit/Presets/BackdropPresets.swift`, `App/Editor/Panels/BackdropPanel.swift` |
-| Mesh gradients and all 8 wallpapers need Shott Pro | Live | `BackdropPanel.swift` shows `ProBadge` on them |
 | Sliders for backdrop, shadow, inset, outer radius, inner radius | Live | `BackdropPanel.swift` |
 | Aspect: auto, 1:1, 4:5, 9:16, 16:9 | Live | `Aspect` in `Models.swift` |
 | Crop, zoom 1x to 16x, undo and redo, size label | Live | `CropPanel.swift`, `Canvas.swift`, `EditorView.swift` |
@@ -20,7 +19,7 @@ Every sentence in the listing traces to a row here.
 | Photos read access asked only on tap, saving is add-only | Live | `AGENTS.md`, `ExportBar.swift` |
 | Shortcuts action "Edit in Shott" with an image input | Live | `EditInShottIntent.swift` |
 | Share sheet action "Edit in Shott" (preview and Copy) | Live, copy only | `ShottAction/ActionRootView.swift` |
-| Shott Pro one-time purchase: mesh gradients, wallpapers, Set as Default | Live | `PaywallView.swift`, `PurchaseStore.swift`, `Config/Shott.storekit` |
+| Every feature is open: mesh gradients, wallpapers, Set as Default, no purchase | Live | `BackdropPanel.swift` has no gate |
 | No account, no tracking, no analytics, no network calls of its own | Live | No `URLSession`, analytics, or SDK in `App/`, `ShottKit/`, `ShottAction/`. iOS may download an iCloud photo for Shott, but Shott sends nothing |
 | Redact: pixelate, erase, hide text | Not in the listing | Toolbar shows SOON until the redact lane lands |
 | Text and QR: copy text, open QR links | Not in the listing | Toolbar shows SOON until the OCR lane lands |
@@ -31,7 +30,7 @@ Every sentence in the listing traces to a row here.
 1. Review rejects listings that promise features the binary lacks (Guideline 2.3). When Redact, or Text and QR, land in the build you submit, add their sections and keywords back (`pixelate,censor,ocr,qr`, check the 100-byte limit) and delete line 3 of the App Review notes.
 2. Do not name any other app anywhere in the listing (Guideline 2.3.7). The checker fails if one slips in. Keep "free" out of the name, subtitle, keywords, and screenshots.
 3. The privacy and support pages are on shott.duyet.net (see URLs below). Confirm they return 200 before you set the URLs.
-4. Create the `oneni.shott.app.pro` in-app purchase first. See the operator checklist in `docs/app-store.md`.
+4. Set the one-time price first. See the operator checklist in `docs/app-store.md`.
 
 ## Name
 
@@ -73,7 +72,7 @@ Count: 129/170
 Shott makes a raw screenshot look finished. Open your latest screenshot, add a backdrop, and copy it. That is the whole loop.
 
 BEAUTIFY
-• Put your screenshot on a backdrop: a solid color, a gradient, or, with Shott Pro, a mesh gradient or one of 8 wallpapers.
+• Put your screenshot on a backdrop: a solid color, a gradient, a mesh gradient, or one of 8 wallpapers.
 • Set padding, shadow, inset, and the outer and inner corner radius with sliders.
 • Choose the shape of the result: auto, square, 4:5, 9:16, or 16:9.
 • Crop freely or lock an aspect. Pinch to zoom up to 16x and check every pixel.
@@ -90,13 +89,10 @@ PRIVATE BY DESIGN
 • No account. No ads. No tracking. No analytics.
 • Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
 
-SHOTT PRO
-Solid colors, linear gradients, every slider, crop, undo, copy, save, and share work without paying, and nothing is watermarked. Shott Pro is a single in-app purchase with no subscription. It unlocks mesh gradients, the 8 wallpapers, and a default backdrop for every new screenshot.
-
 Shott is a small, focused app and I read every piece of feedback. Tell me what is missing from the support link below.
 ```
 
-Count: 1520/4000
+Count: 1207/4000
 
 ## Keywords
 
@@ -114,34 +110,6 @@ Count: 97/100
 
 Not shown for a first version. Write it for the first update.
 
-## In-app purchase: Shott Pro
-
-Non-consumable, product ID `oneni.shott.app.pro`, USD 9.99, Family Sharing off.
-
-### IAP display name (limit 30)
-
-```text
-Shott Pro
-```
-
-Count: 9/30
-
-### IAP description (limit 45)
-
-```text
-Mesh gradients, wallpapers, default backdrop.
-```
-
-Count: 45/45
-
-### IAP review notes (limit 4000)
-
-```text
-Non-consumable. Test: Home > gear > Unlock Shott Pro, or open an image > Backdrop > Mesh or any wallpaper > Done > Copy. Unlocks mesh gradients, the 8 wallpapers and Set as Default. Restore Purchases is in Settings and on the paywall. Solid colors, linear gradients, crop, copy, save and share stay free.
-```
-
-Count: 304/4000
-
 ## URLs and contact
 
 The pages are served from `site/` by Cloudflare Workers static assets (`site/wrangler.jsonc`) and deployed by `.github/workflows/site.yml`.
@@ -158,7 +126,7 @@ The pages are served from `site/` by Cloudflare Workers static assets (`site/wra
 
 Answer: **Data Not Collected**. Tracking: No.
 
-Why this is true on `main`. The app has no accounts, no analytics, no ad SDK, no crash reporter, and no third-party code. It makes no network request of its own. Photos stay on the device. An in-app purchase goes through Apple and gives the developer no personal data. Both bundles ship a `PrivacyInfo.xcprivacy` that declares UserDefaults (reason CA92.1), no tracking, and no collected data. Add a required-reason category there if new code reads file timestamps or disk space.
+Why this is true on `main`. The app has no accounts, no analytics, no ad SDK, no crash reporter, and no third-party code. It makes no network request of its own. Photos stay on the device. Both bundles ship a `PrivacyInfo.xcprivacy` that declares UserDefaults (reason CA92.1), no tracking, and no collected data. Add a required-reason category there if new code reads file timestamps or disk space.
 
 ## Other fields
 
@@ -167,7 +135,7 @@ Why this is true on `main`. The app has no accounts, no analytics, no ad SDK, no
 | Primary category | Photo & Video |
 | Secondary category | Graphics & Design |
 | Age rating | 4+ (answer every question No or None) |
-| Price | Free, with one in-app purchase |
+| Price | Paid, one-time, no in-app purchase |
 | Devices | iPhone only (`TARGETED_DEVICE_FAMILY: "1"`, checked in CI) |
 | Export compliance | No encryption beyond Apple's (`ITSAppUsesNonExemptEncryption` is NO in the build) |
 
@@ -184,15 +152,9 @@ No account or sign-in is needed. No demo mode is needed.
 2. In the editor tap Backdrop, pick a gradient, then tap Done and Copy. The PNG is on the pasteboard. Save to Photos uses add-only access.
 3. Redact and Text appear in the toolbar with a SOON label and do nothing yet.
 
-In-app purchase (Shott Pro, non-consumable, oneni.shott.app.pro):
-A. Tap the gear on Home, then Unlock Shott Pro. Or open an image, tap Backdrop, choose Mesh or any wallpaper (lock badge), tap Done, then Copy. The paywall appears.
-B. Buy with a sandbox Apple Account. Pro unlocks mesh gradients, the 8 wallpapers, and Set as Default (Backdrop > More menu).
-C. Restore Purchases is in Settings and on the paywall.
-D. Solid colors, linear gradients, crop, Copy, Save and Share work without Pro.
-
 Extensions: In Photos, share an image and choose Edit in Shott (preview and Copy). In the Shortcuts app, add the Edit in Shott action and run it with an image.
 
 Shott makes no network requests of its own and collects no data.
 ```
 
-Count: 1176/4000
+Count: 682/4000

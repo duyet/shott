@@ -4,7 +4,7 @@ These are my own posts, so they are written in first person. Every post has the 
 
 Run `python3 scripts/launch_copy_check.py` after you edit a block. X counts every URL as 23 characters, and the checker does the same.
 
-The posts only claim what is on `main` at `4b60201`. Redact, Text and QR, and Pro are called coming soon. If one of them lands first, update the "what works" lines before you post.
+The posts only claim what is on `main` at `4b60201`. Redact, Text and QR are called coming soon. If one of them lands first, update the "what works" lines before you post.
 
 ## Art to attach
 
@@ -145,7 +145,7 @@ What does not work yet: Redact and Text (pixelate, erase, hide text, copy text, 
 
 Privacy: everything runs on the device. No account, no tracking, no analytics. It asks for photo access only when you tap Edit latest screenshot.
 
-It is free. I plan a one-time Pro unlock later, with no subscription. The beta has everything unlocked.
+The beta is free and has every feature. The release will be a one-time paid download, with no subscription and no in-app purchase.
 
 It needs iOS 26. The code is public: github.com/duyet/shott
 
@@ -154,7 +154,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 What would make you use this over the share sheet and Markup? I read every reply.
 ```
 
-Count: 1234/6000
+Count: 1261/6000
 
 ### r/apple title (limit 300)
 
@@ -240,11 +240,11 @@ Today it can open your latest screenshot, paste an image, or pick one from Photo
 
 Redact and Text and QR are coming next. The buttons show SOON for now.
 
-Everything runs on device. No account, no tracking, no analytics. It is free, with a one-time Pro unlock planned for later. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
+Everything runs on device. No account, no tracking, no analytics. The beta is free and has every feature. The release will be a one-time paid download. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
 
 Join the beta: https://testflight.apple.com/join/6Abrt6K6
 
 What is the first thing you would change?
 ```
 
-Count: 775/1500
+Count: 803/1500

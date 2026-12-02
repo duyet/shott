@@ -7,7 +7,7 @@ Never submits for review, never uploads screenshots, never changes the app price
 
 Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (base64 of the .p8).
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_metadata.py [step ...]
-Steps: appinfo agerating contentrights version review iap testflight (default: all)
+Steps: appinfo agerating contentrights version review testflight (default: all)
 """
 import base64
 import json
@@ -194,76 +194,6 @@ def step_review():
         "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})]
 
 
-def step_iap():
-    c = CFG["inAppPurchase"]
-    res = []
-    items = get_all(f"/v1/apps/{APP}/inAppPurchasesV2?filter[productId]={c['productId']}&limit=50")
-    iap = next((i for i in items if i["attributes"]["productId"] == c["productId"]), None)
-    attrs = {"name": c["referenceName"], "familySharable": c["familySharable"], "reviewNote": c["reviewNote"]}
-    if iap is None:
-        r = call("POST", "/v2/inAppPurchases", {"data": {"type": "inAppPurchases",
-            "attributes": {**attrs, "productId": c["productId"], "inAppPurchaseType": "NON_CONSUMABLE"},
-            "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
-        iap = r["data"]
-        res.append("iap created " + iap["id"])
-    else:
-        diff = {k: v for k, v in attrs.items() if iap["attributes"].get(k) != v and k != "familySharable"}
-        if diff:
-            call("PATCH", "/v2/inAppPurchases/" + iap["id"], {"data": {"type": "inAppPurchases", "id": iap["id"], "attributes": diff}})
-        res.append("iap exists " + iap["id"] + (" updated " + ",".join(diff) if diff else " unchanged"))
-    iid = iap["id"]
-    try:
-        locs = get_all(f"/v2/inAppPurchases/{iid}/inAppPurchaseLocalizations?limit=50")
-        a = dict(c["localization"])
-        res.append("localization: " + upsert("inAppPurchaseLocalizations", one(locs, locale=LOCALE), a, {"data": {
-            "type": "inAppPurchaseLocalizations", "attributes": {"locale": LOCALE, **a},
-            "relationships": {"inAppPurchaseV2": {"data": {"type": "inAppPurchases", "id": iid}}}}}))
-    except ApiError as e:
-        res.append("localization ERROR " + str(e))
-    try:
-        try:
-            sched = call("GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule").get("data")
-            manual = call("GET", f"/v1/inAppPurchasePriceSchedules/{sched['id']}/manualPrices").get("data", []) if sched else []
-        except ApiError as e:
-            if "404" not in str(e):
-                raise
-            manual = []  # no schedule yet
-        if manual:
-            res.append("price schedule exists (not changed)")
-        else:
-            pts = get_all(f"/v2/inAppPurchases/{iid}/pricePoints?filter[territory]=USA&limit=200")
-            pp = next((p for p in pts if p["attributes"].get("customerPrice") == c["usdPrice"]), None)
-            if pp is None:
-                raise ApiError("no USA price point with customerPrice " + c["usdPrice"])
-            tmp = "${price}"
-            call("POST", "/v1/inAppPurchasePriceSchedules", {
-                "data": {"type": "inAppPurchasePriceSchedules", "relationships": {
-                    "inAppPurchase": {"data": {"type": "inAppPurchases", "id": iid}},
-                    "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
-                    "manualPrices": {"data": [{"type": "inAppPurchasePrices", "id": tmp}]}}},
-                "included": [{"type": "inAppPurchasePrices", "id": tmp, "attributes": {"startDate": None},
-                    "relationships": {"inAppPurchasePricePoint": {"data": {"type": "inAppPurchasePricePoints", "id": pp["id"]}}}}]})
-            res.append(f"price set USD {c['usdPrice']} (USA base)")
-    except ApiError as e:
-        res.append("price ERROR " + str(e))
-    try:
-        try:
-            call("GET", f"/v2/inAppPurchases/{iid}/inAppPurchaseAvailability")
-            res.append("availability exists (not changed)")
-        except ApiError as e:
-            if "404" not in str(e):
-                raise
-            terr = [t["id"] for t in get_all("/v1/territories?limit=200") if t["id"] not in c.get("excludeTerritories", [])]
-            call("POST", "/v1/inAppPurchaseAvailabilities", {"data": {"type": "inAppPurchaseAvailabilities",
-                "attributes": {"availableInNewTerritories": False},
-                "relationships": {"inAppPurchase": {"data": {"type": "inAppPurchases", "id": iid}},
-                    "availableTerritories": {"data": [{"type": "territories", "id": t} for t in terr]}}}})
-            res.append(f"availability set: {len(terr)} territories")
-    except ApiError as e:
-        res.append("availability ERROR " + str(e))
-    return res
-
-
 def step_testflight():
     c = CFG["testFlight"]
     a = dict(c["localization"])
@@ -282,7 +212,7 @@ def step_testflight():
 
 
 STEPS = {"appinfo": step_appinfo, "agerating": step_agerating, "contentrights": step_contentrights,
-         "version": step_version, "review": step_review, "iap": step_iap, "testflight": step_testflight}
+         "version": step_version, "review": step_review, "testflight": step_testflight}
 
 if __name__ == "__main__":
     failed = 0

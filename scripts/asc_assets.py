@@ -5,7 +5,6 @@ Idempotent: a slot that already holds the same file is left alone. Otherwise the
 deleted and the new one takes its slot. Each step runs on its own. Never submits for review.
 
     screenshots  appScreenshotSets APP_IPHONE_67 (iphone-69/, 1320x2868) and APP_IPHONE_61 (iphone-61/, 1206x2622)
-    iap          the review screenshot of the in-app purchase (iap-review.png)
     header       the product page header, through the asset library (header-3840x1646.png)
     search       the search results asset, through the asset library (search-3840x2560.png)
 
@@ -22,7 +21,6 @@ import asc_metadata as m
 
 ART = Path(__file__).resolve().parent.parent / "docs" / "launch" / "appstore"
 SCREENSHOT_SETS = {"APP_IPHONE_67": "iphone-69", "APP_IPHONE_61": "iphone-61"}
-IAP_REVIEW = "iap-review.png"
 PLACEMENTS = {"header": ("PRODUCT_PAGE_HEADER_ASSET", "header-3840x1646.png"),
               "search": ("APP_STORE_SEARCH_RESULTS_ASSET", "search-3840x2560.png")}
 
@@ -67,7 +65,7 @@ def delivery(attrs):
 
 
 def upload_screenshot(kind, parent, path):
-    """Reserve, upload and commit one file. Works for appScreenshots and the IAP review screenshot."""
+    """Reserve, upload and commit one file. Works for appScreenshots."""
     data = path.read_bytes()
     r = m.call("POST", f"/v1/{kind}", {"data": {"type": kind,
         "attributes": {"fileName": path.name, "fileSize": len(data)}, "relationships": parent}})["data"]
@@ -114,23 +112,6 @@ def step_screenshots():
     return res
 
 
-def step_iap():
-    path = ART / IAP_REVIEW
-    product = m.CFG["inAppPurchase"]["productId"]
-    items = m.get_all(f"/v1/apps/{m.APP}/inAppPurchasesV2?filter[productId]={product}&limit=50")
-    if not items:
-        raise m.ApiError(f"in-app purchase {product} does not exist, run asc_metadata.py iap first")
-    iid = items[0]["id"]
-    current = m.call("GET", f"/v2/inAppPurchases/{iid}?include=appStoreReviewScreenshot").get("included", [])
-    if same(current, [path]):
-        return [f"{product}: review screenshot unchanged, COMPLETE"]
-    for c in current:
-        m.call("DELETE", f"/v1/inAppPurchaseAppStoreReviewScreenshots/{c['id']}")
-    parent = {"inAppPurchaseV2": {"data": {"type": "inAppPurchases", "id": iid}}}
-    upload_screenshot("inAppPurchaseAppStoreReviewScreenshots", parent, path)
-    return [f"{product}: review screenshot {'replaced' if current else 'uploaded'}, COMPLETE ({path.name})"]
-
-
 def place(key):
     """Put one creative asset in the app's asset library and place it on the version localization.
 
@@ -174,7 +155,7 @@ def place(key):
             f"placement {placed['attributes'].get('state')}"]
 
 
-STEPS = {"screenshots": step_screenshots, "iap": step_iap, "header": lambda: place("header"),
+STEPS = {"screenshots": step_screenshots, "header": lambda: place("header"),
          "search": lambda: place("search")}
 
 if __name__ == "__main__":
