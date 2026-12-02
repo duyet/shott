@@ -104,8 +104,8 @@ struct PostHogSender: AnalyticsSender {
 final class Analytics {
     static let optOutKey = "analyticsEnabled"
     static let distinctIDKey = "analyticsDistinctID"
-    static let projectKey = "phc_zDtvVmy8TQ257DSQ9kRm54s4bmUw8PvUnXCa9LhmhYNZ"
-    static let product = "shott"
+    nonisolated static let projectKey = "phc_zDtvVmy8TQ257DSQ9kRm54s4bmUw8PvUnXCa9LhmhYNZ"
+    nonisolated static let product = "shott"
     static let maxQueued = 100
     static let flushInterval: Duration = .seconds(30)
 

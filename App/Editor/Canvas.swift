@@ -70,7 +70,8 @@ struct EditorCanvas: View {
                     if model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
                         RedactionBar(model: model)
                             .onGeometryChange(for: CGSize.self) { $0.size } action: { barSize = $0 }
-                            .position(barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area))
+                            .position(
+                                barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area))
                             .transition(.scale(scale: 0.9).combined(with: .opacity))
                     }
                 } else {
@@ -100,7 +101,8 @@ struct EditorCanvas: View {
     /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
     private func boxFrame(_ rect: PixelRect, fitted: CGSize, area: CGSize) -> CGRect {
         let image = imageFrame(in: fitted)
-        let local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: Layout.effectiveCrop(model.document))
+        let crop = Layout.effectiveCrop(model.document)
+        let local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: crop)
             .offsetBy(dx: image.minX, dy: image.minY)
         let center = CGPoint(x: area.width / 2, y: area.height / 2)
         func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
