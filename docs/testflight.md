@@ -6,7 +6,7 @@ CI uploads TestFlight builds. The archive is unsigned. The export step signs it 
 
 1. In App Store Connect, Apps, New App: platform iOS, name **Shott**, bundle ID `oneni.shott.app` (register it under Identifiers first if it is not listed), any SKU. The API cannot create app records.
 
-The share sheet extension "Edit in Shott" has its own App ID, `oneni.shott.app.action`. Do not register it by hand: Xcode signing creates the App ID and its profile on the first archive, through the API key.
+The share sheet extension "Edit in Shott" has its own App ID, `oneni.shott.app.action`. Do not register it by hand: Xcode signing creates the App ID and its profile on the first archive, through the API key. Both targets carry the App Group `group.oneni.shott.app`; the same signing step registers it for both App IDs.
 2. In the app's TestFlight tab, create an **Internal Testing** group and add yourself.
 3. The four repository secrets are already set: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`. Check with `gh secret list`.
 

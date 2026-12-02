@@ -14,12 +14,11 @@ struct EditorView: View {
     @State private var successCount = 0
     @State private var failureCount = 0
     @Environment(\.openURL) private var openURL
-    @AppStorage("didShowDrawHint") private var didShowDrawHint = false
+    @AppStorage("didShowDrawHint", store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
 
-    /// `recents` is nil in the share extension, where a Recent edit could never be seen.
-    init(source: SourceImage, recents: RecentStore? = .shared, onClose: @escaping () -> Void) {
-        _model = State(initialValue: EditorModel(source: source, recents: recents))
+    init(source: SourceImage, onClose: @escaping () -> Void) {
+        _model = State(initialValue: EditorModel(source: source))
         self.onClose = onClose
     }
 
@@ -119,10 +118,10 @@ struct EditorView: View {
             .accessibilityIdentifier("editor.size")
     }
 
-    /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. The share extension has no
-    /// Recent, so there Done just closes.
+    /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. This holds in the share
+    /// extension too, where Recent is the app's.
     private func close() {
-        guard model.canUndo, model.keepsRecents else { return onClose() }
+        guard model.canUndo else { return onClose() }
         Task {
             await model.saveToRecents()
             onClose()

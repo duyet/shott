@@ -32,6 +32,12 @@ targets:
       - "**/.gitkeep"
     dependencies:
       - target: ShottAction
+    # One App Group with the share extension: settings, Recent edits and backdrop photos.
+    entitlements:
+      path: App/Shott.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.oneni.shott.app
     info:
       path: App/Info.plist
       properties:
@@ -54,7 +60,7 @@ targets:
       - path: ShottKit
       - path: App/Store
       - path: App/Design
-      # The editor reports usage through Analytics, which does nothing inside an app extension.
+      # The editor reports usage through Analytics, which reads the opt-out from the shared App Group.
       - path: App/Analytics
       - path: App/Editor
         optional: true
@@ -62,6 +68,11 @@ targets:
       - path: App/Resources/Assets.xcassets
     excludes:
       - "**/.gitkeep"
+    entitlements:
+      path: ShottAction/ShottAction.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.oneni.shott.app
     info:
       path: ShottAction/Info.plist
       properties:

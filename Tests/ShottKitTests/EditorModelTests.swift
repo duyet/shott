@@ -16,6 +16,14 @@ struct EditorModelTests {
         return SourceImage(try #require(context.makeImage()))
     }
 
+    private func makeRecents() -> RecentStore {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-editor-\(UUID().uuidString)", directoryHint: .isDirectory)
+        return RecentStore(
+            directory: root.appending(path: "Recents"),
+            photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+    }
+
     private func makeDefaults() throws -> UserDefaults {
         try #require(UserDefaults(suiteName: "EditorModelTests.\(UUID().uuidString)"))
     }
@@ -89,14 +97,14 @@ struct EditorModelTests {
 
     /// New boxes blur the words in them by default, so the rest of the screenshot stays as it was.
     @Test func newBoxesBlurTextByDefault() throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(model.redactStyle == .blur)
         #expect(model.redactScope == .text)
     }
 
     /// A text box over a spot with no words still hides what it was drawn over, so a drag never silently does nothing.
     @Test func aTextBoxWithNoWordsCoversTheWholeBox() async throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
         #expect(model.selectedRedaction?.target == .area)
         #expect(model.selectedRedaction?.style == .blur)
@@ -105,7 +113,7 @@ struct EditorModelTests {
 
     @Test func aBoxSwitchesStyleAsOneUndoStepAndTheChoiceIsRemembered() async throws {
         let defaults = try makeDefaults()
-        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         await model.chooseRedactScope(.area)
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
         #expect(model.selectedRedaction?.style == .blur)
@@ -118,14 +126,14 @@ struct EditorModelTests {
         #expect(model.document.redactions.first?.style == .blur)
 
         // The next editor starts with the choices made last.
-        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: nil)
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         #expect(next.redactStyle == .erase)
         #expect(next.redactScope == .area)
     }
 
     /// The toolbar's box button adds a picked box in the middle of the image, so a box can be made without a drag.
     @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.addRedactionBox()
         let box = try #require(model.selectedRedaction)
         let crop = model.document.crop
@@ -137,7 +145,7 @@ struct EditorModelTests {
     }
 
     @Test func movingABoxIsOneUndoStep() async throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.area)
         let start = PixelRect(x: 4, y: 4, width: 20, height: 20)
         await model.redact(start)
@@ -154,7 +162,7 @@ struct EditorModelTests {
     }
 
     @Test func aBoxPickedOnTheImageStaysPickedWhenRedactOpens() async throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(model.drawsOnImage)
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
         model.panel = .redact
@@ -163,10 +171,25 @@ struct EditorModelTests {
         #expect(model.selectedRedaction == nil)
     }
 
-    @Test func theShareExtensionKeepsNothingInRecent() async throws {
-        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: nil)
-        #expect(!model.keepsRecents)
-        let saved = await model.saveToRecents()
-        #expect(!saved)
+    /// The share extension and the app are two processes over one Recent folder. An edit kept in the extension must be
+    /// listed by the app's store, and a later save of the same edit updates it instead of adding a second.
+    @Test func anEditKeptInOneProcessShowsInTheOther() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-shared-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func store() -> RecentStore {
+            RecentStore(
+                directory: root.appending(path: "Recents"),
+                photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+        }
+        let defaults = try makeDefaults()
+        let inExtension = EditorModel(source: try makeSource(), defaults: defaults, recents: store())
+        inExtension.apply { $0.backdrop = Backdrop() }
+        #expect(await inExtension.saveToRecents())
+        #expect(await inExtension.saveToRecents())
+
+        let listed = await store().list()
+        #expect(listed.count == 1)
+        #expect(listed.first?.id == inExtension.recentID)
     }
 }

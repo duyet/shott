@@ -6,11 +6,11 @@ import Synchronization
 /// holds its pixels, so undo snapshots stay cheap.
 ///
 /// `<id>.jpg` is the photo, downscaled to `maxPixel` on its long side, `<id>-thumb.jpg` is a small copy for tiles and
-/// `index.json` lists the ids newest first. Only the last `limit` are kept. The share extension has its own container, so
-/// it keeps its own photos. Decoded images are cached, two at most, to stay inside the extension's memory budget.
+/// `index.json` lists the ids newest first. Only the last `limit` are kept. The shared store lives in the App Group, so the
+/// share extension offers the same photos as the app. Decoded images are cached, two at most, to stay inside the extension's memory budget.
 final class PhotoBackdropStore: Sendable {
     static let shared = PhotoBackdropStore(
-        directory: URL.applicationSupportDirectory.appending(path: "Backdrops", directoryHint: .isDirectory))
+        directory: SharedContainer.directory.appending(path: "Backdrops", directoryHint: .isDirectory))
 
     static let limit = 6
     static let maxPixel = 2048
