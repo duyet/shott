@@ -191,6 +191,8 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
+    private static let barHeight: CGFloat = 56
+
     /// One compact glass bar: the four tools, and Copy at the trailing end. A box picked on the image adds its own
     /// bar above, to switch how it hides. The canvas gets the rest of the screen.
     @ViewBuilder private var bottomBar: some View {
@@ -204,13 +206,13 @@ struct EditorView: View {
                 copyButton
             }
             .padding(.horizontal, 6)
-            .frame(height: 56)
+            .frame(height: Self.barHeight)
             .glassEffect(.regular, in: .capsule)
             // Floats above the bar instead of taking space, so the image keeps its size when a box is picked.
-            .overlay(alignment: .top) {
+            .overlay(alignment: .bottom) {
                 if model.selectedRedaction != nil {
                     RedactionBar(model: model)
-                        .alignmentGuide(.top) { $0[.bottom] + 10 }
+                        .offset(y: -(Self.barHeight + 10))
                         .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
                 }
             }
