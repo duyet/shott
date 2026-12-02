@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.6](https://github.com/duyet/shott/compare/v0.1.5...v0.1.6) (2026-12-02)
+
+
+### Features
+
+* **editor:** pastel editor, drag-to-redact with Blur, full editor in the share sheet ([4e45eb3](https://github.com/duyet/shott/commit/4e45eb3afb15d7c26da38ec65c82f0e05617067f))
+
+
+### Bug Fixes
+
+* **editor:** float the redaction bar above the tool bar ([24f22c8](https://github.com/duyet/shott/commit/24f22c8eb7c93571b7e62139fce8aa6d68fc9995))
+
 ## [0.1.5](https://github.com/duyet/shott/compare/v0.1.4...v0.1.5) (2026-12-01)
 
 
