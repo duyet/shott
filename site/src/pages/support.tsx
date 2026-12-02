@@ -74,7 +74,7 @@ export function Support() {
         </>
       }
     >
-      <Accordion type="single" collapsible value={value} onValueChange={setValue} className="mt-8 rounded-xl border px-6">
+      <Accordion type="single" collapsible value={value} onValueChange={setValue} className="card-soft mt-4 rounded-[2rem] px-6">
         {faqs.map((f) => (
           <AccordionItem key={f.id} value={f.id} id={f.id}>
             <AccordionTrigger>{f.q}</AccordionTrigger>

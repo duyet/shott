@@ -1,152 +1,151 @@
 import { ArrowRightIcon } from "lucide-react";
 
+import { Doodle, type DoodleName } from "@/components/doodles";
+import { Headline } from "@/components/layout";
 import { TESTFLIGHT_URL } from "@/routes";
 
 const phones = [
   { src: "/screens/home.jpg", alt: "Shott Home with four pastel tiles: Latest screenshot, Photos, Files and Paste" },
   { src: "/screens/editor.jpg", alt: "A screenshot on a pink and yellow gradient in the Shott editor" },
-  { src: "/screens/redact.jpg", alt: "A box drawn over a message, with a bar to blur, pixelate or erase it" },
+  { src: "/screens/backdrop.jpg", alt: "The Backdrop panel with gradients and wallpapers" },
 ];
 
-type Feature = { title: [string, string]; text: string; more: string; src: string; pos: string; alt: string; ground: string };
+type Feature = { light: string; bold: string; text: string; ground: string; doodle: DoodleName; more?: string };
 
 const features: Feature[] = [
   {
-    title: ["Open your ", "latest"],
+    light: "Open your ", bold: "latest", doodle: "camera", more: "open", ground: "bg-sky",
     text: "One tap opens your newest screenshot. Or paste an image, pick one from Photos, or open a file.",
-    more: "open", src: "/screens/home.jpg", pos: "50% 12%", alt: "The Shott Home screen", ground: "bg-sky",
   },
   {
-    title: ["Pick a ", "backdrop"],
+    light: "Pick a ", bold: "backdrop", doodle: "palette", more: "backdrop", ground: "bg-mustard",
     text: "Colors, linear and mesh gradients, wallpapers, or your own photo. Shott remembers your photos and your default look.",
-    more: "backdrop", src: "/screens/backdrop.jpg", pos: "50% 70%", alt: "The Backdrop panel", ground: "bg-mustard",
   },
   {
-    title: ["Drag to ", "hide"],
+    light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
     text: "Drag over anything private. Shott blurs just the words, or the whole area. Switch to pixelate or erase next to the box.",
-    more: "redact", src: "/screens/redact.jpg", pos: "50% 30%", alt: "A redaction box with its bar", ground: "bg-mint",
   },
   {
-    title: ["Copy ", "text"],
+    light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
     text: "Drag over a message to copy its text. QR codes and links are read too, all on your iPhone.",
-    more: "text", src: "/screens/text.jpg", pos: "50% 30%", alt: "Text copied from a message", ground: "bg-blush",
   },
-];
-
-const notes: { title: [string, string]; text: string; ground: string }[] = [
   {
-    title: ["From the ", "share sheet"],
+    light: "From the ", bold: "share sheet", doodle: "share", more: "shortcuts", ground: "bg-lavender",
     text: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens right there, with backdrops and redaction.",
-    ground: "bg-lavender",
   },
   {
-    title: ["Everything ", "included"],
-    text: "Every backdrop and tool is yours. No subscription, no in-app purchase, no watermark.",
-    ground: "bg-mustard",
+    light: "Private by ", bold: "design", doodle: "shield", more: "data", ground: "bg-sage",
+    text: "Images never leave your iPhone. Shott only counts anonymous usage and crashes if you say yes, and one switch in Settings turns that off.",
   },
   {
-    title: ["Private by ", "design"],
-    text: "Images never leave your iPhone. Shott only counts anonymous usage and crashes, and one switch in Settings turns that off.",
-    ground: "bg-sage",
+    light: "Everything ", bold: "included", doodle: "sparkle", ground: "bg-coral-card",
+    text: "Every backdrop and tool is yours. One paid download, no in-app purchase, no watermark.",
   },
 ];
 
-function Headline({ parts, className = "" }: { parts: [string, string]; className?: string }) {
-  return (
-    <span className={className}>
-      <span className="font-light">{parts[0]}</span>
-      <span className="font-extrabold">{parts[1]}</span>
-    </span>
-  );
-}
+const loop: { doodle: DoodleName; light: string; bold: string }[] = [
+  { doodle: "shot", light: "Open ", bold: "a screenshot" },
+  { doodle: "redact", light: "Beautify or ", bold: "hide" },
+  { doodle: "clipboard", light: "Then ", bold: "copy" },
+];
 
 function More({ id }: { id: string }) {
   return (
-    <a href={`/support/#${id}`} className="inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline">
+    <a href={`/support/#${id}`} className="inline-flex items-center gap-1 text-sm font-bold underline-offset-4 hover:underline">
       Learn more <ArrowRightIcon className="size-4" />
     </a>
   );
 }
 
+function Phone({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+  return (
+    <div className={`rounded-[1.6rem] bg-[#141416] p-[4px] shadow-xl shadow-black/20 sm:rounded-[2.2rem] sm:p-[6px] ${className}`}>
+      <img src={src} width="640" height="1391" alt={alt} className="block h-auto w-full rounded-[1.3rem] sm:rounded-[1.9rem]" />
+    </div>
+  );
+}
+
+function Float({ name, className }: { name: DoodleName; className: string }) {
+  return <Doodle name={name} className={`bob pointer-events-none absolute text-foreground ${className}`} />;
+}
+
 export function Home() {
   return (
     <main>
-      <section id="overview" className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-20">
-        <p className="text-sm font-semibold text-muted-foreground">An iPhone app</p>
-        <h1 className="mt-3 max-w-3xl text-5xl tracking-tight text-balance sm:text-7xl">
-          <Headline parts={["Make your screenshot ", "beautiful"]} />
-        </h1>
-        <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
-          Open your latest screenshot, add a backdrop, hide what is private, then copy. All on your iPhone.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a
-            href={TESTFLIGHT_URL}
-            className="inline-flex h-12 items-center rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lg shadow-black/15 transition-transform active:scale-95"
-          >
-            Join the TestFlight beta
-          </a>
-          <a
-            href="#features"
-            className="inline-flex h-12 items-center rounded-full bg-card px-6 font-semibold shadow-md shadow-black/5 transition-transform active:scale-95"
-          >
-            See features
-          </a>
+      <section id="overview" className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+        <div>
+          <p className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-sm font-semibold shadow-card">
+            <span className="size-2 rounded-full bg-coral" /> An iPhone app
+          </p>
+          <h1 className="mt-5 text-5xl tracking-tight text-balance sm:text-7xl">
+            <Headline light="Make your screenshot " bold="beautiful" />
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
+            Open your latest screenshot, add a backdrop, hide what is private, then copy. All on your iPhone.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a
+              href={TESTFLIGHT_URL}
+              className="inline-flex h-12 items-center rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lg shadow-black/15 transition-transform active:scale-95"
+            >
+              Join the TestFlight beta
+            </a>
+            <a
+              href="#features"
+              className="card-soft inline-flex h-12 items-center rounded-full px-6 font-semibold transition-transform active:scale-95"
+            >
+              See features
+            </a>
+          </div>
         </div>
-        <div className="mt-12 overflow-hidden rounded-[2rem] bg-lavender px-3 pt-6 sm:px-10 sm:pt-10">
-          <div className="mx-auto grid max-w-4xl grid-cols-3 gap-3 sm:gap-8">
-            {phones.map((p, i) => (
-              <img
-                key={p.src}
-                src={p.src}
-                width="640"
-                height="1391"
-                alt={p.alt}
-                className={`block h-auto w-full rounded-t-2xl shadow-xl shadow-black/15 sm:rounded-t-[2rem] ${i === 1 ? "mt-6 sm:mt-10" : ""}`}
-              />
-            ))}
+
+        <div className="relative overflow-hidden rounded-[2rem] bg-lavender px-4 pt-10 sm:px-10 sm:pt-14">
+          <Float name="sparkle" className="top-4 left-4 size-12 [--r:-10deg] sm:size-16" />
+          <Float name="palette" className="top-6 right-4 size-12 [--r:8deg] sm:size-16" />
+          <div className="relative mx-auto grid max-w-md grid-cols-3 items-start gap-3 sm:gap-5">
+            <Phone {...phones[0]} className="mt-6 sm:mt-8" />
+            <Phone {...phones[1]} />
+            <Phone {...phones[2]} className="mt-6 sm:mt-8" />
           </div>
         </div>
       </section>
 
+      <section aria-label="The loop" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <ol className="card-soft flex flex-col items-stretch gap-2 rounded-[2rem] p-4 sm:flex-row sm:items-center sm:gap-3 sm:p-5">
+          {loop.map((step, i) => (
+            <li key={step.bold} className="contents">
+              <div className="flex flex-1 items-center gap-4 rounded-[1.5rem] bg-muted px-4 py-3">
+                <Doodle name={step.doodle} className="size-12 shrink-0 text-foreground" />
+                <span className="text-lg tracking-tight">
+                  <Headline light={step.light} bold={step.bold} />
+                </span>
+              </div>
+              {i < loop.length - 1 ? (
+                <ArrowRightIcon aria-hidden="true" className="mx-auto size-6 shrink-0 rotate-90 text-coral sm:rotate-0" strokeWidth={3} />
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section id="features" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
         <h2 className="text-4xl tracking-tight sm:text-5xl">
-          <Headline parts={["What Shott ", "does"]} />
+          <Headline light="What Shott " bold="does" />
         </h2>
         <p className="mt-3 max-w-xl text-lg text-muted-foreground">Open, beautify or hide, then copy. Five taps or fewer.</p>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f) => (
-            <article key={f.more} className={`flex flex-col overflow-hidden rounded-[2rem] ${f.ground}`}>
-              <div className="h-80 overflow-hidden px-8 pt-8 sm:h-96">
-                <img
-                  src={f.src}
-                  width="640"
-                  height="1391"
-                  alt={f.alt}
-                  className="size-full rounded-t-3xl object-cover shadow-xl shadow-black/15"
-                  style={{ objectPosition: f.pos }}
-                />
-              </div>
-              <div className="flex flex-1 flex-col gap-2 bg-card p-7">
-                <h3 className="text-2xl tracking-tight">
-                  <Headline parts={f.title} />
-                </h3>
-                <p className="text-base text-muted-foreground">{f.text}</p>
+            <article key={f.bold} className={`flex flex-col gap-3 rounded-[2rem] p-7 ${f.ground} ${f.more ? "" : "sm:col-span-2 lg:col-span-3"}`}>
+              <Doodle name={f.doodle} className="size-24 text-foreground" />
+              <h3 className="mt-2 text-2xl tracking-tight">
+                <Headline light={f.light} bold={f.bold} />
+              </h3>
+              <p className="text-base opacity-85">{f.text}</p>
+              {f.more ? (
                 <div className="mt-auto pt-2">
                   <More id={f.more} />
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {notes.map((n) => (
-            <article key={n.title.join("")} className={`rounded-[2rem] p-7 ${n.ground}`}>
-              <h3 className="text-2xl tracking-tight">
-                <Headline parts={n.title} />
-              </h3>
-              <p className="mt-2 text-base opacity-80">{n.text}</p>
+              ) : null}
             </article>
           ))}
         </div>

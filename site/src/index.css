@@ -20,7 +20,7 @@
   --muted-foreground: #6b6460;
   --accent: #ebdfd9;
   --accent-foreground: #141416;
-  --border: rgb(20 20 22 / 8%);
+  --border: #e6ddd8;
   --input: rgb(20 20 22 / 12%);
   --ring: #ff6b4a;
   --coral: #ff6b4a;
@@ -30,30 +30,44 @@
   --blush: #ebd9d0;
   --sky: #7fa6e0;
   --sage: #8fa06a;
+  --coral-card: #e38a72;
+  --doodle-card: #ffffff;
+  --doodle-coral: #ff6b4a;
+  --doodle-mustard: #e8d477;
+  --doodle-mint: #cfe3dc;
+  --doodle-sky: #7fa6e0;
+  --shadow-card: 0 6px 14px rgb(0 0 0 / 10%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #121114;
+    --background: #141317;
     --foreground: #f4f1ee;
-    --card: #1d1c20;
+    --card: #222026;
     --card-foreground: #f4f1ee;
     --primary: #f4f1ee;
-    --primary-foreground: #121114;
-    --secondary: #46372f;
+    --primary-foreground: #141317;
+    --secondary: #5a3943;
     --secondary-foreground: #f4f1ee;
-    --muted: #1d1c20;
+    --muted: #2b2930;
     --muted-foreground: #a39d99;
-    --accent: #26242a;
+    --accent: #2b2930;
     --accent-foreground: #f4f1ee;
-    --border: rgb(244 241 238 / 10%);
+    --border: #34313a;
     --input: rgb(244 241 238 / 15%);
-    --lavender: #3a3c63;
-    --mustard: #5a4f25;
-    --mint: #2e4841;
-    --blush: #46372f;
-    --sky: #2e4466;
-    --sage: #3c4a2b;
+    --lavender: #43468a;
+    --mustard: #6f5b1f;
+    --mint: #285449;
+    --blush: #5a3943;
+    --sky: #2c4c80;
+    --sage: #415429;
+    --coral-card: #7c3b2c;
+    --doodle-card: #2b2930;
+    --doodle-coral: #e8603f;
+    --doodle-mustard: #b8992e;
+    --doodle-mint: #2f7a66;
+    --doodle-sky: #4a77c4;
+    --shadow-card: 0 6px 14px rgb(0 0 0 / 40%);
   }
 }
 
@@ -85,6 +99,23 @@
   --color-blush: var(--blush);
   --color-sky: var(--sky);
   --color-sage: var(--sage);
+  --color-coral-card: var(--coral-card);
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(var(--r, 0deg)); }
+}
+.bob { animation: bob 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .bob { animation: none; }
+  html { scroll-behavior: auto !important; }
+}
+
+@utility card-soft {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 @layer base {
