@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/duyet/shott/compare/v0.1.6...v0.1.7) (2026-12-02)
+
+
+### Bug Fixes
+
+* **editor:** keep the share extension inside its memory budget ([4c098cb](https://github.com/duyet/shott/commit/4c098cb1807ae090eaf0b709ad2eea480d623f81))
+
 ## [0.1.6](https://github.com/duyet/shott/compare/v0.1.5...v0.1.6) (2026-12-02)
 
 
