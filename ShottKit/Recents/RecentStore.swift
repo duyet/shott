@@ -15,7 +15,7 @@ enum RecentStoreError: Error, Equatable {
     case encodingFailed
 }
 
-/// One folder per edit under `directory`: `source.png` (written once), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
+/// One folder per edit under `directory`: `source.png` (written once), `backdrop-<id>.jpg` (a photo backdrop's copy), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
 actor RecentStore {
     static let shared = RecentStore(
         directory: URL.applicationSupportDirectory.appending(path: "Recents", directoryHint: .isDirectory))
@@ -29,10 +29,14 @@ actor RecentStore {
     }
 
     private let directory: URL
+    private let photos: PhotoBackdropStore
     private let now: @Sendable () -> Date
 
-    init(directory: URL, now: @escaping @Sendable () -> Date = { Date() }) {
+    init(
+        directory: URL, photos: PhotoBackdropStore = .shared, now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.directory = directory
+        self.photos = photos
         self.now = now
     }
 
@@ -47,7 +51,9 @@ actor RecentStore {
             try Exporter.pngData(doc.source.cgImage).write(to: sourceURL, options: .atomic)
         }
 
-        let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel)
+        keepBackdropPhoto(of: doc, in: folder)
+
+        let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel, photos: photos)
         try Self.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
 
         let date = now()
@@ -75,6 +81,10 @@ actor RecentStore {
         let data = try Data(contentsOf: folder.appending(path: "document.json"))
         let stored = try JSONDecoder().decode(StoredDocument.self, from: data)
         let source = try ImageLoader.decode(contentsOf: folder.appending(path: "source.png"))
+        if case .photo(let photoID, _)? = stored.state.backdrop?.fill, !photos.hasPhoto(photoID) {
+            // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
+            try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder))
+        }
         return ShotDocument(source: SourceImage(source), state: stored.state)
     }
 
@@ -90,6 +100,26 @@ actor RecentStore {
 
     private nonisolated func folder(for id: UUID) -> URL {
         directory.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    private nonisolated func backdropPhotoURL(_ photoID: String, in folder: URL) -> URL {
+        folder.appending(path: "backdrop-\(photoID).jpg")
+    }
+
+    /// A Recent that uses a photo backdrop keeps its own copy, so it reopens the same after the photo store drops it.
+    /// Best effort: without the copy the edit still saves and falls back to the default backdrop.
+    private func keepBackdropPhoto(of doc: ShotDocument, in folder: URL) {
+        let manager = FileManager.default
+        var wanted: (photoID: String, url: URL)?
+        if case .photo(let photoID, _)? = doc.backdrop?.fill, photos.hasPhoto(photoID) {
+            wanted = (photoID, backdropPhotoURL(photoID, in: folder))
+        }
+        for url in (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where url.lastPathComponent.hasPrefix("backdrop-") && url != wanted?.url {
+            try? manager.removeItem(at: url)
+        }
+        guard let wanted, !manager.fileExists(atPath: wanted.url.path) else { return }
+        try? manager.copyItem(at: photos.fileURL(wanted.photoID), to: wanted.url)
     }
 
     private func readDocument(in folder: URL) -> StoredDocument? {
@@ -118,7 +148,7 @@ actor RecentStore {
     }
 
     /// JPEG has no alpha, so the render is flattened onto white first.
-    private static func jpegData(_ image: CGImage) throws -> Data {
+    static func jpegData(_ image: CGImage) throws -> Data {
         guard
             let ctx = CGContext(
                 data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,

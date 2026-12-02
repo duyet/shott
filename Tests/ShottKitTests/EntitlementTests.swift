@@ -36,7 +36,7 @@ struct EntitlementTests {
     }
 
     @Test func customPhotosNeedPro() {
-        let fill = Fill.wallpaper(wallpaperID: customPhotoWallpaperPrefix + "A1B2", blur: 0)
+        let fill = Fill.photo(photoID: "A1B2", blur: 0)
         #expect(requiresPro(Self.document(fill: fill)) == [.imageBackdrop, .customPhotoBackdrop])
     }
 

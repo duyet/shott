@@ -7,9 +7,6 @@ enum ProFeature: Hashable, Sendable {
     case setDefault
 }
 
-/// Wallpaper IDs with this prefix name a photo the user picked, not a bundled asset.
-let customPhotoWallpaperPrefix = "photo:"
-
 extension Fill {
     var proFeatures: Set<ProFeature> {
         switch self {
@@ -17,9 +14,10 @@ extension Fill {
             []
         case .gradient(_, let style, _, _):
             style == .mesh ? [.meshGradient] : []
-        case .wallpaper(let wallpaperID, _):
-            wallpaperID.hasPrefix(customPhotoWallpaperPrefix)
-                ? [.imageBackdrop, .customPhotoBackdrop] : [.imageBackdrop]
+        case .wallpaper:
+            [.imageBackdrop]
+        case .photo:
+            [.imageBackdrop, .customPhotoBackdrop]
         }
     }
 }

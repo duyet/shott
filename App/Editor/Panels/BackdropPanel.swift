@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,8 @@ struct BackdropPanel: View {
     @State private var kind: FillKind = .colormix
     @State private var isPaywallPresented = false
     @State private var showsMore = false
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var photoIDs: [String] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum FillKind: String, CaseIterable, Identifiable {
@@ -20,7 +23,7 @@ struct BackdropPanel: View {
             switch fill {
             case .solid: self = .solid
             case .gradient: self = .colormix
-            case .wallpaper: self = .image
+            case .wallpaper, .photo: self = .image
             }
         }
     }
@@ -37,7 +40,7 @@ struct BackdropPanel: View {
                 switch kind {
                 case .solid: solids
                 case .colormix: gradients
-                case .image: wallpapers
+                case .image: images
                 }
 
                 sliders
@@ -52,7 +55,15 @@ struct BackdropPanel: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .sheet(isPresented: $isPaywallPresented) { PaywallView() }
-        .onAppear { kind = FillKind(backdrop.fill) }
+        .onAppear {
+            kind = FillKind(backdrop.fill)
+            photoIDs = PhotoBackdropStore.shared.list()
+        }
+        .onChange(of: pickedItem) { _, item in
+            guard let item else { return }
+            pickedItem = nil
+            Task { await usePhoto(item) }
+        }
         .onChange(of: model.document.backdrop?.fill) { _, fill in
             if let fill { kind = FillKind(fill) }
         }
@@ -285,70 +296,118 @@ struct BackdropPanel: View {
 
     // MARK: Image
 
-    private var currentWallpaper: (id: String, blur: Double)? {
-        if case .wallpaper(let id, let blur) = backdrop.fill { (id, blur) } else { nil }
+    private var currentWallpaperID: String? {
+        if case .wallpaper(let id, _) = backdrop.fill { id } else { nil }
     }
 
-    @ViewBuilder private var wallpapers: some View {
-        let ids = BackdropPresets.wallpaperIDs
-        if ids.isEmpty {
-            ContentUnavailableView(
-                "No Wallpapers Yet", systemImage: "photo.on.rectangle",
-                description: Text("Bundled wallpapers arrive in an upcoming build."))
-        } else {
-            VStack(alignment: .leading, spacing: Self.gap) {
-                swatchRow {
-                    ForEach(ids, id: \.self) { id in wallpaperTile(id) }
-                }
-                .sensoryFeedback(.selection, trigger: currentWallpaper?.id)
+    private var currentPhotoID: String? {
+        if case .photo(let id, _) = backdrop.fill { id } else { nil }
+    }
 
-                SliderCell(
-                    title: "Image Blur", identifier: "backdrop.slider.blur",
-                    value: Binding(
-                        get: { currentWallpaper?.blur ?? 0 },
-                        set: { blur in
-                            guard let id = currentWallpaper?.id else { return }
-                            model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
-                        }), model: model
-                )
-                .disabled(currentWallpaper == nil)
+    /// Your photo first, then the photos Shott remembers, then the bundled wallpapers.
+    private var images: some View {
+        VStack(alignment: .leading, spacing: Self.gap) {
+            swatchRow {
+                PhotosPicker(selection: $pickedItem, matching: .images) { yourPhotoTile }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Your photo")
+                    .accessibilityIdentifier("backdrop.photo.pick")
+                ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
+                ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
             }
+            .sensoryFeedback(.selection, trigger: currentWallpaperID ?? currentPhotoID)
+
+            if BackdropPresets.wallpaperIDs.isEmpty {
+                ContentUnavailableView(
+                    "No Wallpapers Yet", systemImage: "photo.on.rectangle",
+                    description: Text("Bundled wallpapers arrive in an upcoming build."))
+            }
+
+            SliderCell(
+                title: "Image Blur", identifier: "backdrop.slider.blur",
+                value: Binding(
+                    get: { backdrop.fill.imageBlur ?? 0 },
+                    set: { blur in
+                        model.apply { document in
+                            guard let fill = document.backdrop?.fill else { return }
+                            document.backdrop?.fill = fill.settingImageBlur(blur)
+                        }
+                    }), model: model
+            )
+            .disabled(backdrop.fill.imageBlur == nil)
         }
     }
 
-    private func wallpaperTile(_ id: String) -> some View {
-        let isSelected = currentWallpaper?.id == id
+    private func usePhoto(_ item: PhotosPickerItem) async {
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw ImageLoadError.noImage }
+            try await model.setBackdropPhoto(data)
+            photoIDs = PhotoBackdropStore.shared.list()
+        } catch {
+            onToast("Couldn't use that photo", "exclamationmark.triangle")
+        }
+    }
+
+    /// The square every image choice sits in: the selection ring and mark, and the Pro badge.
+    private func imageTile<Content: View>(
+        isSelected: Bool, isPro: Bool = true, @ViewBuilder content: () -> Content
+    ) -> some View {
+        Color.clear
+            .frame(width: Self.swatchSide, height: Self.swatchSide)
+            .overlay { content() }
+            .clipShape(.rect(cornerRadius: Theme.Radius.swatch, style: .continuous))
+            .overlay {
+                if isSelected { SelectionMark() }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if isPro { ProBadge().padding(2) }
+            }
+            .padding(Self.swatchRing)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                }
+            }
+    }
+
+    private var yourPhotoTile: some View {
+        imageTile(isSelected: false, isPro: false) {
+            Theme.ink.opacity(0.07)
+                .overlay { Image(systemName: "photo.badge.plus").foregroundStyle(Theme.ink) }
+        }
+    }
+
+    private func photoTile(_ id: String, index: Int) -> some View {
+        let isSelected = currentPhotoID == id
         return Button {
-            let blur = currentWallpaper?.blur ?? 0
+            let blur = backdrop.fill.imageBlur ?? 0
+            model.apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
+        } label: {
+            imageTile(isSelected: isSelected) { PhotoThumbnail(id: id) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Your photo \(index + 1)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("backdrop.photo.\(index)")
+    }
+
+    private func wallpaperTile(_ id: String) -> some View {
+        let isSelected = currentWallpaperID == id
+        return Button {
+            let blur = backdrop.fill.imageBlur ?? 0
             model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
         } label: {
-            Color.clear
-                .frame(width: Self.swatchSide, height: Self.swatchSide)
-                .overlay {
-                    // The small copy: a full wallpaper per tile would not fit the share extension's memory.
-                    if let image = UIImage(named: "\(id)-thumb") {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        LinearGradient(
-                            colors: [Color(.systemGray4), Color(.systemGray6)], startPoint: .top, endPoint: .bottom
-                        )
-                        .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
-                    }
+            imageTile(isSelected: isSelected) {
+                // The small copy: a full wallpaper per tile would not fit the share extension's memory.
+                if let image = UIImage(named: "\(id)-thumb") {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    TilePlaceholder()
                 }
-                .clipShape(.rect(cornerRadius: Theme.Radius.swatch, style: .continuous))
-                .overlay {
-                    if isSelected { SelectionMark() }
-                }
-                .overlay(alignment: .bottomTrailing) { ProBadge().padding(2) }
-                .padding(Self.swatchRing)
-                .overlay {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
-                            .strokeBorder(Color.accentColor, lineWidth: 2.5)
-                    }
-                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(id.replacingOccurrences(of: "-", with: " ").capitalized)
@@ -436,6 +495,33 @@ struct BackdropPanel: View {
                     set: { aspect in model.apply { $0.backdrop?.aspect = aspect } })
             )
         }
+    }
+}
+
+/// Stands in for an image tile whose picture is missing or still loading.
+private struct TilePlaceholder: View {
+    var body: some View {
+        LinearGradient(colors: [Color(.systemGray4), Color(.systemGray6)], startPoint: .top, endPoint: .bottom)
+            .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
+    }
+}
+
+/// The small saved copy of a remembered photo. A full photo per tile would not fit the share extension's memory.
+private struct PhotoThumbnail: View {
+    let id: String
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                TilePlaceholder()
+            }
+        }
+        .task(id: id) { image = UIImage(contentsOfFile: PhotoBackdropStore.shared.thumbnailURL(id).path) }
     }
 }
 

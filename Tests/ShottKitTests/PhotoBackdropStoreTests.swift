@@ -1,0 +1,178 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Shott
+
+struct PhotoBackdropStoreTests {
+    private func makeStore() -> (store: PhotoBackdropStore, directory: URL) {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-backdrops-\(UUID().uuidString)", directoryHint: .isDirectory)
+        return (PhotoBackdropStore(directory: directory), directory)
+    }
+
+    private func photo(
+        width: Int = 300, height: Int = 200, color: (r: UInt8, g: UInt8, b: UInt8) = (0, 0, 255)
+    ) -> Data {
+        Exporter.pngData(RenderFixture.image(width: width, height: height, color: color))
+    }
+
+    private func near(_ pixel: (r: Int, g: Int, b: Int, a: Int), _ color: (r: UInt8, g: UInt8, b: UInt8)) -> Bool {
+        abs(pixel.r - Int(color.r)) <= 12 && abs(pixel.g - Int(color.g)) <= 12 && abs(pixel.b - Int(color.b)) <= 12
+    }
+
+    @Test func aSavedPhotoComesBackByIDAndSurvivesARelaunch() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let id = try store.add(photo(color: (200, 40, 40)))
+
+        #expect(store.list() == [id])
+        let image = try #require(store.image(id: id))
+        #expect(image.width == 300 && image.height == 200)
+        #expect(near(PixelGrid(image).pixel(150, 100), (200, 40, 40)))
+        let thumbnail = try Data(contentsOf: store.thumbnailURL(id))
+        #expect(Array(thumbnail.prefix(2)) == [0xFF, 0xD8])
+
+        let relaunched = PhotoBackdropStore(directory: directory)
+        #expect(relaunched.list() == [id])
+        #expect(relaunched.image(id: id)?.width == 300)
+    }
+
+    @Test func aBigPhotoIsDownscaledToTheLongSideLimit() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let id = try store.add(photo(width: 3000, height: 1500))
+
+        let image = try #require(store.image(id: id))
+        #expect(image.width == PhotoBackdropStore.maxPixel && image.height == PhotoBackdropStore.maxPixel / 2)
+        let stored = try ImageLoader.decode(contentsOf: store.fileURL(id))
+        #expect(max(stored.width, stored.height) == PhotoBackdropStore.maxPixel, "the file is small too")
+        let thumb = try ImageLoader.decode(contentsOf: store.thumbnailURL(id))
+        #expect(max(thumb.width, thumb.height) <= PhotoBackdropStore.thumbnailMaxPixel)
+    }
+
+    @Test func onlyTheLastSixPhotosAreKept() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        var ids: [String] = []
+        for _ in 0..<(PhotoBackdropStore.limit + 2) { ids.append(try store.add(photo(width: 20, height: 20))) }
+
+        #expect(store.list() == Array(ids.suffix(PhotoBackdropStore.limit).reversed()))
+        for evicted in ids.prefix(2) {
+            #expect(store.image(id: evicted) == nil)
+            #expect(!FileManager.default.fileExists(atPath: store.fileURL(evicted).path))
+            #expect(!FileManager.default.fileExists(atPath: store.thumbnailURL(evicted).path))
+        }
+        // Six photos with a thumbnail each, and the index.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 13)
+    }
+
+    @Test func aPhotoNamedToKeepSurvivesEviction() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let kept = try store.add(photo(width: 20, height: 20))
+        for _ in 0..<(PhotoBackdropStore.limit + 2) {
+            try store.add(photo(width: 20, height: 20), keeping: [kept])
+        }
+
+        #expect(store.list().count == PhotoBackdropStore.limit)
+        #expect(store.list().contains(kept))
+        #expect(store.image(id: kept) != nil)
+    }
+
+    @Test func dataThatIsNotAnImageThrowsAndSavesNothing() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        #expect(throws: ImageLoadError.self) { try store.add(Data("not an image".utf8)) }
+        #expect(store.list().isEmpty)
+    }
+
+    @Test func unknownAndUnsafeIDsLoadNothing() {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        #expect(store.image(id: UUID().uuidString) == nil)
+        #expect(store.image(id: "../index") == nil)
+        #expect(!store.hasPhoto(""))
+    }
+
+    // MARK: Rendering
+
+    @Test func aPhotoFillPaintsThePhotoBehindTheScreenshot() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let blue: (r: UInt8, g: UInt8, b: UInt8) = (0, 0, 255)
+        let id = try store.add(photo(color: blue))
+        let backdrop = Backdrop(padding: 1, shadow: 0, fill: .photo(photoID: id, blur: 0))
+
+        let image = try Renderer.render(RenderFixture.document(backdrop: backdrop), photos: store)
+
+        let grid = PixelGrid(image)
+        #expect(near(grid.pixel(2, 2), blue))
+        #expect(near(grid.pixel(grid.width - 3, grid.height - 3), blue))
+        let center = grid.pixel(grid.width / 2, grid.height / 2)
+        #expect(center.r == Int(RenderFixture.orange.r), "the screenshot still sits on top")
+    }
+
+    @Test func aMissingPhotoFallsBackToTheDefaultBackdrop() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fallback = Backdrop(padding: 1, shadow: 0)
+        let missing = Backdrop(padding: 1, shadow: 0, fill: .photo(photoID: UUID().uuidString, blur: 0.5))
+
+        let expected = PixelGrid(try Renderer.render(RenderFixture.document(backdrop: fallback), photos: store))
+        let actual = PixelGrid(try Renderer.render(RenderFixture.document(backdrop: missing), photos: store))
+
+        #expect(actual.width == expected.width && actual.height == expected.height)
+        for (x, y) in [(2, 2), (80, 3), (3, 250)] {
+            #expect(actual.pixel(x, y) == expected.pixel(x, y))
+        }
+    }
+
+    // MARK: Recents
+
+    @Test func aRecentKeepsItsPhotoAndRestoresItAfterThePhotoStoreLostIt() async throws {
+        let (photos, photoDirectory) = makeStore()
+        let recentsDirectory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer {
+            try? FileManager.default.removeItem(at: photoDirectory)
+            try? FileManager.default.removeItem(at: recentsDirectory)
+        }
+        let id = try photos.add(photo(color: (0, 200, 0)))
+        let doc = RenderFixture.document(backdrop: Backdrop(padding: 0.5, fill: .photo(photoID: id, blur: 0.2)))
+        let saved = try await RecentStore(directory: recentsDirectory, photos: photos).save(doc, id: nil)
+
+        let (fresh, freshDirectory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: freshDirectory) }
+        #expect(!fresh.hasPhoto(id))
+        let loaded = try await RecentStore(directory: recentsDirectory, photos: fresh).load(saved.id)
+
+        #expect(loaded.state == doc.state)
+        #expect(fresh.hasPhoto(id))
+        #expect(near(PixelGrid(try #require(fresh.image(id: id))).pixel(150, 100), (0, 200, 0)))
+    }
+
+    @Test func aRecentWithoutItsPhotoStillOpens() async throws {
+        let (photos, photoDirectory) = makeStore()
+        let recentsDirectory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer {
+            try? FileManager.default.removeItem(at: photoDirectory)
+            try? FileManager.default.removeItem(at: recentsDirectory)
+        }
+        let doc = RenderFixture.document(
+            backdrop: Backdrop(padding: 0.5, fill: .photo(photoID: UUID().uuidString, blur: 0)))
+        let store = RecentStore(directory: recentsDirectory, photos: photos)
+
+        let saved = try await store.save(doc, id: nil)
+        let loaded = try await store.load(saved.id)
+
+        #expect(loaded.state == doc.state)
+        #expect(try Renderer.render(loaded, photos: photos).width > 0)
+    }
+}

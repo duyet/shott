@@ -4,7 +4,9 @@ enum Renderer {
     /// crop, then redactions, then backdrop. Preview and export both call this, so they cannot drift.
     /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
     /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
-    static func render(_ doc: ShotDocument, maxPixel: Int? = nil) throws -> CGImage {
+    static func render(
+        _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared
+    ) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
         let source = doc.source.cgImage
         let cropped = crop == PixelRect(doc.source.pixelSize) ? source : (source.cropping(to: crop.cgRect) ?? source)
@@ -32,7 +34,8 @@ enum Renderer {
             x: layout.imageRect.minX * sx, y: layout.imageRect.minY * sy,
             width: layout.imageRect.width * sx, height: layout.imageRect.height * sy
         )
-        return BackdropRenderer.render(image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect)
+        return BackdropRenderer.render(
+            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
     }
 
     /// Redaction rects are in source pixels; the redactor sees the cropped image, so clip to the crop and shift to its origin.

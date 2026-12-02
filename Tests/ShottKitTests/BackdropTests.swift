@@ -8,6 +8,7 @@ struct BackdropTests {
             .solid(RGBA(0.1, 0.2, 0.3, 0.4)),
             .gradient(presetID: "dusk", style: .mesh, swapped: true, angle: 135),
             .wallpaper(wallpaperID: "dune", blur: 0.7),
+            .photo(photoID: "0F8F5E0B-5A55-4A2A-9D43-2C0D5F2B7E11", blur: 0.4),
         ]
         for fill in fills {
             let backdrop = Backdrop(

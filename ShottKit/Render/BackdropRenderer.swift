@@ -12,7 +12,9 @@ enum BackdropRenderer {
     static let meshSide = 96
 
     /// imageRect is in canvas pixels with a top-left origin.
-    static func render(image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect) -> CGImage {
+    static func render(
+        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, photos: PhotoBackdropStore = .shared
+    ) -> CGImage {
         let ctx = Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
 
@@ -23,7 +25,7 @@ enum BackdropRenderer {
             ctx.clip()
         }
 
-        drawFill(backdrop.fill, in: ctx, bounds: bounds)
+        drawFill(backdrop.fill, photos: photos, in: ctx, bounds: bounds)
         drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
         return Raster.finish(ctx)
     }
@@ -35,7 +37,7 @@ enum BackdropRenderer {
         return swapped ? preset.colors.reversed() : preset.colors
     }
 
-    private static func drawFill(_ fill: Fill, in ctx: CGContext, bounds: CGRect) {
+    private static func drawFill(_ fill: Fill, photos: PhotoBackdropStore, in ctx: CGContext, bounds: CGRect) {
         switch fill {
         case .solid(let color):
             ctx.setFillColor(Raster.color(color))
@@ -48,12 +50,22 @@ enum BackdropRenderer {
             }
         case .wallpaper(let wallpaperID, let blur):
             guard let wallpaper = UIImage(named: wallpaperID)?.cgImage else {
-                let first = BackdropPresets.gradients[0]
-                drawLinear(first.colors, angle: 0, in: ctx, bounds: bounds)
+                drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }
             drawWallpaper(wallpaper, blur: blur, in: ctx, bounds: bounds)
+        case .photo(let photoID, let blur):
+            guard let photo = photos.image(id: photoID) else {
+                drawDefaultFill(in: ctx, bounds: bounds)
+                return
+            }
+            drawWallpaper(photo, blur: blur, in: ctx, bounds: bounds)
         }
+    }
+
+    /// What a wallpaper or photo that cannot be found draws instead: the first gradient, the default backdrop's fill.
+    private static func drawDefaultFill(in ctx: CGContext, bounds: CGRect) {
+        drawLinear(BackdropPresets.gradients[0].colors, angle: 0, in: ctx, bounds: bounds)
     }
 
     /// angle 0 runs top to bottom; 90 runs left to right (degrees, clockwise).
