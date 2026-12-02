@@ -36,7 +36,7 @@ SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
 PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
 PAYWALL = ("*paywall*",)
 README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
-          "backdrop": ("*3-backdrop-panel*",), "redact": ("*2-line-erased*",)}
+          "backdrop": ("*3-backdrop-panel*",), "redact": ("*3-box-blurred*",)}
 
 
 @dataclass(frozen=True)
@@ -54,8 +54,8 @@ SLIDES = [
           ("*6-ready-to-copy*",), "lavender"),
     Slide("backdrop", ("Pick a", "*backdrop*"), "Colors, gradients, shadow and rounded corners.",
           ("*3-backdrop-panel*",), "mustard"),
-    Slide("redact", ("Hide what is", "*private*"), "Pixelate, erase, or hide only the text.",
-          ("*2-line-erased*",), "mint"),
+    Slide("redact", ("Drag to hide what", "is *private*"), "Blur, pixelate, erase, or hide only the text.",
+          ("*3-box-blurred*",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.
     Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
