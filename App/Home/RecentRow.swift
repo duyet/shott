@@ -8,25 +8,25 @@ struct RecentRow: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Theme.Space.gap)], spacing: Theme.Space.gap) {
-                ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, recent in
-                    Button {
-                        model.open(recent)
-                    } label: {
-                        RecentTile(recent: recent)
-                    }
-                    .buttonStyle(PressScaleButtonStyle())
-                    .contextMenu {
-                        Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(recent) }
-                        Button("Share", systemImage: "square.and.arrow.up") {
-                            model.share(recent)
-                        }
-                        Button("Delete", systemImage: "trash", role: .destructive) { model.delete(recent) }
-                    }
-                    .accessibilityLabel(
-                        "Recent edit, \(recent.updatedAt.formatted(.relative(presentation: .named)))"
-                    )
-                    .accessibilityIdentifier("recent.\(index)")
+            ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, recent in
+                Button {
+                    model.open(recent)
+                } label: {
+                    RecentTile(recent: recent)
                 }
+                .buttonStyle(PressScaleButtonStyle())
+                .contextMenu {
+                    Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(recent) }
+                    Button("Share", systemImage: "square.and.arrow.up") {
+                        model.share(recent)
+                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete(recent) }
+                }
+                .accessibilityLabel(
+                    "Recent edit, \(recent.updatedAt.formatted(.relative(presentation: .named)))"
+                )
+                .accessibilityIdentifier("recent.\(index)")
+            }
         }
     }
 }
