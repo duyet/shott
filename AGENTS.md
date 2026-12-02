@@ -11,6 +11,7 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 - Use semantic commits (`feat(scope):`, `fix(scope):`, `ci:`, `docs:`). release-please builds `CHANGELOG.md` from `feat` and `fix`.
 - The operator allows agents to merge any PR, including `chore(main): release 0.1.x`. Merging the release PR creates the tag and uploads the build to TestFlight. A `vX.Y.Z` tag pushed by hand uploads too. Every upload result is commented on the pinned "TestFlight builds" issue, mentioning the owner. See `docs/testflight.md`.
 - The repo is public. Never commit secrets, signing files, or `.env` files.
+- The website (`site/`, https://shott.duyet.net) always matches the app. After a change to the app's look or features, download the `ui-screenshots` artifact and run `scripts/appstore_screens.py`: it rewrites the store screenshots, the README captures and `site/public/screens`. Update the site's copy to match, then deploy (`site.yml` on push to main, or `npx wrangler deploy` from `site/` while the `CLOUDFLARE_API_TOKEN` secret is missing).
 
 ## Architecture rules
 

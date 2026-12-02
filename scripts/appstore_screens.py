@@ -9,8 +9,9 @@ Writes, under docs/launch/:
 
     appstore/iphone-69/NN-key.png   1320 x 2868, the 6.9-inch set (display type APP_IPHONE_67)
     appstore/iphone-61/NN-key.png   1206 x 2622, the 6.3 and 6.1-inch set (display type APP_IPHONE_61)
-    appstore/iap-review.png         the paywall as captured, for the in-app purchase review
     readme/NAME.png                 600 px wide captures for README.md
+
+and site/public/screens/NAME.jpg, 640 px wide captures for the website.
 
 Every app screen is a capture. The script stops when a slide has no matching file, so it can not
 ship an invented screen. Each slide picks the first file whose name matches its patterns in SLIDES.
@@ -34,9 +35,12 @@ OUT_DIR = k.ROOT / "docs" / "launch"
 SIZE = (1320, 2868)
 SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
 PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
-PAYWALL = ("*paywall*",)
 README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
-          "backdrop": ("*3-backdrop-panel*",), "redact": ("*3-box-blurred*",)}
+          "backdrop": ("*3-backdrop-panel*",), "redact": ("*2-box-drawn*",)}
+# The website's phone screens (site/public/screens), so shott.duyet.net always shows the current app.
+SITE = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",), "backdrop": ("*3-backdrop-panel*",),
+        "redact": ("*2-box-drawn*",), "text": ("*2-text-copied*",)}
+SITE_DIR = k.ROOT / "site" / "public" / "screens"
 
 
 @dataclass(frozen=True)
@@ -55,7 +59,7 @@ SLIDES = [
     Slide("backdrop", ("Pick a", "*backdrop*"), "Colors, gradients, shadow and rounded corners.",
           ("*3-backdrop-panel*",), "mustard"),
     Slide("redact", ("Drag to hide what", "is *private*"), "Blur, pixelate, erase, or hide only the text.",
-          ("*3-box-blurred*",), "mint"),
+          ("*2-box-drawn*",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.
     Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
@@ -123,10 +127,6 @@ def main() -> int:
             out.save(store / name / f"{index:02d}-{slide.key}.png", optimize=True)
         print(f"{index:02d}-{slide.key}: {shot.name}")
 
-    paywall = k.find_shot(args.directory, PAYWALL)
-    Image.open(paywall).convert("RGB").save(store / "iap-review.png", optimize=True)
-    print(f"iap-review: {paywall.name}")
-
     readme = args.out / "readme"
     readme.mkdir(parents=True, exist_ok=True)
     for name, patterns in README.items():
@@ -134,6 +134,16 @@ def main() -> int:
         capture = Image.open(shot).convert("RGB")
         capture.resize((600, round(600 * capture.height / capture.width)), Image.LANCZOS).save(readme / f"{name}.png", optimize=True)
         print(f"readme/{name}: {shot.name}")
+
+    SITE_DIR.mkdir(parents=True, exist_ok=True)
+    for old in SITE_DIR.glob("*.jpg"):
+        old.unlink()
+    for name, patterns in SITE.items():
+        shot = k.find_shot(args.directory, patterns)
+        capture = Image.open(shot).convert("RGB")
+        size = (640, round(640 * capture.height / capture.width))
+        capture.resize(size, Image.LANCZOS).save(SITE_DIR / f"{name}.jpg", quality=85, optimize=True, progressive=True)
+        print(f"site/{name}: {shot.name}")
     return 0
 
 

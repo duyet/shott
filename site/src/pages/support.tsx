@@ -9,18 +9,18 @@ const link = "underline underline-offset-4 hover:text-primary";
 const faqs: { id: string; q: string; a: ReactNode }[] = [
   { id: "open", q: "How do I open a screenshot?", a: "Tap Edit latest screenshot on the home screen and allow Photos access. You can also tap Paste, Choose from Photos, or Open File." },
   { id: "photos", q: "Shott cannot open my latest screenshot", a: "Open Settings, Shott, Photos and allow access. If you chose Selected Photos, allow access to all photos so Shott can find your newest screenshot. Paste, Choose from Photos, and Open File work without it." },
-  { id: "adjust", q: "What can I adjust?", a: "Backdrop, shadow, inset, and the outer and inner corner radius have sliders. The result can be auto, 1:1, 4:5, 9:16, or 16:9." },
+  { id: "backdrop", q: "What backdrops are there?", a: "Solid colors, linear and mesh gradients, 8 wallpapers, and your own photos. Sliders set padding, shadow, inset and corner radius, and the result can be auto, 1:1, 4:5, 9:16, or 16:9. Set any backdrop as the default for new screenshots." },
+  { id: "redact", q: "How do I hide something?", a: "Drag over it on the image. New boxes blur only the words in them. The bar next to the box switches between Text and Area, and between Blur, Pixelate and Erase. Use Erase for passwords and codes. Drag the box to move it, or a corner to resize it." },
+  { id: "text", q: "How do I copy text from a screenshot?", a: "Open Text, then drag over a message, or tap Copy all text. QR codes and links are read too. It all runs on your iPhone." },
   { id: "crop", q: "How does crop work?", a: "Open Crop, then drag the corners or lock an aspect. Pinch to zoom up to 16x. Undo and redo are at the top of the editor." },
   { id: "export", q: "How do I get the result out?", a: "Tap Copy for a full-resolution PNG on the pasteboard. The buttons beside it save to Photos or open the share sheet. Saving asks for add-only access to Photos." },
-  { id: "shortcuts", q: "How do I use the share sheet, Shortcuts, or Back Tap?", a: "In any share sheet, choose Edit in Shott to preview an image and copy it. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut." },
-  { id: "pro", q: "What does Shott Pro unlock?", a: "Mesh gradients, 8 wallpapers, and a default backdrop for new screenshots. It is one purchase with no subscription. Solid colors, linear gradients, crop, copy, save, and share work without it." },
-  { id: "restore", q: "How do I restore Pro?", a: "Open Settings in Shott (the gear on the home screen) and tap Restore Purchases. Use the Apple Account you bought with." },
+  { id: "shortcuts", q: "How do I use the share sheet, Shortcuts, or Back Tap?", a: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens in the share sheet, with backdrops, redaction and text. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut." },
   {
     id: "refund",
     q: "How do I get a refund?",
     a: (
       <>
-        Apple handles refunds. In Settings, tap Request a refund. It appears only while Pro is owned. You can also use{" "}
+        Apple handles refunds for the app. Use{" "}
         <a className={link} href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.
       </>
     ),

@@ -15,12 +15,12 @@ export function Terms() {
       <DocSection title="Your screenshots">
         <p>Your images stay yours. Shott processes them on your iPhone and does not upload them. You are responsible for having the right to edit and share them.</p>
       </DocSection>
-      <DocSection title="Shott Pro">
-        <p>Shott Pro is a one-time in-app purchase with no subscription. It unlocks mesh gradients, 8 wallpapers, and a default backdrop. Apple takes the payment. To get Pro back on another iPhone with the same Apple Account, tap Restore Purchases in Settings.</p>
+      <DocSection title="Price">
+        <p>Every feature of Shott is included in the app. There is no subscription and no in-app purchase. Apple takes any payment for the app.</p>
       </DocSection>
       <DocSection title="Refunds">
         <p>
-          Apple decides refunds. In Shott, open Settings and tap Request a refund, or go to <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>. If you live in the EU or the UK, you can withdraw from a digital purchase within 14 days, as Apple's terms describe.
+          Apple decides refunds. Go to <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>. If you live in the EU or the UK, you can withdraw from a digital purchase within 14 days, as Apple's terms describe.
         </p>
       </DocSection>
       <DocSection title="No warranty">

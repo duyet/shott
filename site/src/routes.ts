@@ -9,7 +9,7 @@ export const routes: RouteMeta[] = [
     path: "/",
     file: "index.html",
     title: "Shott: backdrops for your screenshots",
-    description: "Open your latest screenshot, add a backdrop, and copy it. Shott runs on your iPhone and collects no data.",
+    description: "Open your latest screenshot, add a backdrop, hide what is private, and copy it. Images never leave your iPhone.",
   },
   {
     path: "/support/",
@@ -21,7 +21,7 @@ export const routes: RouteMeta[] = [
     path: "/privacy/",
     file: "privacy/index.html",
     title: "Shott privacy policy",
-    description: "Shott collects no data. Images stay on your iPhone.",
+    description: "Images stay on your iPhone. Shott counts only anonymous usage, and you can turn that off.",
   },
   {
     path: "/terms/",

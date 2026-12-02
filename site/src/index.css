@@ -4,44 +4,56 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
-/* shadcn/ui neutral (zinc) theme. The primary is the app's AccentColor
-   (App/Resources/Assets.xcassets/AccentColor: #FF6B4A, dark #FF8A6E). */
+/* The app's one look (App/Design/Theme.swift): a warm page, near-black ink, white cards,
+   pastel grounds and a single coral accent (#FF6B4A). Dark mode uses the app's dark values. */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.703 0.185 36);
-  --primary-foreground: oklch(0.141 0.005 285.823);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.703 0.185 36);
+  --radius: 1rem;
+  --background: #f3e9e4;
+  --foreground: #141416;
+  --card: #ffffff;
+  --card-foreground: #141416;
+  --primary: #141416;
+  --primary-foreground: #f3e9e4;
+  --secondary: #ebd9d0;
+  --secondary-foreground: #141416;
+  --muted: #ebdfd9;
+  --muted-foreground: #6b6460;
+  --accent: #ebdfd9;
+  --accent-foreground: #141416;
+  --border: rgb(20 20 22 / 8%);
+  --input: rgb(20 20 22 / 12%);
+  --ring: #ff6b4a;
+  --coral: #ff6b4a;
+  --lavender: #bfc5f5;
+  --mustard: #e8d477;
+  --mint: #cfe3dc;
+  --blush: #ebd9d0;
+  --sky: #7fa6e0;
+  --sage: #8fa06a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.141 0.005 285.823);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.21 0.006 285.885);
-    --card-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.752 0.147 37);
-    --primary-foreground: oklch(0.141 0.005 285.823);
-    --secondary: oklch(0.274 0.006 286.033);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.274 0.006 286.033);
-    --muted-foreground: oklch(0.705 0.015 286.067);
-    --accent: oklch(0.274 0.006 286.033);
-    --accent-foreground: oklch(0.985 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.752 0.147 37);
+    --background: #121114;
+    --foreground: #f4f1ee;
+    --card: #1d1c20;
+    --card-foreground: #f4f1ee;
+    --primary: #f4f1ee;
+    --primary-foreground: #121114;
+    --secondary: #46372f;
+    --secondary-foreground: #f4f1ee;
+    --muted: #1d1c20;
+    --muted-foreground: #a39d99;
+    --accent: #26242a;
+    --accent-foreground: #f4f1ee;
+    --border: rgb(244 241 238 / 10%);
+    --input: rgb(244 241 238 / 15%);
+    --lavender: #3a3c63;
+    --mustard: #5a4f25;
+    --mint: #2e4841;
+    --blush: #46372f;
+    --sky: #2e4466;
+    --sage: #3c4a2b;
   }
 }
 
@@ -66,6 +78,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-coral: var(--coral);
+  --color-lavender: var(--lavender);
+  --color-mustard: var(--mustard);
+  --color-mint: var(--mint);
+  --color-blush: var(--blush);
+  --color-sky: var(--sky);
+  --color-sage: var(--sage);
 }
 
 @layer base {

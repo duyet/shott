@@ -14,7 +14,7 @@ const nav = [
 
 function Header() {
   return (
-    <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+    <header className="sticky top-0 z-10 bg-background/95 shadow-sm shadow-black/5">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
         <a href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <img src="/favicon.png" width="24" height="24" alt="" className="size-6 rounded-md" />
