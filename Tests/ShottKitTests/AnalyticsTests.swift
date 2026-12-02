@@ -22,7 +22,9 @@ struct AnalyticsTests {
     private func makeAnalytics(
         sender: FakeSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true, answered: Bool = true
     ) -> Analytics {
-        if answered, defaults.object(forKey: Analytics.optOutKey) == nil { defaults.set(true, forKey: Analytics.optOutKey) }
+        if answered, defaults.object(forKey: Analytics.optOutKey) == nil {
+            defaults.set(true, forKey: Analytics.optOutKey)
+        }
         return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
     }
 

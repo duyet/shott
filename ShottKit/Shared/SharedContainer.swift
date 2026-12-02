@@ -11,8 +11,8 @@ enum SharedContainer {
     /// The group's folder, or nil without the entitlement.
     private static let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
 
-    /// The group's preferences. Read the same settings from here in both targets.
-    static let defaults: UserDefaults = {
+    /// The group's preferences. Read the same settings from here in both targets. UserDefaults is thread-safe.
+    nonisolated(unsafe) static let defaults: UserDefaults = {
         guard groupURL != nil, let suite = UserDefaults(suiteName: groupID) else { return .standard }
         return suite
     }()

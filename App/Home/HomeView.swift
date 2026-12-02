@@ -328,7 +328,8 @@ struct HomeView: View {
         Grid(horizontalSpacing: Theme.Space.gap, verticalSpacing: Theme.Space.gap) {
             GridRow {
                 Button(action: openLatest) {
-                    EntryTile(title: "Latest\nscreenshot", doodle: .shot, pastel: .lavender, preview: latest.thumbnail) {
+                    EntryTile(title: "Latest\nscreenshot", doodle: .shot, pastel: .lavender, preview: latest.thumbnail)
+                    {
                         ArrowChip(isBusy: isBusy)
                     }
                     .overlay(alignment: .topTrailing) {
@@ -343,7 +344,8 @@ struct HomeView: View {
                 .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
                 .accessibilityLabel("Edit latest screenshot")
                 .accessibilityValue(
-                    EntryTileValue.latest(hasPreview: latest.thumbnail != nil, isNew: latest.hasNewScreenshot))
+                    EntryTileValue.latest(hasPreview: latest.thumbnail != nil, isNew: latest.hasNewScreenshot)
+                )
                 .accessibilityIdentifier("home.editLatest")
 
                 PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
@@ -430,10 +432,11 @@ private struct UsageConsentCard: View {
                 .font(.system(.title3, design: .rounded))
             Text(
                 "Share anonymous counts of the tools you use and crash reports. Never your screenshots, text or "
-                    + "files. You can change this in Settings.")
-                .font(.subheadline)
-                .opacity(0.7)
-                .fixedSize(horizontal: false, vertical: true)
+                    + "files. You can change this in Settings."
+            )
+            .font(.subheadline)
+            .opacity(0.7)
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button {
                     withAnimation(.snappy) { Analytics.shared.setEnabled(true) }
