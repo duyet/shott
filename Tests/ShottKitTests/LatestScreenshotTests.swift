@@ -14,6 +14,18 @@ struct LatestScreenshotTests {
         #expect(!LatestScreenshotDates.isNew(opened.addingTimeInterval(-1), since: opened))
     }
 
+    @Test func latestTileValueNamesWhatIsShown() {
+        #expect(EntryTileValue.latest(hasPreview: false, isNew: false) == "")
+        #expect(EntryTileValue.latest(hasPreview: true, isNew: false) == "Preview shown")
+        #expect(EntryTileValue.latest(hasPreview: false, isNew: true) == "New screenshot")
+        #expect(EntryTileValue.latest(hasPreview: true, isNew: true) == "New screenshot, Preview shown")
+    }
+
+    @Test func pasteTileValueOnlySpeaksWhenTheClipboardHasNoImage() {
+        #expect(EntryTileValue.paste(hasImage: true) == "")
+        #expect(EntryTileValue.paste(hasImage: false) == "No image on the clipboard")
+    }
+
     @Test func noScreenshotIsNeverNew() {
         #expect(!LatestScreenshotDates.isNew(nil, since: nil))
     }
