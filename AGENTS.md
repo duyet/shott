@@ -34,7 +34,7 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 - Ask for Photos read access only when the user taps the latest-screenshot button. Saving uses add-only access.
 - The editor is an overlay inside Home, not a modal cover. A cover presented while a picker closed came up with no safe area.
 - A redaction that cannot be burned in makes `Renderer.render` throw. Never export when it throws.
-- The action extension ("Edit in Shott" in the share sheet) runs the same `EditorView` as the app, with `App/Editor`, `App/Store`, `App/Design` and the asset catalog. Its container is not the app's, so it passes `recents: nil` and hides Recent actions, and its paywall points to the app instead of selling.
+- The action extension ("Edit in Shott" in the share sheet) runs the same `EditorView` as the app, with `App/Editor`, `App/Store`, `App/Design` and the asset catalog. Its container is not the app's, so it passes `recents: nil` and hides Recent actions.
 
 ## Tests
 

@@ -36,7 +36,7 @@ Shottr is my favorite screenshot tool on the Mac. I wanted the same on my iPhone
 - **Recent.** A copied edit stays on Home and reopens with its backdrop.
 - **Share sheet and Shortcuts.** Choose **Edit in Shott** in the share sheet, or add the **Edit in Shott** action to a shortcut.
 
-Shott Pro is a single in-app purchase with no subscription. It unlocks mesh gradients, the 8 bundled wallpapers, and a default backdrop for new screenshots. Everything else works without it, and nothing is watermarked.
+Every feature is open to everyone. There is no in-app purchase, no subscription and no watermark.
 
 ## Build from source
 

@@ -2,8 +2,6 @@ import SwiftUI
 
 @main
 struct ShottApp: App {
-    @State private var store = PurchaseStore()
-
     init() {
         if ProcessInfo.processInfo.arguments.contains("-uitest") {
             UIView.setAnimationsEnabled(false)
@@ -16,7 +14,6 @@ struct ShottApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView()
-                .environment(store)
                 .tint(Theme.ink)
         }
     }

@@ -75,8 +75,8 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Backdrop dark", app)
     }
 
-    /// Settings and the paywall, in dark, for the screenshot artifact.
-    func testSettingsOpensThePaywallInDark() {
+    /// Settings in dark, for the screenshot artifact.
+    func testSettingsInDark() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest", "-appearance", "dark"]
         app.launch()
@@ -84,16 +84,12 @@ final class VisualTourTests: XCTestCase {
         let settings = app.buttons["home.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
-        let unlock = app.buttons["settings.unlock"]
-        XCTAssertTrue(unlock.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         attachScreenshot("Settings dark", app)
-        unlock.tap()
-        XCTAssertTrue(app.buttons["paywall.close"].waitForExistence(timeout: 5))
-        attachScreenshot("Paywall dark", app)
     }
 
-    /// A Pro wallpaper previews freely: picking the Image fill applies the first wallpaper, lock badge and all.
-    func testImageBackdropsPreviewWithAProBadge() {
+    /// Picking the Image fill applies the first wallpaper.
+    func testImageFillAppliesAWallpaper() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
@@ -108,7 +104,7 @@ final class VisualTourTests: XCTestCase {
         let wallpaper = app.buttons["wallpaper.dune"]
         XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
         XCTAssertTrue(wallpaper.isSelected)
-        attachScreenshot("Image backdrops locked", app)
+        attachScreenshot("Image backdrops", app)
     }
 
     /// The advanced backdrop sliders stay out of the way until More is tapped.

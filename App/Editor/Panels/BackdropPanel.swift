@@ -5,9 +5,7 @@ struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
 
-    @Environment(PurchaseStore.self) private var store
     @State private var kind: FillKind = .colormix
-    @State private var isPaywallPresented = false
     @State private var showsMore = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -51,7 +49,6 @@ struct BackdropPanel: View {
             .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .sheet(isPresented: $isPaywallPresented) { PaywallView() }
         .onAppear { kind = FillKind(backdrop.fill) }
         .onChange(of: model.document.backdrop?.fill) { _, fill in
             if let fill { kind = FillKind(fill) }
@@ -65,11 +62,7 @@ struct BackdropPanel: View {
     private var header: some View {
         PanelHeader(title: Theme.headline("Pick a ", bold: "backdrop")) {
             Menu {
-                Button("Set as Default", systemImage: store.isPro ? "star" : "lock.fill") {
-                    guard store.isPro else {
-                        isPaywallPresented = true
-                        return
-                    }
+                Button("Set as Default", systemImage: "star") {
                     if model.setBackdropAsDefault() { onToast("New screenshots use this backdrop", "star.fill") }
                 }
                 Button("Clear Default", systemImage: "star.slash") {
@@ -216,7 +209,6 @@ struct BackdropPanel: View {
                         set: { style in updateGradient { $0.style = style } })
                 )
                 .frame(maxWidth: 180)
-                .overlay(alignment: .topTrailing) { ProBadge().offset(x: 6, y: -6) }
 
                 Spacer(minLength: 0)
 
@@ -341,7 +333,6 @@ struct BackdropPanel: View {
                 .overlay {
                     if isSelected { SelectionMark() }
                 }
-                .overlay(alignment: .bottomTrailing) { ProBadge().padding(2) }
                 .padding(Self.swatchRing)
                 .overlay {
                     if isSelected {

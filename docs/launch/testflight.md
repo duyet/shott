@@ -26,7 +26,6 @@ What works in this beta
 What is not ready yet
 • Redact and Text show a SOON label. They are next: pixelate, erase, hide text, copy text, and read QR codes.
 • Editing inside the share sheet.
-• Shott Pro. Everything is unlocked in this beta.
 
 Privacy
 Everything happens on your iPhone. There is no account, no tracking, and no analytics. Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
@@ -34,7 +33,7 @@ Everything happens on your iPhone. There is no account, no tracking, and no anal
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1229/4000
+Count: 1179/4000
 
 ## What to Test
 
@@ -55,7 +54,7 @@ Thanks for testing Shott. Please try these, in this order.
 8. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
 9. Back on the home screen, try Paste and Photos.
 
-Not ready yet, so no need to report them: the Redact and Text tools (labelled SOON), editing in the share sheet, and Shott Pro.
+Not ready yet, so no need to report them: the Redact and Text tools (labelled SOON), and editing in the share sheet.
 
 What I most want to know
 • Is anything slow, or does a slider stutter?
@@ -66,7 +65,7 @@ What I most want to know
 Include your iPhone model and iOS version if something breaks.
 ```
 
-Count: 1272/4000
+Count: 1261/4000
 
 ## How testers send feedback
 

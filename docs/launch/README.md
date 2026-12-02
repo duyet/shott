@@ -8,7 +8,7 @@ Copy and art for the first public beta of Shott. Written against `main` at `4b60
 | `testflight.md` | Beta App Description, What to Test, feedback steps, public link setup |
 | `posts.md` | Launch posts for X, Threads, LinkedIn, Reddit, Show HN, and Product Hunt |
 | `art/` | Hero, social card, Instagram card, and "Join the beta" card |
-| `appstore/` | Product page header, search results asset, screenshots, and the in-app purchase review screenshot |
+| `appstore/` | Product page header, search results asset, and screenshots |
 | `readme/` | Captures for the repository README |
 
 ## Check the copy
@@ -47,13 +47,11 @@ uv run --with pillow --with cairosvg python scripts/appstore_screens.py /tmp/ui-
 | `appstore/universal-5244x2950.png` | 5244 by 2950 | One file that App Store Connect accepts for both placements |
 | `appstore/iphone-69/` | 1320 by 2868 | 6.9-inch screenshots |
 | `appstore/iphone-61/` | 1206 by 2622 | 6.3-inch and 6.1-inch screenshots |
-| `appstore/iap-review.png` | 1206 by 2622 | Review screenshot of Shott Pro, the paywall as captured |
 | `readme/` | 600 wide | Captures for the repository README |
 
 - Apple crops the header and the search results asset by device. The wordmark and the headline sit inside Apple's Art Safe Area, and `appstore_header.py` stops if they leave it. The safe areas are in [Creative assets specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/). Pass `--guides` to draw them.
 - Each slide takes the first capture whose name matches its patterns in `SLIDES`, at the top of `scripts/appstore_screens.py`.
-- Captions carry no prices and no price words (Guideline 2.3.7). The script checks them. The paywall is not a slide, because it shows the price.
-- Apple's frames are not used. The script draws the phone.
+- Captions carry no prices and no price words (Guideline 2.3.7). The script checks them.- Apple's frames are not used. The script draws the phone.
 
 ## Upload the App Store art
 
@@ -61,6 +59,6 @@ uv run --with pillow --with cairosvg python scripts/appstore_screens.py /tmp/ui-
 uv run -q --with pyjwt --with cryptography python scripts/asc_assets.py
 ```
 
-The script needs the same three `ASC_` variables as `scripts/asc_metadata.py`. It runs four steps: `screenshots`, `iap`, `header`, and `search`. Name one or more steps to run only those. A slot that already holds the same file stays as it is. Otherwise the script deletes the old asset and uploads the new one. It never submits for review.
+The script needs the same three `ASC_` variables as `scripts/asc_metadata.py`. It runs three steps: `screenshots`, `header`, and `search`. Name one or more steps to run only those. A slot that already holds the same file stays as it is. Otherwise the script deletes the old asset and uploads the new one. It never submits for review.
 
 To place the header by hand instead, open the app in App Store Connect, then the iOS version, then **Product Page Information**. Drag `header-3840x1646.png` onto the **Header** tab and `search-3840x2560.png` onto the **Search Results** tab. Check both in **Preview**.

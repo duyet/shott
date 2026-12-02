@@ -63,7 +63,6 @@ ICONS = {
     "share": '<path d="M12 14.5 V3 M8 6.5 L12 2.5 L16 6.5 M8 9 H6.5 A2 2 0 0 0 4.5 11 V18.5 A2 2 0 0 0 6.5 20.5 H17.5 A2 2 0 0 0 19.5 18.5 V11 A2 2 0 0 0 17.5 9 H16"/>',
     "copy": '<rect x="8.5" y="3" width="11" height="14" rx="3"/><rect x="4.5" y="7" width="11" height="14" rx="3" fill="currentColor"/>',
     "gear": '<circle cx="12" cy="12" r="8.4" stroke-width="3.2" stroke-dasharray="3.3 3.3" stroke-linecap="butt"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/>',
-    "photo": '<rect x="3" y="5" width="18" height="14" rx="3.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3.5 16.5 L9 12 L13 15.5 L16 13 L20.5 17"/>',
     "folder": '<path d="M3 8 A2.5 2.5 0 0 1 5.5 5.5 H9.5 L11.5 7.5 H18.5 A2.5 2.5 0 0 1 21 10 V16.5 A2.5 2.5 0 0 1 18.5 19 H5.5 A2.5 2.5 0 0 1 3 16.5 Z"/>',
     "paste": '<rect x="5" y="4.5" width="14" height="16.5" rx="3"/><rect x="9" y="2.5" width="6" height="4" rx="1.5" fill="currentColor"/>',
     "arrow": '<path d="M5 12 H19 M13 6 L19 12 L13 18"/>',
@@ -71,10 +70,6 @@ ICONS = {
     "more": '<circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/>',
     "swap": '<path d="M4 8 H20 M16.5 4.5 L20 8 L16.5 11.5 M20 16 H4 M7.5 12.5 L4 16 L7.5 19.5"/>',
     "rotate": '<path d="M19.5 12 A7.5 7.5 0 1 1 16.6 6.1 M17 2.5 V6.5 H13"/>',
-    "lock": '<rect x="5.5" y="10.5" width="13" height="10" rx="3" fill="currentColor"/><path d="M8.5 10.5 V8 A3.5 3.5 0 0 1 15.5 8 V10.5"/>',
-    "mesh": '<circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><circle cx="8" cy="16" r="3.5"/><circle cx="16" cy="16" r="3.5"/>',
-    "star": '<path d="M12 3.5 L14.6 9 L20.5 9.7 L16.2 13.8 L17.3 19.7 L12 16.8 L6.7 19.7 L7.8 13.8 L3.5 9.7 L9.4 9 Z"/>',
-    "wand": '<path d="M4 20 L14.5 9.5 M17.5 3 V7 M15.5 5 H19.5 M19.5 12 V15 M18 13.5 H21 M9 3.5 V6 M7.75 4.75 H10.25"/>',
     "trash": '<path d="M4.5 6.5 H19.5 M9.5 6.5 V4.5 H14.5 V6.5 M6.5 6.5 L7.5 20 H16.5 L17.5 6.5"/>',
     "link": '<path d="M10 14 A4 4 0 0 0 15.6 14 L19 10.6 A4 4 0 0 0 13.4 5 L12.2 6.2 M14 10 A4 4 0 0 0 8.4 10 L5 13.4 A4 4 0 0 0 10.6 19 L11.8 17.8"/>',
     "chevron": '<path d="M9 5.5 L15.5 12 L9 18.5"/>',
@@ -447,7 +442,6 @@ def editor_backdrop(t):
         o.append("</g>")
         ry = gy + s + 11
         o.append(segmented(24, ry, 176, ["Linear", "Mesh"], 0, 32))
-        o.append(f'<circle cx="200" cy="{ry + 2}" r="8" fill="{accent}"/>' + icon("lock", 195.5, ry - 2.5, 9, pop(t)[1], 2))
         o.append(rrect(290, ry - 1, 34, 34, 17, "#FFFFFF", 'fill-opacity="0.1"') + icon("swap", 298, ry + 7, 18, "#fff", 2))
         o.append(rrect(332, ry - 1, 34, 34, 17, "#FFFFFF", 'fill-opacity="0.1"') + icon("rotate", 340, ry + 7, 18, "#fff", 2))
         sy = ry + 56
@@ -564,54 +558,14 @@ def editor_copied(t):
     return editor_frame(st + top_bar(t) + palette(t, copied=True) + "".join(hud))
 
 
-# ---------------------------------------------------------------- Pro and Settings
-
-def paywall(t):
-    ink, bg, c = t["ink"], t["bg"], t["cards"]
-    o = [status_bar(ink)]
-    o.append(rrect(20, 62, 350, 232, 32, c[0]))
-    o.append(soft_button(314, 74, t, "xmark"))
-    o.append(doodle("shot", 150, 78, 196, ink, rotate=6))
-    o.append(doodle("camera", 52, 166, 100, ink, rotate=-9))
-    o.append(doodle("sparkle", 104, 100, 30, ink))
-    o.append(headline(24, 342, [[("Unlock ", False), ("Shott Pro", True)]], t, 32))
-    o.append(text(24, 370, "Every backdrop and tool, once.", 15, 400, ink, opacity=0.6))
-    cy = 390
-    o.append(rrect(20, cy, 350, 226, 32, t["surface"]))
-    rows = [("mesh", "Mesh gradients", "Soft, multi-color backdrops."),
-            ("photo", "Image backdrops", "Bundled wallpapers or your own photo."),
-            ("star", "Your default look", "New screenshots open with your backdrop."),
-            ("wand", "Every future tool", "Combine, resize, overlays and annotations.")]
-    for i, (ic, title, detail) in enumerate(rows):
-        y = cy + 18 + i * 50
-        o.append(icon(ic, 40, y + 7, 22, ink, 1.9))
-        o.append(text(78, y + 14, title, 15, 600, ink))
-        o.append(text(78, y + 33, detail, 13, 400, ink, opacity=0.6))
-    by = 634
-    o.append(rrect(20, by, 350, 58, 29, ink))
-    o.append(text(195, by + 36, "Unlock for $9.99", 17, 700, bg, anchor="middle"))
-    o.append(text(195, by + 82, "One-time purchase. No subscription.", 13, 500, ink, anchor="middle", opacity=0.6))
-    o.append(text(195, by + 112, "Restore Purchases", 15, 600, ink, anchor="middle"))
-    o.append(text(183, by + 142, "Terms of Use", 13, 400, ink, anchor="end", opacity=0.6))
-    o.append(text(207, by + 142, "Privacy Policy", 13, 400, ink, opacity=0.6))
-    o.append(home_indicator(ink))
-    return page("".join(o), bg)
-
+# ---------------------------------------------------------------- Settings
 
 def settings(t):
-    ink, bg, c = t["ink"], t["bg"], t["cards"]
+    ink, bg = t["ink"], t["bg"]
     o = [status_bar(ink), text(195, 86, "Settings", 17, 600, ink, anchor="middle")]
     o.append(rrect(304, 62, 66, 38, 19, ink) + text(337, 86, "Done", 16, 600, bg, anchor="middle"))
-    y = 124
-    o.append(rrect(20, y, 350, 124, 32, c[0]))
-    o.append(headline(40, y + 50, [[("Unlock ", False), ("Shott Pro", True)]], t, 24))
-    o.append(text(40, y + 76, "Every backdrop and tool.", 14, 400, ink, opacity=0.7))
-    o.append(arrow_button(322, y + 62, t))
-    y = 264
-    o.append(rrect(20, y, 350, 52, 26, t["surface"]))
-    o.append(text(40, y + 31, "Restore Purchases", 16, 500, ink))
-    o.append(text(36, y + 86, "About", 13, 600, ink, opacity=0.6))
-    y += 98
+    o.append(text(36, 130, "About", 13, 600, ink, opacity=0.6))
+    y = 148
     o.append(rrect(20, y, 350, 156, 28, t["surface"]))
     for i, (label, value) in enumerate([("Privacy Policy", None), ("Terms of Use", None), ("Version", "0.1.3 (42)")]):
         yy = y + i * 52
@@ -637,7 +591,6 @@ SCREENS = {
     "editor-redact": lambda: editor_redact(LIGHT),
     "editor-text": lambda: editor_text(LIGHT),
     "editor-copied": lambda: editor_copied(LIGHT),
-    "paywall": lambda: paywall(LIGHT),
     "settings": lambda: settings(LIGHT),
     "settings-dark": lambda: settings(DARK),
 }

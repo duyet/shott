@@ -13,7 +13,6 @@ struct EditorView: View {
     @State private var didCopy = false
     @State private var successCount = 0
     @State private var failureCount = 0
-    @Environment(PurchaseStore.self) private var store
     @Environment(\.openURL) private var openURL
     @AppStorage("didShowDrawHint") private var didShowDrawHint = false
     private let onClose: () -> Void
@@ -145,17 +144,11 @@ struct EditorView: View {
         .accessibilityLabel(label)
     }
 
-    private var isLocked: Bool { !store.isPro && !requiresPro(model.document).isEmpty }
-
     /// Share, Save and Copy in one menu, so the bottom bar keeps only the fastest one.
     private var exportMenu: some View {
         Menu {
-            if isLocked {
-                Button("Share", systemImage: "square.and.arrow.up") { store.authorize(model.document) }
-            } else {
-                ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
+            ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
+                Label("Share", systemImage: "square.and.arrow.up")
             }
             Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
                 .accessibilityIdentifier("export.save")
@@ -212,7 +205,7 @@ struct EditorView: View {
                     ProgressView()
                         .tint(Theme.page)
                 } else {
-                    Image(systemName: didCopy ? "checkmark" : isLocked ? "lock.fill" : "doc.on.doc.fill")
+                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc.fill")
                         .contentTransition(.symbolEffect(.replace))
                 }
                 Text(didCopy ? "Copied" : "Copy")
@@ -325,7 +318,7 @@ struct EditorView: View {
     // MARK: Actions
 
     private func copy() {
-        guard !isCopying, !didCopy, store.authorize(model.document) else { return }
+        guard !isCopying, !didCopy else { return }
         isCopying = true
         Task {
             guard let png = try? await model.exportPNG() else {
@@ -346,7 +339,7 @@ struct EditorView: View {
     }
 
     private func save() {
-        guard !isSaving, store.authorize(model.document) else { return }
+        guard !isSaving else { return }
         isSaving = true
         Task {
             guard let png = try? await model.exportPNG() else {
