@@ -6,6 +6,34 @@ final class EditorFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// With the Backdrop panel open, dragging the screenshot moves it on the backdrop, and Recenter puts it back.
+    func testDraggingTheScreenshotMovesItOnTheBackdrop() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let canvas = app.descendants(matching: .any)["editor.canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.buttons["editor.done"].label, "Back")
+
+        app.buttons["tool.backdrop"].tap()
+        let recenter = app.buttons["backdrop.recenter"]
+        XCTAssertTrue(recenter.waitForExistence(timeout: 5))
+        XCTAssertFalse(recenter.isEnabled, "A new edit starts centered")
+
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 70, dy: -60)))
+        XCTAssertTrue(recenter.isEnabled, "The drag moved the screenshot off center")
+        attachScreenshot("Backdrop moved", app)
+
+        recenter.tap()
+        XCTAssertFalse(recenter.isEnabled)
+
+        app.buttons["panel.done"].tap()
+        app.buttons["editor.done"].tap()
+        XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10), "Back goes Home")
+    }
+
     /// The v0.1 core loop: open a screenshot, add a gradient backdrop with a shadow, copy, and get a padded PNG.
     func testBackdropThenCopyPutsAPaddedImageOnThePasteboard() throws {
         let app = XCUIApplication()

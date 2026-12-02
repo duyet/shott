@@ -15,6 +15,14 @@ final class HomeTests: XCTestCase {
         XCTAssertTrue(photos.isHittable)
         XCTAssertTrue(file.isHittable)
 
+        // Quickest first: Paste fills the top row, Photos and Files share the row under it.
+        let paste = app.buttons["home.paste"]
+        XCTAssertTrue(paste.exists)
+        XCTAssertLessThan(paste.frame.maxY, photos.frame.minY)
+        XCTAssertEqual(photos.frame.minY, file.frame.minY, accuracy: 1)
+        XCTAssertLessThan(photos.frame.maxX, file.frame.minX)
+        XCTAssertTrue(app.buttons["home.editLatest"].isHittable, "The latest screenshot stays one tap away")
+
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Home on launch"
         attachment.lifetime = .keepAlways
