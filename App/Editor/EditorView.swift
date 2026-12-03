@@ -424,7 +424,7 @@ struct EditorView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .floatingCard(Capsule())
-            .padding(.top, 60)
+            .padding(.top, model.recognized == nil ? 60 : 116)
             .motionTransition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("toast")
         }
@@ -438,12 +438,14 @@ struct EditorView: View {
         show(Toast(message: "Drag on the image to hide something", symbol: "hand.draw"), for: .seconds(3))
     }
 
-    private func show(_ next: Toast, for duration: Duration = .seconds(1.8)) {
+    /// A notice stays long enough to read: 1.8 seconds, or 0.06 seconds a character for a longer one, at most 6.
+    private func show(_ next: Toast, for duration: Duration? = nil) {
         withAnimation(reduceMotion ? nil : .snappy) { toast = next }
-        // A toast is gone in two seconds and VoiceOver's focus is elsewhere, so it is read out.
+        // A toast goes by itself and VoiceOver's focus is elsewhere, so it is read out.
         AccessibilityNotification.Announcement(next.message).post()
+        let stay = duration ?? .seconds(min(max(1.8, Double(next.message.count) * 0.06), 6))
         Task {
-            try? await Task.sleep(for: duration)
+            try? await Task.sleep(for: stay)
             if toast == next {
                 withAnimation(reduceMotion ? nil : .snappy) { toast = nil }
             }

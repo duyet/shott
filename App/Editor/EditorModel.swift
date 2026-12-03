@@ -657,8 +657,11 @@ final class EditorModel {
         let quarters = document.quarters
         let scanned = document.orientedSize
         let boxes: [PixelRect]
+        let shot = document
+        let cache = renderCache
         do {
-            guard let image = renderCache.orientedImage(of: document) else { throw ImageLoadError.undecodable }
+            let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
+            guard let image = turned else { throw ImageLoadError.undecodable }
             boxes = try await TextFinder.sensitiveBoxes(in: image)
         } catch {
             notice = EditorNotice(message: "Couldn't look for private details. Tap the wand to try again.")
@@ -697,7 +700,10 @@ final class EditorModel {
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
         pendingSelection = rect
         defer { pendingSelection = nil }
-        guard let image = renderCache.orientedImage(of: document) else { return nil }
+        let shot = document
+        let cache = renderCache
+        let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
+        guard let image = turned else { return nil }
         let boxes = try? await TextFinder.wordBoxes(in: image, rect: rect)
         guard let boxes, !boxes.isEmpty else { return nil }
         return boxes
@@ -726,8 +732,11 @@ final class EditorModel {
         let document = document
         let cache = renderCache
         let visible = await Task.detached(priority: .userInitiated) { () -> CGImage? in
-            guard let turned = cache.orientedImage(of: document) else { return nil }
-            return try? Redactor.apply(document.redactions, to: turned)
+            let whole = PixelRect(document.orientedSize)
+            return try? cache.image(for: document, crop: whole) {
+                guard let turned = cache.orientedImage(of: document) else { throw RedactorError.unreadablePixels }
+                return try Redactor.apply(Renderer.cropLocalRedactions(document.redactions, crop: whole), to: turned)
+            }
         }.value
         var items: [RecognizedItem]?
         // Never fall back to the original: a picture that could not be burned in reads as empty.
@@ -789,6 +798,7 @@ final class EditorModel {
     }
 
     private func writeToRecents() async -> Bool {
+        guard canUndo || recentID != nil else { return true }
         let document = document
         if recentID != nil, document == keptDocument { return true }
         guard let edit = try? await recents.save(document, id: recentID, cache: renderCache) else { return false }
@@ -802,14 +812,14 @@ final class EditorModel {
     /// screenshot leaves nothing behind. False when the edit could not be written.
     @discardableResult
     func keepEdits() async -> Bool {
-        guard canUndo else { return true }
+        guard canUndo || isPlacing else { return true }
         return await saveToRecents()
     }
 
     /// Keeps the edit when the app goes to the background, and asks iOS to wait for it. A process is suspended
     /// seconds after it leaves the screen, and a save cut short there leaves a Recent with no document.
     func keepEditsBeforeSuspension() {
-        guard canUndo else { return }
+        guard canUndo || isPlacing else { return }
         let save = Task { await keepEdits() }
         // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.
         let wait: @Sendable (Bool) -> Void = { expired in
@@ -836,7 +846,7 @@ final class EditorModel {
     /// A new editor for another Recent edit. This edit is kept in Recent first when it has changes. Returns nil when the
     /// chosen edit can no longer be loaded, so the caller stays where it is.
     func switched(to id: UUID) async -> EditorModel? {
-        if canUndo { await saveToRecents() }
+        if canUndo || isPlacing { await saveToRecents() }
         let keeping = Self.defaultPhotoIDs(in: defaults)
         // The share extension is ended by iOS at about 120 MB, so it opens another Recent at its own budget.
         let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount

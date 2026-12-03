@@ -432,6 +432,37 @@ struct EditorModelTests {
         #expect(try await recents.load(id).backdrop?.padding == 0.9)
     }
 
+    /// A first box enters the history only after Vision places it. Back right after the drag found nothing to keep and
+    /// left the edit behind without it.
+    @Test func leavingWhileABoxIsBeingPlacedKeepsTheBox() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let recents = makeRecents()
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: recents)
+        let placing = Task { await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 300)) }
+        for _ in 0..<100_000 where !model.isPlacing { await Task.yield() }
+        #expect(model.isPlacing)
+        #expect(!model.canUndo, "The box is not in the history yet")
+
+        #expect(await model.keepEdits())
+        await placing.value
+        let edits = await recents.list()
+        #expect(edits.count == 1)
+        let id = try #require(model.recentID)
+        #expect(try await recents.load(id).redactions.count == 1)
+    }
+
+    /// Waiting for a box must not make an untouched screenshot leave a Recent behind when the work adds nothing.
+    @Test func leavingAfterWorkThatAddedNothingKeepsNothing() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        let placing = Task { await model.chooseRedactScope(.area) }
+        for _ in 0..<100_000 where !model.isPlacing { await Task.yield() }
+        #expect(await model.keepEdits())
+        await placing.value
+        #expect(await recents.list().isEmpty)
+        #expect(model.recentID == nil)
+    }
+
     // MARK: Settings
 
     /// Copy is the core loop's last tap. Out of the box it only copies and goes back to Home. Saving to Photos and

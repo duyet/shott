@@ -47,6 +47,7 @@ struct RedactStyleGlyph: View {
 struct RedactScopeToggle: View {
     let model: EditorModel
     let current: RedactScope
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var other: RedactScope { current == .text ? .area : .text }
 
@@ -59,7 +60,7 @@ struct RedactScopeToggle: View {
                     let isSelected = scope == current
                     HStack(spacing: 5) {
                         Image(systemName: scope.symbol)
-                        Text(scope.title)
+                        if !typeSize.isAccessibilitySize { Text(scope.title) }
                     }
                     .font(.footnote.weight(.bold))
                     .lineLimit(1)
@@ -271,6 +272,7 @@ struct RedactionBar: View {
 struct RedactStrengthSlider: View {
     let model: EditorModel
     let style: RedactStyle
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var strength: Binding<Double> {
         Binding(
@@ -285,9 +287,9 @@ struct RedactStrengthSlider: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(ends.low)
+            if !typeSize.isAccessibilitySize { Text(ends.low) }
             slider
-            Text(ends.high)
+            if !typeSize.isAccessibilitySize { Text(ends.high) }
         }
         .font(.caption2.weight(.semibold))
         .frame(minHeight: 32)
