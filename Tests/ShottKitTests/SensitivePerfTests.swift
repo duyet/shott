@@ -40,4 +40,19 @@ struct SensitivePerfTests {
         #expect(boxes.count == 1)
         #expect(elapsed < 15000)
     }
+
+    /// A 12 MP photo shared to "Edit in Shott" is read whole at the accurate level with text down to 12 pixels, and
+    /// Copy waits for it. The ceiling is a runaway guard on a CI CPU, not the time on an iPhone.
+    @Test func aTwelveMegapixelPhotoIsReadOnceToo() async throws {
+        let lines = (0..<24).map { $0 == 12 ? "Reach me at jane@example.com" : "Line \($0) of an ordinary chat" }
+        let image = Fixtures.text(lines, width: 3024, height: 4032, fontSize: 96)
+        let start = ContinuousClock.now
+        let boxes = try await TextFinder.sensitiveBoxes(in: image)
+        let elapsed = Self.milliseconds(ContinuousClock.now - start)
+        let line = "perf sensitive_scan_12mp_ms=\(Int(elapsed.rounded())) boxes=\(boxes.count)"
+        print(line)
+        Attachment.record(Data(line.utf8), named: "perf-sensitive-scan-12mp.txt")
+        #expect(boxes.count == 1)
+        #expect(elapsed < 45000)
+    }
 }

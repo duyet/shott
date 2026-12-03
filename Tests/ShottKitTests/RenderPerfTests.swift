@@ -131,6 +131,52 @@ struct RenderPerfTests {
         #expect(cache.burns == 2)
     }
 
+    /// Past 1.5x zoom the preview is the full export, and a finger moves a box there: each step burns the box in and
+    /// composes the whole canvas with its backdrop and shadow. The ceiling is the export's, so a step that costs
+    /// more than a whole export is caught, not runner speed.
+    @Test func movingABoxAtFullResolutionStaysInTheExportBudget() throws {
+        var document = Self.redactedDocument()
+        document.backdrop = Backdrop(fill: .gradient(presetID: "ocean", style: .mesh, swapped: false, angle: 30))
+        let cache = RenderCache()
+        _ = try Renderer.render(document, cache: cache)
+        var step = 1
+        let moved = try Self.sample {
+            step = -step
+            document.redactions[0].rect.x += 8 * step
+            _ = try Renderer.render(document, cache: cache)
+        }
+        let line = "perf zoomed_box_move_ms=\(Int(moved.rounded()))"
+        print(line)
+        Attachment.record(Data(line.utf8), named: "perf-zoomed-move.txt")
+        #expect(moved < 5000, "a box move at full resolution regressed: \(moved) ms")
+    }
+
+    /// A wallpaper or photo is up to 2048 x 2048. Every slider step draws it at the canvas size, then the shadow,
+    /// and with blur a Core Image pass. The photo store takes the same path as a bundled wallpaper.
+    @Test func aBackdropSliderStepOverABlurredPhotoStaysInThePreviewBudget() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-perf-photos-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let photos = PhotoBackdropStore(directory: directory)
+        let id = try photos.add(Exporter.pngData(RenderFixture.image(width: 3000, height: 3000, stripes: true)))
+        #expect(photos.image(id: id)?.width == PhotoBackdropStore.maxPixel)
+
+        var document = Self.redactedDocument()
+        document.backdrop = Backdrop(fill: .photo(photoID: id, blur: 0.6))
+        let cache = RenderCache()
+        _ = try Renderer.render(document, maxPixel: 1200, photos: photos, cache: cache)
+        var padding = 0.2
+        let step = try Self.sample {
+            padding = padding == 0.2 ? 0.6 : 0.2
+            document.backdrop?.padding = padding
+            _ = try Renderer.render(document, maxPixel: 1200, photos: photos, cache: cache)
+        }
+        let line = "perf photo_backdrop_step_ms=\(Int(step.rounded()))"
+        print(line)
+        Attachment.record(Data(line.utf8), named: "perf-photo-backdrop.txt")
+        #expect(step < 1500, "a slider step over a blurred photo regressed: \(step) ms")
+    }
+
     @Test func aBackdropDragOverRedactionsStaysInThePreviewBudget() throws {
         var document = Self.redactedDocument()
         let cache = RenderCache()
