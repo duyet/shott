@@ -21,8 +21,18 @@ import asc_metadata as m
 
 ART = Path(__file__).resolve().parent.parent / "docs" / "launch" / "appstore"
 SCREENSHOT_SETS = {"APP_IPHONE_67": "iphone-69", "APP_IPHONE_61": "iphone-61"}
+# What each folder must hold. App Store Connect files 6.9-inch (1320x2868) under APP_IPHONE_67 and the 6.3-inch
+# 1206x2622 set under APP_IPHONE_61 (not confirmed by Apple's docs), so a wrong size fails here, not at upload.
+SCREENSHOT_SIZES = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
 PLACEMENTS = {"header": ("PRODUCT_PAGE_HEADER_ASSET", "header-3840x1646.png"),
               "search": ("APP_STORE_SEARCH_RESULTS_ASSET", "search-3840x2560.png")}
+
+
+def png_size(path):
+    head = path.read_bytes()[:24]
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise m.ApiError(f"{path} is not a PNG")
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
 def md5(data):
@@ -95,6 +105,9 @@ def step_screenshots():
         files = sorted((ART / folder).glob("*.png"))
         if not files:
             raise m.ApiError(f"{ART / folder} has no PNG, run scripts/appstore_screens.py first")
+        for f in files:
+            if png_size(f) != SCREENSHOT_SIZES[folder]:
+                raise m.ApiError(f"{f} is {png_size(f)}, {display} needs {SCREENSHOT_SIZES[folder]}")
         sid = sets.get(display) or m.call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
             "attributes": {"screenshotDisplayType": display}, "relationships": {
                 "appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc}}}}})["data"]["id"]
