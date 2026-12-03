@@ -80,7 +80,7 @@ BEAUTIFY
 • Choose the shape: auto, square, 4:5, 9:16 or 16:9.
 • Crop freely or lock an aspect, and rotate.
 • Pinch to zoom up to 16x. Undo and redo every change.
-• Save any backdrop as the default for new screenshots.
+• New screenshots open with the last backdrop you picked.
 
 COPY TEXT
 • Drag over a line to copy its text, or copy all the text at once.
@@ -105,7 +105,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2356/4000
+Count: 2358/4000
 
 ## Keywords
 
