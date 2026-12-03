@@ -5,8 +5,25 @@ import Testing
 private actor FakeSender: AnalyticsSender {
     private(set) var bodies: [Data] = []
 
-    func send(_ body: Data) async {
+    func send(_ body: Data) async -> Bool {
         bodies.append(body)
+        return true
+    }
+}
+
+private actor FlakySender: AnalyticsSender {
+    private(set) var bodies: [Data] = []
+    private var failures: Int
+
+    init(failing failures: Int) { self.failures = failures }
+
+    func send(_ body: Data) async -> Bool {
+        if failures > 0 {
+            failures -= 1
+            return false
+        }
+        bodies.append(body)
+        return true
     }
 }
 
@@ -88,6 +105,42 @@ struct AnalyticsTests {
         #expect(analytics.queue.count == 100)
         #expect(analytics.queue.first?.properties["n"] == "50")
         #expect(analytics.queue.last?.properties["n"] == "149")
+    }
+
+    /// The app and the share extension share one answer, so a process that read "yes" earlier must stop when the
+    /// other one says "no".
+    @Test func anOptOutMadeElsewhereStopsTrackingAfterReloadAnswer() async throws {
+        let sender = FakeSender()
+        let defaults = try makeDefaults()
+        let analytics = makeAnalytics(sender: sender, defaults: defaults)
+        analytics.track(.appOpened())
+        defaults.set(false, forKey: Analytics.optOutKey)
+        analytics.reloadAnswer()
+        #expect(!analytics.isEnabled)
+        #expect(analytics.queue.isEmpty)
+        analytics.track(.appOpened())
+        await analytics.flush()
+        #expect(analytics.queue.isEmpty)
+        #expect(await sender.bodies.isEmpty)
+    }
+
+    @Test func aFailedSendKeepsTheBatchForTheNextFlush() async throws {
+        let sender = FlakySender(failing: 1)
+        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
+        analytics.track(.editorOpened(.photos))
+        analytics.track(.toolOpened(.redact))
+        await analytics.flush()
+        #expect(analytics.queue.count == 2)
+        #expect(await sender.bodies.isEmpty)
+
+        analytics.track(.appOpened())
+        await analytics.flush()
+        #expect(analytics.queue.isEmpty)
+        let body = try #require(await sender.bodies.first)
+        let root = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let batch = try #require(root["batch"] as? [[String: Any]])
+        #expect(batch.map { $0["event"] as? String } == ["editor_opened", "tool_opened", "app_opened"])
+        #expect(await sender.bodies.count == 1)
     }
 
     @Test func aFlushSendsOneBatchAndEmptiesTheQueue() async throws {

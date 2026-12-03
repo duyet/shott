@@ -27,6 +27,7 @@ struct ShottApp: App {
     private func handle(_ phase: ScenePhase) {
         switch phase {
         case .active:
+            Analytics.shared.reloadAnswer()
             Analytics.shared.appDidBecomeActive()
         case .background:
             Analytics.shared.appDidEnterBackground()

@@ -168,9 +168,9 @@ struct AnalyticsContext: Equatable, Sendable {
     }
 }
 
-/// Sends one encoded batch. A failure is dropped, so nothing here can throw.
+/// Sends one encoded batch and says whether it arrived, so a failed batch can wait for the next flush.
 protocol AnalyticsSender: Sendable {
-    func send(_ body: Data) async
+    func send(_ body: Data) async -> Bool
 }
 
 /// PostHog's capture API over plain URLSession. No SDK.
@@ -183,12 +183,13 @@ struct PostHogSender: AnalyticsSender {
         self.session = session
     }
 
-    func send(_ body: Data) async {
+    func send(_ body: Data) async -> Bool {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 10)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        _ = try? await session.data(for: request)
+        guard let (_, response) = try? await session.data(for: request) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 200
     }
 }
 
@@ -196,7 +197,7 @@ struct PostHogSender: AnalyticsSender {
 /// any time in Settings.
 ///
 /// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
-/// the app goes to the background. A failed send is dropped. Turning the switch off clears the queue and stops
+/// the app goes to the background. A failed send goes back in the queue for the next flush. Turning the switch off clears the queue and stops
 /// everything. It does nothing in UI tests and unit tests. The share extension reads the same opt-out and id from the App Group.
 @Observable @MainActor
 final class Analytics {
@@ -258,9 +259,19 @@ final class Analytics {
     var needsConsent: Bool { isActive && !hasAnswered }
 
     func track(_ event: AnalyticsEvent) {
+        if SharedContainer.isExtension { reloadAnswer() }
         guard isActive, isEnabled else { return }
         queue.append(event)
         if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
+    }
+
+    /// Reads the answer again, because the app and the share extension share it and either can change it while the
+    /// other process is alive. An answer that is now off drops what is queued.
+    func reloadAnswer() {
+        let answer = defaults.object(forKey: Self.optOutKey) as? Bool
+        hasAnswered = answer != nil
+        isEnabled = answer ?? false
+        if !isEnabled { queue.removeAll() }
     }
 
     /// The switch in Settings. Off clears the queue and forgets the random id, so nothing already collected is sent.
@@ -292,7 +303,9 @@ final class Analytics {
         let batch = queue
         queue.removeAll()
         guard let body = try? Self.payload(batch, distinctID: distinctID, context: context) else { return }
-        await sender.send(body)
+        guard !(await sender.send(body)), isEnabled else { return }
+        queue.insert(contentsOf: batch, at: 0)
+        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
     }
 
     /// A random id made on first use. It is linked to nothing and replaced after an opt-out.
