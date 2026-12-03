@@ -20,6 +20,8 @@ enum Theme {
     static let danger = Color(light: 0xB3261E, dark: 0xFF8A80)
     /// Secondary text is the ink at this opacity: above 4.5:1 on the page and on the pastel cards.
     static let mutedOpacity: Double = 0.7
+    /// The soft ground of small capsule and round buttons.
+    static let softFill = ink.opacity(0.07)
     /// The smallest touch target, in points.
     static let target: CGFloat = 44
 

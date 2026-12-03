@@ -35,6 +35,17 @@ enum CropHandle: CaseIterable, Identifiable {
     case topLeading, topTrailing, bottomLeading, bottomTrailing, move
 
     var id: Self { self }
+
+    static let corners: [CropHandle] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
+
+    func point(in rect: CGRect) -> CGPoint {
+        switch self {
+        case .topLeading: CGPoint(x: rect.minX, y: rect.minY)
+        case .topTrailing: CGPoint(x: rect.maxX, y: rect.minY)
+        case .bottomLeading: CGPoint(x: rect.minX, y: rect.maxY)
+        case .bottomTrailing, .move: CGPoint(x: rect.maxX, y: rect.maxY)
+        }
+    }
 }
 
 /// Crop math in source pixels, kept free of views so it can be tested directly.
