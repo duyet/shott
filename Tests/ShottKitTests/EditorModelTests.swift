@@ -433,6 +433,27 @@ struct EditorModelTests {
         #expect(box.rect.height < drawn.height / 2, "The outline hugs the line, not the whole drawn box")
     }
 
+    /// A turn made while Vision reads must not drop what it finds. The detail stayed visible with no word said, and
+    /// Copy stopped waiting for the scan.
+    @Test func aTurnDuringTheScanStillHidesTheDetail() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let still = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        #expect(await still.hidePrivateDetails() == 1)
+        still.rotateClockwise()
+        let expected = try #require(still.document.redactions.first)
+
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let scan = Task { await model.hidePrivateDetails() }
+        for _ in 0..<100_000 where !model.isScanning { await Task.yield() }
+        #expect(model.isScanning)
+        model.rotateClockwise()
+        #expect(await scan.value == 1)
+        let box = try #require(model.document.redactions.first)
+        #expect(box.rect == expected.rect, "The box lands where a box hidden before the turn would be")
+        #expect(box.target == expected.target)
+    }
+
     @Test func aSolidBoxTakesThePickedColor() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.chooseRedactStyle(.solid)

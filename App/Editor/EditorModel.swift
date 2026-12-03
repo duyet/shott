@@ -520,8 +520,8 @@ final class EditorModel {
 
     /// Finds private details in the whole picture (emails, phone and card numbers, codes, keys) and hides each with
     /// the current style, as one undo step. Nothing changes when there are none, so an untouched screenshot still
-    /// closes without being kept. A turn made while Vision reads drops the result, since the boxes would land in the
-    /// old orientation. Returns how many details it hid.
+    /// closes without being kept. A turn made while Vision reads turns the found boxes with the picture. Returns how
+    /// many details it hid.
     /// Auto-hidden boxes always use full strength, so a soft blur remembered from earlier never leaves a detail
     /// readable.
     @discardableResult
@@ -545,6 +545,7 @@ final class EditorModel {
                     took: started.duration(to: .now)))
         }
         let quarters = document.quarters
+        let scanned = document.orientedSize
         let boxes: [PixelRect]
         do {
             boxes = try await TextFinder.sensitiveBoxes(in: document.orientedImage)
@@ -553,16 +554,16 @@ final class EditorModel {
             track(.failed)
             return 0
         }
-        guard document.quarters == quarters else { return 0 }
-        let size = document.orientedSize
-        let covered = document.redactions.map(\.rect.cgRect)
-        let added = boxes.compactMap { box -> Redaction? in
-            guard let rect = Redactor.outline(of: [box], in: size),
-                !covered.contains(where: { $0.contains(rect.cgRect) })
-            else { return nil }
+        let found = boxes.compactMap { box -> Redaction? in
+            guard let rect = Redactor.outline(of: [box], in: scanned) else { return nil }
             return Redaction(
                 rect: rect, style: redactStyle, target: .text(boxes: [box]), tint: redactTint, strength: 1)
         }
+        // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
+        // picture, as every other box does.
+        let covered = document.redactions.map(\.rect.cgRect)
+        let added = Orientation.rotateCW(found, in: scanned, quarters: document.quarters - quarters)
+            .filter { box in !covered.contains { $0.contains(box.rect.cgRect) } }
         guard !added.isEmpty else {
             if reportsNone { notice = EditorNotice(message: "No private details found.") }
             track(.none)
