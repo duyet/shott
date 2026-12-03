@@ -133,10 +133,10 @@ struct EditorModelTests {
             path: "shott-remembered-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = PhotoBackdropStore(directory: root)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let image = try #require(
             CGContext(
-                data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
-                space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
         let jpeg = try RecentStore.jpegData(image)
         let kept = try store.add(jpeg)
