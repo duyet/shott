@@ -54,9 +54,7 @@ enum Redactor {
         switch redaction.style {
         case .blur:
             guard let r = buffer.clamped(rect), r.width > 1, r.height > 1 else { return }
-            let full = max(6, min(r.width, r.height) / 3)
-            let radius = Int((Double(full) * amount(redaction.strength)).rounded())
-            guard radius > 0 else { return }
+            let radius = areaBlurRadius(short: min(r.width, r.height), strength: redaction.strength)
             buffer.blur(rect, radiusX: radius, radiusY: radius)
             // Gray is the ground's own color. Any other tint is a flat wash, so a rect can be recolored.
             if redaction.tint != .gray { buffer.wash(rect, rgb: redaction.tint.rgb, opacity: barWash) }
@@ -70,9 +68,14 @@ enum Redactor {
         }
     }
 
-    /// How much of the full blur a strength gives. The soft end keeps a light blur: a box that hides nothing would
-    /// look like a bug, and would let through what the user meant to cover.
-    static func amount(_ strength: Double) -> Double { 0.15 + 0.85 * min(max(strength, 0), 1) }
+    /// How much of the full blur a strength gives: two thirds at the soft end. Every setting has to hide. With less,
+    /// a box drawn around one line of text left the line readable in the exported image.
+    static func amount(_ strength: Double) -> Double { (2 + min(max(strength, 0), 1)) / 3 }
+
+    /// The radius of an area blur: half the box's short side at full strength, a third at the soft end.
+    static func areaBlurRadius(short: Int, strength: Double) -> Int {
+        Int((Double(max(6, short / 2)) * amount(strength)).rounded())
+    }
 
     /// Light enough that a white page stays lighter than the tint, and a dark line stays darker than the page.
     static let barWash = 0.4

@@ -78,6 +78,22 @@ struct OCRTests {
         #expect(leftover.isEmpty)
     }
 
+    /// A box around one line is the smallest area a user hides. Blur and pixelate must leave nothing OCR can read
+    /// there, at the weakest end of the strength slider too.
+    @Test(arguments: [RedactStyle.blur, .pixelate])
+    func anAreaBoxAroundALineHidesItAtTheWeakestStrength(style: RedactStyle) async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
+        let size = PixelSize(width: image.width, height: image.height)
+        let boxes = try await TextFinder.wordBoxes(in: image, rect: PixelRect(size))
+        let line = try #require(Redactor.outline(of: boxes, in: size))
+
+        let hidden = try Redactor.apply([Redaction(rect: line, style: style, strength: 0)], to: image)
+        let text = normalized(try await recognizeLogged(hidden, "weakest-\(style.rawValue)"))
+        #expect(!text.contains("hello"))
+        #expect(!text.contains("shot"))
+        #expect(!text.contains("123"))
+    }
+
     /// Auto-hide boxes the private detail and nothing else on the page.
     @Test func sensitiveBoxesCoverTheEmailLineOnly() async throws {
         let image = Fixtures.text(

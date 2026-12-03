@@ -224,6 +224,22 @@ struct RedactTests {
         #expect(changed > 2000, "Only \(changed) of 3000 covered pixels changed")
     }
 
+    /// A box drawn around one line of text is the smallest box a user makes. At the soft end of the slider the
+    /// blur had a radius of a few pixels there, and the line stayed readable in the exported image.
+    @Test func theSoftestAreaBlurLeavesNoStrokeOfALineOfText() throws {
+        let image = Fixtures.text(["Secret 4821"], width: 600, height: 160, fontSize: 72)
+        // The capital letters span rows 50 to 102. The box adds a quarter of that above and below, as a text
+        // box's outline does.
+        let line = PixelRect(x: 27, y: 37, width: 430, height: 78)
+        let pixels = Fixtures.pixels(try Redactor.apply([Redaction(rect: line, style: .blur, strength: 0)], to: image))
+        var darkest = 255
+        for y in line.y..<(line.y + line.height) {
+            for x in line.x..<(line.x + line.width) { darkest = min(darkest, Int(pixels[(y * 600 + x) * 4])) }
+        }
+        // Black text on white: with no pixel near black, no stroke is left to read.
+        #expect(darkest > 150, "The darkest pixel is \(darkest)")
+    }
+
     /// Redact is a flat bar in the picked color: nothing of the covered pixels is left, and nothing outside changes.
     @Test func solidFillsTheBoxWithTheTintAndTouchesNothingOutside() throws {
         let image = Fixtures.noise(width: 100, height: 80)
