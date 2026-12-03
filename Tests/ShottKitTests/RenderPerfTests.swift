@@ -77,6 +77,7 @@ struct RenderPerfTests {
     @Test func aShotOverTheLimitIsNotKeptInTheCache() throws {
         var document = Self.redactedDocument(width: 300, height: 600)
         document.quarters = 1
+        document.crop = PixelRect(Orientation.size(document.source.pixelSize, quarters: 1))
         let cache = RenderCache(maxPixels: 100_000)
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
