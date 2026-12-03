@@ -106,6 +106,30 @@ struct RecentStoreTests {
         await #expect(throws: (any Error).self) { try await store.load(saved.id) }
     }
 
+    /// Recent keeps each screenshot as it was before anything was hidden. The privacy page says recent edits never
+    /// leave the iPhone, so they must stay out of iCloud and computer backups.
+    @Test func recentEditsStayOutOfBackups() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await store.save(edited(), id: nil)
+        let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
+    /// Settings can clear Recent. Every edit goes, with the unhidden screenshot it kept.
+    @Test func clearingRemovesEveryEditAndItsScreenshot() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await store.save(edited(), id: nil)
+        try await store.save(edited(), id: nil)
+        #expect(await store.list().count == 2)
+
+        try await store.deleteAll()
+        #expect(await store.list().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        try await store.deleteAll()
+    }
+
     /// The app lists Recent while the share extension is still writing an edit. The folder has its screenshot and no
     /// document yet. Listing deleted it, and the extension's edit was lost.
     @Test func aSaveInFlightSurvivesAListAndALeftoverIsCleared() async throws {

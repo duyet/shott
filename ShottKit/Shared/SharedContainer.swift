@@ -35,3 +35,14 @@ enum SharedContainer {
         }
     }
 }
+
+extension URL {
+    /// Keeps a folder out of iCloud and computer backups. Recent edits hold each screenshot as it was before anything
+    /// was hidden, so those copies stay on this iPhone.
+    func excludeFromBackup() throws {
+        var url = self
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+    }
+}

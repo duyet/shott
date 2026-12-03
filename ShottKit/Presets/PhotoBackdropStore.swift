@@ -108,6 +108,7 @@ final class PhotoBackdropStore: Sendable {
         try cache.withLock { entries in
             let manager = FileManager.default
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? directory.excludeFromBackup()
             try jpeg.write(to: fileURL(id), options: .atomic)
             try thumbnail.write(to: thumbnailURL(id), options: .atomic)
 

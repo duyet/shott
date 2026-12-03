@@ -7,6 +7,8 @@ struct SettingsView: View {
     @AppStorage(EditorModel.copySavesKey, store: SharedContainer.defaults) private var copySaves = false
     @AppStorage(EditorModel.copyStaysKey, store: SharedContainer.defaults) private var copyStays = false
     @State private var resetCount = 0
+    @State private var isClearingRecents = false
+    @State private var clearedCount = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,6 +73,18 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     Section {
+                        Button(clearedCount == 0 ? "Clear recent edits" : "Recent edits cleared") {
+                            isClearingRecents = true
+                        }
+                        .accessibilityIdentifier("settings.clearRecents")
+                    } footer: {
+                        Text(
+                            "Recent keeps each screenshot as it was before you hid anything, so you can change an "
+                                + "edit later. They stay on this iPhone, out of backups, until you clear them."
+                        )
+                        .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                    Section {
                         Link("Support", destination: AppLinks.support)
                         Link("Privacy Policy", destination: AppLinks.privacy)
                         Link("Terms of Use", destination: AppLinks.terms)
@@ -89,6 +103,18 @@ struct SettingsView: View {
         .presentationBackground(Theme.page)
         .tint(Theme.ink)
         .sensoryFeedback(.success, trigger: resetCount)
+        .sensoryFeedback(.success, trigger: clearedCount)
+        .alert("Clear Recent Edits?", isPresented: $isClearingRecents) {
+            Button("Clear", role: .destructive) {
+                Task {
+                    // The row says cleared only when it is true.
+                    if (try? await RecentStore.shared.deleteAll()) != nil { clearedCount += 1 }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every recent edit and the screenshot it keeps. It can't be undone.")
+        }
     }
 
     private func header(_ title: String) -> some View {

@@ -128,6 +128,39 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Settings dark", app)
     }
 
+    /// Settings clears every Recent edit, and Home shows none when Settings closes.
+    func testSettingsClearsRecentEdits() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        let backdrop = app.buttons["tool.backdrop"]
+        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+        backdrop.tap()
+        let done = app.buttons["panel.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        app.buttons["editor.done"].tap()
+        XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Back keeps the edit in Recent")
+
+        app.buttons["home.settings"].tap()
+        XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 5))
+        let clear = app.buttons["settings.clearRecents"]
+        var swipes = 0
+        while !(clear.exists && clear.isHittable) && swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(clear.isHittable, "Settings offers Clear recent edits")
+        attachScreenshot("Settings clear recents", app)
+        clear.tap()
+        let confirm = app.alerts.buttons["Clear"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Clearing asks first")
+        confirm.tap()
+        XCTAssertTrue(waitUntil { clear.label == "Recent edits cleared" }, "The row says when it is done")
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(waitUntil { self.recentTiles(app).count == 0 }, "Home shows no recent edit after the clear")
+    }
+
     /// Picking the Image fill applies the first wallpaper.
     func testImageFillAppliesAWallpaper() {
         let app = XCUIApplication()

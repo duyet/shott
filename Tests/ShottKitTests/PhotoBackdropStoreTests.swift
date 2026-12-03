@@ -83,6 +83,15 @@ struct PhotoBackdropStoreTests {
         #expect(store.image(id: kept) != nil)
     }
 
+    /// A picked backdrop photo is the user's own picture. Like Recent, it stays out of backups.
+    @Test func backdropPhotosStayOutOfBackups() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try store.add(photo())
+        let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
     @Test func dataThatIsNotAnImageThrowsAndSavesNothing() throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }

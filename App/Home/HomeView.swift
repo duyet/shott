@@ -179,7 +179,12 @@ struct HomeView: View {
             ) { result in
                 model.openFile(result)
             }
-            .sheet(isPresented: $isSettingsPresented) { SettingsView() }
+            .sheet(isPresented: $isSettingsPresented) {
+                // Settings can clear Recent.
+                Task { await model.reloadRecents() }
+            } content: {
+                SettingsView()
+            }
             .sheet(item: $model.sharedFile) { file in
                 ShareSheet(url: file.url)
                     .presentationDetents([.medium, .large])

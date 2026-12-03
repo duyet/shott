@@ -51,6 +51,8 @@ actor RecentStore {
         let id = id ?? UUID()
         let folder = folder(for: id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Best effort: where the flag cannot be set, the edit is still worth keeping.
+        try? directory.excludeFromBackup()
 
         let sourceURL = folder.appending(path: "source.png")
         if !FileManager.default.fileExists(atPath: sourceURL.path) {
@@ -102,6 +104,12 @@ actor RecentStore {
         let folder = folder(for: id)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         try FileManager.default.removeItem(at: folder)
+    }
+
+    /// Removes every Recent edit, with the screenshot each one keeps.
+    func deleteAll() async throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.removeItem(at: directory)
     }
 
     private nonisolated func folder(for id: UUID) -> URL {
