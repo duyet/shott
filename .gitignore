@@ -42,3 +42,6 @@ __pycache__/
 docs/launch/art/appstore-placeholder/
 # herdr-desk run state
 .herdr-desk/
+
+# Design references with third-party screenshots: never commit
+design-refs/

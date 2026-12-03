@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Checks the AGENTS.md code rules that a grep can see. Prints one line per broken rule and exits 1.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail=0
+report() { # rule, matches
+  if [ -n "$2" ]; then
+    echo "AGENTS.md rule broken: $1"
+    echo "$2" | sed 's/^/  /'
+    fail=1
+  fi
+}
+
+report "ShottKit holds pure engine code with no SwiftUI" \
+  "$(git grep -n "import SwiftUI" -- ShottKit || true)"
+
+# Allowed: the UI-test defaults reset and the per-app appearance read.
+report "Read settings from SharedContainer.defaults, never UserDefaults.standard" \
+  "$(git grep -n "UserDefaults.standard" -- App ShottAction ShottKit \
+    | grep -vE 'App/ShottApp.swift:.*removePersistentDomain' \
+    | grep -vE 'App/Home/HomeView.swift:.*string\(forKey: "appearance"\)' || true)"
+
+report "No Liquid Glass, glass or bordered buttons" \
+  "$(git grep -nE 'glassEffect|buttonStyle\(\.glass|\.bordered' -- App ShottAction || true)"
+
+report "One accent: use Theme.accent, not Color.accentColor" \
+  "$(git grep -n "Color.accentColor" -- App ShottAction || true)"
+
+if [ "$fail" -ne 0 ]; then exit 1; fi
+echo "rules ok"
