@@ -23,6 +23,27 @@ enum TextFinder {
         }.value
     }
 
+    /// One box per private detail in the whole image (see `SensitiveText`), in pixels, origin top-left. Language
+    /// correction is off: it rewrites addresses, codes and keys into words. A detail Vision can't box alone takes
+    /// its whole line, so it is never left showing.
+    static func sensitiveBoxes(in image: CGImage) async throws -> [PixelRect] {
+        let region = try Region(image, PixelRect(x: 0, y: 0, width: image.width, height: image.height))
+        return try await Task.detached(priority: .userInitiated) {
+            let request = textRequest(for: region)
+            request.usesLanguageCorrection = false
+            try VNImageRequestHandler(cgImage: region.image, options: [:]).perform([request])
+            var boxes: [PixelRect] = []
+            for observation in request.results ?? [] {
+                guard let candidate = observation.topCandidates(1).first else { continue }
+                for range in SensitiveText.ranges(in: candidate.string) {
+                    let box = (try? candidate.boundingBox(for: range))?.boundingBox ?? observation.boundingBox
+                    if let rect = pixelRect(box, in: region) { boxes.append(rect) }
+                }
+            }
+            return boxes
+        }.value
+    }
+
     /// QR payloads first, then the region's text as one string (blank line between distant lines).
     static func recognize(in image: CGImage, rect: PixelRect) async throws -> [RecognizedItem] {
         let region = try Region(image, rect)

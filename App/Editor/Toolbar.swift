@@ -17,33 +17,33 @@ extension RedactStyle {
         switch self {
         case .blur: .lavender
         case .pixelate: .mustard
+        case .solid: .blush
         case .erase: .mint
         }
     }
 }
 
-/// The four tools, as ink symbols on the white bar. A tap opens the tool. A hold shows its name and a short demo.
+/// The four tools and auto-hide, as plain ink symbols on the bar. A tap opens the tool. A hold shows its name and a
+/// short demo.
 struct EditorTools: View {
     let model: EditorModel
     @Binding var coach: EditorTool?
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             ForEach(EditorTool.allCases) { tool in
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
                 Image(systemName: tool.symbol)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 42, height: 42)
-                    .background(Theme.surface, in: shape)
-                    .overlay { shape.strokeBorder(Theme.hairline, lineWidth: 1) }
-                    .contentShape(shape)
+                    .frame(width: 42, height: 44)
+                    .contentShape(.rect)
                     .gesture(hold(tool).exclusively(before: tap(tool)))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(tool.title)
                     .accessibilityHint("Hold to see how \(tool.title) works")
                     .accessibilityIdentifier("tool.\(tool.rawValue)")
             }
+            AutoHideButton(model: model)
         }
     }
 
@@ -53,6 +53,36 @@ struct EditorTools: View {
 
     private func hold(_ tool: EditorTool) -> some Gesture {
         LongPressGesture(minimumDuration: 0.45).onEnded { _ in coach = tool }
+    }
+}
+
+/// Finds private details (emails, phone and card numbers, codes, keys) in the whole picture and hides them. A new
+/// screenshot gets this on open; the button runs it again, for instance after a crop or a turn.
+struct AutoHideButton: View {
+    let model: EditorModel
+
+    var body: some View {
+        Button {
+            Task { await model.hidePrivateDetails(reportsNone: true) }
+        } label: {
+            ZStack {
+                if model.isScanning {
+                    ProgressView()
+                        .tint(Theme.ink)
+                } else {
+                    Image(systemName: "wand.and.sparkles")
+                        .font(.system(size: 19, weight: .medium))
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(width: 42, height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(model.isScanning)
+        .accessibilityLabel("Hide private details")
+        .accessibilityHint("Finds emails, phone and card numbers, codes and keys, and hides them")
+        .accessibilityIdentifier("editor.autoHide")
     }
 }
 

@@ -19,15 +19,19 @@ struct EditorView: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("didShowDrawHint", store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
+    /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
+    private let hidesPrivateDetailsOnOpen: Bool
 
     init(source: SourceImage, onClose: @escaping () -> Void) {
         _model = State(initialValue: EditorModel(source: source))
         self.onClose = onClose
+        hidesPrivateDetailsOnOpen = true
     }
 
     init(document: ShotDocument, recentID: UUID, onClose: @escaping () -> Void) {
         _model = State(initialValue: EditorModel(document: document, recentID: recentID))
         self.onClose = onClose
+        hidesPrivateDetailsOnOpen = false
     }
 
     var body: some View {
@@ -55,6 +59,10 @@ struct EditorView: View {
             }
             .onAppear(perform: showDrawHintOnce)
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
+            .task {
+                guard hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) else { return }
+                await model.hidePrivateDetails()
+            }
             .animation(.snappy, value: model.panel)
             .animation(.snappy, value: coach)
             .animation(.snappy, value: model.selectedRedactionID)
@@ -234,7 +242,7 @@ struct EditorView: View {
 
     private static let barHeight: CGFloat = 56
 
-    /// One compact card: the four tools, and Copy at the trailing end. A box picked on the image gets its own bar next
+    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on the image gets its own bar next
     /// to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {

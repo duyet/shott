@@ -24,7 +24,7 @@ export function Privacy() {
         <p>Shott sends a few anonymous events to PostHog, a product analytics service, so the developer can see how the app is used and whether it crashes. Shott asks first, on the first launch, and sends nothing until you tap Share. Change your answer in Settings with Share anonymous usage. Turning it off stops sending and discards anything waiting to be sent. The share extension, Edit in Shott, follows the same answer.</p>
         <ul>
           <li>
-            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste or Recent), which tool you opened, the style and kind of a redaction, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
+            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste or Recent), which tool you opened, the style and kind of a redaction, a rough count of private details hidden automatically, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
           </li>
           <li>
             <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.

@@ -168,4 +168,57 @@ struct RedactTests {
         for i in stride(from: 0, to: pixels.count, by: 4) { darkest = min(darkest, Int(pixels[i])) }
         #expect(darkest > 150)
     }
+
+    /// Strength 1 is the block size every saved edit was made with, so old edits look the same.
+    @Test func pixelateAtFullStrengthKeepsTheOriginalBlockAndLowerStrengthIsFiner() {
+        #expect(PixelBuffer.pixelBlock(short: 120, strength: 1) == 20)
+        #expect(PixelBuffer.pixelBlock(short: 100, strength: 1) == max(8, 100 / 6))
+        #expect(PixelBuffer.pixelBlock(short: 120, strength: 0) == 8)
+        #expect(PixelBuffer.pixelBlock(short: 600, strength: 0.5) < PixelBuffer.pixelBlock(short: 600, strength: 1))
+        #expect(PixelBuffer.pixelBlock(short: 20, strength: 0) == 8, "Never finer than 8 pixels")
+    }
+
+    @Test func finerPixelateLeavesMoreBlocks() throws {
+        let image = Fixtures.noise(width: 300, height: 300)
+        let rect = PixelRect(x: 0, y: 0, width: 300, height: 300)
+        func colors(_ strength: Double) throws -> Int {
+            let out = try Redactor.apply([Redaction(rect: rect, style: .pixelate, strength: strength)], to: image)
+            let px = Fixtures.pixels(out)
+            return Set(stride(from: 0, to: px.count, by: 4).map { Array(px[$0..<($0 + 4)]) }).count
+        }
+        #expect(try colors(0.1) > colors(1))
+    }
+
+    /// Redact is a flat bar in the picked color: nothing of the covered pixels is left, and nothing outside changes.
+    @Test func solidFillsTheBoxWithTheTintAndTouchesNothingOutside() throws {
+        let image = Fixtures.noise(width: 100, height: 80)
+        let rect = PixelRect(x: 10, y: 20, width: 50, height: 30)
+        let before = Fixtures.pixels(image)
+        let out = Fixtures.pixels(
+            try Redactor.apply([Redaction(rect: rect, style: .solid, tint: .ink)], to: image))
+        for y in 0..<80 {
+            for x in 0..<100 {
+                let i = (y * 100 + x) * 4
+                if inside(x, y, rect) {
+                    #expect(Array(out[i..<(i + 3)]) == [0x1C, 0x1C, 0x1E])
+                } else {
+                    #expect(Array(out[i..<(i + 4)]) == Array(before[i..<(i + 4)]))
+                }
+            }
+        }
+    }
+
+    /// A text box's outline is its padded words together, so the box drawn on screen fits what it hides.
+    @Test func outlineJoinsThePaddedWordsInsideTheImage() {
+        let words = [PixelRect(x: 10, y: 10, width: 40, height: 20), PixelRect(x: 60, y: 12, width: 30, height: 16)]
+        let outline = Redactor.outline(of: words, in: PixelSize(width: 200, height: 100))
+        let padded = words.map(Redactor.padded)
+        #expect(outline?.x == padded.map(\.x).min())
+        #expect(outline?.y == padded.map(\.y).min())
+        #expect(outline.map { $0.x + $0.width } == padded.map { $0.x + $0.width }.max())
+        #expect(Redactor.outline(of: [], in: PixelSize(width: 10, height: 10)) == nil)
+        let corner = Redactor.outline(
+            of: [PixelRect(x: 0, y: 0, width: 8, height: 8)], in: PixelSize(width: 8, height: 8))
+        #expect(corner == PixelRect(x: 0, y: 0, width: 8, height: 8), "The outline stays inside the image")
+    }
 }

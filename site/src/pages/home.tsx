@@ -23,7 +23,7 @@ const features: Feature[] = [
   },
   {
     light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
-    text: "Drag over anything private. Shott blurs just the words, or the whole area. Switch to pixelate or erase next to the box.",
+    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Drag over anything else: blur just the words, pixelate, black it out or erase it, in the color you pick.",
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",

@@ -29,7 +29,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: "photo.on.rectangle"
         case .crop: "crop"
-        case .redact: "rectangle.dashed"
+        case .redact: "eye.slash"
         case .text: "text.viewfinder"
         }
     }
@@ -87,6 +87,7 @@ extension RedactStyle: Identifiable {
         switch self {
         case .blur: "Blur"
         case .pixelate: "Pixelate"
+        case .solid: "Redact"
         case .erase: "Erase"
         }
     }
@@ -94,7 +95,8 @@ extension RedactStyle: Identifiable {
     var hint: String {
         switch self {
         case .blur: "Blur smudges it into soft color."
-        case .pixelate: "Pixelate turns it into big blocks."
+        case .pixelate: "Pixelate turns it into blocks."
+        case .solid: "Redact covers it with a solid bar."
         case .erase: "Erase fills it from its edges, so nothing of it is exported. Best for passwords and codes."
         }
     }
@@ -118,6 +120,7 @@ final class EditorModel {
     static let redactScopeKey = "redactScope"
     static let redactTintKey = "redactTint"
     static let redactStrengthKey = "redactStrength"
+    static let autoHideKey = "autoHidePrivateDetails"
 
     private(set) var history: History { didSet { scheduleRender() } }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -152,6 +155,8 @@ final class EditorModel {
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
     private(set) var notice: EditorNotice?
+    /// Vision is looking for private details in the whole picture.
+    private(set) var isScanning = false
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let recents: RecentStore
@@ -293,6 +298,11 @@ final class EditorModel {
         return min(max(stored, 0), 1)
     }
 
+    /// Whether a newly opened screenshot gets its private details hidden. On until turned off in Settings.
+    static func autoHides(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: autoHideKey) as? Bool ?? true
+    }
+
     static func storedDefault(in defaults: UserDefaults) -> Backdrop? {
         guard let data = defaults.data(forKey: defaultBackdropKey) else { return nil }
         return try? JSONDecoder().decode(Backdrop.self, from: data)
@@ -341,7 +351,7 @@ final class EditorModel {
     func redact(_ rect: PixelRect) async {
         let target = await target(for: redactScope, over: rect)
         let redaction = Redaction(
-            rect: rect, style: redactStyle, target: target, tint: redactTint, strength: redactStrength)
+            rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint, strength: redactStrength)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
         Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
@@ -390,7 +400,11 @@ final class EditorModel {
         defaults.set(scope.rawValue, forKey: Self.redactScopeKey)
         guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
         let target = await target(for: scope, over: selected.rect)
-        update(selected.id) { $0.target = target }
+        let rect = fitted(selected.rect, to: target)
+        update(selected.id) {
+            $0.target = target
+            $0.rect = rect
+        }
     }
 
     /// Moves or resizes the selected box during a drag. Call `beginGesture` first and `finishReshape` at the end.
@@ -407,7 +421,11 @@ final class EditorModel {
     func finishReshape() async {
         if let selected = selectedRedaction, case .text = selected.target, draft != nil {
             let target = await target(for: .text, over: selected.rect)
-            update(selected.id) { $0.target = target }
+            let rect = fitted(selected.rect, to: target)
+            update(selected.id) {
+                $0.target = target
+                $0.rect = rect
+            }
         }
         endGesture()
     }
@@ -430,6 +448,46 @@ final class EditorModel {
             return .area
         }
         return .text(boxes: boxes)
+    }
+
+    /// A text box's outline hugs the words it found, so a box drawn loosely around a line fits that line. An area box
+    /// keeps the rect it was drawn with.
+    private func fitted(_ rect: PixelRect, to target: RedactTarget) -> PixelRect {
+        guard case .text(let boxes) = target, let outline = Redactor.outline(of: boxes, in: document.orientedSize)
+        else { return rect }
+        return outline
+    }
+
+    /// Finds private details in the whole picture (emails, phone and card numbers, codes, keys) and hides each with
+    /// the current style, as one undo step. Nothing changes when there are none, so an untouched screenshot still
+    /// closes without being kept. A turn made while Vision reads drops the result, since the boxes would land in the
+    /// old orientation. Returns how many details it hid.
+    @discardableResult
+    func hidePrivateDetails(reportsNone: Bool = false) async -> Int {
+        guard !isScanning else { return 0 }
+        isScanning = true
+        defer { isScanning = false }
+        let quarters = document.quarters
+        let boxes = (try? await TextFinder.sensitiveBoxes(in: document.orientedImage)) ?? []
+        guard document.quarters == quarters else { return 0 }
+        let size = document.orientedSize
+        let covered = document.redactions.map(\.rect.cgRect)
+        let added = boxes.compactMap { box -> Redaction? in
+            guard let rect = Redactor.outline(of: [box], in: size),
+                !covered.contains(where: { $0.contains(rect.cgRect) })
+            else { return nil }
+            return Redaction(
+                rect: rect, style: redactStyle, target: .text(boxes: [box]), tint: redactTint, strength: redactStrength)
+        }
+        guard !added.isEmpty else {
+            if reportsNone { notice = EditorNotice(message: "No private details found.") }
+            return 0
+        }
+        apply { $0.redactions.append(contentsOf: added) }
+        notice = EditorNotice(
+            message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")
+        Analytics.shared.track(.privateDetailsHidden(count: added.count))
+        return added.count
     }
 
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {

@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     private let analytics = Analytics.shared
+    @AppStorage(EditorModel.autoHideKey, store: SharedContainer.defaults) private var autoHides = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,6 +20,16 @@ struct SettingsView: View {
             .padding(.bottom, 4)
             List {
                 Group {
+                    Section {
+                        Toggle("Hide private details", isOn: $autoHides)
+                            .accessibilityIdentifier("settings.autoHide")
+                    } footer: {
+                        Text(
+                            "When a screenshot opens, Shott hides emails, phone and card numbers, codes and keys it "
+                                + "finds. It all happens on your iPhone."
+                        )
+                        .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
                     Section {
                         Toggle(
                             "Share anonymous usage",

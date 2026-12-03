@@ -78,6 +78,18 @@ struct OCRTests {
         #expect(leftover.isEmpty)
     }
 
+    /// Auto-hide boxes the private detail and nothing else on the page.
+    @Test func sensitiveBoxesCoverTheEmailLineOnly() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let boxes = try await TextFinder.sensitiveBoxes(in: image)
+        print("ocr sensitive=\(boxes)")
+        #expect(boxes.count == 1)
+        let box = try #require(boxes.first)
+        #expect(box.y > 320 / 3, "The box should sit on the second line, not the greeting")
+        #expect(box.x > 100, "Only the address is boxed, not the word before it")
+    }
+
     @Test func textHideOnA1179x800RegionIsFast() async throws {
         let lines = [
             "Hello Shott 123", "Account balance 4,512.30", "Send to jane@example.com", "Card ending 4242 exp 09/29",

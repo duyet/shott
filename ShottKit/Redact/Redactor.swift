@@ -25,6 +25,11 @@ enum Redactor {
                     buffer.smearHorizontally(bar, radius: radius)
                     buffer.wash(bar, rgb: redaction.tint.rgb, opacity: barWash)
                 }
+            case .text(let boxes) where redaction.style == .solid:
+                // One flat bar per line, the height of the line.
+                for bar in lineBars(boxes.map(padded)) {
+                    buffer.wash(bar, rgb: redaction.tint.rgb, opacity: 1)
+                }
             case .text(let boxes) where redaction.style == .erase:
                 // A line is cleared as one piece, so the ground between its words matches. Gray leaves that ground.
                 // Another color washes it afterwards.
@@ -53,7 +58,9 @@ enum Redactor {
             // Gray is the ground's own color. Any other tint is a flat wash, so a rect can be recolored.
             if redaction.tint != .gray { buffer.wash(rect, rgb: redaction.tint.rgb, opacity: barWash) }
         case .pixelate:
-            buffer.pixelate(rect)
+            buffer.pixelate(rect, strength: redaction.strength)
+        case .solid:
+            buffer.wash(rect, rgb: redaction.tint.rgb, opacity: 1)
         case .erase:
             buffer.erase(rect)
             if redaction.tint != .gray { buffer.wash(rect, rgb: redaction.tint.rgb, opacity: eraseWash) }
@@ -91,6 +98,17 @@ enum Redactor {
         let x = min(a.x, b.x), y = min(a.y, b.y)
         return PixelRect(
             x: x, y: y, width: max(a.x + a.width, b.x + b.width) - x, height: max(a.y + a.height, b.y + b.height) - y)
+    }
+
+    /// The outline a text redaction shows: the padded word boxes together, inside an image of `size`. A box drawn
+    /// loosely around a line then fits the words it hides. Nil with no boxes.
+    static func outline(of boxes: [PixelRect], in size: PixelSize) -> PixelRect? {
+        guard let first = boxes.first else { return nil }
+        let joined = boxes.dropFirst().reduce(padded(first)) { union($0, padded($1)) }
+        let x0 = max(joined.x, 0), y0 = max(joined.y, 0)
+        let x1 = min(joined.x + joined.width, size.width), y1 = min(joined.y + joined.height, size.height)
+        guard x1 > x0, y1 > y0 else { return nil }
+        return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
 
     /// OCR boxes hug the glyphs. A margin of a quarter of the word's height also covers ascenders, descenders and

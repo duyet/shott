@@ -34,6 +34,10 @@ struct AnalyticsEvent: Equatable, Sendable {
     static func redactionAdded(style: RedactStyle, scope: RedactScope) -> Self {
         Self("redaction_added", ["style": style.rawValue, "scope": scope.rawValue])
     }
+    /// Only a coarse bucket of how many details were hidden, never what they were.
+    static func privateDetailsHidden(count: Int) -> Self {
+        Self("private_details_hidden", ["count": lineBucket(count)])
+    }
     /// `kind` is solid, gradient or wallpaper.
     static func backdropChosen(kind: String) -> Self { Self("backdrop_chosen", ["kind": kind]) }
     static func exported(_ method: ExportMethod) -> Self { Self("exported", ["method": method.rawValue]) }

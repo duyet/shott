@@ -99,6 +99,8 @@ enum RedactStyle: String, Codable, CaseIterable, Sendable {
     /// A heavy blur confined to the covered pixels. Strong enough that text inside cannot be read back.
     case blur
     case pixelate
+    /// A flat bar in the tint color, the classic black-out. Nothing of the covered pixels is left.
+    case solid
     /// Fills from the surrounding edges, so nothing of the covered pixels is left.
     case erase
 }
@@ -133,7 +135,8 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     var style: RedactStyle
     var target: RedactTarget
     var tint: RedactTint
-    /// How far a blur spreads, 0...1. 1 is the heavy blur. Pixelate ignores it.
+    /// How strong the hiding is, 0...1: how far a blur spreads, and how big pixelate's blocks are. 1 is the heavy
+    /// default. Solid and erase ignore it.
     var strength: Double
     init(
         id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area,
