@@ -34,6 +34,9 @@ Config/Local.xcconfig
 App/Info.plist
 ShottAction/Info.plist
 
+# TestFlight feedback pulled by scripts/asc_feedback.py: tester emails and screenshots
+feedback/
+
 # Python and rendered placeholders
 __pycache__/
 docs/launch/art/appstore-placeholder/

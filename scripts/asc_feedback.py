@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Pull TestFlight tester feedback (screenshots with comments, and crash reports) for Shott.
+
+Writes everything to feedback/ (git-ignored): feedback/feedback.md, one section per submission, and
+the screenshots next to it. Tester feedback holds emails and screenshots, so it never goes through CI:
+this repo is public, and Actions logs and artifacts would publish it.
+
+Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64, as for asc_metadata.py.
+Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_feedback.py
+      ... python scripts/asc_feedback.py --issues   (CI: one GitHub issue per new submission)
+
+--issues opens an issue labelled testflight-feedback for each submission that has none yet. The repo is
+public, so an issue carries only the comment (emails and phone numbers masked), build, device and OS. The
+tester's email and the screenshots stay in App Store Connect; the issue links there.
+"""
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+import asc_metadata as m
+
+OUT = Path(__file__).resolve().parent.parent / "feedback"
+SKIP = {"email"}
+LABEL = "testflight-feedback"
+TESTFLIGHT = f"https://appstoreconnect.apple.com/apps/{m.APP}/testflight/screenshots"
+PRIVATE = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+|\+?\d[\d ()-]{7,}\d")
+
+
+def gh(*args):
+    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+
+def open_issues():
+    """Opens an issue per new submission. Prints only counts and issue numbers: CI logs are public."""
+    gh("label", "create", LABEL, "--color", "1d76db", "--description", "Feedback from TestFlight", "--force")
+    known = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all", "--limit", "1000", "--json", "body"))
+    seen = {mark for issue in known for mark in re.findall(r"<!-- asc:(\S+) -->", issue["body"])}
+    created = 0
+    for kind, title in (("betaFeedbackScreenshotSubmissions", "Feedback"),
+                        ("betaFeedbackCrashSubmissions", "Crash")):
+        for item in fetch(kind):
+            if item["id"] in seen:
+                continue
+            a = item["attributes"]
+            comment = PRIVATE.sub("[hidden]", (a.get("comment") or "").strip()) or "(no comment)"
+            headline = " ".join(comment.split())[:70]
+            facts = [f"- {k}: {a.get(k)}" for k in ("createdDate", "deviceModel", "osVersion", "appPlatform",
+                                                    "locale", "connectionType", "batteryPercentage")
+                     if a.get(k) is not None]
+            shots = len(a.get("screenshots") or [])
+            body = "\n".join([
+                f"**{title} from TestFlight**", "", "> " + comment.replace("\n", "\n> "), "", *facts,
+                f"- screenshots: {shots} (in [App Store Connect]({TESTFLIGHT}), not copied here)", "",
+                f"<!-- asc:{item['id']} -->"])
+            url = gh("issue", "create", "--title", f"TestFlight {title.lower()}: {headline}", "--body", body,
+                     "--label", LABEL).strip()
+            print("opened", url.rsplit("/", 1)[-1])
+            created += 1
+    print(f"{created} new issue(s)")
+
+
+def fetch(kind):
+    try:
+        return m.get_all(f"/v1/apps/{m.APP}/{kind}?limit=200")
+    except m.ApiError as error:
+        print(f"{kind}: {error}")
+        return []
+
+
+def save_screenshot(url, name):
+    path = OUT / name
+    if not path.exists():
+        with urllib.request.urlopen(url, timeout=60) as response:
+            path.write_bytes(response.read())
+    return path.name
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    lines = ["# TestFlight feedback", ""]
+    for kind, title in (("betaFeedbackScreenshotSubmissions", "Screenshot"),
+                        ("betaFeedbackCrashSubmissions", "Crash")):
+        items = sorted(fetch(kind), key=lambda i: i["attributes"].get("createdDate", ""), reverse=True)
+        print(f"{title}: {len(items)}")
+        for item in items:
+            a = item["attributes"]
+            lines += [f"## {title} {a.get('createdDate', '')} ({item['id']})", ""]
+            if a.get("comment"):
+                lines += ["> " + a["comment"].replace("\n", "\n> "), ""]
+            details = {k: v for k, v in a.items() if k not in SKIP | {"comment", "screenshots"} and v is not None}
+            lines += ["```json", json.dumps(details, indent=2, sort_keys=True), "```", ""]
+            for index, shot in enumerate(a.get("screenshots") or []):
+                name = save_screenshot(shot["url"], f"{item['id']}-{index}.jpg")
+                lines += [f"![screenshot]({name})", ""]
+    (OUT / "feedback.md").write_text("\n".join(lines))
+    print(f"Wrote {OUT / 'feedback.md'}")
+
+
+if __name__ == "__main__":
+    open_issues() if "--issues" in sys.argv[1:] else main()

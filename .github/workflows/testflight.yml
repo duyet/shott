@@ -86,6 +86,21 @@ jobs:
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
+      # ITMS-90725: from April 2027 App Store Connect takes only iOS 27 SDK builds. Until the runner
+      # image ships Xcode 27, warn on every upload, then stop with a clear reason instead of a rejection.
+      - name: Check the iOS SDK
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            if [ "$(date -u +%Y%m%d)" -ge 20270401 ]; then
+              echo "::error::iOS SDK $sdk: App Store Connect needs the iOS 27 SDK (Xcode 27) since April 2027 (ITMS-90725)."
+              exit 1
+            fi
+            echo "::warning::iOS SDK $sdk. App Store Connect needs the iOS 27 SDK from April 2027 (ITMS-90725); this runner has no Xcode 27 yet."
+          fi
+
       - uses: ./.github/actions/setup-xcodegen
         if: steps.secrets.outputs.ready == 'true'
 

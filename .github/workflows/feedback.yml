@@ -1,0 +1,38 @@
+name: TestFlight feedback
+
+# Every three hours, opens a GitHub issue (label testflight-feedback) for each new TestFlight
+# screenshot or crash submission. Emails and screenshots stay in App Store Connect: this repo is
+# public. A scheduled agent on the dev machine (scripts/feedback-agent.sh) fixes and closes them.
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: testflight-feedback
+  cancel-in-progress: false
+
+jobs:
+  issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the JWT signer
+        run: pip install --quiet pyjwt cryptography
+      - name: Open issues for new feedback
+        working-directory: scripts
+        run: python asc_feedback.py --issues
