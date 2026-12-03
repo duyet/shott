@@ -45,12 +45,12 @@ enum SensitiveText {
     // MARK: Patterns
 
     nonisolated(unsafe) private static let email = regex(
-        #"[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}"#)
+        #"[\p{L}\p{N}._%+'-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}"#)
     nonisolated(unsafe) private static let card = regex(#"(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])"#)
     nonisolated(unsafe) private static let iban = regex(
         #"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b"#, caseInsensitive: false)
     nonisolated(unsafe) private static let ipv4 = regex(
-        #"(?<!ersion )(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])"#)
+        #"(?<!ersion )(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\w)"#)
     /// A code named as one: "code 482913", "OTP: 4821", "PIN is 0042". Only the digits are hidden.
     nonisolated(unsafe) private static let code = regex(
         #"\b(?:code|otp|pin|passcode|password|verification)\b\D{0,16}?(\d{4,8})\b"#)
@@ -60,14 +60,14 @@ enum SensitiveText {
     /// A password, passcode or PIN given a value, however short: "Password: hunter2", "PIN=7x9q". Only the value is
     /// hidden. A name with no value after it ("Forgot password?", "Pin to top") is left alone.
     nonisolated(unsafe) private static let named = regex(
-        #"(?<![A-Z0-9])(?:password|passwd|passcode|pin)\s*[:=]\s*["']?([^\s"']{4,})"#)
+        #"(?<![A-Z0-9])(?:password|passwd|passcode|pin)["']?\s*[:=]\s*["']?([^\s"']{4,})"#)
     /// A bearer token in an authorization header: "Authorization: Bearer abc.def...". Only the token is hidden.
     nonisolated(unsafe) private static let bearer = regex(#"\bbearer\s+([A-Za-z0-9._~+/=-]{16,})"#)
     /// A value assigned to a key, token, secret or password: "api_key=...", "Token: ...". The name may be part of a
     /// longer one joined with `_` or `-`, as in "client_secret=..." and "AWS_SECRET_ACCESS_KEY=...".
     nonisolated(unsafe) private static let assigned = regex(
         #"(?<![A-Z0-9])(?:api[_-]?key|token|secret|password|passwd)"#
-            + #"(?:[_-](?:access|key|id|token|secret|value|hash)){0,3}\s*[:=]\s*["']?([^\s"']{8,})"#)
+            + #"(?:[_-](?:access|key|id|token|secret|value|hash)){0,3}["']?\s*[:=]\s*["']?([^\s"']{8,})"#)
     /// A token in UUID form (version 1-8, as generators write it): "3f2b8c1e-9d4a-4b7e-8a61-5c0d2e7f9a14".
     nonisolated(unsafe) private static let uuid = regex(
         #"(?<![0-9A-Z_-])[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![0-9A-Z_-])"#)
@@ -140,7 +140,8 @@ enum SensitiveText {
     private static func followsDigestLabel(in ns: NSString, before location: Int) -> Bool {
         let start = max(0, location - 14)
         let context = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
-        return ["sha", "md5", "commit", "checksum", "digest", "hash"].contains { context.contains($0) }
+        let label = #"\b(?:sha[-\d]*|md5|commit|checksum|digest|hash)\b"#
+        return context.range(of: label, options: .regularExpression) != nil
     }
 
     /// A seed has digits (2-7) and mostly letters. A long upper-case word has no digit, and a spaced number has no

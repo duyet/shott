@@ -119,6 +119,43 @@ struct SensitiveTextTests {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
     }
 
+    /// Accented and apostrophe names are ordinary in addresses; hiding only the ASCII part would leave a name showing.
+    @Test(arguments: [
+        ("Mail jürgen.müller@firma.de today", "jürgen.müller@firma.de"), ("josé@example.com", "josé@example.com"),
+        ("info@münchen.de", "info@münchen.de"), ("o'brien@example.com", "o'brien@example.com"),
+    ])
+    func findsAnEmailWithLettersBeyondASCII(line: String, address: String) {
+        #expect(found(line) == [address])
+    }
+
+    /// JSON and config files quote the name, so the closing quote comes before the colon.
+    @Test(arguments: [
+        (#""password": "Hunter2Xyz""#, "Hunter2Xyz"), (#"{"pin":"7x9q"}"#, "7x9q"),
+        (#""api_key": "abcd1234efgh5678""#, "abcd1234efgh5678"),
+    ])
+    func findsAValueAfterAQuotedName(line: String, value: String) {
+        #expect(found(line) == [value])
+    }
+
+    @Test func findsAnIPAddressThatEndsASentence() {
+        #expect(found("Connect to 192.168.1.20.") == ["192.168.1.20"])
+    }
+
+    @Test(arguments: ["Version 1.2.3.4.5", "build 10.0.0.1.foo"])
+    func leavesLongerDottedNumbersAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    /// "Shared" holds "sha" but is not a digest label, so the key after it stays hidden.
+    @Test func findsAHexKeyAfterAWordThatOnlyContainsSha() {
+        #expect(found("Shared key a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4") == ["a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4"])
+    }
+
+    @Test(arguments: ["sha256 9f86d081884c7d659a2feaa0c55ad015", "commit: 9f86d081884c7d659a2feaa0c55ad015"])
+    func leavesAShortNamedDigestAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
     @Test func findsALowercaseHexKey() {
         #expect(found("key a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4") == ["a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4"])
     }
