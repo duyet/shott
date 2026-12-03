@@ -41,9 +41,11 @@ final class HomeModel {
 
     @ObservationIgnored private var didCheckFixture = false
     @ObservationIgnored private let store: RecentStore
+    @ObservationIgnored private let analytics: Analytics
 
-    init(store: RecentStore = .shared) {
+    init(store: RecentStore = .shared, analytics: Analytics = .shared) {
         self.store = store
+        self.analytics = analytics
     }
 
     func openFixtureIfRequested() {
@@ -63,11 +65,12 @@ final class HomeModel {
 
     func open(_ source: SourceImage, from origin: EditorSource) {
         opened = OpenedShot(content: .new(source))
-        Analytics.shared.track(.editorOpened(origin))
+        analytics.track(.editorOpened(origin))
     }
 
     func openFile(_ result: Result<URL, any Error>) {
         guard let url = try? result.get() else {
+            analytics.track(.openFailed(.files))
             loadError = "That file couldn't be opened."
             return
         }
@@ -94,12 +97,13 @@ final class HomeModel {
     func open(_ recent: RecentEdit) {
         Task {
             guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
+                analytics.track(.openFailed(.recent))
                 loadError = "This edit couldn't be opened."
                 await reloadRecents()
                 return
             }
             opened = OpenedShot(content: .recent(document, id: recent.id))
-            Analytics.shared.track(.editorOpened(.recent))
+            analytics.track(.editorOpened(.recent))
         }
     }
 
@@ -139,7 +143,7 @@ final class HomeModel {
             }.value
             if written {
                 sharedFile = SharedFile(url: url)
-                Analytics.shared.track(.exported(.share, document: document, after: nil))
+                analytics.track(.exported(.share, document: document, after: nil))
             } else {
                 try? FileManager.default.removeItem(at: folder)
                 loadError = "This edit couldn't be shared."
@@ -160,6 +164,7 @@ final class HomeModel {
     private func finishLoading(_ image: CGImage?, from origin: EditorSource) {
         isLoading = false
         guard let image else {
+            analytics.track(.openFailed(origin))
             loadError = "This image couldn't be read. Try another one."
             return
         }

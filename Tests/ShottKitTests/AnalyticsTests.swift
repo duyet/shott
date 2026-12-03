@@ -70,6 +70,18 @@ struct AnalyticsTests {
         #expect(!makeAnalytics(defaults: defaults).isEnabled)
     }
 
+    /// A failed open used to leave no trace, so nobody could tell how often people give up before the editor.
+    @Test func aFailedOpenOnHomeSendsAnEventWithOnlyItsSource() async throws {
+        let analytics = makeAnalytics(defaults: try makeDefaults())
+        let model = HomeModel(analytics: analytics)
+        model.paste([])
+        for _ in 0..<100_000 where model.loadError == nil { await Task.yield() }
+
+        #expect(model.loadError != nil)
+        #expect(analytics.queue.map(\.name) == ["open_failed"])
+        #expect(analytics.queue.first?.properties == ["source": "paste"])
+    }
+
     @Test func theQueueKeepsTheNewest100() throws {
         let analytics = makeAnalytics(defaults: try makeDefaults())
         for index in 0..<150 { analytics.track(AnalyticsEvent("event", ["n": "\(index)"])) }

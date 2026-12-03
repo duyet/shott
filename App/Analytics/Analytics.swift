@@ -77,6 +77,9 @@ struct AnalyticsEvent: Equatable, Sendable {
     static func exportFailed(_ method: ExportMethod, reason: ExportFailure) -> Self {
         Self("export_failed", ["method": method.rawValue, "reason": reason.rawValue])
     }
+    /// An image or a Recent edit could not be opened, by where it came from. A failed open is where a user gives up
+    /// before the editor.
+    static func openFailed(_ source: EditorSource) -> Self { Self("open_failed", ["source": source.rawValue]) }
     /// The preview could not be rendered. Sent at most once per edit.
     static func previewFailed() -> Self { Self("preview_failed") }
     /// How an edit ended. One with no export is where the user dropped off.
