@@ -87,7 +87,8 @@ struct SettingsView: View {
                     } footer: {
                         Text(
                             "Recent keeps each screenshot as it was before you hid anything, so you can change an "
-                                + "edit later. They stay on this iPhone, out of backups, until you clear them."
+                                + "edit later. They and the photos you pick as backdrops stay on this iPhone, out of "
+                                + "backups, until you clear them."
                         )
                         .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
@@ -115,12 +116,20 @@ struct SettingsView: View {
             Button("Clear", role: .destructive) {
                 Task {
                     // The row says cleared only when it is true.
-                    if (try? await RecentStore.shared.deleteAll()) != nil { clearedCount += 1 }
+                    guard (try? await RecentStore.shared.deleteAll()) != nil else { return }
+                    let defaults = SharedContainer.defaults
+                    if !EditorModel.defaultPhotoIDs(in: defaults).isEmpty {
+                        defaults.removeObject(forKey: SettingKey.lastBackdrop)
+                    }
+                    _ = await Task.detached { try? PhotoBackdropStore.shared.removeAll() }.value
+                    clearedCount += 1
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes every recent edit and the screenshot it keeps. It can't be undone.")
+            Text(
+                "This removes every recent edit, the screenshot it keeps and the photos you picked as backdrops. "
+                    + "It can't be undone.")
         }
     }
 
