@@ -148,6 +148,20 @@ struct EditorModelTests {
         #expect(next.redactTint == .coral)
     }
 
+    /// A color from the fuller set works like a preset: it recolors the picked box and the next editor starts on it.
+    @Test func aCustomColorRecolorsTheBoxAndIsRemembered() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+
+        model.chooseRedactTint(.custom(rgb: 0x902CF5))
+        #expect(model.selectedRedaction?.tint == .custom(rgb: 0x902CF5))
+
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(next.redactTint == .custom(rgb: 0x902CF5))
+    }
+
     /// Add a box puts one in the middle of the image, so a box can be made without a drag.
     @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())

@@ -113,9 +113,13 @@ enum RedactTarget: Codable, Equatable, Hashable, Sendable {
     case text(boxes: [PixelRect])
 }
 
-/// A wash laid over a blur or an erase. Gray leaves an area blur, and an erase, as the ground itself.
-enum RedactTint: String, Codable, CaseIterable, Sendable {
+/// A wash laid over a blur or an erase. Gray leaves an area blur, and an erase, as the ground itself. The five
+/// presets are named values. `custom` is any other color, picked from the fuller set of colors.
+enum RedactTint: Codable, Equatable, Hashable, Sendable {
     case gray, ink, white, coral, blue
+    case custom(rgb: UInt32)
+
+    static let presets: [RedactTint] = [.gray, .ink, .white, .coral, .blue]
 
     /// sRGB, 0xRRGGBB.
     var rgb: UInt32 {
@@ -125,7 +129,54 @@ enum RedactTint: String, Codable, CaseIterable, Sendable {
         case .white: 0xF2F2F7
         case .coral: 0xFF6B4A
         case .blue: 0x3B82F6
+        case .custom(let rgb): rgb & 0xFFFFFF
         }
+    }
+
+    /// What an edit and the settings save: a preset's name, the same as before custom colors existed, or "#RRGGBB"
+    /// for a custom color.
+    var storage: String {
+        switch self {
+        case .gray: return "gray"
+        case .ink: return "ink"
+        case .white: return "white"
+        case .coral: return "coral"
+        case .blue: return "blue"
+        case .custom:
+            let hex = String(rgb, radix: 16, uppercase: true)
+            return "#" + String(repeating: "0", count: 6 - hex.count) + hex
+        }
+    }
+
+    init?(storage: String) {
+        switch storage {
+        case "gray": self = .gray
+        case "ink": self = .ink
+        case "white": self = .white
+        case "coral": self = .coral
+        case "blue": self = .blue
+        default:
+            let digits = storage.dropFirst()
+            guard storage.hasPrefix("#"), digits.count == 6, digits.allSatisfy(\.isHexDigit),
+                let rgb = UInt32(digits, radix: 16)
+            else { return nil }
+            self = .custom(rgb: rgb)
+        }
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let storage = try container.decode(String.self)
+        guard let tint = RedactTint(storage: storage) else {
+            throw DecodingError.dataCorruptedError(
+                in: container, debugDescription: "Unknown redaction tint \(storage)")
+        }
+        self = tint
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(storage)
     }
 }
 

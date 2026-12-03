@@ -174,7 +174,7 @@ No account or sign-in is needed. Every feature is included in the paid download;
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
 4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), Text, the wand, then Copy.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
-- Hide: drag over text on the image. The bar next to the box switches Text or Area and Blur, Pixelate, Redact or Erase; the color dot sets color and strength.
+- Hide: drag over text on the image. The bar next to the box switches Text or Area; the button beside the switch opens Blur, Pixelate, Redact or Erase, the colors and the strength.
 - Text: drag over a line or tap Copy all text. QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
 5. Share extension: take a screenshot, tap Share, then Edit in Shott (if missing, tap Edit Actions and enable it). The same editor opens in the sheet.

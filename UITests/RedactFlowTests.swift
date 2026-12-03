@@ -49,8 +49,8 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(recognized.contains("build go out"), "The erased line is still readable: \(recognized)")
     }
 
-    /// With no panel open, a drag on the image hides that area. The picked box gets a bar next to it to switch what
-    /// it hides (text or the whole area) and how.
+    /// With no panel open, a drag on the image hides that area. The picked box gets a bar next to it: the switch for
+    /// what it hides (text or the whole area), and one button that opens how (style, color, strength).
     func testDragOnTheImageAddsABoxThatSwitchesMode() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -61,26 +61,39 @@ final class RedactFlowTests: XCTestCase {
         let image = try imageFrame(app)
 
         drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
-        let blur = app.buttons["redact.style.blur"]
-        let barShown = blur.waitForExistence(timeout: 10)
+        let options = app.buttons["redact.options"]
+        let barShown = options.waitForExistence(timeout: 10)
         if !barShown { attachScreenshot("2 After the drag (no bar)", app) }
         XCTAssertTrue(barShown, "A drag on the image should add a picked box")
-        XCTAssertTrue(blur.isSelected, "New boxes blur")
         XCTAssertTrue(app.buttons["redact.scope.text"].isSelected, "New boxes hide the text in them")
+        XCTAssertEqual(options.value as? String, "Blur, Gray", "New boxes blur, under a gray bar")
+        let blur = app.buttons["redact.style.blur"]
+        XCTAssertFalse(blur.exists, "The styles wait behind the options button")
         attachScreenshot("2 Box drawn", app)
-        let options = app.buttons["redact.options"]
-        XCTAssertTrue(options.exists, "Blurred text offers a bar color")
-        XCTAssertEqual(options.value as? String, "Gray")
+
         options.tap()
+        XCTAssertTrue(blur.waitForExistence(timeout: 5), "A tap on the options button shows the styles")
+        XCTAssertTrue(blur.isSelected)
         let black = app.buttons["redact.tint.ink"]
-        XCTAssertTrue(black.waitForExistence(timeout: 5), "A tap on the color dot shows the colors")
+        XCTAssertTrue(black.exists, "The options show the colors")
         XCTAssertTrue(app.sliders["redact.strength"].exists, "Blur offers a strength next to the box")
         black.tap()
-        XCTAssertEqual(options.value as? String, "Black", "A tap on a color recolors the box")
+        XCTAssertEqual(options.value as? String, "Blur, Black", "A tap on a color recolors the box")
         attachScreenshot("2 Box colors", app)
-        app.buttons["redact.tint.gray"].tap()
-        XCTAssertEqual(options.value as? String, "Gray")
+
+        black.press(forDuration: 1)
+        let teal = app.buttons["redact.color.#2CF5E4"]
+        XCTAssertTrue(teal.waitForExistence(timeout: 5), "A hold on a color opens more colors")
+        teal.tap()
+        XCTAssertEqual(options.value as? String, "Blur, Bright teal", "Any of the colors recolors the box")
+        attachScreenshot("2 Box more colors", app)
         options.tap()
+        XCTAssertFalse(teal.waitForExistence(timeout: 1), "A tap on the options button closes the colors")
+        options.tap()
+        let gray = app.buttons["redact.tint.gray"]
+        XCTAssertTrue(gray.waitForExistence(timeout: 5))
+        gray.tap()
+        XCTAssertEqual(options.value as? String, "Blur, Gray")
 
         app.buttons["redact.scope.area"].tap()
         XCTAssertTrue(app.buttons["redact.scope.area"].isSelected, "The picked box should cover its whole area")
@@ -88,6 +101,7 @@ final class RedactFlowTests: XCTestCase {
 
         app.buttons["redact.style.pixelate"].tap()
         XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The picked box should switch to Pixelate")
+        XCTAssertEqual(options.value as? String, "Pixelate", "Pixelate has no color")
         attachScreenshot("3 Box pixelated", app)
 
         XCTAssertTrue(app.buttons["redact.delete"].exists, "With a box picked, its bar offers Delete")
@@ -105,7 +119,7 @@ final class RedactFlowTests: XCTestCase {
         app.buttons["panel.done"].tap()
         XCTAssertTrue(app.buttons["redact.delete"].waitForExistence(timeout: 5))
         app.buttons["redact.delete"].tap()
-        XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete on the box removes it")
+        XCTAssertFalse(app.buttons["redact.options"].exists, "Delete on the box removes it")
     }
 
     /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.

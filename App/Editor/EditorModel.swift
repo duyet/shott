@@ -176,7 +176,7 @@ final class EditorModel {
         self.recents = recents
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
-        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
+        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
         self.redactStrength = Self.storedStrength(in: defaults)
         self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
         self.previewMaxPixel = previewMaxPixel
@@ -192,7 +192,7 @@ final class EditorModel {
         self.recents = recents
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
-        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
+        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
         self.redactStrength = Self.storedStrength(in: defaults)
         self.recentID = recentID
         self.history = History(document)
@@ -396,7 +396,7 @@ final class EditorModel {
     /// Sets the wash color. When a box is selected, it recolors that box too, as one undo step.
     func chooseRedactTint(_ tint: RedactTint) {
         redactTint = tint
-        defaults.set(tint.rawValue, forKey: Self.redactTintKey)
+        defaults.set(tint.storage, forKey: Self.redactTintKey)
         guard let selected = selectedRedaction, selected.tint != tint else { return }
         update(selected.id) { $0.tint = tint }
     }
