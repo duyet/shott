@@ -57,6 +57,22 @@ struct PixelBuffer {
         )
     }
 
+    /// `image` with `patch` drawn over it at `rect` (pixels of `image`, origin top-left). The patch replaces what is
+    /// under it, with no blending. Nil when the bitmap cannot be made.
+    static func composite(_ patch: CGImage, over image: CGImage, at rect: PixelRect) -> CGImage? {
+        guard let space = patch.colorSpace,
+            let context = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: bitmapInfo)
+        else { return nil }
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        context.draw(
+            patch,
+            in: CGRect(x: rect.x, y: image.height - rect.y - rect.height, width: rect.width, height: rect.height))
+        return context.makeImage()
+    }
+
     /// The part of `rect` inside the image, or nil when nothing is left.
     func clamped(_ rect: PixelRect) -> PixelRect? {
         let x0 = max(rect.x, 0)

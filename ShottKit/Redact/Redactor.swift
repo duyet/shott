@@ -8,9 +8,58 @@ enum RedactorError: Error, Equatable {
 enum Redactor {
     /// Burns `redactions` into a copy of `image`. Rects are pixels of `image`, origin top-left.
     /// Fails closed: if the pixels cannot be edited, it throws rather than return the unredacted image.
+    /// Only the part of the image the boxes reach is read into an editable buffer. The rest is drawn once, as it was.
     static func apply(_ redactions: [Redaction], to image: CGImage) throws -> CGImage {
         guard !redactions.isEmpty, image.width > 0, image.height > 0 else { return image }
-        guard var buffer = PixelBuffer(image) else { throw RedactorError.unreadablePixels }
+        let full = PixelRect(PixelSize(width: image.width, height: image.height))
+        guard let region = affectedRegion(redactions, in: full) else { return image }
+        guard let part = image.cropping(to: region.cgRect), var buffer = PixelBuffer(part) else {
+            throw RedactorError.unreadablePixels
+        }
+        burn(redactions.map { shifted($0, dx: -region.x, dy: -region.y) }, into: &buffer)
+        guard let patch = buffer.makeImage() else { throw RedactorError.unbuildableImage }
+        if region == full { return patch }
+        guard let output = PixelBuffer.composite(patch, over: image, at: region) else {
+            throw RedactorError.unbuildableImage
+        }
+        return output
+    }
+
+    /// Pixels read just outside a box: erase samples a ring 3 pixels wide, and round corners one pixel. The region
+    /// keeps that much around the boxes, so an edit sees the same neighbors it would in the whole image.
+    static let regionMargin = 4
+
+    /// The part of an image of `bounds` that `redactions` can change or read: every area box and every padded word
+    /// box together, plus `regionMargin`. Nil when no box reaches the image.
+    static func affectedRegion(_ redactions: [Redaction], in bounds: PixelRect) -> PixelRect? {
+        var rects: [PixelRect] = []
+        for redaction in redactions {
+            switch redaction.target {
+            case .area: rects.append(redaction.rect)
+            case .text(let boxes): rects += boxes.map(padded)
+            }
+        }
+        guard let first = rects.first else { return nil }
+        let joined = rects.dropFirst().reduce(first, union)
+        let x0 = max(joined.x - regionMargin, bounds.x)
+        let y0 = max(joined.y - regionMargin, bounds.y)
+        let x1 = min(joined.x + joined.width + regionMargin, bounds.x + bounds.width)
+        let y1 = min(joined.y + joined.height + regionMargin, bounds.y + bounds.height)
+        guard x1 > x0, y1 > y0 else { return nil }
+        return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    private static func shifted(_ redaction: Redaction, dx: Int, dy: Int) -> Redaction {
+        func move(_ rect: PixelRect) -> PixelRect {
+            PixelRect(x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height)
+        }
+        var result = redaction
+        result.rect = move(redaction.rect)
+        if case .text(let boxes) = redaction.target { result.target = .text(boxes: boxes.map(move)) }
+        return result
+    }
+
+    static func burn(_ redactions: [Redaction], into buffer: inout PixelBuffer) {
         for redaction in redactions {
             switch redaction.target {
             case .area:
@@ -46,8 +95,6 @@ enum Redactor {
                 for box in boxes { cover(redaction, rect: padded(box), in: &buffer) }
             }
         }
-        guard let output = buffer.makeImage() else { throw RedactorError.unbuildableImage }
-        return output
     }
 
     private static func cover(_ redaction: Redaction, rect: PixelRect, in buffer: inout PixelBuffer) {
@@ -128,18 +175,15 @@ enum Redactor {
 }
 
 extension Redaction {
-    /// Whether this box hides what is in `box`. An area box hides all it covers. A text box hides only its words, so
-    /// something that merely sits inside its outline is still visible.
+    /// Whether this box hides what is in `box`. An area box hides all it covers. A text box hides it only when the
+    /// padded bar that one of its words burns in covers all of it. Anything less, and auto-hide adds its own box: a
+    /// duplicate box is harmless, a half-hidden detail is not.
     func hides(_ box: PixelRect) -> Bool {
         switch target {
         case .area:
             return rect.cgRect.contains(box.cgRect)
         case .text(let words):
-            let hidden = words.reduce(0.0) { sum, word in
-                let overlap = word.cgRect.intersection(box.cgRect)
-                return sum + (overlap.isNull ? 0 : Double(overlap.width * overlap.height))
-            }
-            return hidden * 2 >= Double(box.width * box.height)
+            return words.contains { Redactor.padded($0).cgRect.contains(box.cgRect) }
         }
     }
 }
