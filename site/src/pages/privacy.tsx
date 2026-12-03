@@ -16,7 +16,7 @@ export function Privacy() {
             <strong>Pasteboard.</strong> Shott reads the pasteboard when you tap Paste and writes to it when you tap Copy.
           </li>
           <li>
-            <strong>Preferences.</strong> Shott stores your settings, your recent edits and the photos you pick as backdrops in its own folder on your iPhone. Shott never uploads them, and it keeps recent edits and backdrop photos out of iCloud and computer backups. A recent edit keeps the screenshot as it was before you hid anything, so you can change the edit later. Clear recent edits in Settings removes them all, and deleting the app removes everything.
+            <strong>Preferences.</strong> Shott stores your settings, your recent edits and the photos you pick as backdrops in its own folder on your iPhone. Shott never uploads them, and it keeps recent edits and backdrop photos out of iCloud and computer backups. A recent edit keeps the screenshot as it was before you hid anything, so you can change the edit later. Clear recent edits in Settings removes them all, along with the backdrop photos you picked, and deleting the app removes everything.
           </li>
         </ul>
       </DocSection>
