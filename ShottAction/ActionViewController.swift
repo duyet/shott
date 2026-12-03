@@ -4,7 +4,6 @@ import os
 
 @objc(ShottActionViewController)
 final class ActionViewController: UIViewController {
-    private static let maxSourcePixel = 4096
     private static let log = Logger(subsystem: "oneni.shott.app.action", category: "memory")
 
     override func viewDidLoad() {
@@ -17,7 +16,7 @@ final class ActionViewController: UIViewController {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         let root: AnyView
         do {
-            let image = try await ImageLoader.load(from: providers, maxPixel: Self.maxSourcePixel)
+            let image = try await ImageLoader.load(from: providers, pixelBudget: ImageLoader.extensionPixelCount)
             Self.log.info(
                 "loaded \(image.width)x\(image.height), available memory \(os_proc_available_memory() / 1_048_576) MB")
             Analytics.shared.track(.editorOpened(.share))

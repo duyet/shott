@@ -73,6 +73,19 @@ struct ImageLoaderTests {
         }
     }
 
+    /// The share extension capped the long side at 4096. A 12 MP photo fit under that and took about 150 MB once a
+    /// box was burned in, more than an extension gets, while a tall scrolling capture was squeezed to 600 pixels
+    /// wide. A pixel budget holds the photo and leaves the capture wide.
+    @Test func theExtensionBudgetHoldsAPhotoAndKeepsScreenshotsWhole() {
+        let budget = ImageLoader.extensionPixelCount
+        let photo = ImageLoader.longSide(width: 4032, height: 3024, maxPixel: nil, pixelBudget: budget)
+        #expect(Double(photo) * Double(photo) * 0.75 <= Double(budget))
+        #expect(photo > 2700, "Scaled to the budget, not further")
+        #expect(ImageLoader.longSide(width: 1320, height: 2868, maxPixel: nil, pixelBudget: budget) == 2868)
+        #expect(ImageLoader.longSide(width: 2064, height: 2752, maxPixel: nil, pixelBudget: budget) == 2752)
+        #expect(ImageLoader.longSide(width: 1179, height: 8000, maxPixel: nil, pixelBudget: budget) > 6000)
+    }
+
     /// A 48 MP photo or a giant panorama is scaled under the pixel budget; a tall scrolling screenshot keeps every pixel.
     @Test func hugeImagesAreDecodedUnderThePixelBudget() {
         #expect(ImageLoader.longSide(width: 1320, height: 20_000, maxPixel: nil) == 20_000)
