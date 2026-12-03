@@ -115,13 +115,16 @@ struct SettingsView: View {
         .alert("Clear Recent Edits?", isPresented: $isClearingRecents) {
             Button("Clear", role: .destructive) {
                 Task {
-                    // The row says cleared only when it is true.
+                    // The row says cleared only when both removals worked.
                     guard (try? await RecentStore.shared.deleteAll()) != nil else { return }
                     let defaults = SharedContainer.defaults
                     if !EditorModel.defaultPhotoIDs(in: defaults).isEmpty {
                         defaults.removeObject(forKey: SettingKey.lastBackdrop)
                     }
-                    _ = await Task.detached { try? PhotoBackdropStore.shared.removeAll() }.value
+                    let photosRemoved = await Task.detached {
+                        (try? PhotoBackdropStore.shared.removeAll()) != nil
+                    }.value
+                    guard photosRemoved else { return }
                     clearedCount += 1
                 }
             }
