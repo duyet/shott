@@ -261,11 +261,21 @@ final class EditorModel {
     func undo() {
         endGesture()
         history.undo()
+        dropStaleCropAspect()
     }
 
     func redo() {
         endGesture()
         history.redo()
+        dropStaleCropAspect()
+    }
+
+    /// Undo and redo can give the crop another shape. The picked aspect then no longer describes it, and would keep
+    /// its chip lit and the next drag locked to it.
+    private func dropStaleCropAspect() {
+        guard let ratio = cropAspect.ratio(for: document.orientedSize) else { return }
+        let crop = document.crop
+        if abs(CGFloat(crop.width) / CGFloat(max(crop.height, 1)) - ratio) > 0.02 { cropAspect = .free }
     }
 
     func open(_ tool: EditorTool) {

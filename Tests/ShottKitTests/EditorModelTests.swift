@@ -95,6 +95,18 @@ struct EditorModelTests {
         #expect(model.outputSize == PixelSize(width: 100, height: 200))
     }
 
+    /// Undo takes the crop back to the whole picture. The 1:1 chip stayed lit and the next drag stayed locked to a
+    /// square the picture no longer had.
+    @Test func undoingACropAspectFreesTheCrop() throws {
+        let model = EditorModel(source: try makeSource(width: 100, height: 200), defaults: try makeDefaults())
+        model.open(.crop)
+        model.setCropAspect(.square)
+        #expect(model.cropAspect == .square)
+        model.undo()
+        #expect(!model.isCropped)
+        #expect(model.cropAspect == .free)
+    }
+
     /// New boxes blur the words in them by default, so the rest of the screenshot stays as it was.
     @Test func newBoxesBlurTextByDefault() throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
