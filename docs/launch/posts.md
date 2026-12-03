@@ -33,12 +33,12 @@ Count: 195/280
 ### X post 2 (limit 280, x)
 
 ```text
-What it does today. Open your latest screenshot, add a backdrop, tap Copy. Paste it anywhere as a full-resolution PNG. Emails, phone and card numbers are hidden for you when it opens.
+What it does today. Pick a screenshot, add a backdrop, tap Copy. Paste it anywhere as a full-resolution PNG. Emails, phone and card numbers are hidden for you when it opens.
 
 I wanted that loop to take seconds.
 ```
 
-Count: 220/280
+Count: 210/280
 
 ### X post 3 (limit 280, x)
 
@@ -51,12 +51,12 @@ Count: 187/280
 ### X post 4 (limit 280, x)
 
 ```text
-Everything runs on your iPhone. No account, no tracking across apps, and anonymous usage stats you can turn off. Shott asks for your photos only when you tap Edit latest.
+Everything runs on your iPhone. No account, no tracking across apps, and anonymous usage stats you can turn off. Shott never asks to read your photos.
 
 You can also blur, pixelate or erase anything else, copy text, and read QR codes.
 ```
 
-Count: 253/280
+Count: 233/280
 
 ### X post 5 (limit 280, x)
 
@@ -75,14 +75,14 @@ Count: 207/280
 ```text
 I wanted a quick, private screenshot editor on my iPhone, so I built Shott for myself.
 
-Open your latest screenshot, add a backdrop, hide what is private, copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. All on device, no account.
+Pick a screenshot, add a backdrop, hide what is private, copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. All on device, no account.
 
 The beta is open on TestFlight (iOS 26). Join me, try it, and tell me what to fix.
 
 https://testflight.apple.com/join/6Abrt6K6
 ```
 
-Count: 382/500
+Count: 372/500
 
 ## LinkedIn
 
@@ -93,11 +93,11 @@ I built an iPhone app for myself, and now I need testers.
 
 I wanted to make a raw screenshot presentable in seconds. I could not find that speed on iOS, so I built Shott.
 
-Today you can open your latest screenshot, put it on a gradient or wallpaper backdrop, adjust the shadow and corner radius, crop it, and copy a full-resolution PNG. Shott hides emails, phone and card numbers when a screenshot opens, and you can blur, pixelate or erase anything else. It also copies text and reads QR codes.
+Today you can pick a screenshot, put it on a gradient or wallpaper backdrop, adjust the shadow and corner radius, crop it, and copy a full-resolution PNG. Shott hides emails, phone and card numbers when a screenshot opens, and you can blur, pixelate or erase anything else. It also copies text and reads QR codes.
 
 Some choices I made on purpose.
 • Everything runs on the phone. There is no account and no tracking across apps, and anonymous usage stats are optional.
-• It asks for your photos only when you tap Edit latest.
+• It never asks to read your photos.
 • It uses Apple frameworks only, with no third-party code. The repo is public: github.com/duyet/shott
 
 It is free during the beta. The beta needs iOS 26.
@@ -107,7 +107,7 @@ Join me to test it and tell me what to fix. I read every message.
 https://testflight.apple.com/join/6Abrt6K6
 ```
 
-Count: 971/3000
+Count: 941/3000
 
 ## Reddit
 
@@ -134,7 +134,7 @@ Disclosure: I am the developer.
 I wanted a quick, private screenshot editor on my iPhone, so I built Shott for myself. It is in TestFlight now and I would like your feedback.
 
 What works today:
-• Open your latest screenshot, paste an image, or pick one from Photos.
+• Paste an image, or pick one from Photos or Files.
 • Backdrops: solid colors, 18 gradients (linear or mesh), 8 wallpapers with blur.
 • Sliders for padding, shadow, inset, and corner radius. Five aspect ratios.
 • Crop, zoom to 16x, undo and redo.
@@ -143,7 +143,7 @@ What works today:
 • Copy text and read QR codes.
 • Edit in Shott from the share sheet, and a Shortcuts action.
 
-Privacy: everything runs on the device. No account, no tracking across apps, anonymous usage stats you can turn off. It asks for photo access only when you tap Edit latest.
+Privacy: everything runs on the device. No account, no tracking across apps, anonymous usage stats you can turn off. It never asks to read your photos.
 
 The beta is free and has every feature. The release will be a one-time paid download, with no subscription and no in-app purchase.
 
@@ -154,7 +154,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 What would make you use this over the share sheet and Markup? I read every reply.
 ```
 
-Count: 1223/6000
+Count: 1182/6000
 
 ### r/apple title (limit 300)
 
@@ -171,7 +171,7 @@ Disclosure: I am the developer. This is a self-post.
 
 I wanted to make a raw screenshot presentable in seconds. Nothing on iPhone felt that fast to me, so I built Shott for myself.
 
-You open your latest screenshot, add a backdrop (gradient, mesh, wallpaper, or a solid color), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, and it copies text and reads QR codes.
+You pick a screenshot, add a backdrop (gradient, mesh, wallpaper, or a solid color), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, and it copies text and reads QR codes.
 
 It is built with SwiftUI and Apple frameworks only, for iOS 26. Everything runs on device, and there is no account and no tracking across apps. The repo is public: github.com/duyet/shott
 
@@ -180,7 +180,7 @@ The beta is free on TestFlight: https://testflight.apple.com/join/6Abrt6K6
 I would like to know what feels slow, confusing, or missing. Reply here or send feedback from TestFlight.
 ```
 
-Count: 807/6000
+Count: 797/6000
 
 ## Show HN
 
@@ -197,7 +197,7 @@ Count: 68/80
 ```text
 Hi HN. I wanted a quick, private screenshot editor on my iPhone. I could not find one, so I built Shott for myself.
 
-You open your latest screenshot, put it on a backdrop, and copy a full-resolution PNG. The backdrop has solid, linear, and mesh fills, wallpapers with blur, shadow, inset, two corner radii, and five aspect ratios. There is crop, 16x zoom, and undo.
+You pick a screenshot, put it on a backdrop, and copy a full-resolution PNG. The backdrop has solid, linear, and mesh fills, wallpapers with blur, shadow, inset, two corner radii, and five aspect ratios. There is crop, 16x zoom, and undo.
 
 Some details that may interest you. It is Swift 6 and SwiftUI with Apple frameworks only, so no dependencies. One renderer produces both the preview and the export, so they cannot drift. The document is a value type, and undo is a stack of snapshots that share one source image. I do not own a Mac. GitHub Actions macOS runners compile it and ship it to TestFlight.
 
@@ -211,7 +211,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 I would like feedback on the first minute of use, and on what you reach for that is missing.
 ```
 
-Count: 1330/2000
+Count: 1320/2000
 
 ## Product Hunt
 
@@ -226,17 +226,17 @@ Count: 42/60
 ### Product Hunt description (limit 260)
 
 ```text
-Open your latest screenshot, add a backdrop, and copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. Everything runs on your iPhone, with no account and no tracking across apps. Try the beta and tell me what to fix.
+Pick a screenshot, add a backdrop, and copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. Everything runs on your iPhone, with no account and no tracking across apps. Try the beta and tell me what to fix.
 ```
 
-Count: 236/260
+Count: 226/260
 
 ### Product Hunt first comment (limit 1500)
 
 ```text
 Hi, I am the maker. I wanted a quick, private screenshot editor on my iPhone. So I built Shott for myself.
 
-Today it can open your latest screenshot, paste an image, or pick one from Photos. You add a backdrop (solid, gradient, mesh, or wallpaper), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, blurs or erases anything else, and copies text and QR codes. It also has a Shortcuts action and a share sheet action.
+Today it can paste an image, or open one from Photos or Files. You add a backdrop (solid, gradient, mesh, or wallpaper), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, blurs or erases anything else, and copies text and QR codes. It also has a Shortcuts action and a share sheet action.
 
 Everything runs on device. No account, no tracking across apps, anonymous usage stats you can turn off. The beta is free and has every feature. The release will be a one-time paid download. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
 
@@ -245,4 +245,4 @@ Join the beta: https://testflight.apple.com/join/6Abrt6K6
 What is the first thing you would change?
 ```
 
-Count: 853/1500
+Count: 833/1500

@@ -16,7 +16,7 @@ Every sentence in the listing traces to a row here.
 | Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
 | Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
 | Copy text, read QR codes | `TextFinder.recognize`, `TextPanel.swift` |
-| Edit latest, Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
+| Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
 | Share sheet and Shortcuts "Edit in Shott" with the full editor | `ShottAction/`, `EditInShottIntent.swift` |
 | Paid download, no in-app purchase | No StoreKit code |
 | Anonymous usage and crash reports only after consent | `App/Analytics`, `CrashReporter.swift`, `UsageConsentCard` |
@@ -87,7 +87,7 @@ COPY TEXT
 • Read QR codes and open their links.
 
 OPEN AND SHARE FROM ANYWHERE
-• Open your latest screenshot with one tap, paste an image, or pick one from Photos or Files.
+• Paste an image, or pick one from Photos or Files.
 • Take a screenshot, tap Share, then Edit in Shott: the full editor opens right in the share sheet.
 • Use the Edit in Shott action in Shortcuts, and run it from Back Tap or the Action button.
 • Copy a full-resolution PNG, save it to Photos, or share it.
@@ -97,7 +97,7 @@ PRIVATE BY DESIGN
 • Your images and the text in them never leave your iPhone.
 • No account. No ads. No tracking across apps.
 • Shott asks before it shares anonymous usage counts and crash reports, and a switch in Settings changes your answer.
-• Shott asks for photo access only when you tap Edit latest. Saving uses add-only access.
+• Shott never asks to read your photos. Saving uses add-only access.
 
 EVERYTHING INCLUDED
 • Every tool and backdrop is in the app. No subscription and no in-app purchase.
@@ -105,7 +105,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2419/4000
+Count: 2356/4000
 
 ## Keywords
 
@@ -171,7 +171,7 @@ These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device 
 No account or sign-in is needed. Every feature is included in the paid download; there is no in-app purchase.
 
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
-2. Tap "Edit latest", the wide top card on Home, and allow Photos access (asked only at that tap, to find the newest screenshot). While an image is on the clipboard that card is Paste instead. If the device has no screenshot, use Paste, Photos or Files instead; those need no permission.
+2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
 4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), Text, the wand, then Copy.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
@@ -184,4 +184,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
-Count: 1799/4000
+Count: 1685/4000

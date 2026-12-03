@@ -7,8 +7,7 @@ import { TESTFLIGHT_URL } from "@/routes";
 const link = "underline underline-offset-4 hover:text-primary";
 
 const faqs: { id: string; q: string; a: ReactNode }[] = [
-  { id: "open", q: "How do I open a screenshot?", a: "Tap Edit latest on the home screen and allow Photos access. You can also tap Paste, Photos, or Files." },
-  { id: "photos", q: "Shott cannot open my latest screenshot", a: "Open Settings, Shott, Photos and allow access. If you chose Selected Photos, allow access to all photos so Shott can find your newest screenshot. Paste, Photos, and Files work without it." },
+  { id: "open", q: "How do I open a screenshot?", a: "Tap Photos or Files on the home screen and pick one. If you have copied an image, a Paste card shows above them. None of these needs a permission." },
   { id: "backdrop", q: "What backdrops are there?", a: "Solid colors, linear and mesh gradients, 8 wallpapers, and your own photos. Sliders set padding, shadow, inset and corner radius, and the result can be auto, 1:1, 4:5, 9:16, or 16:9. Set any backdrop as the default for new screenshots." },
   { id: "redact", q: "How do I hide something?", a: "Drag over it on the image. New boxes blur only the words in them. The bar next to the box switches between Text and Area. Tap the button beside the switch to choose Blur, Pixelate, Redact or Erase, pick a color and set how strong the blur or how coarse the blocks are. Hold a color for more colors. Use Erase or Redact for passwords and codes. New screenshots open with emails, phone and card numbers, codes and keys already hidden; tap the wand to look again, or turn it off in Settings. Drag the box to move it, or a corner to resize it." },
   { id: "text", q: "How do I copy text from a screenshot?", a: "Open Text, then drag over a message, or tap Copy all text. QR codes and links are read too. It all runs on your iPhone." },

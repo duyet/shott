@@ -11,12 +11,12 @@ Set once per app, under Test Information. `scripts/asc_metadata.json` (`testFlig
 ### Beta App Description (limit 4000)
 
 ```text
-Shott turns a raw iPhone screenshot into something you are happy to share. Open your latest screenshot, add a backdrop, hide what is private, and copy it.
+Shott turns a raw iPhone screenshot into something you are happy to share. Pick a screenshot, add a backdrop, hide what is private, and copy it.
 
 I built Shott for myself because I wanted a quick, private screenshot editor on my iPhone. I would like your help making it good for you too.
 
 What works in this beta
-• Open your latest screenshot, paste an image, or pick one from Photos or Files.
+• Paste an image, or pick one from Photos or Files.
 • Add a backdrop: solid colors, 18 gradients (linear or mesh), 8 wallpapers, or your own photo.
 • Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.
 • Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
@@ -32,7 +32,7 @@ Your images never leave your iPhone. There is no account and no tracking across 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1299/4000
+Count: 1260/4000
 
 ## What to Test
 
@@ -43,7 +43,7 @@ For build 0.1.12 or later. The TestFlight workflow fills this field from the cha
 ```text
 Thanks for testing Shott. Please try these, in this order.
 
-1. Open Shott and tap Edit latest. Allow Photos access when asked. Your newest screenshot should open in the editor.
+1. Open Shott and tap Photos or Files, then pick a screenshot. It should open in the editor, and no permission prompt should appear.
 2. If the screenshot shows an email, a phone or card number, a code or a key, it should already be blurred. Tap the wand to look again.
 3. Drag over something on the image to hide it. On the bar next to the box, switch Text or Area. Tap the button beside the switch for Blur, Pixelate, Redact or Erase, a color and the strength. Hold a color for more colors.
 4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
@@ -60,12 +60,12 @@ What I most want to know
 • Where did you get stuck or guess what a control does?
 • Did Shott hide something it should not, or miss something private?
 • Which backdrop did you use most, and what is missing?
-• Did the latest screenshot ever fail to open?
+• Did a screenshot ever fail to open from Photos or Files?
 
 Include your iPhone model and iOS version if something breaks.
 ```
 
-Count: 1667/4000
+Count: 1695/4000
 
 ## How testers send feedback
 
@@ -101,10 +101,10 @@ Apple reviews the first build that goes to external testers. Fill these before y
 ### Review notes (limit 4000)
 
 ```text
-No account or sign-in is needed. Open the app, tap Edit latest, and allow Photos access. Photos access is requested only at that tap. Saving uses add-only access. If the device has no screenshot, use Paste, Photos or Files instead. A screenshot opens with common private details (emails, phone and card numbers, codes, keys) already blurred. This is intended, and Settings turns it off. Tap Backdrop, then Done, then Copy.
+No account or sign-in is needed. Open the app, tap Photos or Files, and pick a screenshot. Neither needs a permission prompt. Saving uses add-only access. A screenshot opens with common private details (emails, phone and card numbers, codes, keys) already blurred. This is intended, and Settings turns it off. Tap Backdrop, then Done, then Copy.
 ```
 
-Count: 422/4000
+Count: 345/4000
 
 ## Public link settings
 

@@ -10,7 +10,7 @@ export function Privacy() {
       <DocSection title="What Shott can access">
         <ul>
           <li>
-            <strong>Photos.</strong> Shott asks for your photo library only when you tap Edit latest, to find your newest screenshot. Once you allow it, Shott also looks that screenshot up each time it opens, to show a piece of it on the Edit latest card. Saving uses add-only access. If you pick an image or open a file, Shott sees only that image.
+            <strong>Photos.</strong> Shott never asks to read your photo library. If you pick an image or open a file, Shott sees only that image. Saving uses add-only access.
           </li>
           <li>
             <strong>Pasteboard.</strong> Shott reads the pasteboard when you tap Paste and writes to it when you tap Copy.
@@ -24,7 +24,7 @@ export function Privacy() {
         <p>Shott sends a few anonymous events to PostHog, a product analytics service, so the developer can see how the app is used and whether it crashes. Shott asks first, on the first launch, and sends nothing until you tap Share. Change your answer in Settings with Share anonymous usage. Turning it off stops sending and discards anything waiting to be sent. The share extension, Edit in Shott, follows the same answer.</p>
         <ul>
           <li>
-            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste, Recent, the share sheet or Shortcuts), which tool you opened, the style and kind of a redaction, the kind of backdrop you picked, and a rough size band for text you copied. For the automatic look for private details: what started it, whether it found any, a rough count and a rough time band. For an export: how (copy, save or share), whether the picture had a backdrop, a rough count of hidden areas and a rough time band since the edit opened. Also when an export or a preview fails, and whether an edit ended with an export.
+            <strong>Usage events.</strong> The app opened, where an edit started (Photos, Files, Paste, Recent, the share sheet or Shortcuts), which tool you opened, the style and kind of a redaction, the kind of backdrop you picked, and a rough size band for text you copied. For the automatic look for private details: what started it, whether it found any, a rough count and a rough time band. For an export: how (copy, save or share), whether the picture had a backdrop, a rough count of hidden areas and a rough time band since the edit opened. Also when an export or a preview fails, and whether an edit ended with an export.
           </li>
           <li>
             <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.

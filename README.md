@@ -7,7 +7,7 @@
 [![CI](https://github.com/duyet/shott/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/duyet/shott/actions/workflows/ci.yml)
 [![TestFlight](https://github.com/duyet/shott/actions/workflows/testflight.yml/badge.svg)](https://github.com/duyet/shott/actions/workflows/testflight.yml)
 
-Shott is an iPhone app that makes a raw screenshot ready to share. Open your latest screenshot, add a backdrop, hide what is private, and copy the result.
+Shott is an iPhone app that makes a raw screenshot ready to share. Pick a screenshot, add a backdrop, hide what is private, and copy the result.
 
 - [Join the beta on TestFlight](https://testflight.apple.com/join/6Abrt6K6)
 - [Visit the website](https://shott.duyet.net)
@@ -27,7 +27,7 @@ I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott 
 
 ## What it does
 
-- **Open.** Tap **Edit latest**, the wide card at the top of Home (it shows **Paste** instead while an image is on the clipboard). You can also pick a photo, open a file, or paste an image.
+- **Open.** Pick a photo, open a file, or paste an image. **Paste** is a wide card at the top of Home only while an image is on the clipboard.
 - **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size, the shadow, and the corners. More options set the inset and the aspect: auto, square, 4:5, 9:16, or 16:9.
 - **Crop.** Drag the crop frame, or lock an aspect. Undo and redo work on every change.
 - **Redact.** New screenshots open with emails, phone and card numbers, codes and keys already blurred. Drag over anything else to blur, pixelate, black out or erase it, or hide only the text, with a color and strength you pick. Shott applies a redaction when it exports, so the hidden pixels are not in the file.
@@ -65,7 +65,7 @@ CI builds and tests every push to `main`. The UI tests attach their captures to 
 
 Everything happens on your iPhone. Shott has no account, no ads, and no tracking across apps. It sends anonymous usage counts and crash reports, never your images, and Settings turns that off.
 
-Shott asks for access to your photos only when you tap **Edit latest**. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
+Shott never asks to read your photos. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
 
 ## Credits
 

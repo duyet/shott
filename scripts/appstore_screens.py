@@ -68,7 +68,7 @@ SLIDES = [
           ("*2-text-copied*",), "lavender"),
     Slide("recent", ("Reopen any", "*recent edit*"), "Every copied edit stays on Home.",
           ("*home-recent*",), "mustard"),
-    Slide("open", ("Start from your", "*latest* capture"), "Or paste, pick a photo, or open a file.",
+    Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), "sky"),
     Slide("dark", ("Easy on the eyes", "*after dark*"), "Shott follows your system appearance.",
           ("*home-empty-dark*",), "sage"),

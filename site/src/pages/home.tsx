@@ -5,7 +5,7 @@ import { Headline } from "@/components/layout";
 import { TESTFLIGHT_URL } from "@/routes";
 
 const phones = [
-  { src: "/screens/home.jpg", alt: "Shott Home with an Edit latest card showing the newest screenshot, and tiles for Photos and Files" },
+  { src: "/screens/home.jpg", alt: "Shott Home with tiles for Photos and Files" },
   { src: "/screens/editor.jpg", alt: "A screenshot on a pink and yellow gradient in the Shott editor" },
   { src: "/screens/backdrop.jpg", alt: "The Backdrop panel with gradients and wallpapers" },
 ];
@@ -14,8 +14,8 @@ type Feature = { light: string; bold: string; text: string; ground: string; dood
 
 const features: Feature[] = [
   {
-    light: "Open your ", bold: "latest", doodle: "camera", more: "open", ground: "bg-sky",
-    text: "One tap opens your newest screenshot. Or paste an image, pick one from Photos, or open a file.",
+    light: "Open a ", bold: "screenshot", doodle: "camera", more: "open", ground: "bg-sky",
+    text: "Pick one from Photos, open a file, or paste an image.",
   },
   {
     light: "Pick a ", bold: "backdrop", doodle: "palette", more: "backdrop", ground: "bg-mustard",
