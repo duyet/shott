@@ -33,4 +33,70 @@ struct RenderPerfTests {
         #expect(preview < 500, "preview render regressed: \(preview) ms")
         #expect(export < 5000, "export render regressed: \(export) ms")
     }
+
+    private static func redactedDocument(width: Int = 1179, height: Int = 2556) -> ShotDocument {
+        var document = RenderFixture.document(width: width, height: height, backdrop: Backdrop(), stripes: true)
+        document.redactions = [
+            Redaction(rect: PixelRect(x: 100, y: 300, width: 600, height: 90), style: .blur),
+            Redaction(rect: PixelRect(x: 100, y: 900, width: 500, height: 80), style: .pixelate),
+        ]
+        return document
+    }
+
+    /// Auto-hide leaves boxes on most screenshots, and then every backdrop tweak, preview size and the Copy that
+    /// follows used to redact the full-size pixels again. The budget is one burn-in until a box or the crop changes.
+    @Test func backdropAndPreviewSizeChangesReuseTheBurnedInShot() throws {
+        var document = Self.redactedDocument()
+        let cache = RenderCache()
+        for padding in [0.1, 0.3, 0.5, 0.7] {
+            document.backdrop?.padding = padding
+            _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
+        }
+        _ = try Renderer.render(document, cache: cache)
+        #expect(cache.burns == 1, "Only the first render burns the redactions in")
+
+        document.redactions[0].rect.x += 10
+        _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
+        #expect(cache.burns == 2, "A moved box is burned in again")
+        document.crop = PixelRect(x: 0, y: 0, width: 1000, height: 2000)
+        _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
+        #expect(cache.burns == 3, "So is a new crop")
+    }
+
+    /// The cache must never change the picture, or preview and export would drift.
+    @Test func aCachedRenderIsTheSamePicture() throws {
+        let document = Self.redactedDocument(width: 300, height: 600)
+        let cache = RenderCache()
+        let plain = Fixtures.pixels(try Renderer.render(document, maxPixel: 400))
+        _ = try Renderer.render(document, maxPixel: 200, cache: cache)
+        #expect(Fixtures.pixels(try Renderer.render(document, maxPixel: 400, cache: cache)) == plain)
+        #expect(cache.burns == 1)
+    }
+
+    /// A shot over the pixel limit is never held between renders, so a huge image cannot sit in memory twice.
+    @Test func aHugeShotIsNotKeptInTheCache() throws {
+        let document = Self.redactedDocument(width: 4000, height: 2100)
+        let cache = RenderCache()
+        _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        #expect(cache.burns == 2)
+    }
+
+    @Test func aBackdropDragOverRedactionsStaysInThePreviewBudget() throws {
+        var document = Self.redactedDocument()
+        let cache = RenderCache()
+        _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
+        var padding = 0.2
+        let cached = try Self.sample {
+            padding = padding == 0.2 ? 0.6 : 0.2
+            document.backdrop?.padding = padding
+            _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
+        }
+        let uncached = try Self.sample { _ = try Renderer.render(document, maxPixel: 1200) }
+        let line = "perf cached_preview_ms=\(Int(cached.rounded())) uncached_preview_ms=\(Int(uncached.rounded()))"
+        print(line)
+        Attachment.record(Data(line.utf8), named: "perf-cache.txt")
+        #expect(cache.burns == 1)
+        #expect(cached < 500, "a backdrop drag over redactions regressed: \(cached) ms")
+    }
 }

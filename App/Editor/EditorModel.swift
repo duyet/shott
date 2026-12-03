@@ -162,6 +162,8 @@ final class EditorModel {
     @ObservationIgnored private let recents: RecentStore
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
+    /// Preview and export share the burned-in shot, so a backdrop drag or a Copy does not redact the pixels again.
+    @ObservationIgnored private let renderCache = RenderCache()
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
     @ObservationIgnored private var scan: Task<Int, Never>?
@@ -336,8 +338,9 @@ final class EditorModel {
         if let scan { _ = await scan.value }
         endGesture()
         let document = document
+        let cache = renderCache
         let png = await Task.detached(priority: .userInitiated) {
-            try? Exporter.pngData(Renderer.render(document))
+            try? Exporter.pngData(Renderer.render(document, cache: cache))
         }.value
         guard let png else { throw ExportError.redactionFailed }
         return png
@@ -624,8 +627,9 @@ final class EditorModel {
             let input = renderInput
             let maxPixel = previewMaxPixel
             if let lastRender, lastRender.document == input, lastRender.maxPixel == maxPixel { break }
+            let cache = renderCache
             let image = await Task.detached(priority: .userInitiated) {
-                try? Renderer.render(input, maxPixel: maxPixel)
+                try? Renderer.render(input, maxPixel: maxPixel, cache: cache)
             }.value
             lastRender = (input, maxPixel)
             // A failed render keeps the last good preview. Export fails with its own error.

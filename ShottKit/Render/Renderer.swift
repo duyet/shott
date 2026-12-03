@@ -4,14 +4,18 @@ enum Renderer {
     /// crop, then redactions, then backdrop. Preview and export both call this, so they cannot drift.
     /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
     /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
+    /// `cache` lets renders of one edit share the burned-in shot. It never changes the picture.
     static func render(
-        _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared
+        _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
     ) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
-        let turned = doc.orientedImage
-        let full = PixelRect(doc.orientedSize)
-        let cropped = crop == full ? turned : (turned.cropping(to: crop.cgRect) ?? turned)
-        let redacted = try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
+        func burn() throws -> CGImage {
+            let turned = doc.orientedImage
+            let full = PixelRect(doc.orientedSize)
+            let cropped = crop == full ? turned : (turned.cropping(to: crop.cgRect) ?? turned)
+            return try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
+        }
+        let redacted = try cache?.image(for: doc, crop: crop, burn: burn) ?? burn()
 
         let layout = Layout.canvas(for: doc)
         let longest = max(layout.size.width, layout.size.height)
