@@ -324,25 +324,26 @@ struct HomeView: View {
         .padding(.top, 4)
     }
 
-    /// The ways in, quickest first: Paste fills the top row, then Photos and Files. Paste carries the system
-    /// paste button, which needs no permission prompt. The latest screenshot is the floating action below.
+    /// The ways in, quickest first: Paste fills the top row while an image is on the clipboard, then Photos and
+    /// Files. Paste carries the system paste button, which needs no permission prompt. The latest screenshot is the
+    /// floating action below.
     private var entryTiles: some View {
         VStack(spacing: Theme.Space.gap) {
-            EntryTile(
-                title: "Paste",
-                detail: hasClipboardImage ? "Your copied image" : "Copy a screenshot first",
-                doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom,
-                isMuted: !hasClipboardImage
-            ) {
-                PasteButton(supportedContentTypes: [.image]) { providers in
-                    model.paste(providers)
+            if hasClipboardImage {
+                EntryTile(
+                    title: "Paste", detail: "Your copied image",
+                    doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom
+                ) {
+                    PasteButton(supportedContentTypes: [.image]) { providers in
+                        model.paste(providers)
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .tint(Theme.ink)
+                    .accessibilityIdentifier("home.paste")
                 }
-                .labelStyle(.titleAndIcon)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(Theme.ink)
-                .accessibilityValue(EntryTileValue.paste(hasImage: hasClipboardImage))
-                .accessibilityIdentifier("home.paste")
+                .transition(.opacity)
             }
             HStack(spacing: Theme.Space.gap) {
                 PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
@@ -362,6 +363,7 @@ struct HomeView: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(model.isLoading)
+        .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
     }
 
     // MARK: Bottom bar
@@ -493,7 +495,6 @@ private struct EntryTile<Chip: View>: View {
     var minHeight: CGFloat = 140
     /// Where the line art peeks in. A wide tile centers it, clear of the title.
     var doodleAlignment: Alignment = .bottomLeading
-    var isMuted = false
     @ViewBuilder let chip: Chip
 
     var body: some View {
@@ -512,8 +513,6 @@ private struct EntryTile<Chip: View>: View {
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .overlay(alignment: doodleAlignment) {
             Doodle(doodle, size: 96)
-                .saturation(isMuted ? 0 : 1)
-                .opacity(isMuted ? 0.4 : 1)
                 .offset(x: doodleAlignment == .bottom ? 0 : 12, y: 22)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -521,7 +520,6 @@ private struct EntryTile<Chip: View>: View {
                 .padding(14)
         }
         .background(pastel.color)
-        .opacity(isMuted ? 0.7 : 1)
         .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }

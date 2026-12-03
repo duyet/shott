@@ -15,7 +15,7 @@ final class VisualTourTests: XCTestCase {
             app.launch()
             XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10), appearance)
             deleteAllRecents(app)
-            for identifier in ["home.paste", "home.photos", "home.openFile"] {
+            for identifier in ["home.photos", "home.openFile"] {
                 XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) in \(appearance)")
             }
             attachScreenshot("Home empty \(appearance)", app)

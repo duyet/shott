@@ -65,10 +65,6 @@ enum EntryTileValue {
             .compactMap { $0 }
             .joined(separator: ", ")
     }
-
-    static func paste(hasImage: Bool) -> String {
-        hasImage ? "" : "No image on the clipboard"
-    }
 }
 
 /// The newest screenshot in the photo library. Asks for read access only inside `open()`, which the Home hero calls on tap.
