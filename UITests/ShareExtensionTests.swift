@@ -56,7 +56,7 @@ final class ShareExtensionTests: XCTestCase {
         attach("4 Editor in the share sheet", photos)
 
         photos.descendants(matching: .any)["export.copy"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(redact.waitForNonExistence(timeout: 15), "Edit in Shott did not close after Copy")
         attach("5 Copied from the share sheet", photos)
 
         // The copied edit is in the app's Recent.

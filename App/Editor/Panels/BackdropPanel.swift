@@ -11,6 +11,7 @@ struct BackdropPanel: View {
     @State private var pickedItem: PhotosPickerItem?
     @State private var photoIDs: [String] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum FillKind: String, CaseIterable, Identifiable {
         case solid = "Solid", colormix = "Colormix", image = "Image"
@@ -145,7 +146,7 @@ struct BackdropPanel: View {
                         .padding(4)
                         .overlay {
                             if currentSolid == color {
-                                Circle().strokeBorder(Color.accentColor, lineWidth: 2.5)
+                                Circle().strokeBorder(Theme.accent, lineWidth: 2.5)
                             }
                         }
                 }
@@ -284,10 +285,10 @@ struct BackdropPanel: View {
                 .overlay {
                     if isSelected {
                         RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
-                            .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                            .strokeBorder(Theme.accent, lineWidth: 2.5)
                     }
                 }
-                .animation(.snappy, value: angle)
+                .motion(.snappy, value: angle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(preset.name)
@@ -362,7 +363,7 @@ struct BackdropPanel: View {
             .overlay {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Theme.Radius.swatch + Self.swatchRing, style: .continuous)
-                        .strokeBorder(Color.accentColor, lineWidth: 2.5)
+                        .strokeBorder(Theme.accent, lineWidth: 2.5)
                 }
             }
     }
@@ -435,7 +436,7 @@ struct BackdropPanel: View {
                     title: "Corners", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
                     model: model)
                 Button {
-                    withAnimation(.snappy) { showsMore.toggle() }
+                    withAnimation(reduceMotion ? nil : .snappy) { showsMore.toggle() }
                 } label: {
                     HStack(spacing: 6) {
                         Text("More")
