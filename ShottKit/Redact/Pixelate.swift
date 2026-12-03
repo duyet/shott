@@ -1,22 +1,23 @@
 import Foundation
 
 extension PixelBuffer {
-    /// Replaces `rect` with block averages. Small regions get a second, coarser pass so
-    /// a few big blocks remain instead of a recoverable mosaic of tiny ones. `strength` 1 gives blocks a sixth of the
-    /// short side; lower values give finer blocks, down to a tenth of the short side and never under 8 pixels, so
-    /// even the finest setting leaves no word readable.
+    /// Replaces `rect` with block averages, in blocks too big to read text through.
     mutating func pixelate(_ rect: PixelRect, strength: Double = 1) {
         guard let r = clamped(rect) else { return }
-        let short = min(r.width, r.height)
-        let block = Self.pixelBlock(short: short, strength: strength)
-        averageBlocks(in: r, block: block)
-        if short < 64 { averageBlocks(in: r, block: block * 2) }
+        averageBlocks(in: r, block: Self.pixelBlock(short: min(r.width, r.height), strength: strength))
     }
 
-    /// At full strength exactly `max(8, short / 6)`, so edits saved before the detail level existed look the same.
+    /// A box around one or two lines of text gets blocks this big, or half its short side when that is smaller.
+    /// At three times the scale of an iPhone screenshot this is the height of a headline's capital letters.
+    static let lineBlock = 48
+
+    /// The side of one block. A large box gets blocks a sixth of its short side. A box around a line of text is only
+    /// about 1.5 times as tall as its letters, and a sixth of that left the line readable, so a small box gets two
+    /// rows of blocks. `strength` 0 gives blocks 0.6 times as big, never under 8 pixels.
     static func pixelBlock(short: Int, strength: Double) -> Int {
         let s = min(max(strength, 0), 1)
-        return max(8, Int((Double(short / 6) * (0.6 + 0.4 * s)).rounded()))
+        let coarse = max(short / 6, min(short / 2, lineBlock))
+        return max(8, Int((Double(coarse) * (0.6 + 0.4 * s)).rounded()))
     }
 
     mutating func averageBlocks(in r: PixelRect, block: Int) {

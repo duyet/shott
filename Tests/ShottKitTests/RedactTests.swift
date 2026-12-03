@@ -73,7 +73,7 @@ struct RedactTests {
         let rect = PixelRect(x: 20, y: 10, width: 160, height: 100)
         let before = Fixtures.pixels(image)
         let after = try redact(.pixelate, rect, in: image)
-        let block = max(8, min(rect.width, rect.height) / 6)
+        let block = PixelBuffer.pixelBlock(short: min(rect.width, rect.height), strength: 1)
         let blocks = ((rect.width + block - 1) / block) * ((rect.height + block - 1) / block)
 
         var colors = Set<[UInt8]>()
@@ -91,7 +91,8 @@ struct RedactTests {
         #expect(colors.count > 1)
     }
 
-    @Test func pixelateOnASmallRegionIsCoarserThanItsFirstPass() throws {
+    /// A small box keeps a few big blocks, not a mosaic of 8 pixel ones that could be read back.
+    @Test func pixelateOnASmallRegionLeavesAFewBigBlocks() throws {
         let image = Fixtures.noise(width: 120, height: 80)
         let rect = PixelRect(x: 10, y: 10, width: 40, height: 30)
         let after = try redact(.pixelate, rect, in: image)
@@ -102,8 +103,22 @@ struct RedactTests {
                 colors.insert(Array(after[i..<(i + 4)]))
             }
         }
-        let firstPassBlocks = ((rect.width + 7) / 8) * ((rect.height + 7) / 8)
-        #expect(colors.count <= firstPassBlocks / 2)
+        let finestBlocks = ((rect.width + 7) / 8) * ((rect.height + 7) / 8)
+        #expect(colors.count <= finestBlocks / 2)
+    }
+
+    /// A box drawn around one line of text is the smallest box a user makes, about 1.5 times as tall as the letters.
+    /// Blocks a sixth of that height left the line readable. Two rows of blocks do not.
+    @Test func pixelateOnALineOfTextLeavesTwoRowsOfBlocks() throws {
+        let image = Fixtures.text(["Secret 4821"], width: 600, height: 160, fontSize: 72)
+        // The capital letters span rows 50 to 102. The box adds a quarter of that above and below, as a text
+        // box's outline does.
+        let line = PixelRect(x: 27, y: 37, width: 430, height: 78)
+        let after = try redact(.pixelate, line, in: image)
+        func row(_ y: Int) -> [UInt8] { Array(after[((y * 600 + line.x) * 4)..<((y * 600 + line.x + line.width) * 4)]) }
+        var rows = 1
+        for y in (line.y + 1)..<(line.y + line.height) where row(y) != row(y - 1) { rows += 1 }
+        #expect(rows <= 2, "\(rows) rows of blocks across one line of text still show its letters")
     }
 
     @Test(arguments: RedactStyle.allCases)
@@ -170,11 +185,14 @@ struct RedactTests {
         #expect(darkest > 150)
     }
 
-    /// Strength 1 is the block size every saved edit was made with, so old edits look the same.
-    @Test func pixelateAtFullStrengthKeepsTheOriginalBlockAndLowerStrengthIsFiner() {
-        #expect(PixelBuffer.pixelBlock(short: 120, strength: 1) == 20)
-        #expect(PixelBuffer.pixelBlock(short: 100, strength: 1) == max(8, 100 / 6))
-        #expect(PixelBuffer.pixelBlock(short: 120, strength: 0) == 12, "The finest blocks are a tenth of the side")
+    /// The finest setting still hides a line of text: under four rows of blocks across a box that hugs the line. A
+    /// large box keeps blocks a sixth of its short side, and a lower strength makes them finer.
+    @Test func pixelateStaysTooCoarseToReadAtEveryStrength() {
+        let line = 72
+        #expect(PixelBuffer.pixelBlock(short: line, strength: 1) * 2 >= line)
+        #expect(PixelBuffer.pixelBlock(short: line, strength: 0) * 4 > line)
+        #expect(PixelBuffer.pixelBlock(short: 600, strength: 1) == 100)
+        #expect(PixelBuffer.pixelBlock(short: 600, strength: 0) == 60)
         #expect(PixelBuffer.pixelBlock(short: 600, strength: 0.5) < PixelBuffer.pixelBlock(short: 600, strength: 1))
         #expect(PixelBuffer.pixelBlock(short: 20, strength: 0) == 8, "Never finer than 8 pixels")
     }
@@ -250,7 +268,7 @@ struct RedactTests {
             #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","rect":{"x":0,"y":0,"width":4,"height":4},"#
             + #""style":"pixelate","target":{"area":{}}}"#
         let decoded = try JSONDecoder().decode(Redaction.self, from: Data(old.utf8))
-        #expect(decoded.strength == 1, "An old pixelate keeps its original block size")
+        #expect(decoded.strength == 1, "An edit saved before strengths existed opens at full strength")
     }
 
     /// Redact on a text box hides only the lines, as a flat bar per line, so OCR finds nothing there.
