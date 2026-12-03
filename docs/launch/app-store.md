@@ -184,4 +184,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
-Count: 1708/4000
+Count: 1799/4000
