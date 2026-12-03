@@ -446,12 +446,29 @@ final class EditorModel {
         while isPlacing { _ = await placement?.value }
     }
 
+    /// A text box shrinks to the words Vision found. When they cover less than this share of the drawn box, a line
+    /// Vision missed could still show inside it, so the user is told.
+    static let sparseCoverage = 0.2
+
+    /// Whether `found`, the outline a text box shrank to, covers far less than the box that was drawn.
+    static func isSparse(_ found: PixelRect, in drawn: PixelRect) -> Bool {
+        Double(found.width) * Double(found.height) < sparseCoverage * Double(drawn.width) * Double(drawn.height)
+    }
+
+    /// Tells the user when a text box found far less than they drew, and how to hide it all.
+    private func warnIfSparse(_ found: PixelRect, in drawn: PixelRect) {
+        guard Self.isSparse(found, in: drawn) else { return }
+        notice = EditorNotice(message: "Hid only the words Shott found. Choose Area to hide the whole box.")
+    }
+
     /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
         await placing { [self] in
             let target = await target(for: redactScope, over: rect)
+            let fit = fitted(rect, to: target)
+            warnIfSparse(fit, in: rect)
             let redaction = Redaction(
-                rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint,
+                rect: fit, style: redactStyle, target: target, tint: redactTint,
                 strength: redactStrength)
             apply { $0.redactions.append(redaction) }
             selectedRedactionID = redaction.id
@@ -504,6 +521,7 @@ final class EditorModel {
             guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
             let target = await target(for: scope, over: selected.rect)
             let rect = fitted(selected.rect, to: target)
+            warnIfSparse(rect, in: selected.rect)
             update(selected.id) {
                 $0.target = target
                 $0.rect = rect

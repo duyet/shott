@@ -466,6 +466,25 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
+    /// A line Vision misses stays visible inside a text box, so a box that found far less than was drawn says so.
+    @Test func aTextBoxThatFoundLittleSaysSo() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 300))
+        let found = try #require(model.selectedRedaction).rect
+        #expect(model.notice?.message.contains("Area") == true, "The box shrank to the words and said so")
+
+        let tight = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await tight.redact(found)
+        #expect(tight.notice == nil, "A box drawn on the words it found has nothing to warn about")
+    }
+
+    @Test func sparseCoverageIsMeasuredByArea() {
+        let drawn = PixelRect(x: 0, y: 0, width: 100, height: 100)
+        #expect(EditorModel.isSparse(PixelRect(x: 10, y: 10, width: 40, height: 20), in: drawn))
+        #expect(!EditorModel.isSparse(PixelRect(x: 0, y: 0, width: 100, height: 40), in: drawn))
+    }
+
     /// A Copy right after a drag used to export before Vision placed the box, so the picture left with the words
     /// the user had just boxed.
     @Test func anExportRightAfterDrawingABoxHidesIt() async throws {
