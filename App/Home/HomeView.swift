@@ -373,7 +373,8 @@ struct HomeView: View {
             .labelStyle(.titleAndIcon)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
-            .tint(Theme.ink)
+            // Dark in both appearances: the system keeps the label white, and the ink is near white in dark mode.
+            .tint(Color(hex: 0x141416))
             .accessibilityIdentifier("home.paste")
         }
     }
