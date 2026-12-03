@@ -56,9 +56,11 @@ enum SensitiveText {
     /// A code given before its name: "482913 is your verification code".
     nonisolated(unsafe) private static let codeFirst = regex(
         #"\b(\d{4,8})\b(?=\s+is\s+your\b[^.\n]{0,24}\b(?:code|otp|pin|passcode))"#)
-    /// A value assigned to a key, token, secret or password: "api_key=...", "Token: ...".
+    /// A value assigned to a key, token, secret or password: "api_key=...", "Token: ...". The name may be part of a
+    /// longer one joined with `_` or `-`, as in "client_secret=..." and "AWS_SECRET_ACCESS_KEY=...".
     nonisolated(unsafe) private static let assigned = regex(
-        #"\b(?:api[_-]?key|token|secret|password|passwd)\s*[:=]\s*["']?([^\s"']{8,})"#)
+        #"(?<![A-Z0-9])(?:api[_-]?key|token|secret|password|passwd)"#
+            + #"(?:[_-](?:access|key|id|token|secret|value|hash)){0,3}\s*[:=]\s*["']?([^\s"']{8,})"#)
     /// Keys with a known prefix, JSON web tokens, and long runs that mix letters and digits.
     nonisolated(unsafe) private static let secret = regex(
         [

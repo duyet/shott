@@ -82,6 +82,18 @@ struct SensitiveTextTests {
         #expect(found("api_key=3f9a2b7c1d8e4f60a5b2") == ["3f9a2b7c1d8e4f60a5b2"])
     }
 
+    /// Real names join words with an underscore, where a word boundary does not match. These were all missed.
+    @Test(arguments: ["client_secret=", "access_token: ", "AWS_SECRET_ACCESS_KEY=", "DB-PASSWORD = "])
+    func findsAValueAssignedToAJoinedName(name: String) {
+        #expect(found("\(name)hunter2-horse") == ["hunter2-horse"])
+    }
+
+    @Test func leavesAWordThatOnlyStartsLikeAKeyNameAlone() {
+        #expect(found("Secretary: Katherine").isEmpty)
+        #expect(found("Tokenizer: wordpiece").isEmpty)
+        #expect(found("Token-based: authentication").isEmpty)
+    }
+
     @Test(arguments: ["Screenshot-2026-12-03-at-14-32-08.png", "Version 2.10.3.1", "testAutoHideOnOpenAndSettings"])
     func leavesFileNamesVersionsAndIdentifiersAlone(line: String) {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
