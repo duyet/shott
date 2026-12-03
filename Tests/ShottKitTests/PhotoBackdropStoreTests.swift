@@ -237,4 +237,27 @@ struct PhotoBackdropStoreTests {
         #expect(loaded.state == doc.state)
         #expect(try Renderer.render(loaded, photos: photos).width > 0)
     }
+
+    @Test func removeAllDeletesEveryPhotoAndTheIndex() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = try store.add(photo(color: (200, 40, 40)))
+        let second = try store.add(photo(color: (40, 200, 40)))
+        #expect(store.image(id: first) != nil, "the decoded copy is cached before the removal")
+
+        try store.removeAll()
+
+        #expect(store.list().isEmpty)
+        #expect(store.image(id: first) == nil && store.image(id: second) == nil)
+        let left = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        #expect(!left.contains { $0.pathExtension == "jpg" })
+        try store.removeAll()
+        #expect(store.list().isEmpty)
+    }
+
+    @Test func removeAllWithNoFolderDoesNothing() throws {
+        let (store, _) = makeStore()
+        try store.removeAll()
+        #expect(store.list().isEmpty)
+    }
 }

@@ -83,6 +83,20 @@ final class PhotoBackdropStore: Sendable {
         return image
     }
 
+    /// Deletes every picked photo and the index. A document that names one draws the default gradient, like any
+    /// missing photo.
+    func removeAll() throws {
+        try cache.withLock { entries in
+            entries.forget(except: [])
+            guard FileManager.default.fileExists(atPath: directory.path) else { return }
+            try withFolderLock {
+                for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                    try FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+    }
+
     func fileURL(_ id: String) -> URL {
         directory.appending(path: "\(id).jpg")
     }
