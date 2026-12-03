@@ -27,12 +27,12 @@ What works in this beta
 • Edit in Shott from the share sheet, with the full editor.
 
 Privacy
-Your images never leave your iPhone. There is no account and no tracking. Shott asks before it sends anonymous usage counts and crash reports, and Settings changes the answer.
+Your images never leave your iPhone. There is no account and no tracking across apps. Shott asks before it sends anonymous usage counts and crash reports, and Settings changes the answer.
 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1287/4000
+Count: 1299/4000
 
 ## What to Test
 

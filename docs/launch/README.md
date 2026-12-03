@@ -1,6 +1,6 @@
 # Launch kit
 
-Copy and art for the first public beta of Shott. Written against `main` at `4b60201`.
+Copy and art for the first public beta of Shott. Written against `main` at `d4c86a1`.
 
 | File | What it is |
 | --- | --- |

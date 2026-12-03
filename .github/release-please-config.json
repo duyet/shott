@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "pull-request-title-pattern": "chore(main): release ${version}",
-  "pull-request-footer": "Merging this pull request creates the v0.1.x tag and uploads that build to TestFlight. Only a person merges it.",
+  "pull-request-footer": "Merging this pull request creates the v0.1.x tag and uploads that build to TestFlight. Merge it only when you mean to ship.",
   "changelog-sections": [
     {
       "type": "feat",

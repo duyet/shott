@@ -2,7 +2,7 @@ name: Release Please
 
 # feat and fix commits on main open one pull request:
 # chore(main): release 0.1.x. always-bump-patch keeps the line on 0.1.
-# A person merges it. This job then tags v0.1.x and dispatches TestFlight.
+# The owner, or an agent the owner asks, merges it. This job then tags v0.1.x and dispatches TestFlight.
 # The tag push does not start TestFlight by itself: GITHUB_TOKEN events do not
 # start other workflows. Do not merge the release pull request from CI.
 

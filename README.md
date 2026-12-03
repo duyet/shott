@@ -13,21 +13,21 @@ Shott is an iPhone app that makes a raw screenshot ready to share. Open your lat
 - [Visit the website](https://shott.duyet.net)
 
 <p align="center">
-  <img src="docs/launch/readme/home.png" width="24%" alt="Home, with the four tiles that open an image">
+  <img src="docs/launch/readme/home.png" width="24%" alt="Home, with the Paste, Photos and Files tiles that open an image">
   <img src="docs/launch/readme/editor.png" width="24%" alt="The editor, with a screenshot on a gradient backdrop">
   <img src="docs/launch/readme/backdrop.png" width="24%" alt="The Backdrop panel, with gradient swatches and sliders">
-  <img src="docs/launch/readme/redact.png" width="24%" alt="The Redact panel, with Pixelate, Erase and Text only">
+  <img src="docs/launch/readme/redact.png" width="24%" alt="A redaction box on a screenshot, with Text and Area, the style and color controls, and delete">
 </p>
 
 The four images are captures from the UI tests in CI. `scripts/appstore_screens.py` resizes them.
 
 ## Why I built it
 
-Shottr is my favorite screenshot tool on the Mac. I wanted the same on my iPhone, so I built one. Shott is a separate project. It shares no code and no assets with Shottr.
+I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott is my own project. It ships no third-party code and no third-party assets.
 
 ## What it does
 
-- **Open.** Tap **Latest screenshot** on Home. You can also pick a photo, open a file, or paste an image.
+- **Open.** Tap **Edit latest**, the wide card at the top of Home (it shows **Paste** instead while an image is on the clipboard). You can also pick a photo, open a file, or paste an image.
 - **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size, the shadow, and the corners. More options set the inset and the aspect: auto, square, 4:5, 9:16, or 16:9.
 - **Crop.** Drag the crop frame, or lock an aspect. Undo and redo work on every change.
 - **Redact.** New screenshots open with emails, phone and card numbers, codes and keys already blurred. Drag over anything else to blur, pixelate, black out or erase it, or hide only the text, with a color and strength you pick. Shott applies a redaction when it exports, so the hidden pixels are not in the file.
@@ -56,16 +56,16 @@ CI builds and tests every push to `main`. The UI tests attach their captures to 
 
 1. Commits on `main` use semantic prefixes, such as `feat(ui):` and `fix(kit):`.
 2. release-please reads those commits and opens one pull request, `chore(main): release 0.1.x`.
-3. A person merges that pull request. The merge creates the tag `v0.1.x`.
+3. The owner, or an agent the owner asks, merges that pull request. The merge creates the tag `v0.1.x`.
 4. The TestFlight workflow archives the tagged commit, uploads the build, and adds it to the internal test group.
 
 [docs/testflight.md](docs/testflight.md) has the one-time setup and the retry command. [docs/launch](docs/launch/README.md) has the App Store copy, the store art, and the scripts that render and upload them.
 
 ## Privacy
 
-Everything happens on your iPhone. Shott has no account, no ads, and no tracking. It sends anonymous usage counts and crash reports, never your images, and Settings turns that off.
+Everything happens on your iPhone. Shott has no account, no ads, and no tracking across apps. It sends anonymous usage counts and crash reports, never your images, and Settings turns that off.
 
-Shott asks for access to your photos only when you tap **Latest screenshot**. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
+Shott asks for access to your photos only when you tap **Edit latest**. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
 
 ## Credits
 

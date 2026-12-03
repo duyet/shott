@@ -95,7 +95,7 @@ OPEN AND SHARE FROM ANYWHERE
 
 PRIVATE BY DESIGN
 • Your images and the text in them never leave your iPhone.
-• No account. No ads. No tracking.
+• No account. No ads. No tracking across apps.
 • Shott asks before it shares anonymous usage counts and crash reports, and a switch in Settings changes your answer.
 • Shott asks for photo access only when you tap Edit latest. Saving uses add-only access.
 
@@ -105,7 +105,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2407/4000
+Count: 2419/4000
 
 ## Keywords
 
