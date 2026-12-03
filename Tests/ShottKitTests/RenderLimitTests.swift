@@ -25,6 +25,18 @@ struct RenderLimitTests {
         #expect(Renderer.outputSize(canvas: phone, maxPixel: 1200) == PixelSize(width: 554, height: 1200))
     }
 
+    /// "Edit in Shott" is ended by iOS near 120 MB, so its renders use a smaller budget and keep the shape.
+    @Test func theExtensionBudgetHoldsARenderToTwelveMegapixels() {
+        let canvas = PixelSize(width: 5442, height: 5442)
+        let size = Renderer.outputSize(canvas: canvas, budget: Renderer.extensionOutputPixels)
+        #expect(size.width * size.height <= Renderer.extensionOutputPixels)
+        #expect(size.width == size.height)
+        #expect(size.width > 3400, "Scaled to the budget, not further")
+        let phone = PixelSize(width: 1179, height: 2556)
+        #expect(Renderer.outputSize(canvas: phone, budget: Renderer.extensionOutputPixels) == phone)
+        #expect(Renderer.appOutputPixels > Renderer.extensionOutputPixels)
+    }
+
     /// The size the editor shows is the size that is exported.
     @Test func theRenderComesOutAtTheReportedSize() throws {
         let document = RenderFixture.document(width: 300, height: 600, backdrop: Backdrop())

@@ -40,20 +40,25 @@ enum Renderer {
             image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
     }
 
-    /// The most pixels one render makes, about 190 MB of bitmap. A full-size screenshot (at most 36 MP) fits with
-    /// room for a backdrop. A long scrolling capture under a square backdrop would ask for hundreds of megapixels,
-    /// and that allocation took the app down.
-    static let maxOutputPixels = 48_000_000
+    /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)
+    /// fits with room for a backdrop. A long scrolling capture under a square backdrop would ask for hundreds of
+    /// megapixels, and that allocation took the app down.
+    static let appOutputPixels = 48_000_000
+    /// "Edit in Shott" is ended by iOS at about 120 MB, so its renders stay near 48 MB of bitmap.
+    static let extensionOutputPixels = 12_000_000
+    static var maxOutputPixels: Int { SharedContainer.isExtension ? extensionOutputPixels : appOutputPixels }
 
     /// The size a render of this canvas comes out at: scaled down so the long side fits `maxPixel`, and so the area
-    /// fits `maxOutputPixels`. The shape is kept.
-    static func outputSize(canvas: PixelSize, maxPixel: Int? = nil) -> PixelSize {
+    /// fits `budget`. The shape is kept.
+    static func outputSize(
+        canvas: PixelSize, maxPixel: Int? = nil, budget: Int = Renderer.maxOutputPixels
+    ) -> PixelSize {
         let longest = max(canvas.width, canvas.height)
         var scale = 1.0
         if let maxPixel, maxPixel > 0, maxPixel < longest { scale = Double(maxPixel) / Double(longest) }
         let pixels = Double(canvas.width) * Double(canvas.height) * scale * scale
-        let isOverBudget = pixels > Double(maxOutputPixels)
-        if isOverBudget { scale *= (Double(maxOutputPixels) / pixels).squareRoot() }
+        let isOverBudget = pixels > Double(budget)
+        if isOverBudget { scale *= (Double(budget) / pixels).squareRoot() }
         func side(_ length: Int) -> Int {
             let scaled = Double(length) * scale
             return max(1, Int(isOverBudget ? scaled.rounded(.down) : scaled.rounded()))
