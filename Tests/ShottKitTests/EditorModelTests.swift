@@ -479,6 +479,23 @@ struct EditorModelTests {
         #expect(await recents.list().count == 1)
     }
 
+    /// A hold on the image copies the words under the finger with no tool open. Nothing took the "Copied" bar away
+    /// then, so it stayed over the image until a tool was opened and closed.
+    @Test func theCopiedBarLeavesByItselfOutsideTheTextTool() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        model.recognizedLifetime = .milliseconds(50)
+        await model.recognize(PixelRect(x: 0, y: 0, width: 900, height: 300))
+        #expect(model.recognized != nil)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(model.recognized == nil)
+
+        model.open(.text)
+        await model.recognizeAll()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(model.recognized != nil, "The Text tool keeps its result until it closes")
+    }
+
     @Test func aSolidBoxTakesThePickedColor() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.chooseRedactStyle(.solid)

@@ -157,6 +157,10 @@ final class EditorModel {
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
+    /// How long the "Copied" bar stays after a hold on the image with no tool open. The Text tool keeps its result
+    /// until it closes.
+    @ObservationIgnored var recognizedLifetime: Duration = .seconds(6)
+    @ObservationIgnored private var recognizedExpiry: Task<Void, Never>?
     private(set) var notice: EditorNotice?
     /// Vision is looking for private details in the whole picture.
     private(set) var isScanning = false
@@ -627,6 +631,15 @@ final class EditorModel {
         }
         recognized = copy
         Analytics.shared.track(.textCopied(lineCount: copy.lineCount))
+        recognizedExpiry?.cancel()
+        recognizedExpiry = nil
+        guard panel != .text else { return }
+        // Outside the Text tool nothing else takes the bar away, and it would sit over the image for good.
+        recognizedExpiry = Task { [weak self, recognizedLifetime] in
+            try? await Task.sleep(for: recognizedLifetime)
+            guard !Task.isCancelled, let self, self.panel != .text else { return }
+            self.recognized = nil
+        }
     }
 
     func recognizeAll() async {

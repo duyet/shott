@@ -59,6 +59,8 @@ struct EditorView: View {
                 guard let copy else { return }
                 UIPasteboard.general.string = copy.text
                 successCount += 1
+                // The bar appears away from VoiceOver's focus, so the copy is read out, as the image copy is.
+                AccessibilityNotification.Announcement(copy.lineCount == 1 ? "Copied 1 line" : "Copied text").post()
             }
             .onDisappear {
                 model.trackClosed()
