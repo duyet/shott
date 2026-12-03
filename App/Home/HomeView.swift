@@ -174,14 +174,11 @@ final class HomeModel {
 
 struct HomeView: View {
     @State private var model = HomeModel()
-    @State private var latest = LatestScreenshot()
     @State private var isSettingsPresented = false
     @State private var hasClipboardImage = UIPasteboard.general.hasImages
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let inbox = IncomingImageInbox.shared
-
-    private var isBusy: Bool { model.isLoading || latest.isLoading }
 
     /// UI tests pass `-appearance dark` or `-appearance light` to capture both appearances on one simulator.
     private static var requestedColorScheme: ColorScheme? {
@@ -222,7 +219,6 @@ struct HomeView: View {
             }
             .task {
                 model.openFixtureIfRequested()
-                latest.refresh()
                 refreshClipboard()
                 await model.reloadRecents()
             }
@@ -231,7 +227,6 @@ struct HomeView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
-                latest.refresh()
                 refreshClipboard()
                 // The share extension may have kept an edit while the app was in the background.
                 Task { await model.reloadRecents() }
@@ -253,13 +248,6 @@ struct HomeView: View {
                     Theme.headline("Make your screenshot\n", bold: "beautiful")
                         .font(.system(.largeTitle, design: .rounded))
                         .accessibilityAddTraits(.isHeader)
-                }
-                if let issue = latest.issue {
-                    LatestScreenshotNotice(issue: issue)
-                        .padding(18)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .card()
-                        .transition(.opacity)
                 }
                 if Analytics.shared.needsConsent {
                     UsageConsentCard()
@@ -283,7 +271,6 @@ struct HomeView: View {
         .accessibilityHidden(model.opened != nil)
         .overlay { editor }
         .animation(reduceMotion ? nil : Animation.snappy(duration: 0.28), value: model.opened?.id)
-        .motion(.snappy, value: latest.issue)
         .motion(.snappy, value: model.recents)
     }
 
@@ -317,12 +304,6 @@ struct HomeView: View {
         hasClipboardImage = UIPasteboard.general.hasImages
     }
 
-    private func openLatest() {
-        Task {
-            if let source = await latest.open() { model.open(source, from: .latest) }
-        }
-    }
-
     private var topBar: some View {
         HStack(spacing: 10) {
             Image("Mark")
@@ -349,14 +330,14 @@ struct HomeView: View {
         .padding(.top, 4)
     }
 
-    /// The ways in, quickest first. The wide top card is Paste while an image is on the clipboard, and Edit latest
-    /// otherwise, with a piece of the newest screenshot peeking from its corner. Photos and Files share the row below.
+    /// The ways in, quickest first. A wide Paste card shows only while an image is on the clipboard. Photos and Files
+    /// share the row below it, and come first when there is nothing to paste.
     private var entryTiles: some View {
         VStack(spacing: Theme.Space.gap) {
-            Group {
-                if hasClipboardImage { pasteTile } else { latestTile }
+            if hasClipboardImage {
+                pasteTile
+                    .transition(.opacity)
             }
-            .transition(.opacity)
             HStack(spacing: Theme.Space.gap) {
                 PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
                     EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }
@@ -394,34 +375,6 @@ struct HomeView: View {
             .tint(Theme.ink)
             .accessibilityIdentifier("home.paste")
         }
-    }
-
-    /// Opens the newest screenshot. Asks for Photos read access on the first tap only; once access is granted, a piece
-    /// of that screenshot peeks from the corner and a dot marks one taken since the last open.
-    private var latestTile: some View {
-        Button(action: openLatest) {
-            EntryTile(
-                title: "Edit latest",
-                detail: latest.hasNewScreenshot ? "New screenshot" : "Your newest screenshot",
-                doodle: .cameraBold, pastel: .blush, minHeight: 124,
-                doodleAlignment: latest.thumbnail == nil ? .bottom : .bottomLeading
-            ) {
-                if isBusy {
-                    ArrowChip(isBusy: true)
-                } else if let preview = latest.thumbnail {
-                    LatestPeek(image: preview, isNew: latest.hasNewScreenshot)
-                } else {
-                    ArrowChip()
-                }
-            }
-        }
-        .disabled(isBusy)
-        .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
-        .accessibilityLabel("Edit latest screenshot")
-        .accessibilityValue(
-            EntryTileValue.latest(hasPreview: latest.thumbnail != nil, isNew: latest.hasNewScreenshot)
-        )
-        .accessibilityIdentifier("home.editLatest")
     }
 }
 
@@ -534,52 +487,13 @@ private struct EntryTile<Chip: View>: View {
     }
 }
 
-/// A piece of the newest screenshot, tilted and cut off by the card's bottom edge.
-private struct LatestPeek: View {
-    let image: UIImage
-    let isNew: Bool
-
-    var body: some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .frame(width: 72, height: 112, alignment: .top)
-            .clipShape(.rect(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Theme.surface, lineWidth: 3)
-            }
-            .overlay(alignment: .topTrailing) {
-                if isNew {
-                    Circle()
-                        .fill(Theme.accent)
-                        .overlay { Circle().strokeBorder(Theme.surface, lineWidth: 2) }
-                        .frame(width: 14, height: 14)
-                        .offset(x: 5, y: -5)
-                }
-            }
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-            .rotationEffect(.degrees(-8))
-            .offset(x: 4, y: 44)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The round arrow every tappable card carries.
 struct ArrowChip: View {
-    var isBusy = false
-
     var body: some View {
-        ZStack {
-            if isBusy {
-                ProgressView()
-            } else {
-                Image(systemName: "arrow.up.right")
-                    .font(.footnote.weight(.bold))
-            }
-        }
-        .frame(width: 34, height: 34)
-        .background(Theme.ink.opacity(0.1), in: .circle)
-        .accessibilityHidden(true)
+        Image(systemName: "arrow.up.right")
+            .font(.footnote.weight(.bold))
+            .frame(width: 34, height: 34)
+            .background(Theme.ink.opacity(0.1), in: .circle)
+            .accessibilityHidden(true)
     }
 }

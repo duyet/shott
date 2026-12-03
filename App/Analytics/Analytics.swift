@@ -4,7 +4,7 @@ import UIKit
 
 /// Where an editor session began. Only this label is sent, never the image.
 enum EditorSource: String, Sendable {
-    case latest, photos, files, paste, recent
+    case photos, files, paste, recent
     /// An image handed over by the "Edit in Shott" shortcut or intent.
     case shortcut
     /// An image shared into the "Edit in Shott" share sheet action.

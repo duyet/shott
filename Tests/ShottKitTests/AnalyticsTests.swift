@@ -93,7 +93,7 @@ struct AnalyticsTests {
     @Test func aFlushSendsOneBatchAndEmptiesTheQueue() async throws {
         let sender = FakeSender()
         let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
-        analytics.track(.editorOpened(.latest))
+        analytics.track(.editorOpened(.photos))
         analytics.track(.toolOpened(.redact))
         await analytics.flush()
         #expect(analytics.queue.isEmpty)

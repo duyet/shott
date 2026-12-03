@@ -41,7 +41,6 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        NSPhotoLibraryUsageDescription: Shott opens your latest screenshot so you can edit it.
         NSPhotoLibraryAddUsageDescription: Shott saves edited screenshots to your Photos.
         UILaunchScreen: {}
     settings:
