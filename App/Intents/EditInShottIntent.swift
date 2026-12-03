@@ -14,7 +14,9 @@ struct EditInShottIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let decoded = try ImageLoader.decode(image.data)
+        // Up to 36 MP: decoded off the main thread, so a large image does not freeze the app as it opens.
+        let data = image.data
+        let decoded = try await Task.detached(priority: .userInitiated) { try ImageLoader.decode(data) }.value
         IncomingImageInbox.shared.deliver(decoded)
         return .result()
     }

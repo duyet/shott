@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Testing
+import UIKit
 import UniformTypeIdentifiers
 @testable import Shott
 
@@ -58,6 +59,52 @@ struct ImageLoaderTests {
         let image = try await ImageLoader.load(from: [provider], maxPixel: 80)
         #expect(image.height == 80)
         #expect(image.width == 45)
+    }
+
+    /// A provider that offers only a UIImage ignored both caps, so a 12 MP photo burst the share extension's memory.
+    @Test @MainActor func aUIImageStaysInTheBudget() async throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(
+            CGContext(
+                data: nil, width: 2000, height: 1500, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 0.2, green: 0.4, blue: 0.8, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 2000, height: 1500))
+        let image = UIImage(cgImage: try #require(context.makeImage()))
+
+        let drawn = try #require(ImageLoader.upright(image, pixelBudget: 1_000_000))
+        #expect(drawn.width * drawn.height <= 1_000_000)
+        #expect(drawn.width > drawn.height, "The shape is kept")
+
+        let whole = try #require(ImageLoader.upright(image))
+        #expect(whole.width == 2000 && whole.height == 1500, "A picture inside the caps keeps every pixel")
+
+        let provider = NSItemProvider(object: image)
+        let loaded = try await ImageLoader.load(from: [provider], pixelBudget: 1_000_000)
+        #expect(loaded.width * loaded.height <= 1_000_000)
+    }
+
+    /// The first representation a share offers can be one that does not decode, and the next one is fine.
+    @Test @MainActor func aBrokenFirstRepresentationFallsBackToTheNext() async throws {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { completion in
+            completion(Data("not an image".utf8), nil)
+            return nil
+        }
+        let real = Self.pngData(width: 30, height: 60)
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.jpeg.identifier, visibility: .all) { done in
+            done(real, nil)
+            return nil
+        }
+        let image = try await ImageLoader.load(from: [provider])
+        #expect(image.width == 30)
+    }
+
+    /// One item that fails to decode must not end the search before the next item.
+    @Test @MainActor func aBrokenItemDoesNotEndTheSearch() async throws {
+        let broken = Self.provider(for: Data("not an image".utf8))
+        let image = try await ImageLoader.load(from: [broken, Self.provider(for: Self.pngData(width: 10, height: 20))])
+        #expect(image.width == 10)
     }
 
     @Test @MainActor func loadSkipsItemsWithoutAnImage() async throws {
