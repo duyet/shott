@@ -14,8 +14,8 @@ enum BackdropRenderer {
     /// imageRect is in canvas pixels with a top-left origin.
     static func render(
         image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, photos: PhotoBackdropStore = .shared
-    ) -> CGImage {
-        let ctx = Raster.makeContext(width: canvas.width, height: canvas.height)
+    ) throws -> CGImage {
+        let ctx = try Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
 
         let outerRadius =
@@ -25,9 +25,9 @@ enum BackdropRenderer {
             ctx.clip()
         }
 
-        drawFill(backdrop.fill, photos: photos, in: ctx, bounds: bounds)
-        drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
-        return Raster.finish(ctx)
+        try drawFill(backdrop.fill, photos: photos, in: ctx, bounds: bounds)
+        try drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
+        return try Raster.finish(ctx)
     }
 
     // MARK: Fill
@@ -37,7 +37,9 @@ enum BackdropRenderer {
         return swapped ? preset.colors.reversed() : preset.colors
     }
 
-    private static func drawFill(_ fill: Fill, photos: PhotoBackdropStore, in ctx: CGContext, bounds: CGRect) {
+    private static func drawFill(
+        _ fill: Fill, photos: PhotoBackdropStore, in ctx: CGContext, bounds: CGRect
+    ) throws {
         switch fill {
         case .solid(let color):
             ctx.setFillColor(Raster.color(color))
@@ -46,20 +48,20 @@ enum BackdropRenderer {
             let colors = gradientColors(presetID: presetID, swapped: swapped)
             switch style {
             case .linear: drawLinear(colors, angle: angle, in: ctx, bounds: bounds)
-            case .mesh: ctx.draw(meshImage(colors, angle: angle), in: bounds)
+            case .mesh: ctx.draw(try meshImage(colors, angle: angle), in: bounds)
             }
         case .wallpaper(let wallpaperID, let blur):
             guard let wallpaper = UIImage(named: wallpaperID)?.cgImage else {
                 drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }
-            drawWallpaper(wallpaper, blur: blur, in: ctx, bounds: bounds)
+            try drawWallpaper(wallpaper, blur: blur, in: ctx, bounds: bounds)
         case .photo(let photoID, let blur):
             guard let photo = photos.image(id: photoID) else {
                 drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }
-            drawWallpaper(photo, blur: blur, in: ctx, bounds: bounds)
+            try drawWallpaper(photo, blur: blur, in: ctx, bounds: bounds)
         }
     }
 
@@ -87,7 +89,9 @@ enum BackdropRenderer {
         )
     }
 
-    private static func drawWallpaper(_ wallpaper: CGImage, blur: Double, in ctx: CGContext, bounds: CGRect) {
+    private static func drawWallpaper(
+        _ wallpaper: CGImage, blur: Double, in ctx: CGContext, bounds: CGRect
+    ) throws {
         let fill = max(bounds.width / Double(wallpaper.width), bounds.height / Double(wallpaper.height))
         let size = CGSize(width: Double(wallpaper.width) * fill, height: Double(wallpaper.height) * fill)
         let rect = CGRect(
@@ -98,9 +102,9 @@ enum BackdropRenderer {
             ctx.draw(wallpaper, in: rect)
             return
         }
-        let layer = Raster.makeContext(width: Int(bounds.width), height: Int(bounds.height))
+        let layer = try Raster.makeContext(width: Int(bounds.width), height: Int(bounds.height))
         layer.draw(wallpaper, in: rect)
-        ctx.draw(Raster.blurred(Raster.finish(layer), sigma: sigma), in: bounds)
+        ctx.draw(Raster.blurred(try Raster.finish(layer), sigma: sigma), in: bounds)
     }
 
     // MARK: Mesh
@@ -108,9 +112,9 @@ enum BackdropRenderer {
     /// MeshGradient needs ImageRenderer, which is main-actor only, so the 3x3 mesh is evaluated here instead:
     /// eased bilinear blending of nine control colors into a small bitmap that Core Graphics upsamples smoothly.
     /// It stays synchronous, pure and callable off the main thread.
-    static func meshImage(_ colors: [RGBA], angle: Double, side: Int = meshSide) -> CGImage {
-        let ctx = Raster.makeContext(width: side, height: side)
-        guard let data = ctx.data else { preconditionFailure("Mesh bitmap has no backing store") }
+    static func meshImage(_ colors: [RGBA], angle: Double, side: Int = meshSide) throws -> CGImage {
+        let ctx = try Raster.makeContext(width: side, height: side)
+        guard let data = ctx.data else { throw RasterError.noBackingStore }
         let pixels = data.assumingMemoryBound(to: UInt8.self)
         let bytesPerRow = ctx.bytesPerRow
 
@@ -133,7 +137,7 @@ enum BackdropRenderer {
                 pixels[offset + 3] = 255
             }
         }
-        return Raster.finish(ctx)
+        return try Raster.finish(ctx)
     }
 
     /// Position along the preset's colors for each control point, rows top to bottom. The wobble off a straight diagonal is what makes it read as a mesh.
@@ -170,7 +174,9 @@ enum BackdropRenderer {
 
     // MARK: Subject
 
-    private static func drawSubject(_ image: CGImage, backdrop: Backdrop, imageRect: CGRect, in ctx: CGContext) {
+    private static func drawSubject(
+        _ image: CGImage, backdrop: Backdrop, imageRect: CGRect, in ctx: CGContext
+    ) throws {
         let shortSide = Double(min(imageRect.width, imageRect.height))
         let innerRadius = Layout.clamp(backdrop.innerRadius, 0, 1) * radiusFraction * shortSide
         let frameWidth = Layout.clamp(backdrop.inset, 0, 1) * insetFraction * shortSide
@@ -186,7 +192,7 @@ enum BackdropRenderer {
         }
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         if frameWidth > 0 {
-            drawFrostedFrame(image, around: imageRect, width: frameWidth, radius: innerRadius + frameWidth, in: ctx)
+            try drawFrostedFrame(image, around: imageRect, width: frameWidth, radius: innerRadius + frameWidth, in: ctx)
         }
         ctx.saveGState()
         ctx.addPath(Raster.roundedPath(imageRect, radius: innerRadius))
@@ -200,14 +206,15 @@ enum BackdropRenderer {
     /// A band around the screenshot filled with a blurred, whitened copy of the screenshot itself.
     private static func drawFrostedFrame(
         _ image: CGImage, around imageRect: CGRect, width: Double, radius: Double, in ctx: CGContext
-    ) {
+    ) throws {
         let frame = imageRect.insetBy(dx: -width, dy: -width)
         let sampleScale = min(1, 512 / Double(max(frame.width, frame.height)))
         let sampleSize = PixelSize(
             width: max(1, Int((frame.width * sampleScale).rounded())),
             height: max(1, Int((frame.height * sampleScale).rounded()))
         )
-        let frosted = Raster.blurred(Raster.scaled(image, to: sampleSize), sigma: max(1, width * 0.5 * sampleScale))
+        let frosted = Raster.blurred(
+            try Raster.scaled(image, to: sampleSize), sigma: max(1, width * 0.5 * sampleScale))
 
         ctx.saveGState()
         ctx.addPath(Raster.roundedPath(frame, radius: radius))

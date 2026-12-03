@@ -7,7 +7,7 @@ enum RenderFixture {
     static func image(width: Int, height: Int, color: (r: UInt8, g: UInt8, b: UInt8) = orange, stripes: Bool = false)
         -> CGImage
     {
-        let ctx = Raster.makeContext(width: width, height: height)
+        let ctx = try! Raster.makeContext(width: width, height: height)
         ctx.setFillColor(
             CGColor(srgbRed: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255, alpha: 1)
         )
@@ -18,7 +18,7 @@ enum RenderFixture {
                 ctx.fill(CGRect(x: 0, y: y, width: width, height: 16))
             }
         }
-        return Raster.finish(ctx)
+        return try! Raster.finish(ctx)
     }
 
     static func document(width: Int = 100, height: Int = 200, backdrop: Backdrop? = nil, stripes: Bool = false)

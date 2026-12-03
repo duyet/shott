@@ -139,8 +139,8 @@ struct RenderTests {
 
     @Test func meshRotationChangesTheCorners() throws {
         let colors = BackdropPresets.gradients[1].colors
-        let upright = PixelGrid(BackdropRenderer.meshImage(colors, angle: 0))
-        let turned = PixelGrid(BackdropRenderer.meshImage(colors, angle: 180))
+        let upright = PixelGrid(try BackdropRenderer.meshImage(colors, angle: 0))
+        let turned = PixelGrid(try BackdropRenderer.meshImage(colors, angle: 180))
         let last = upright.width - 1
         let a = upright.pixel(0, 0), b = turned.pixel(last, last)
         #expect(abs(a.r - b.r) <= 1 && abs(a.g - b.g) <= 1 && abs(a.b - b.b) <= 1)
@@ -163,6 +163,10 @@ struct RenderTests {
         #expect(local[0].id == inside.id && local[0].rect == PixelRect(x: 0, y: 0, width: 20, height: 20))
         #expect(local[1].rect == PixelRect(x: 10, y: 10, width: 20, height: 10))
         #expect(local[1].target == .text(boxes: [PixelRect(x: 12, y: 11, width: 4, height: 4)]))
+    }
+
+    @Test func aBitmapThatCannotBeMadeThrowsInsteadOfCrashing() {
+        #expect(throws: RasterError.cannotAllocate(width: 0, height: 0)) { try Raster.makeContext(width: 0, height: 0) }
     }
 
     @Test func aWordCutByTheCropKeepsItsWholeMargin() {

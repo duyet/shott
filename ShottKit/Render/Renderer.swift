@@ -27,7 +27,7 @@ enum Renderer {
         let outSize = outputSize(canvas: layout.size, maxPixel: maxPixel)
 
         guard let backdrop = doc.backdrop else {
-            return Raster.scaled(redacted, to: outSize)
+            return try Raster.scaled(redacted, to: outSize)
         }
         let sx = Double(outSize.width) / Double(layout.size.width)
         let sy = Double(outSize.height) / Double(layout.size.height)
@@ -35,7 +35,7 @@ enum Renderer {
             x: layout.imageRect.minX * sx, y: layout.imageRect.minY * sy,
             width: layout.imageRect.width * sx, height: layout.imageRect.height * sy
         )
-        return BackdropRenderer.render(
+        return try BackdropRenderer.render(
             image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
     }
 

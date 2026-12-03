@@ -33,13 +33,6 @@ extension PixelBuffer {
         }
     }
 
-    /// The heavy area blur: radius grows with the short side, strong enough that text inside cannot be read back.
-    mutating func blur(_ rect: PixelRect) {
-        guard let r = clamped(rect) else { return }
-        let radius = max(6, min(r.width, r.height) / 3)
-        blur(rect, radiusX: radius, radiusY: radius)
-    }
-
     /// vImage wants an odd kernel, and a kernel wider than the rect reads past it.
     private func oddKernel(_ radius: Int, limit: Int) -> UInt32 {
         let wanted = max(radius, 0) * 2 + 1

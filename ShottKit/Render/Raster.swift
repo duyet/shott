@@ -1,6 +1,13 @@
 import CoreGraphics
 import CoreImage
 
+/// A bitmap the system would not give. It is thrown, never a crash: the caller shows its failure.
+enum RasterError: Error, Equatable {
+    case cannotAllocate(width: Int, height: Int)
+    case cannotReadBack
+    case noBackingStore
+}
+
 /// Shared bitmap helpers. Everything here is synchronous and safe to call from any thread.
 enum Raster {
     /// One context for every blur, so Metal pipelines and caches are built once.
@@ -8,29 +15,29 @@ enum Raster {
 
     static var srgb: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB)! }
 
-    static func makeContext(width: Int, height: Int) -> CGContext {
+    static func makeContext(width: Int, height: Int) throws -> CGContext {
         guard
             let ctx = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
         else {
-            preconditionFailure("Cannot allocate a \(width)x\(height) bitmap")
+            throw RasterError.cannotAllocate(width: width, height: height)
         }
         ctx.interpolationQuality = .high
         return ctx
     }
 
-    static func finish(_ ctx: CGContext) -> CGImage {
-        guard let image = ctx.makeImage() else { preconditionFailure("Cannot read back the bitmap") }
+    static func finish(_ ctx: CGContext) throws -> CGImage {
+        guard let image = ctx.makeImage() else { throw RasterError.cannotReadBack }
         return image
     }
 
-    static func scaled(_ image: CGImage, to size: PixelSize) -> CGImage {
+    static func scaled(_ image: CGImage, to size: PixelSize) throws -> CGImage {
         if image.width == size.width && image.height == size.height { return image }
-        let ctx = makeContext(width: size.width, height: size.height)
+        let ctx = try makeContext(width: size.width, height: size.height)
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
-        return finish(ctx)
+        return try finish(ctx)
     }
 
     static func blurred(_ image: CGImage, sigma: Double) -> CGImage {
