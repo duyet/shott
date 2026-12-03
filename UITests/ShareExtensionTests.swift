@@ -14,7 +14,9 @@ final class ShareExtensionTests: XCTestCase {
         shott.launch()
         shott.terminate()
 
+        // A run that failed halfway leaves Photos in its photo viewer, and a retry would find no grid.
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        photos.terminate()
         photos.launch()
         // First launch shows What's New, and sometimes a prompt after it.
         let continueButton = photos.buttons["Continue"]
@@ -59,9 +61,12 @@ final class ShareExtensionTests: XCTestCase {
         XCTAssertTrue(redact.waitForNonExistence(timeout: 15), "Edit in Shott did not close after Copy")
         attach("5 Copied from the share sheet", photos)
 
-        // The copied edit is in the app's Recent.
+        // The copied edit is in the app's Recent. A launch without -uitest shows the usage consent card, which
+        // pushes the Recent grid below the screen, where its lazy tiles are not built. Answer it first.
         shott.launchArguments = []
         shott.launch()
+        let decline = shott.buttons["consent.decline"]
+        if decline.waitForExistence(timeout: 5) { decline.tap() }
         XCTAssertTrue(shott.buttons["recent.0"].waitForExistence(timeout: 10), "The edit is not in Recent")
         attach("6 Recent in the app", shott)
     }

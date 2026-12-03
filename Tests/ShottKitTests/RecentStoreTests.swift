@@ -59,6 +59,20 @@ struct RecentStoreTests {
         #expect(max(image.width, image.height) <= RecentStore.thumbnailMaxPixel)
     }
 
+    /// The share extension saves in one process and the app lists in another, each with its own store on the App
+    /// Group's folder. What one wrote, the other lists and opens.
+    @Test func anotherStoreOnTheSameFolderListsAndOpensASavedEdit() async throws {
+        let (extensionStore, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let appStore = RecentStore(directory: directory)
+        let doc = edited()
+
+        let saved = try await extensionStore.save(doc, id: nil)
+
+        #expect(await appStore.list() == [saved])
+        #expect(try await appStore.load(saved.id).state == doc.state)
+    }
+
     @Test func updateKeepsIDAndBumpsUpdatedAt() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
