@@ -20,6 +20,8 @@ for (const route of [...routes, notFound]) {
     route === notFound ? "" : `<link rel="canonical" href="${url}" />\n    <meta property="og:url" content="${url}" />`,
     `<meta property="og:title" content="${esc(route.title)}" />`,
     `<meta property="og:description" content="${esc(route.description)}" />`,
+    `<meta name="twitter:title" content="${esc(route.title)}" />`,
+    `<meta name="twitter:description" content="${esc(route.description)}" />`,
   ].filter(Boolean).join("\n    ");
   const html = template.replace("<!--head-html-->", () => head).replace("<!--app-html-->", () => render(route.path));
   const out = path.join(dist, route.file);
@@ -27,5 +29,13 @@ for (const route of [...routes, notFound]) {
   await writeFile(out, html);
   console.log("prerendered", route.file);
 }
+
+// The sitemap lists every real route, so it cannot drift from routes.ts. robots.txt points at it.
+const urls = routes.map((route) => `  <url><loc>${SITE_URL}${route.path}</loc></url>`).join("\n");
+await writeFile(
+  path.join(dist, "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+);
+console.log("wrote sitemap.xml");
 
 await rm(ssr, { recursive: true, force: true });

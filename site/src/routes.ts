@@ -8,14 +8,14 @@ export const routes: RouteMeta[] = [
   {
     path: "/",
     file: "index.html",
-    title: "Shott: backdrops for your screenshots",
-    description: "Open your latest screenshot, add a backdrop, hide what is private, and copy it. Images never leave your iPhone.",
+    title: "Shott: Screenshot Editor to Blur, Redact and Beautify",
+    description: "Shott is an iPhone screenshot editor. It hides emails, phone and card numbers on open, blurs or redacts the rest, adds a backdrop, and copies. All on device.",
   },
   {
     path: "/support/",
     file: "support/index.html",
-    title: "Shott support",
-    description: "Answers and contact for Shott, the iPhone screenshot backdrop app.",
+    title: "Shott support: screenshot editor for iPhone",
+    description: "Answers and contact for Shott, the iPhone screenshot editor that blurs, redacts and adds backdrops.",
   },
   {
     path: "/privacy/",
@@ -27,7 +27,7 @@ export const routes: RouteMeta[] = [
     path: "/terms/",
     file: "terms/index.html",
     title: "Shott terms of use",
-    description: "Terms of use for Shott, the iPhone screenshot backdrop app.",
+    description: "Terms of use for Shott, the iPhone screenshot editor that blurs, redacts and adds backdrops.",
   },
 ];
 

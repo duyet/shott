@@ -81,7 +81,7 @@ export function Home() {
             <Headline light="Make your screenshot " bold="beautiful" />
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
-            Open your latest screenshot, add a backdrop, hide what is private, then copy. All on your iPhone.
+            The iPhone screenshot editor that hides what is private. Shott blurs emails, phone and card numbers the moment a screenshot opens, then you add a backdrop and copy. All on your iPhone.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a

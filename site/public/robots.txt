@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shott.duyet.net/sitemap.xml
