@@ -60,16 +60,18 @@ struct OCRTests {
         }
     }
 
-    /// A text box hides only the words, in every style. Blur is the default, so it must leave nothing OCR can read.
-    @Test(arguments: RedactStyle.allCases)
-    func hiddenWordsAreNoLongerFound(style: RedactStyle) async throws {
+    /// A text box hides only the words, in every style, at every strength a repeat tap can land on. Blur is the
+    /// default, so it must leave nothing OCR can read.
+    @Test(arguments: RedactStyle.allCases, EditorModel.strengthSteps)
+    func hiddenWordsAreNoLongerFound(style: RedactStyle, strength: Double) async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
         let full = PixelRect(x: 0, y: 0, width: image.width, height: image.height)
         let boxes = try await TextFinder.wordBoxes(in: image, rect: full)
         #expect(!boxes.isEmpty)
 
-        let erased = try Redactor.apply([Redaction(rect: full, style: style, target: .text(boxes: boxes))], to: image)
-        let after = try await recognizeLogged(erased, "after-\(style.rawValue)")
+        let redaction = Redaction(rect: full, style: style, target: .text(boxes: boxes), strength: strength)
+        let erased = try Redactor.apply([redaction], to: image)
+        let after = try await recognizeLogged(erased, "after-\(style.rawValue)-\(strength)")
         let text = normalized(after)
         #expect(!text.contains("hello"))
         #expect(!text.contains("shot"))

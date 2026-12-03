@@ -373,12 +373,22 @@ final class EditorModel {
         await redact(rect)
     }
 
-    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
+    /// The strengths a repeat tap on a style steps through, strongest first. None is so weak that words show.
+    nonisolated static let strengthSteps: [Double] = [1, 0.7, 0.4]
+
+    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step. A tap on the
+    /// style already shown steps to the next weaker strength instead, then wraps to the strongest.
     func chooseRedactStyle(_ style: RedactStyle) {
+        let isRepeat = style == selectedRedaction?.style ?? redactStyle
         redactStyle = style
         defaults.set(style.rawValue, forKey: Self.redactStyleKey)
-        guard let selected = selectedRedaction, selected.style != style else { return }
-        update(selected.id) { $0.style = style }
+        if isRepeat {
+            guard style.takesStrength else { return }
+            let current = selectedRedaction?.strength ?? redactStrength
+            chooseRedactStrength(Self.strengthSteps.first { $0 < current } ?? 1)
+        } else if let selected = selectedRedaction {
+            update(selected.id) { $0.style = style }
+        }
     }
 
     /// Sets how far new blurs spread. When a box is selected, it changes that box too, as one undo step.

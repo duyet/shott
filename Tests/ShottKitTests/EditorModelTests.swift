@@ -197,6 +197,40 @@ struct EditorModelTests {
         #expect(next.redactStrength == 0.4)
     }
 
+    /// Tapping the picked style again is the quick way to change how strong it is, without opening the slider.
+    @Test(arguments: [RedactStyle.blur, .pixelate])
+    func tappingThePickedStyleAgainStepsTheStrengthAndWraps(style: RedactStyle) async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        model.chooseRedactStyle(style)
+        #expect(model.selectedRedaction?.strength == 1, "Switching style keeps the strength")
+
+        var seen: [Double] = []
+        for _ in 0..<3 {
+            model.chooseRedactStyle(style)
+            seen.append(try #require(model.selectedRedaction).strength)
+        }
+        #expect(seen == [0.7, 0.4, 1])
+
+        model.undo()
+        #expect(model.document.redactions.first?.strength == 0.4, "Each tap is one undo step")
+    }
+
+    @Test func aRepeatTapFromASliderValueGoesToTheNextWeakerStepAndNeverToNothing() throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        model.chooseRedactStrength(0.55)
+        model.chooseRedactStyle(.blur)
+        #expect(model.redactStrength == 0.4)
+        model.chooseRedactStrength(0.1)
+        model.chooseRedactStyle(.blur)
+        #expect(model.redactStrength == 1)
+
+        model.chooseRedactStyle(.erase)
+        model.chooseRedactStyle(.erase)
+        #expect(model.redactStrength == 1, "Erase has no strength to step")
+    }
+
     @Test func movingABoxIsOneUndoStep() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.area)

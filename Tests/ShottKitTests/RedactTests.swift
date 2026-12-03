@@ -158,11 +158,14 @@ struct RedactTests {
         #expect(neighborDifference(after) < 2)
     }
 
-    @Test func blurHidesTextSoOCRCannotReadIt() throws {
+    /// Every strength a repeat tap can land on still hides the glyphs.
+    @Test(arguments: EditorModel.strengthSteps)
+    func blurHidesTextSoOCRCannotReadIt(strength: Double) throws {
         let image = Fixtures.text(
             ["Secret 4821"], width: 600, height: 160, fontSize: 72, background: (255, 255, 255))
         let rect = PixelRect(x: 0, y: 0, width: 600, height: 160)
-        let blurred = try Redactor.apply([Redaction(rect: rect, style: .blur)], to: image)
+        let blurred = try Redactor.apply(
+            [Redaction(rect: rect, style: .blur, strength: strength)], to: image)
         let pixels = Fixtures.pixels(blurred)
         // Dark text on white: after the blur no pixel is near black, so no glyph edge is left to read.
         var darkest = 255
