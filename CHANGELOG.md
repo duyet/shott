@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.11](https://github.com/duyet/shott/compare/v0.1.10...v0.1.11) (2026-12-03)
+
+
+### Features
+
+* **editor:** set blur strength and color, and smear text sideways ([f1e23b4](https://github.com/duyet/shott/commit/f1e23b44b94c472b103c16f683c15ec8dadc61dc))
+
+
+### Bug Fixes
+
+* **editor:** keep the picked box when Hide closes ([26836dc](https://github.com/duyet/shott/commit/26836dcd352feb01050de4d9a4ffba43bea5ec9f))
+* **render:** turn the shot inside the pixel buffer ([49b55e6](https://github.com/duyet/shott/commit/49b55e642ab6b3237eb9e895e668e014886af02d))
+
 ## [0.1.10](https://github.com/duyet/shott/compare/v0.1.9...v0.1.10) (2026-12-02)
 
 
