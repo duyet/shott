@@ -11,16 +11,25 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: "Backdrop"
         case .crop: "Crop"
-        case .redact: "Redact"
+        case .redact: "Hide"
         case .text: "Text"
+        }
+    }
+
+    var howTo: String {
+        switch self {
+        case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
+        case .crop: "Drag the corners to trim. Rotate turns the picture."
+        case .redact: "Drag a box over anything you want to hide."
+        case .text: "Hold a word, or drag across it, to copy it."
         }
     }
 
     var symbol: String {
         switch self {
-        case .backdrop: "paintpalette"
+        case .backdrop: "photo.on.rectangle"
         case .crop: "crop"
-        case .redact: "eye.slash"
+        case .redact: "rectangle.dashed"
         case .text: "text.viewfinder"
         }
     }
@@ -30,7 +39,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: 396
         case .crop: 150
-        case .redact: 340
+        case .redact: 440
         case .text: 184
         }
     }
@@ -108,6 +117,7 @@ final class EditorModel {
     static let redactStyleKey = "redactStyle"
     static let redactScopeKey = "redactScope"
     static let redactTintKey = "redactTint"
+    static let redactStrengthKey = "redactStrength"
 
     private(set) var history: History { didSet { scheduleRender() } }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -131,8 +141,10 @@ final class EditorModel {
     /// as it was. The last choice is remembered.
     private(set) var redactStyle: RedactStyle
     private(set) var redactScope: RedactScope
-    /// The bar color for blurred text. Gray until the user picks another, then remembered.
+    /// The wash color. Gray until the user picks another, then remembered.
     private(set) var redactTint: RedactTint
+    /// How far a new blur spreads, 0...1. Remembered with the other redact choices.
+    private(set) var redactStrength: Double
     private(set) var selectedRedactionID: UUID?
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
@@ -154,6 +166,7 @@ final class EditorModel {
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
+        self.redactStrength = Self.storedStrength(in: defaults)
         self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
@@ -169,6 +182,7 @@ final class EditorModel {
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(rawValue:)) ?? .gray
+        self.redactStrength = Self.storedStrength(in: defaults)
         self.recentID = recentID
         self.history = History(document)
         self.previewMaxPixel = previewMaxPixel
@@ -186,7 +200,7 @@ final class EditorModel {
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box is being moved or resized. Its bar hides until the drag ends.
     var isReshaping: Bool { draft != nil && selectedRedactionID != nil }
-    var isCropped: Bool { document.crop != PixelRect(document.source.pixelSize) }
+    var isCropped: Bool { document.crop != PixelRect(document.orientedSize) }
 
     func apply(_ change: (inout ShotDocument) -> Void) {
         if draft != nil {
@@ -271,6 +285,12 @@ final class EditorModel {
         defaults.removeObject(forKey: Self.defaultBackdropKey)
     }
 
+    /// Missing means full strength. `double(forKey:)` would turn that into 0.
+    static func storedStrength(in defaults: UserDefaults) -> Double {
+        guard let stored = defaults.object(forKey: redactStrengthKey) as? Double else { return 1 }
+        return min(max(stored, 0), 1)
+    }
+
     static func storedDefault(in defaults: UserDefaults) -> Backdrop? {
         guard let data = defaults.data(forKey: defaultBackdropKey) else { return nil }
         return try? JSONDecoder().decode(Backdrop.self, from: data)
@@ -278,14 +298,24 @@ final class EditorModel {
 
     func setCropAspect(_ aspect: CropAspect) {
         cropAspect = aspect
-        let size = document.source.pixelSize
+        let size = document.orientedSize
         guard let ratio = aspect.ratio(for: size) else { return }
         apply { $0.crop = CropGeometry.centeredRect(ratio: ratio, in: size) }
     }
 
     func resetCrop() {
         cropAspect = .free
-        apply { $0.crop = PixelRect($0.source.pixelSize) }
+        apply { $0.crop = PixelRect($0.orientedSize) }
+    }
+
+    /// One clockwise quarter turn. The source stays put; the frame and every box move into the new orientation.
+    func rotateClockwise() {
+        apply { doc in
+            let size = doc.orientedSize
+            doc.crop = Orientation.rotateCW(doc.crop, in: size)
+            doc.redactions = doc.redactions.map { Orientation.rotateCW($0, in: size) }
+            doc.quarters = (Orientation.normalized(doc.quarters) + 1) % 4
+        }
     }
 
     func exportPNG() async throws -> Data {
@@ -308,7 +338,8 @@ final class EditorModel {
     /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
         let target = await target(for: redactScope, over: rect)
-        let redaction = Redaction(rect: rect, style: redactStyle, target: target, tint: redactTint)
+        let redaction = Redaction(
+            rect: rect, style: redactStyle, target: target, tint: redactTint, strength: redactStrength)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
         Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
@@ -334,7 +365,16 @@ final class EditorModel {
         update(selected.id) { $0.style = style }
     }
 
-    /// Sets the bar color for blurred text. When a box is selected, it recolors that box too, as one undo step.
+    /// Sets how far new blurs spread. When a box is selected, it changes that box too, as one undo step.
+    func chooseRedactStrength(_ strength: Double) {
+        let clamped = min(max(strength, 0), 1)
+        redactStrength = clamped
+        defaults.set(clamped, forKey: Self.redactStrengthKey)
+        guard let selected = selectedRedaction, selected.strength != clamped else { return }
+        update(selected.id) { $0.strength = clamped }
+    }
+
+    /// Sets the wash color. When a box is selected, it recolors that box too, as one undo step.
     func chooseRedactTint(_ tint: RedactTint) {
         redactTint = tint
         defaults.set(tint.rawValue, forKey: Self.redactTintKey)
@@ -392,7 +432,7 @@ final class EditorModel {
 
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
         pendingSelection = rect
-        let boxes = try? await TextFinder.wordBoxes(in: document.source.cgImage, rect: rect)
+        let boxes = try? await TextFinder.wordBoxes(in: document.orientedImage, rect: rect)
         pendingSelection = nil
         guard let boxes, !boxes.isEmpty else { return nil }
         return boxes
@@ -416,7 +456,7 @@ final class EditorModel {
     /// Reads the text and QR codes in `rect`, in source pixels. The editor copies the result.
     func recognize(_ rect: PixelRect) async {
         pendingSelection = rect
-        let items = try? await TextFinder.recognize(in: document.source.cgImage, rect: rect)
+        let items = try? await TextFinder.recognize(in: document.orientedImage, rect: rect)
         pendingSelection = nil
         guard let copy = RecognizedCopy(items ?? []) else {
             notice = EditorNotice(message: "No text or QR code found there.")
@@ -428,6 +468,16 @@ final class EditorModel {
 
     func recognizeAll() async {
         await recognize(document.crop)
+    }
+
+    /// Reads a small patch around a point in the oriented image. A long press on the picture uses this.
+    func copyText(at point: CGPoint) async {
+        let crop = Layout.effectiveCrop(document)
+        let width = max(min(crop.width / 3, crop.width), 1)
+        let height = max(min(crop.height / 6, crop.height), 1)
+        let x = min(max(Int(point.x.rounded()) - width / 2, crop.x), crop.x + crop.width - width)
+        let y = min(max(Int(point.y.rounded()) - height / 2, crop.y), crop.y + crop.height - height)
+        await recognize(PixelRect(x: x, y: y, width: width, height: height))
     }
 
     func joinRecognizedLines() {
@@ -469,7 +519,7 @@ final class EditorModel {
     private var renderInput: ShotDocument {
         var input = document
         if isCropping {
-            input.crop = PixelRect(input.source.pixelSize)
+            input.crop = PixelRect(input.orientedSize)
             input.backdrop = nil
         } else if isSelecting {
             // The crop alone, so a drag on screen maps straight to source pixels.

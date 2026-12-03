@@ -148,7 +148,7 @@ struct EditorModelTests {
         #expect(next.redactTint == .coral)
     }
 
-    /// The toolbar's box button adds a picked box in the middle of the image, so a box can be made without a drag.
+    /// Add a box puts one in the middle of the image, so a box can be made without a drag.
     @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.addRedactionBox()
@@ -159,6 +159,42 @@ struct EditorModelTests {
         #expect(box.rect.y + box.rect.height <= crop.y + crop.height)
         model.deleteSelectedRedaction()
         #expect(model.document.redactions.isEmpty)
+    }
+
+    /// A quarter turn keeps the box on the same pixels of the picture, in the new frame. Four turns is the original.
+    @Test func aQuarterTurnMovesTheBoxWithThePicture() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        let box = PixelRect(x: 0, y: 0, width: 10, height: 4)
+        await model.redact(box)
+        #expect(model.selectedRedaction?.strength == 1)
+
+        model.rotateClockwise()
+        #expect(model.document.quarters == 1)
+        #expect(model.document.orientedSize == PixelSize(width: 80, height: 40))
+        #expect(model.document.crop == PixelRect(x: 0, y: 0, width: 80, height: 40))
+        #expect(model.selectedRedaction?.rect == PixelRect(x: 76, y: 0, width: 4, height: 10))
+
+        model.rotateClockwise()
+        model.rotateClockwise()
+        model.rotateClockwise()
+        #expect(model.document.quarters == 0)
+        #expect(model.selectedRedaction?.rect == box)
+        #expect(model.document.crop == PixelRect(x: 0, y: 0, width: 40, height: 80))
+    }
+
+    @Test func aBlurStrengthChangeIsOneUndoStepAndIsRemembered() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(model.redactStrength == 1)
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        model.chooseRedactStrength(0.4)
+        #expect(model.selectedRedaction?.strength == 0.4)
+        model.undo()
+        #expect(model.document.redactions.first?.strength == 1)
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(next.redactStrength == 0.4)
     }
 
     @Test func movingABoxIsOneUndoStep() async throws {

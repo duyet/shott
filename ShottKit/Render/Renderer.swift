@@ -8,8 +8,9 @@ enum Renderer {
         _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared
     ) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
-        let source = doc.source.cgImage
-        let cropped = crop == PixelRect(doc.source.pixelSize) ? source : (source.cropping(to: crop.cgRect) ?? source)
+        let turned = doc.orientedImage
+        let full = PixelRect(doc.orientedSize)
+        let cropped = crop == full ? turned : (turned.cropping(to: crop.cgRect) ?? turned)
         let redacted = try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
 
         let layout = Layout.canvas(for: doc)
@@ -38,7 +39,7 @@ enum Renderer {
             image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
     }
 
-    /// Redaction rects are in source pixels; the redactor sees the cropped image, so clip to the crop and shift to its origin.
+    /// Redaction rects are in the turned frame. The redactor sees the cropped image, so clip to the crop and shift.
     static func cropLocalRedactions(_ redactions: [Redaction], crop: PixelRect) -> [Redaction] {
         redactions.compactMap { redaction in
             guard let rect = local(redaction.rect, crop: crop) else { return nil }

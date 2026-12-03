@@ -111,7 +111,7 @@ enum RedactTarget: Codable, Equatable, Hashable, Sendable {
     case text(boxes: [PixelRect])
 }
 
-/// The color of the soft bar a text blur lays over each line of words. Gray by default.
+/// A wash laid over a blur or an erase. Gray leaves an area blur, and an erase, as the ground itself.
 enum RedactTint: String, Codable, CaseIterable, Sendable {
     case gray, ink, white, coral, blue
 
@@ -132,16 +132,24 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     var rect: PixelRect
     var style: RedactStyle
     var target: RedactTarget
-    /// Used by a blur over text only.
     var tint: RedactTint
-    init(id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area, tint: RedactTint = .gray)
-    {
-        self.id = id; self.rect = rect; self.style = style; self.target = target; self.tint = tint
+    /// How far a blur spreads, 0...1. 1 is the heavy blur. Pixelate ignores it.
+    var strength: Double
+    init(
+        id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area,
+        tint: RedactTint = .gray, strength: Double = 1
+    ) {
+        self.id = id
+        self.rect = rect
+        self.style = style
+        self.target = target
+        self.tint = tint
+        self.strength = min(max(strength, 0), 1)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, rect, style, target, tint }
+    private enum CodingKeys: String, CodingKey { case id, rect, style, target, tint, strength }
 
-    /// Edits saved before tints existed open with the gray bar.
+    /// Edits saved before tints or a blur strength existed open with a gray bar at full strength.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -149,6 +157,7 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
         style = try c.decode(RedactStyle.self, forKey: .style)
         target = try c.decode(RedactTarget.self, forKey: .target)
         tint = try c.decodeIfPresent(RedactTint.self, forKey: .tint) ?? .gray
+        strength = min(max(try c.decodeIfPresent(Double.self, forKey: .strength) ?? 1, 0), 1)
     }
 }
 
@@ -157,6 +166,25 @@ struct DocumentState: Codable, Equatable, Sendable {
     var crop: PixelRect
     var backdrop: Backdrop?
     var redactions: [Redaction]
+    /// Clockwise quarter turns from the source. Crop and redactions are in that orientation. Old saves omit it.
+    var quarters: Int
+
+    init(crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0) {
+        self.crop = crop
+        self.backdrop = backdrop
+        self.redactions = redactions
+        self.quarters = quarters
+    }
+
+    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        crop = try c.decode(PixelRect.self, forKey: .crop)
+        backdrop = try c.decodeIfPresent(Backdrop.self, forKey: .backdrop)
+        redactions = try c.decode([Redaction].self, forKey: .redactions)
+        quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
+    }
 }
 
 /// The whole edit. A value: undo is a stack of these. Redactions burn in only at render time.
@@ -165,12 +193,14 @@ struct ShotDocument: Equatable, Sendable {
     var crop: PixelRect
     var backdrop: Backdrop?
     var redactions: [Redaction]
+    var quarters: Int
 
     init(source: SourceImage, backdrop: Backdrop? = nil) {
         self.source = source
         self.crop = PixelRect(source.pixelSize)
         self.backdrop = backdrop
         self.redactions = []
+        self.quarters = 0
     }
 
     init(source: SourceImage, state: DocumentState) {
@@ -178,7 +208,10 @@ struct ShotDocument: Equatable, Sendable {
         self.crop = state.crop
         self.backdrop = state.backdrop
         self.redactions = state.redactions
+        self.quarters = state.quarters
     }
 
-    var state: DocumentState { DocumentState(crop: crop, backdrop: backdrop, redactions: redactions) }
+    var state: DocumentState {
+        DocumentState(crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters)
+    }
 }

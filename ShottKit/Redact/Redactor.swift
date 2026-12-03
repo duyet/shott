@@ -14,34 +14,57 @@ enum Redactor {
         for redaction in redactions {
             switch redaction.target {
             case .area:
-                hide(redaction.rect, style: redaction.style, in: &buffer)
+                cover(redaction, rect: redaction.rect, in: &buffer)
             case .text(let boxes) where redaction.style == .blur:
-                // One soft bar per run of words: blurred, then washed with the tint, so the line reads as hidden
-                // rather than smudged.
+                // One bar per line, smeared sideways only. Each row keeps its color, so the line and the ground
+                // behind it stay visible, and a light wash shifts that toward the picked color.
+                let scale = amount(redaction.strength)
                 for bar in lineBars(boxes.map(padded)) {
-                    buffer.blur(bar)
-                    buffer.tint(bar, rgb: redaction.tint.rgb, opacity: barOpacity)
+                    let radius = Int((Double(max(bar.height, 8)) * scale).rounded())
+                    guard radius > 0 else { continue }
+                    buffer.smearHorizontally(bar, radius: radius)
+                    buffer.wash(bar, rgb: redaction.tint.rgb, opacity: barWash)
                 }
             case .text(let boxes) where redaction.style == .erase:
-                // A line is cleared as one piece, so the ground between its words matches.
-                for bar in lineBars(boxes.map(padded)) { buffer.erase(bar) }
+                // A line is cleared as one piece, so the ground between its words matches. Gray leaves that ground.
+                // Another color washes it afterwards.
+                for bar in lineBars(boxes.map(padded)) {
+                    buffer.erase(bar)
+                    if redaction.tint != .gray {
+                        buffer.wash(bar, rgb: redaction.tint.rgb, opacity: eraseWash)
+                    }
+                }
             case .text(let boxes):
-                for box in boxes { hide(padded(box), style: redaction.style, in: &buffer) }
+                for box in boxes { cover(redaction, rect: padded(box), in: &buffer) }
             }
         }
         guard let output = buffer.makeImage() else { throw RedactorError.unbuildableImage }
         return output
     }
 
-    private static func hide(_ rect: PixelRect, style: RedactStyle, in buffer: inout PixelBuffer) {
-        switch style {
-        case .blur: buffer.blur(rect)
-        case .pixelate: buffer.pixelate(rect)
-        case .erase: buffer.erase(rect)
+    private static func cover(_ redaction: Redaction, rect: PixelRect, in buffer: inout PixelBuffer) {
+        switch redaction.style {
+        case .blur:
+            guard let r = buffer.clamped(rect), r.width > 1, r.height > 1 else { return }
+            let full = max(6, min(r.width, r.height) / 3)
+            let radius = Int((Double(full) * amount(redaction.strength)).rounded())
+            guard radius > 0 else { return }
+            buffer.blur(rect, radiusX: radius, radiusY: radius)
+            // Gray is the ground's own color. Any other tint is a flat wash, so a rect can be recolored.
+            if redaction.tint != .gray { buffer.wash(rect, rgb: redaction.tint.rgb, opacity: barWash) }
+        case .pixelate:
+            buffer.pixelate(rect)
+        case .erase:
+            buffer.erase(rect)
+            if redaction.tint != .gray { buffer.wash(rect, rgb: redaction.tint.rgb, opacity: eraseWash) }
         }
     }
 
-    static let barOpacity = 0.72
+    static func amount(_ strength: Double) -> Double { min(max(strength, 0), 1) }
+
+    /// Light enough that a white page stays lighter than the tint, and a dark line stays darker than the page.
+    static let barWash = 0.4
+    static let eraseWash = 0.45
 
     /// Joins word boxes into bars, one per run of words on a line. Boxes are on one line when they overlap by half
     /// the shorter height, and join when the gap between them is under the taller height.

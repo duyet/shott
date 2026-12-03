@@ -134,7 +134,7 @@ struct RedactTintPicker: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Bar color")
+            Text("Color")
                 .font(.subheadline)
                 .opacity(0.6)
             Spacer(minLength: 0)
@@ -192,8 +192,8 @@ struct RedactionBar: View {
                 }
             }
 
-            // Blurred text sits under a colored bar. One tap moves to the next color.
-            if style == .blur, scope == .text {
+            // Blur and erase take a wash. One tap moves to the next color. Pixelate has no color.
+            if style != .pixelate {
                 Button {
                     model.chooseRedactTint(tint.next)
                 } label: {
@@ -206,7 +206,7 @@ struct RedactionBar: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("Bar color")
+                .accessibilityLabel("Color")
                 .accessibilityValue(tint.title)
                 .accessibilityHint("Switches to the next color")
                 .accessibilityIdentifier("redact.tint")
@@ -230,5 +230,39 @@ struct RedactionBar: View {
         .floatingCard(Capsule())
         .animation(.snappy(duration: 0.2), value: style)
         .sensoryFeedback(.selection, trigger: style)
+    }
+}
+
+/// Soft to strong. A drag on a selected box is one undo step, the same way a backdrop slider is.
+struct RedactStrengthSlider: View {
+    let model: EditorModel
+
+    private var strength: Binding<Double> {
+        Binding(
+            get: { model.selectedRedaction?.strength ?? model.redactStrength },
+            set: { model.chooseRedactStrength($0) }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Soft")
+                Spacer(minLength: 4)
+                Text("Strong")
+            }
+            .font(.caption.weight(.semibold))
+            .opacity(0.6)
+            Slider(
+                value: strength, in: 0...1,
+                onEditingChanged: { editing in
+                    guard model.selectedRedaction != nil else { return }
+                    if editing { model.beginGesture() } else { model.endGesture() }
+                }
+            )
+            .accessibilityLabel("Blur strength")
+            .accessibilityIdentifier("redact.strength")
+        }
+        .sensoryFeedback(.selection, trigger: Int((strength.wrappedValue * 4).rounded()))
     }
 }

@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the four pastel tools and Copy. A drag on the image hides an area. It follows the system appearance.
+/// with the four tools and Copy. A drag on the image hides an area. Hold a word to copy it.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -15,6 +15,7 @@ struct EditorView: View {
     @State private var isSwitching = false
     @State private var successCount = 0
     @State private var failureCount = 0
+    @State private var coach: EditorTool?
     @Environment(\.openURL) private var openURL
     @AppStorage("didShowDrawHint", store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
@@ -36,6 +37,12 @@ struct EditorView: View {
             .safeAreaInset(edge: .top, spacing: 0) { topBar }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .overlay { copiedHUD }
+            .overlay {
+                if let coach {
+                    ToolCoach(tool: coach) { self.coach = nil }
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .top) { toastView }
             .overlay(alignment: .top) { textResultBar }
             .onChange(of: model.notice) { _, notice in
@@ -49,6 +56,7 @@ struct EditorView: View {
             .onAppear(perform: showDrawHintOnce)
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .animation(.snappy, value: model.panel)
+            .animation(.snappy, value: coach)
             .animation(.snappy, value: model.selectedRedactionID)
             .sheet(item: $model.panel) { tool in
                 panel(for: tool)
@@ -227,15 +235,14 @@ struct EditorView: View {
     private static let barHeight: CGFloat = 56
 
     /// One compact card: the four tools, and Copy at the trailing end. A box picked on the image gets its own bar next
-    /// to it, from the canvas. The canvas gets the rest of the screen.
+    /// to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
                 .frame(height: panel.panelHeight)
         } else {
             HStack(spacing: 8) {
-                EditorTools(model: model)
-                BoxButton(model: model)
+                EditorTools(model: model, coach: $coach)
                 Spacer(minLength: 0)
                 copyButton
             }

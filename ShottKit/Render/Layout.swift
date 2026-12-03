@@ -48,7 +48,7 @@ enum Layout {
 
     /// The crop clamped to the source bounds; an empty or out-of-bounds crop falls back to the full image.
     static func effectiveCrop(_ doc: ShotDocument) -> PixelRect {
-        let full = PixelRect(doc.source.pixelSize)
+        let full = PixelRect(doc.orientedSize)
         let clipped = doc.crop.cgRect.intersection(full.cgRect)
         guard !clipped.isNull, clipped.width >= 1, clipped.height >= 1 else { return full }
         return PixelRect(

@@ -258,7 +258,7 @@ struct CropOverlay: View {
 
     @State private var dragStart: CGRect?
 
-    private var pixelSize: PixelSize { model.document.source.pixelSize }
+    private var pixelSize: PixelSize { model.document.orientedSize }
     private var pointsPerPixel: CGFloat { displaySize.width / CGFloat(pixelSize.width) }
 
     var body: some View {

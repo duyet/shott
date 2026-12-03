@@ -87,24 +87,22 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The picked box should switch to Pixelate")
         attachScreenshot("3 Box pixelated", app)
 
-        XCTAssertTrue(app.buttons["editor.deleteBox"].exists, "With a box picked, the toolbar offers Delete")
+        XCTAssertTrue(app.buttons["redact.delete"].exists, "With a box picked, its bar offers Delete")
 
         app.buttons["tool.redact"].tap()
         XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The Redact panel shows the picked box's style")
+        XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The Hide panel shows the picked box's style")
         attachScreenshot("4 Redact panel", app)
         app.buttons["redact.delete"].tap()
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Deleting the box should close its bar")
-
-        // Without knowing about the drag, the toolbar's box button adds one too.
+        XCTAssertTrue(app.buttons["editor.addBox"].waitForExistence(timeout: 5), "The Hide panel adds a box")
         app.buttons["editor.addBox"].tap()
         XCTAssertTrue(
-            app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "The box button adds a picked box")
-        attachScreenshot("5 Box added from the toolbar", app)
-        app.buttons["editor.deleteBox"].tap()
-        XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete in the toolbar removes the picked box")
+            app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "Add a box makes a picked box")
+        attachScreenshot("5 Box added from the panel", app)
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["redact.delete"].waitForExistence(timeout: 5))
+        app.buttons["redact.delete"].tap()
+        XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete on the box removes it")
     }
 
     /// The Text tool reads the dragged area and puts the text on the clipboard.

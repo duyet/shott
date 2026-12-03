@@ -1,0 +1,109 @@
+import SwiftUI
+
+/// A hold on a tool: its name, one line on how to use it, and a looping demo. A card on the page, not a system popover.
+struct ToolCoach: View {
+    let tool: EditorTool
+    let dismiss: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.28)
+                .ignoresSafeArea()
+                .onTapGesture(perform: dismiss)
+                .accessibilityLabel("Close")
+                .accessibilityAddTraits(.isButton)
+
+            VStack(spacing: 14) {
+                CoachDemo(tool: tool)
+                Text(tool.title)
+                    .font(Theme.title(.title3))
+                Text(tool.howTo)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .frame(maxWidth: 300)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                    .strokeBorder(Theme.hairline, lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 88)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityIdentifier("tool.coach")
+        }
+    }
+}
+
+/// A two-second loop of the gesture the tool expects.
+private struct CoachDemo: View {
+    let tool: EditorTool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.8) / 2.8
+            ZStack {
+                Theme.page
+                content(phase)
+            }
+        }
+        .frame(height: 120)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func content(_ phase: Double) -> some View {
+        switch tool {
+        case .backdrop:
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.Pastel.lavender.color)
+                .padding(16)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.surface)
+                .frame(width: 92, height: 64)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+                .offset(x: phase < 0.55 ? -70 + 70 * ease(phase / 0.55) : 0)
+        case .crop:
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Theme.ink, lineWidth: 1.5)
+                .padding(inset(phase))
+        case .redact:
+            Text(verbatim: "secret")
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .blur(radius: phase < 0.45 ? 0 : CGFloat((phase - 0.45) / 0.55) * 5)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .frame(width: 120 * CGFloat(min(phase / 0.4, 1)), height: 36)
+        case .text:
+            Text(verbatim: "Aa")
+                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .opacity(phase < 0.55 ? 1 : 0.35)
+            if phase >= 0.45 {
+                Text("Copied")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.page)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Theme.ink, in: .capsule)
+                    .offset(y: 36)
+                    .opacity(min((phase - 0.45) / 0.2, 1))
+            }
+        }
+    }
+
+    private func ease(_ t: Double) -> Double {
+        let c = min(max(t, 0), 1)
+        return c * c * (3 - 2 * c)
+    }
+
+    private func inset(_ phase: Double) -> CGFloat {
+        let t = phase < 0.5 ? phase / 0.5 : (1 - phase) / 0.5
+        return 28 - 14 * CGFloat(ease(t))
+    }
+}

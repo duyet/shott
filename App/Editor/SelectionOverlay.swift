@@ -12,6 +12,15 @@ struct SelectionOverlay: View {
     let isPinching: Bool
 
     @State private var action: Action?
+    /// Touched only on the main actor. A class so the hold's delay can finish without capturing this view.
+    @State private var hold = Hold()
+
+    @MainActor
+    private final class Hold {
+        var didHold = false
+        var moved = false
+        var task: Task<Void, Never>?
+    }
 
     private enum Action: Equatable {
         case draw(start: CGPoint, end: CGPoint)
@@ -32,7 +41,8 @@ struct SelectionOverlay: View {
             Color.clear
                 .contentShape(Rectangle())
                 .accessibilityElement()
-                .accessibilityLabel(isReading ? "Drag to read an area" : "Drag to hide an area")
+                .accessibilityLabel(
+                    isReading ? "Drag to read an area" : "Drag to hide an area, or hold a word to copy it")
                 .accessibilityIdentifier("editor.selection")
 
             if !isReading {
@@ -59,8 +69,33 @@ struct SelectionOverlay: View {
         .allowsHitTesting(model.pendingSelection == nil)
         .sensoryFeedback(.impact(weight: .light), trigger: action == nil)
         .onChange(of: isPinching) { _, pinching in
-            if pinching, case .draw? = action { action = .cancelled }
+            if pinching {
+                cancelHold()
+                if case .draw? = action { action = .cancelled }
+            }
         }
+    }
+
+    /// A still press copies the words under the finger. Moving past a few points is a drag, so the two never both run.
+    private func armHold(at start: CGPoint) {
+        guard hold.task == nil, !hold.moved, !hold.didHold else { return }
+        let point = SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop)
+        let reshaping: Bool
+        if case .reshape? = action { reshaping = true } else { reshaping = false }
+        let model = model
+        let hold = hold
+        hold.task = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            hold.didHold = true
+            if reshaping { model.endGesture() }
+            await model.copyText(at: point)
+        }
+    }
+
+    private func cancelHold() {
+        hold.task?.cancel()
+        hold.task = nil
     }
 
     // MARK: Geometry
@@ -145,23 +180,40 @@ struct SelectionOverlay: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                let current = action ?? begin(at: value.startLocation)
-                switch current {
-                case .draw(let start, _):
-                    action = .draw(start: start, end: value.location)
-                case .reshape(let handle, let start):
-                    action = current
-                    let k = imageFrame.width / CGFloat(max(crop.width, 1))
-                    let rect = CropGeometry.adjust(
-                        start, handle: handle,
-                        by: CGSize(width: value.translation.width / k, height: value.translation.height / k),
-                        ratio: nil, bounds: crop.cgRect, minSide: CGFloat(2 * SelectionGeometry.minimumSide))
-                    model.reshapeSelectedRedaction(CropGeometry.pixelRect(rect))
-                case .cancelled:
-                    action = current
+                let distance = hypot(value.translation.width, value.translation.height)
+                if distance > 12 {
+                    cancelHold()
+                    hold.moved = true
                 }
+                if !hold.didHold {
+                    let current = action ?? begin(at: value.startLocation)
+                    switch current {
+                    case .draw(let start, _):
+                        action = .draw(start: start, end: value.location)
+                    case .reshape(let handle, let start):
+                        action = current
+                        let k = imageFrame.width / CGFloat(max(crop.width, 1))
+                        let rect = CropGeometry.adjust(
+                            start, handle: handle,
+                            by: CGSize(width: value.translation.width / k, height: value.translation.height / k),
+                            ratio: nil, bounds: crop.cgRect, minSide: CGFloat(2 * SelectionGeometry.minimumSide))
+                        model.reshapeSelectedRedaction(CropGeometry.pixelRect(rect))
+                    case .cancelled:
+                        action = current
+                    }
+                }
+                armHold(at: value.startLocation)
             }
             .onEnded { value in
+                let wasHold = hold.didHold
+                hold.didHold = false
+                hold.moved = false
+                if wasHold {
+                    hold.task = nil
+                    action = nil
+                    return
+                }
+                cancelHold()
                 guard let finished = action else { return }
                 action = nil
                 switch finished {

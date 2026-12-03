@@ -6,6 +6,19 @@ struct CropPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PanelHeader(title: Theme.headline("Trim the ", bold: "edges")) {
+                Button {
+                    model.rotateClockwise()
+                } label: {
+                    Image(systemName: "rotate.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 36, height: 36)
+                        .background(Theme.ink.opacity(0.07), in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityLabel("Rotate")
+                .accessibilityIdentifier("crop.rotate")
                 PanelPillButton(title: "Reset") { model.resetCrop() }
                     .disabled(!model.isCropped && model.cropAspect == .free)
                     .opacity(!model.isCropped && model.cropAspect == .free ? 0.4 : 1)
@@ -17,7 +30,7 @@ struct CropPanel: View {
                 HStack(spacing: 8) {
                     ForEach(CropAspect.allCases) { aspect in
                         AspectChip(
-                            aspect: aspect, ratio: aspect.ratio(for: model.document.source.pixelSize),
+                            aspect: aspect, ratio: aspect.ratio(for: model.document.orientedSize),
                             isSelected: model.cropAspect == aspect
                         ) {
                             model.setCropAspect(aspect)

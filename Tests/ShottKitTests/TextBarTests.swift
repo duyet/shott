@@ -36,10 +36,11 @@ struct TextBarTests {
         }
         let gray = try center(.gray)
         let coral = try center(.coral)
-        // White ground washed with gray reads as a gray bar, darker than the page.
-        #expect(gray.allSatisfy { $0 < 200 })
-        #expect(abs(Int(gray[0]) - Int(gray[2])) < 10, "Gray stays neutral")
-        #expect(coral[0] > coral[2] + 60, "The coral bar is warm")
+        // A light wash on white stays pale: the page shows through, and the picked color still shifts it.
+        #expect(gray.allSatisfy { $0 > 160 && $0 < 240 })
+        #expect(abs(Int(gray[0]) - Int(gray[2])) < 12, "Gray stays neutral")
+        #expect(coral[0] > coral[2] + 40, "The coral wash is warm")
+        #expect(coral[0] > gray[0])
         // Outside the padded bar nothing changes.
         let out = Fixtures.pixels(
             try Redactor.apply([Redaction(rect: word, style: .blur, target: .text(boxes: [word]))], to: image))
@@ -65,8 +66,34 @@ struct TextBarTests {
         let saved = Redaction(rect: PixelRect(x: 1, y: 2, width: 3, height: 4), style: .blur, tint: .blue)
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String: Any]
         json.removeValue(forKey: "tint")
+        json.removeValue(forKey: "strength")
         let old = try JSONDecoder().decode(Redaction.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(old.tint == .gray)
+        #expect(old.strength == 1)
         #expect(old.rect == saved.rect)
+    }
+
+    /// The smear runs along the line only, so a dark row stays dark and a blue row stays blue. A flat bar would not.
+    @Test func blurredTextKeepsTheLineAndTheGroundBehindIt() throws {
+        let image = Fixtures.image(width: 200, height: 40) { _, y in
+            if (12..<20).contains(y) { return (40, 90, 220) }
+            if (4..<12).contains(y) { return (24, 24, 28) }
+            return (255, 255, 255)
+        }
+        let word = PixelRect(x: 20, y: 4, width: 160, height: 16)
+        let out = Fixtures.pixels(
+            try Redactor.apply(
+                [Redaction(rect: word, style: .blur, target: .text(boxes: [word]), tint: .gray)], to: image))
+        func rgb(_ x: Int, _ y: Int) -> [UInt8] {
+            let i = (y * 200 + x) * 4
+            return Array(out[i..<(i + 3)])
+        }
+        let dark = rgb(100, 8)
+        let blue = rgb(100, 16)
+        let page = rgb(100, 2)
+        #expect(Int(dark[0]) < Int(page[0]) - 40, "The dark row of the line stays darker than the page")
+        #expect(Int(blue[2]) > Int(blue[0]) + 40, "The blue ground stays blue")
+        #expect(abs(Int(dark[0]) - 24) < abs(Int(dark[0]) - 142), "Closer to the line than to a flat gray bar")
+        #expect(rgb(5, 5) == [255, 255, 255], "Outside the bar the page is untouched")
     }
 }

@@ -22,60 +22,37 @@ extension RedactStyle {
     }
 }
 
-/// The four tools, as pastel squares with ink symbols. They sit in the editor's one bottom bar, next to Copy.
+/// The four tools, as ink symbols on the white bar. A tap opens the tool. A hold shows its name and a short demo.
 struct EditorTools: View {
     let model: EditorModel
+    @Binding var coach: EditorTool?
 
     var body: some View {
         HStack(spacing: 6) {
             ForEach(EditorTool.allCases) { tool in
-                Button {
-                    model.open(tool)
-                } label: {
-                    Image(systemName: tool.symbol)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 42, height: 42)
-                        .background(tool.pastel.color, in: .rect(cornerRadius: 14, style: .continuous))
-                        .contentShape(.rect(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel(tool.title)
-                .accessibilityIdentifier("tool.\(tool.rawValue)")
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                Image(systemName: tool.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 42, height: 42)
+                    .background(Theme.surface, in: shape)
+                    .overlay { shape.strokeBorder(Theme.hairline, lineWidth: 1) }
+                    .contentShape(shape)
+                    .gesture(hold(tool).exclusively(before: tap(tool)))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(tool.title)
+                    .accessibilityHint("Hold to see how \(tool.title) works")
+                    .accessibilityIdentifier("tool.\(tool.rawValue)")
             }
         }
     }
-}
 
-/// Shows that boxes exist, for people who don't know a drag on the image draws one. With nothing picked it adds a
-/// box in the middle of the image. With a box picked it deletes it.
-struct BoxButton: View {
-    let model: EditorModel
+    private func tap(_ tool: EditorTool) -> some Gesture {
+        TapGesture().onEnded { model.open(tool) }
+    }
 
-    var body: some View {
-        let isDelete = model.selectedRedaction != nil
-        Button {
-            if isDelete {
-                model.deleteSelectedRedaction()
-            } else {
-                Task { await model.addRedactionBox() }
-            }
-        } label: {
-            Image(systemName: isDelete ? "trash" : "rectangle.badge.plus")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(isDelete ? Color.red : Theme.ink)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 42, height: 42)
-                .background {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Theme.ink.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                }
-                .contentShape(.rect(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .disabled(model.pendingSelection != nil)
-        .accessibilityLabel(isDelete ? "Delete box" : "Add a box to hide")
-        .accessibilityIdentifier(isDelete ? "editor.deleteBox" : "editor.addBox")
+    private func hold(_ tool: EditorTool) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45).onEnded { _ in coach = tool }
     }
 }
 

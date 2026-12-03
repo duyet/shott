@@ -10,6 +10,13 @@ struct PixelBuffer {
 
     private static let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
 
+    init(width: Int, height: Int, bytes: [UInt8]) {
+        self.width = width
+        self.height = height
+        self.bytes = bytes
+        self.colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    }
+
     init?(_ image: CGImage) {
         let w = image.width
         let h = image.height

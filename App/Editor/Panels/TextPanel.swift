@@ -9,7 +9,7 @@ struct TextPanel: View {
                 PanelDoneButton { model.panel = nil }
             }
 
-            Text("Drag over text or a QR code to copy it.")
+            Text("Drag over text or a QR code, or hold a word, to copy it.")
                 .font(.footnote)
                 .opacity(0.6)
 

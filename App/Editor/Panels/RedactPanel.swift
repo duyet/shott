@@ -15,9 +15,26 @@ struct RedactPanel: View {
 
             RedactScopeToggle(model: model, current: scope, stretches: true)
             RedactStylePicker(model: model, current: style)
-            if style == .blur, scope == .text {
+            if style == .blur {
+                RedactStrengthSlider(model: model)
+            }
+            if style != .pixelate {
                 RedactTintPicker(model: model, current: tint)
             }
+
+            Button {
+                Task { await model.addRedactionBox() }
+            } label: {
+                Label("Add a box", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .background(Theme.ink.opacity(0.07), in: .capsule)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .disabled(model.pendingSelection != nil)
+            .accessibilityIdentifier("editor.addBox")
 
             Text(hint)
                 .font(.footnote)

@@ -6,7 +6,7 @@ import UIKit
 struct SymbolTests {
     @Test(
         arguments: EditorTool.allCases.map(\.symbol) + RedactScope.allCases.map(\.symbol) + [
-            "eraser.fill", "rectangle.badge.plus", "trash",
+            "eraser.fill", "trash", "rotate.right", "plus",
         ])
     func symbolExists(name: String) {
         #expect(UIImage(systemName: name) != nil, "No SF Symbol named \(name)")
