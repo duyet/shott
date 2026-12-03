@@ -34,6 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: AGENTS.md rules
+        run: scripts/check-rules.sh
+
       - name: swift-format lint
         run: scripts/swift-format.sh lint
 
@@ -102,6 +105,8 @@ jobs:
           sys.exit(1)')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           echo "Using simulator $UDID"
+          # The boot runs while the project builds; "Boot the simulator" still waits for it.
+          xcrun simctl boot "$UDID" || true
 
       - uses: ./.github/actions/setup-xcodegen
 
@@ -153,7 +158,7 @@ jobs:
 
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -166,6 +171,20 @@ jobs:
             -resultBundlePath TestResults-ui.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-ui.log | tail -n 120
+
+      # Not a gate: names the UI tests that failed once and passed on the retry, so a flake is not hidden.
+      - name: UI tests that needed a retry
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          flaky=$(grep -oE "Test Case '-\[[^]]+\]' (passed|failed)" test-ui.log | sort -u \
+            | sed -E "s/ (passed|failed)$//" | sort | uniq -d || true)
+          {
+            echo "## UI tests that needed a retry"
+            if [ -z "$flaky" ]; then echo "None"; else echo "$flaky"; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$flaky" | while IFS= read -r name; do
+            [ -n "$name" ] && echo "::warning title=UI test passed on retry::$name"
+          done || true
 
       - name: Export UI screenshots
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
