@@ -64,4 +64,26 @@ struct SensitiveTextTests {
         #expect(SensitiveText.isIBAN("GB82WEST12345698765432"))
         #expect(!SensitiveText.isIBAN("GB82WEST12345698765433"))
     }
+
+    @Test func findsACardFollowedByItsExpiryOrCVV() {
+        #expect(found("Card 4242 4242 4242 4242 12/29") == ["4242 4242 4242 4242"])
+        #expect(found("4242 4242 4242 4242 123") == ["4242 4242 4242 4242"])
+    }
+
+    @Test func findsAnIBANFollowedByItsBIC() {
+        #expect(found("DE89 3704 0044 0532 0130 00 BIC COBADEFFXXX").first == "DE89 3704 0044 0532 0130 00")
+    }
+
+    @Test func findsACodeGivenBeforeItsName() {
+        #expect(found("482913 is your verification code") == ["482913"])
+    }
+
+    @Test func findsAValueAssignedToAKey() {
+        #expect(found("api_key=3f9a2b7c1d8e4f60a5b2") == ["3f9a2b7c1d8e4f60a5b2"])
+    }
+
+    @Test(arguments: ["Screenshot-2026-12-03-at-14-32-08.png", "Version 2.10.3.1", "testAutoHideOnOpenAndSettings"])
+    func leavesFileNamesVersionsAndIdentifiersAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
 }

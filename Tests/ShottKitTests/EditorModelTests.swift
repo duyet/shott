@@ -283,4 +283,68 @@ struct EditorModelTests {
         let ownID = try #require(model.recentID)
         #expect(await model.switched(to: ownID) == nil)
     }
+
+    // MARK: Auto-hide and fitted boxes
+
+    @Test func autoHideIsOnUntilTurnedOff() throws {
+        let defaults = try makeDefaults()
+        #expect(EditorModel.autoHides(in: defaults))
+        defaults.set(false, forKey: EditorModel.autoHideKey)
+        #expect(!EditorModel.autoHides(in: defaults))
+    }
+
+    /// The email is hidden as one undo step with the current style, and a second pass adds nothing over it.
+    @Test func privateDetailsAreHiddenAsOneUndoStepAndNotTwice() async throws {
+        let image = Fixtures.text(["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        #expect(await model.hidePrivateDetails() == 1)
+        let box = try #require(model.document.redactions.first)
+        #expect(box.style == .blur)
+        guard case .text(let words) = box.target else { Issue.record("Expected a text box"); return }
+        #expect(words.count == 1)
+        #expect(box.rect.y > 320 / 3, "The box sits on the email line")
+        #expect(model.notice != nil)
+        #expect(model.selectedRedactionID == nil, "Auto-hidden boxes are not picked")
+
+        #expect(await model.hidePrivateDetails() == 0, "A detail already hidden is not boxed again")
+        #expect(model.document.redactions.count == 1)
+
+        model.undo()
+        #expect(model.document.redactions.isEmpty)
+        #expect(!model.canUndo)
+    }
+
+    /// A screenshot with nothing private opens untouched, so closing it right away keeps nothing in Recent.
+    @Test func nothingPrivateLeavesTheEditUntouched() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        #expect(await model.hidePrivateDetails() == 0)
+        #expect(!model.canUndo)
+        #expect(model.notice == nil, "Opening says nothing when nothing was found")
+        #expect(await model.hidePrivateDetails(reportsNone: true) == 0)
+        #expect(model.notice != nil, "The wand says when it found nothing")
+        #expect(!model.isScanning)
+    }
+
+    /// A box drawn loosely around a line fits the words it hides.
+    @Test func aTextBoxFitsTheWordsItHides() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let drawn = PixelRect(x: 0, y: 0, width: 900, height: 300)
+        await model.redact(drawn)
+        let box = try #require(model.selectedRedaction)
+        guard case .text(let words) = box.target else { Issue.record("Expected a text box"); return }
+        #expect(box.rect == Redactor.outline(of: words, in: PixelSize(width: 900, height: 300)))
+        #expect(box.rect.height < drawn.height / 2, "The outline hugs the line, not the whole drawn box")
+    }
+
+    @Test func aSolidBoxTakesThePickedColor() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        model.chooseRedactStyle(.solid)
+        model.chooseRedactTint(.ink)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        #expect(model.selectedRedaction?.style == .solid)
+        #expect(model.selectedRedaction?.tint == .ink)
+        let png = try await model.exportPNG()
+        #expect(!png.isEmpty)
+    }
 }

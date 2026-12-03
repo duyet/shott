@@ -173,7 +173,7 @@ struct RedactTests {
     @Test func pixelateAtFullStrengthKeepsTheOriginalBlockAndLowerStrengthIsFiner() {
         #expect(PixelBuffer.pixelBlock(short: 120, strength: 1) == 20)
         #expect(PixelBuffer.pixelBlock(short: 100, strength: 1) == max(8, 100 / 6))
-        #expect(PixelBuffer.pixelBlock(short: 120, strength: 0) == 8)
+        #expect(PixelBuffer.pixelBlock(short: 120, strength: 0) == 12, "The finest blocks are a tenth of the side")
         #expect(PixelBuffer.pixelBlock(short: 600, strength: 0.5) < PixelBuffer.pixelBlock(short: 600, strength: 1))
         #expect(PixelBuffer.pixelBlock(short: 20, strength: 0) == 8, "Never finer than 8 pixels")
     }
@@ -220,5 +220,36 @@ struct RedactTests {
         let corner = Redactor.outline(
             of: [PixelRect(x: 0, y: 0, width: 8, height: 8)], in: PixelSize(width: 8, height: 8))
         #expect(corner == PixelRect(x: 0, y: 0, width: 8, height: 8), "The outline stays inside the image")
+    }
+
+    /// Saved edits keep their style: the new Redact style round-trips, and edits saved before it still open.
+    @Test func everyStyleRoundTripsThroughASavedEdit() throws {
+        for style in RedactStyle.allCases {
+            let redaction = Redaction(rect: PixelRect(x: 1, y: 2, width: 3, height: 4), style: style, strength: 0.4)
+            let decoded = try JSONDecoder().decode(Redaction.self, from: JSONEncoder().encode(redaction))
+            #expect(decoded == redaction)
+        }
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","rect":{"x":0,"y":0,"width":4,"height":4},"#
+            + #""style":"pixelate","target":{"area":{}}}"#
+        let decoded = try JSONDecoder().decode(Redaction.self, from: Data(old.utf8))
+        #expect(decoded.strength == 1, "An old pixelate keeps its original block size")
+    }
+
+    /// Redact on a text box hides only the lines, as a flat bar per line, so OCR finds nothing there.
+    @Test func solidTextBarsAreFlat() throws {
+        let image = Fixtures.noise(width: 200, height: 60)
+        let word = PixelRect(x: 20, y: 20, width: 60, height: 16)
+        let out = Fixtures.pixels(
+            try Redactor.apply(
+                [Redaction(rect: word, style: .solid, target: .text(boxes: [word]), tint: .coral)], to: image))
+        let bar = Redactor.padded(word)
+        var colors = Set<[UInt8]>()
+        for y in bar.y..<(bar.y + bar.height) {
+            for x in bar.x..<(bar.x + bar.width) {
+                let i = (y * 200 + x) * 4
+                colors.insert(Array(out[i..<(i + 3)]))
+            }
+        }
+        #expect(colors == [[0xFF, 0x6B, 0x4A]])
     }
 }

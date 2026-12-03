@@ -65,8 +65,7 @@ struct RedactScopeToggle: View {
                     .foregroundStyle(isSelected ? Theme.page : Theme.ink)
                     .padding(.horizontal, compact ? 0 : 12)
                     .frame(
-                        minWidth: compact ? 34 : nil, maxWidth: stretches ? .infinity : nil,
-                        minHeight: compact ? 34 : 36)
+                        minWidth: compact ? 36 : nil, maxWidth: stretches ? .infinity : nil, minHeight: 36)
                     .background {
                         if isSelected { Capsule().fill(Theme.ink) }
                     }
@@ -208,7 +207,7 @@ struct RedactionBar: View {
                         model.chooseRedactStyle(option)
                     } label: {
                         RedactStyleGlyph(style: option, color: isSelected ? Theme.page : Theme.ink)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 36, height: 36)
                             .background(isSelected ? Theme.ink : option.pastel.color, in: .circle)
                             .contentShape(.circle)
                     }
@@ -226,7 +225,7 @@ struct RedactionBar: View {
                     Image(systemName: "trash")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.red)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .background(Theme.ink.opacity(0.07), in: .circle)
                         .contentShape(.circle)
                 }
@@ -274,12 +273,12 @@ struct RedactionBar: View {
                         .foregroundStyle(Theme.ink)
                 }
             }
-            .frame(width: 34, height: 34)
+            .frame(width: 36, height: 36)
             .background(showsOptions ? Theme.ink.opacity(0.16) : Theme.ink.opacity(0.07), in: .circle)
             .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel(style.takesTint ? "Color and strength" : "Block size")
+        .accessibilityLabel(style.takesStrength ? (style.takesTint ? "Color and strength" : "Block size") : "Color")
         .accessibilityValue(style.takesTint ? tint.title : "")
         .accessibilityAddTraits(showsOptions ? .isSelected : [])
         .accessibilityIdentifier("redact.options")

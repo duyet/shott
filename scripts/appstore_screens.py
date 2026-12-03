@@ -58,7 +58,7 @@ SLIDES = [
           ("*6-ready-to-copy*",), "lavender"),
     Slide("backdrop", ("Pick a", "*backdrop*"), "Colors, gradients, shadow and rounded corners.",
           ("*3-backdrop-panel*",), "mustard"),
-    Slide("redact", ("Drag to hide what", "is *private*"), "Blur, pixelate, erase, or hide only the text.",
+    Slide("redact", ("Drag to hide what", "is *private*"), "Private details blur on open. Blur, pixelate, redact or erase.",
           ("*2-box-drawn*",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.

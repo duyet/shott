@@ -163,6 +163,8 @@ final class EditorModel {
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
+    /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
+    @ObservationIgnored private var scan: Task<Int, Never>?
 
     init(
         source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
@@ -331,6 +333,7 @@ final class EditorModel {
     }
 
     func exportPNG() async throws -> Data {
+        if let scan { _ = await scan.value }
         endGesture()
         let document = document
         let png = await Task.detached(priority: .userInitiated) {
@@ -351,7 +354,8 @@ final class EditorModel {
     func redact(_ rect: PixelRect) async {
         let target = await target(for: redactScope, over: rect)
         let redaction = Redaction(
-            rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint, strength: redactStrength)
+            rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint,
+            strength: redactStrength)
         apply { $0.redactions.append(redaction) }
         selectedRedactionID = redaction.id
         Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
@@ -462,13 +466,29 @@ final class EditorModel {
     /// the current style, as one undo step. Nothing changes when there are none, so an untouched screenshot still
     /// closes without being kept. A turn made while Vision reads drops the result, since the boxes would land in the
     /// old orientation. Returns how many details it hid.
+    /// Auto-hidden boxes always use full strength, so a soft blur remembered from earlier never leaves a detail
+    /// readable.
     @discardableResult
     func hidePrivateDetails(reportsNone: Bool = false) async -> Int {
-        guard !isScanning else { return 0 }
+        if let scan { return await scan.value }
+        let task = Task { await scanForPrivateDetails(reportsNone: reportsNone) }
+        scan = task
+        let count = await task.value
+        scan = nil
+        return count
+    }
+
+    private func scanForPrivateDetails(reportsNone: Bool) async -> Int {
         isScanning = true
         defer { isScanning = false }
         let quarters = document.quarters
-        let boxes = (try? await TextFinder.sensitiveBoxes(in: document.orientedImage)) ?? []
+        let boxes: [PixelRect]
+        do {
+            boxes = try await TextFinder.sensitiveBoxes(in: document.orientedImage)
+        } catch {
+            notice = EditorNotice(message: "Couldn't look for private details. Tap the wand to try again.")
+            return 0
+        }
         guard document.quarters == quarters else { return 0 }
         let size = document.orientedSize
         let covered = document.redactions.map(\.rect.cgRect)
@@ -477,7 +497,7 @@ final class EditorModel {
                 !covered.contains(where: { $0.contains(rect.cgRect) })
             else { return nil }
             return Redaction(
-                rect: rect, style: redactStyle, target: .text(boxes: [box]), tint: redactTint, strength: redactStrength)
+                rect: rect, style: redactStyle, target: .text(boxes: [box]), tint: redactTint, strength: 1)
         }
         guard !added.isEmpty else {
             if reportsNone { notice = EditorNotice(message: "No private details found.") }

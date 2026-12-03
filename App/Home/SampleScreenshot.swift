@@ -3,8 +3,10 @@ import UIKit
 /// A synthetic 1179×2556 chat screenshot for UI tests (launch argument -fixture).
 enum SampleScreenshot {
     static let launchArgument = "-fixture"
+    /// Adds a message with an email address, which the editor hides when it opens.
+    static let privateDetailArgument = "-fixturePrivate"
 
-    static func make() -> CGImage {
+    static func make(withPrivateDetail: Bool = false) -> CGImage {
         let size = CGSize(width: 1179, height: 2556)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -21,13 +23,14 @@ enum SampleScreenshot {
 
             let blue = UIColor(red: 0.0, green: 0.48, blue: 1.0, alpha: 1)
             let gray = UIColor(white: 0.89, alpha: 1)
-            let messages: [(String, Bool)] = [
+            var messages: [(String, Bool)] = [
                 ("Did the build go out?", false),
                 ("Yes, it's live now.", true),
                 ("Send me a screenshot of the new editor", false),
                 ("Here it is, with a backdrop and rounded corners.", true),
                 ("Looks great. Ship it!", false),
             ]
+            if withPrivateDetail { messages.append(("Mail the invoice to sam.lee@example.com", true)) }
             let font = UIFont.systemFont(ofSize: 52)
             var y: CGFloat = 420
             for (text, isMine) in messages {

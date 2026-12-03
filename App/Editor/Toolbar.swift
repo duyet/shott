@@ -35,7 +35,7 @@ struct EditorTools: View {
                 Image(systemName: tool.symbol)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 42, height: 44)
+                    .frame(width: 40, height: 44)
                     .contentShape(.rect)
                     .gesture(hold(tool).exclusively(before: tap(tool)))
                     .accessibilityAddTraits(.isButton)
@@ -75,7 +75,7 @@ struct AutoHideButton: View {
                 }
             }
             .foregroundStyle(Theme.ink)
-            .frame(width: 42, height: 44)
+            .frame(width: 40, height: 44)
             .contentShape(.rect)
         }
         .buttonStyle(PressScaleButtonStyle())

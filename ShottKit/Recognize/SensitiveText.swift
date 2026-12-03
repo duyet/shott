@@ -12,10 +12,15 @@ enum SensitiveText {
         for (pattern, group) in patterns {
             for match in pattern.matches(in: line, range: whole) {
                 let range = match.range(at: group)
-                guard range.location != NSNotFound, accepts(ns.substring(with: range), pattern: pattern) else {
-                    continue
+                guard range.location != NSNotFound else { continue }
+                if accepts(ns.substring(with: range), pattern: pattern) {
+                    found.append(range)
+                } else if pattern === card || pattern === iban,
+                    let shorter = longestValidStart(of: range, in: ns, pattern: pattern)
+                {
+                    // A card followed by its expiry, or an IBAN followed by the BIC, runs on past its end.
+                    found.append(shorter)
                 }
-                found.append(range)
             }
         }
         for match in phoneDetector?.matches(in: line, range: whole) ?? [] {
@@ -44,10 +49,16 @@ enum SensitiveText {
     nonisolated(unsafe) private static let iban = regex(
         #"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b"#, caseInsensitive: false)
     nonisolated(unsafe) private static let ipv4 = regex(
-        #"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"#)
+        #"(?<!ersion )(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])"#)
     /// A code named as one: "code 482913", "OTP: 4821", "PIN is 0042". Only the digits are hidden.
     nonisolated(unsafe) private static let code = regex(
         #"\b(?:code|otp|pin|passcode|password|verification)\b\D{0,16}?(\d{4,8})\b"#)
+    /// A code given before its name: "482913 is your verification code".
+    nonisolated(unsafe) private static let codeFirst = regex(
+        #"\b(\d{4,8})\b(?=\s+is\s+your\b[^.\n]{0,24}\b(?:code|otp|pin|passcode))"#)
+    /// A value assigned to a key, token, secret or password: "api_key=...", "Token: ...".
+    nonisolated(unsafe) private static let assigned = regex(
+        #"\b(?:api[_-]?key|token|secret|password|passwd)\s*[:=]\s*["']?([^\s"']{8,})"#)
     /// Keys with a known prefix, JSON web tokens, and long runs that mix letters and digits.
     nonisolated(unsafe) private static let secret = regex(
         [
@@ -57,11 +68,11 @@ enum SensitiveText {
             #"\bAKIA[0-9A-Z]{16}\b"#,
             #"\bAIza[0-9A-Za-z_-]{30,}"#,
             #"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}"#,
-            #"\b[A-Za-z0-9_-]{24,}\b"#,
+            #"\b[A-Za-z0-9_]{24,}\b"#,
         ].joined(separator: "|"), caseInsensitive: false)
 
     nonisolated(unsafe) private static let patterns: [(NSRegularExpression, Int)] = [
-        (email, 0), (card, 0), (iban, 0), (ipv4, 0), (code, 1), (secret, 0),
+        (email, 0), (card, 0), (iban, 0), (ipv4, 0), (code, 1), (codeFirst, 1), (assigned, 1), (secret, 0),
     ]
 
     nonisolated(unsafe) private static let phoneDetector = try? NSDataDetector(
@@ -77,6 +88,22 @@ enum SensitiveText {
         if pattern === iban { return isIBAN(text.filter { !$0.isWhitespace }) }
         if pattern === secret { return looksLikeKey(text) }
         return true
+    }
+
+    /// The longest start of `range` that the pattern's check accepts, ending on a character, not a separator.
+    private static func longestValidStart(
+        of range: NSRange, in ns: NSString, pattern: NSRegularExpression
+    ) -> NSRange? {
+        var length = range.length - 1
+        while length > 0 {
+            let candidate = NSRange(location: range.location, length: length)
+            let text = ns.substring(with: candidate)
+            if let last = text.last, !last.isWhitespace, last != "-", accepts(text, pattern: pattern) {
+                return candidate
+            }
+            length -= 1
+        }
+        return nil
     }
 
     /// A card number passes the Luhn check. Most other long digit runs, such as order numbers, do not.
@@ -113,14 +140,15 @@ enum SensitiveText {
         return remainder == 1
     }
 
-    /// A key has a known prefix, or mixes upper case, lower case and digits. Plain long words and numbers do not.
+    /// A key has a known prefix, or mixes upper case, lower case and at least three digits. Plain long words,
+    /// identifiers and numbers do not.
     private static func looksLikeKey(_ text: String) -> Bool {
         let known = [
             "sk-", "sk_", "pk-", "pk_", "rk-", "rk_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_",
             "xox", "AKIA", "AIza", "eyJ",
         ]
         if known.contains(where: text.hasPrefix), text.count >= 20 { return true }
-        let hasDigit = text.contains(where: \.isNumber)
+        let hasDigit = text.filter(\.isNumber).count >= 3
         let hasUpper = text.contains(where: \.isUppercase)
         let hasLower = text.contains(where: \.isLowercase)
         return hasDigit && hasUpper && hasLower

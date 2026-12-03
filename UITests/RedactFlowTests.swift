@@ -108,6 +108,26 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["redact.style.blur"].exists, "Delete on the box removes it")
     }
 
+    /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.
+    func testPrivateDetailsAreHiddenWhenAScreenshotOpens() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-fixturePrivate", "-uitest"]
+        app.launch()
+
+        let toast = app.staticTexts["Hid 1 private detail"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 40), "Opening should hide the email")
+        attachScreenshot("2 Auto hidden", app)
+        let undo = app.buttons["editor.undo"]
+        XCTAssertTrue(undo.isEnabled, "Auto-hide is one undo step")
+        undo.tap()
+        XCTAssertFalse(undo.isEnabled, "Undo takes the hidden detail back")
+
+        let wand = app.buttons["editor.autoHide"]
+        XCTAssertTrue(wand.exists, "The bar offers auto-hide again")
+        wand.tap()
+        XCTAssertTrue(toast.waitForExistence(timeout: 40), "The wand hides the email again")
+    }
+
     /// The Text tool reads the dragged area and puts the text on the clipboard.
     func testDraggingOverABubbleCopiesItsText() throws {
         let app = XCUIApplication()

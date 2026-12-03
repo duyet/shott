@@ -242,8 +242,8 @@ struct EditorView: View {
 
     private static let barHeight: CGFloat = 56
 
-    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on the image gets its own bar next
-    /// to it, from the canvas. Adding a box lives in the Hide panel.
+    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
+    /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
