@@ -10,7 +10,7 @@ export function Privacy() {
       <DocSection title="What Shott can access">
         <ul>
           <li>
-            <strong>Photos.</strong> Shott reads your photo library only when you tap Edit latest screenshot, to find your newest screenshot. Saving uses add-only access. If you pick an image or open a file, Shott sees only that image.
+            <strong>Photos.</strong> Shott asks for your photo library only when you tap Edit latest, to find your newest screenshot. Once you allow it, Shott also looks that screenshot up each time it opens, to show a piece of it on the Edit latest card. Saving uses add-only access. If you pick an image or open a file, Shott sees only that image.
           </li>
           <li>
             <strong>Pasteboard.</strong> Shott reads the pasteboard when you tap Paste and writes to it when you tap Copy.
