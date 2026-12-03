@@ -78,4 +78,33 @@ struct PixelBuffer {
             bytes[i + c] = UInt8(max(0, min(255, value[c] + 0.5)))
         }
     }
+
+    /// One clockwise quarter turn. Row 0 stays the top, matching `PixelRect`. `(x, y)` moves to `(H - 1 - y, x)`.
+    mutating func rotateClockwise() {
+        let srcW = width
+        let srcH = height
+        let dstW = srcH
+        let dstH = srcW
+        var next = [UInt8](repeating: 0, count: dstW * dstH * 4)
+        next.withUnsafeMutableBytes { dstRaw in
+            bytes.withUnsafeBytes { srcRaw in
+                guard let src = srcRaw.baseAddress, let dst = dstRaw.baseAddress else { return }
+                let s = src.bindMemory(to: UInt8.self, capacity: srcW * srcH * 4)
+                let d = dst.bindMemory(to: UInt8.self, capacity: dstW * dstH * 4)
+                for y in 0..<srcH {
+                    for x in 0..<srcW {
+                        let from = (y * srcW + x) * 4
+                        let to = (x * dstW + (srcH - 1 - y)) * 4
+                        d[to] = s[from]
+                        d[to + 1] = s[from + 1]
+                        d[to + 2] = s[from + 2]
+                        d[to + 3] = s[from + 3]
+                    }
+                }
+            }
+        }
+        bytes = next
+        width = dstW
+        height = dstH
+    }
 }

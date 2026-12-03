@@ -42,7 +42,10 @@ struct SelectionOverlay: View {
                 .contentShape(Rectangle())
                 .accessibilityElement()
                 .accessibilityLabel(
-                    isReading ? "Drag to read an area" : "Drag to hide an area, or hold a word to copy it")
+                    isReading
+                        ? "Drag to read an area"
+                        : "Drag to hide an area, or hold a word to copy it"
+                )
                 .accessibilityIdentifier("editor.selection")
 
             if !isReading {
