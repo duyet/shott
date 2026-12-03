@@ -106,9 +106,18 @@ final class PhotoBackdropStore: Sendable {
     private func insert(id: String, jpeg: Data, image: CGImage, keeping: Set<String>) throws {
         let thumbnail = try RecentStore.jpegData(Self.thumbnail(of: image))
         try cache.withLock { entries in
-            let manager = FileManager.default
-            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
-            try? directory.excludeFromBackup()
+            let listed = try writeLocked(id: id, jpeg: jpeg, thumbnail: thumbnail, keeping: keeping)
+            entries.forget(except: listed.subtracting([id]))
+            entries.remember(id, image)
+        }
+    }
+
+    /// Writes the photo and the index while holding the folder lock, and returns the ids the index lists.
+    private func writeLocked(id: String, jpeg: Data, thumbnail: Data, keeping: Set<String>) throws -> Set<String> {
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? directory.excludeFromBackup()
+        return try withFolderLock {
             try jpeg.write(to: fileURL(id), options: .atomic)
             try thumbnail.write(to: thumbnailURL(id), options: .atomic)
 
@@ -129,9 +138,20 @@ final class PhotoBackdropStore: Sendable {
                 }
                 try? manager.removeItem(at: url)
             }
-            entries.forget(except: listed.subtracting([id]))
-            entries.remember(id, image)
+            return listed
         }
+    }
+
+    /// The app and the share extension both write the index, and the mutex only holds inside one process. An
+    /// advisory lock on the folder holds across both, so one cannot list the photos the other is about to add and
+    /// delete its files as leftovers. The folder must exist.
+    private func withFolderLock<T>(_ body: () throws -> T) throws -> T {
+        let descriptor = open(directory.path, O_RDONLY)
+        guard descriptor >= 0 else { throw CocoaError(.fileNoSuchFile) }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        defer { flock(descriptor, LOCK_UN) }
+        return try body()
     }
 
     private static func thumbnail(of image: CGImage) throws -> CGImage {

@@ -1,9 +1,19 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
 @testable import Shott
 
 struct PhotoBackdropStoreTests {
+    /// What concurrent adds report back, safe to fill from any thread.
+    private final class Tally: Sendable {
+        private let state = Mutex((ids: [String](), failures: 0))
+        func added(_ id: String) { state.withLock { $0.ids.append(id) } }
+        func failed() { state.withLock { $0.failures += 1 } }
+        var ids: [String] { state.withLock { $0.ids } }
+        var failures: Int { state.withLock { $0.failures } }
+    }
+
     private func makeStore() -> (store: PhotoBackdropStore, directory: URL) {
         let directory = FileManager.default.temporaryDirectory.appending(
             path: "shott-backdrops-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -67,6 +77,31 @@ struct PhotoBackdropStoreTests {
         }
         // Six photos with a thumbnail each, and the index.
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 13)
+    }
+
+    /// The app and the share extension each hold their own store on one folder. Each listed only what it knew and
+    /// deleted the other's new photo as a leftover. The lock makes every add see the last one.
+    @Test func twoStoresOnOneFolderLoseNoPhoto() throws {
+        let (first, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let second = PhotoBackdropStore(directory: directory)
+        let data = try photo(width: 20, height: 20)
+        let tally = Tally()
+
+        DispatchQueue.concurrentPerform(iterations: PhotoBackdropStore.limit) { index in
+            do {
+                tally.added(try (index.isMultiple(of: 2) ? first : second).add(data))
+            } catch {
+                tally.failed()
+            }
+        }
+
+        #expect(tally.failures == 0)
+        #expect(Set(first.list()) == Set(tally.ids), "Every photo added is still listed")
+        #expect(first.list().count == PhotoBackdropStore.limit)
+        for id in tally.ids {
+            #expect(FileManager.default.fileExists(atPath: first.fileURL(id).path))
+        }
     }
 
     @Test func aPhotoNamedToKeepSurvivesEviction() throws {
