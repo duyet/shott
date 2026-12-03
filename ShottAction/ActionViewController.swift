@@ -6,10 +6,16 @@ import os
 final class ActionViewController: UIViewController {
     private static let log = Logger(subsystem: "oneni.shott.app.action", category: "memory")
 
+    private var host: UIHostingController<AnyView>?
+    private var loadTask: Task<Void, Never>?
+    /// Done can be tapped twice, and a second `completeRequest` is an error, so the request ends only once.
+    private var didEnd = false
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(Theme.page)
-        Task { await start() }
+        embed(AnyView(ActionLoadingView(onCancel: { [weak self] in self?.cancel() })))
+        loadTask = Task { await start() }
     }
 
     private func start() async {
@@ -24,11 +30,18 @@ final class ActionViewController: UIViewController {
         } catch {
             root = AnyView(ActionFailedView(onDone: { [weak self] in self?.finish() }))
         }
+        guard !Task.isCancelled, !didEnd else { return }
         embed(root)
     }
 
     private func embed(_ root: AnyView) {
+        if let previous = host {
+            previous.willMove(toParent: nil)
+            previous.view.removeFromSuperview()
+            previous.removeFromParent()
+        }
         let host = UIHostingController(rootView: root)
+        self.host = host
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)
@@ -44,6 +57,8 @@ final class ActionViewController: UIViewController {
     /// The extension has no flush timer and may be suspended once it completes, so the batch goes out first, for at most
     /// a couple of seconds.
     private func finish() {
+        guard !didEnd else { return }
+        didEnd = true
         Task { @MainActor in
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { await Analytics.shared.flush() }
@@ -53,5 +68,12 @@ final class ActionViewController: UIViewController {
             }
             extensionContext?.completeRequest(returningItems: nil)
         }
+    }
+
+    private func cancel() {
+        guard !didEnd else { return }
+        didEnd = true
+        loadTask?.cancel()
+        extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
     }
 }
