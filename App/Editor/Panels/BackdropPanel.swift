@@ -374,7 +374,7 @@ struct BackdropPanel: View {
 
     private var yourPhotoTile: some View {
         imageTile(isSelected: false) {
-            Theme.ink.opacity(0.07)
+            Theme.softFill
                 .overlay { Image(systemName: "photo.badge.plus").foregroundStyle(Theme.ink) }
         }
     }
@@ -505,7 +505,7 @@ struct BackdropPanel: View {
 /// Stands in for an image tile whose picture is missing or still loading.
 private struct TilePlaceholder: View {
     var body: some View {
-        LinearGradient(colors: [Color(.systemGray4), Color(.systemGray6)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [Theme.hairline, Theme.surface], startPoint: .top, endPoint: .bottom)
             .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
     }
 }
@@ -538,7 +538,7 @@ private struct RoundIcon: View {
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.ink)
             .frame(width: Theme.target, height: Theme.target)
-            .background(Theme.ink.opacity(0.07), in: .circle)
+            .background(Theme.softFill, in: .circle)
             .contentShape(.circle)
     }
 }

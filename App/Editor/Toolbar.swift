@@ -40,7 +40,9 @@ struct EditorTools: View {
                     .gesture(hold(tool).exclusively(before: tap(tool)))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(tool.title)
-                    .accessibilityHint("Hold to see how \(tool.title) works")
+                    .accessibilityHint("Opens \(tool.title)")
+                    .accessibilityAction { model.open(tool) }
+                    .accessibilityAction(named: "How it works") { coach = tool }
                     .accessibilityIdentifier("tool.\(tool.rawValue)")
             }
             AutoHideButton(model: model)
@@ -152,7 +154,7 @@ struct PanelPillButton: View {
                 .foregroundStyle(role == .destructive ? Theme.danger : Theme.ink)
                 .padding(.horizontal, 14)
                 .frame(minHeight: Theme.target)
-                .background(Theme.ink.opacity(0.07), in: .capsule)
+                .background(Theme.softFill, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -175,7 +177,8 @@ struct PastelSegmented<Value: Hashable>: View {
                     Text(option.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 8)
                         .foregroundStyle(isSelected ? Theme.page : Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: Theme.target)
                         .background {
@@ -188,7 +191,7 @@ struct PastelSegmented<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Theme.ink.opacity(0.07), in: .capsule)
+        .background(Theme.softFill, in: .capsule)
         .motion(.snappy(duration: 0.2), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }

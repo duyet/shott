@@ -20,7 +20,7 @@ struct CropPanel: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: Theme.target, height: Theme.target)
-                        .background(Theme.ink.opacity(0.07), in: .circle)
+                        .background(Theme.softFill, in: .circle)
                         .contentShape(.circle)
                 }
                 .buttonStyle(PressScaleButtonStyle())
