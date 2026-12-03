@@ -83,6 +83,24 @@ struct PhotoBackdropStoreTests {
         #expect(store.image(id: kept) != nil)
     }
 
+    /// Reopening a Recent puts its photo back in the store. That pushed out the oldest photo, even when it was the
+    /// default backdrop's, which then lost its image.
+    @Test func restoringAPhotoKeepsTheNamedOne() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let kept = try store.add(photo())
+        for _ in 1..<PhotoBackdropStore.limit { try store.add(photo(), keeping: [kept]) }
+        let copy = FileManager.default.temporaryDirectory.appending(path: "shott-restore-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: store.fileURL(kept), to: copy)
+
+        let restored = UUID().uuidString
+        try store.restore(id: restored, contentsOf: copy, keeping: [kept])
+        #expect(store.hasPhoto(restored))
+        #expect(store.hasPhoto(kept), "The default backdrop's photo is never evicted")
+        #expect(store.list().count == PhotoBackdropStore.limit)
+    }
+
     /// A picked backdrop photo is the user's own picture. Like Recent, it stays out of backups.
     @Test func backdropPhotosStayOutOfBackups() throws {
         let (store, directory) = makeStore()

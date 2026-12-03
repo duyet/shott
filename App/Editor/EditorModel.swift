@@ -306,18 +306,19 @@ final class EditorModel {
     /// Saves a picked photo, remembers it for next time and makes it the backdrop. It keeps the blur an image backdrop
     /// already had. Throws when the data is not an image, and then the backdrop is left as it was.
     func setBackdropPhoto(_ data: Data) async throws {
-        // The default backdrop's photo must outlive the six-photo limit, or the default would quietly lose its image.
-        let keeping: Set<String>
-        if case .photo(let photoID, _)? = Self.storedDefault(in: defaults)?.fill {
-            keeping = [photoID]
-        } else {
-            keeping = []
-        }
+        let keeping = Self.defaultPhotoIDs(in: defaults)
         let id = try await Task.detached(priority: .userInitiated) {
             try PhotoBackdropStore.shared.add(data, keeping: keeping)
         }.value
         let blur = document.backdrop?.fill.imageBlur ?? 0
         apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
+    }
+
+    /// The default backdrop's photo must outlive the six-photo limit, or the default would quietly lose its image.
+    /// Every call that adds a photo to the store names it to keep.
+    static func defaultPhotoIDs(in defaults: UserDefaults) -> Set<String> {
+        if case .photo(let photoID, _)? = storedDefault(in: defaults)?.fill { return [photoID] }
+        return []
     }
 
     func clearDefaultBackdrop() {
@@ -731,7 +732,8 @@ final class EditorModel {
     /// chosen edit can no longer be loaded, so the caller stays where it is.
     func switched(to id: UUID) async -> EditorModel? {
         if canUndo { await saveToRecents() }
-        guard id != recentID, let document = try? await recents.load(id) else { return nil }
+        let keeping = Self.defaultPhotoIDs(in: defaults)
+        guard id != recentID, let document = try? await recents.load(id, keeping: keeping) else { return nil }
         return EditorModel(
             document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents)
     }

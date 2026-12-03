@@ -84,14 +84,16 @@ actor RecentStore {
         scan()
     }
 
-    func load(_ id: UUID) async throws -> ShotDocument {
+    /// `keeping` names backdrop photos that must stay in the photo store when this edit's photo is put back there,
+    /// such as the default backdrop's.
+    func load(_ id: UUID, keeping: Set<String> = []) async throws -> ShotDocument {
         let folder = folder(for: id)
         let data = try Data(contentsOf: folder.appending(path: "document.json"))
         let stored = try JSONDecoder().decode(StoredDocument.self, from: data)
         let source = try ImageLoader.decode(contentsOf: folder.appending(path: "source.png"))
         if case .photo(let photoID, _)? = stored.state.backdrop?.fill, !photos.hasPhoto(photoID) {
             // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
-            try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder))
+            try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder), keeping: keeping)
         }
         return ShotDocument(source: SourceImage(source), state: stored.state)
     }

@@ -57,12 +57,12 @@ final class PhotoBackdropStore: Sendable {
         return id
     }
 
-    /// Puts a photo back under its old id, from the copy a Recent edit kept.
-    func restore(id: String, contentsOf url: URL) throws {
+    /// Puts a photo back under its old id, from the copy a Recent edit kept. `keeping` is as in `add`.
+    func restore(id: String, contentsOf url: URL, keeping: Set<String> = []) throws {
         guard Self.isValid(id) else { throw ImageLoadError.undecodable }
         let jpeg = try Data(contentsOf: url)
         let image = try ImageLoader.decode(jpeg, maxPixel: Self.maxPixel)
-        try insert(id: id, jpeg: jpeg, image: image, keeping: [])
+        try insert(id: id, jpeg: jpeg, image: image, keeping: keeping)
     }
 
     /// Newest first. An id whose file is gone is left out.

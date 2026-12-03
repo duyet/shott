@@ -78,13 +78,16 @@ final class HomeModel {
 
     // MARK: Recent
 
+    /// Opening a Recent can put its backdrop photo back in the photo store. The default backdrop's photo stays.
+    private var keptPhotos: Set<String> { EditorModel.defaultPhotoIDs(in: SharedContainer.defaults) }
+
     func reloadRecents() async {
         recents = await store.list()
     }
 
     func open(_ recent: RecentEdit) {
         Task {
-            guard let document = try? await store.load(recent.id) else {
+            guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
                 loadError = "This edit couldn't be opened."
                 await reloadRecents()
                 return
@@ -96,7 +99,9 @@ final class HomeModel {
 
     func duplicate(_ recent: RecentEdit) {
         Task {
-            if let document = try? await store.load(recent.id), (try? await store.save(document, id: nil)) != nil {
+            if let document = try? await store.load(recent.id, keeping: keptPhotos),
+                (try? await store.save(document, id: nil)) != nil
+            {
                 await reloadRecents()
             } else {
                 loadError = "This edit couldn't be duplicated."
@@ -114,7 +119,7 @@ final class HomeModel {
     /// Renders the edit at full size into a temporary PNG and hands it to the share sheet.
     func share(_ recent: RecentEdit) {
         Task {
-            guard let document = try? await store.load(recent.id) else {
+            guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
                 loadError = "This edit couldn't be opened."
                 return
             }
