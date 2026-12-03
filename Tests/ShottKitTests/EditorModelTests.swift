@@ -138,7 +138,7 @@ struct EditorModelTests {
             CGContext(
                 data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
-        let jpeg = try RecentStore.jpegData(image)
+        let jpeg = try Exporter.jpegData(image)
         let kept = try store.add(jpeg)
 
         let model = EditorModel(source: try makeSource(), defaults: defaults)

@@ -1,7 +1,7 @@
 import CoreGraphics
 
 enum Renderer {
-    /// crop, then redactions, then backdrop. Preview and export both call this, so they cannot drift.
+    /// Turn, crop, redactions, then backdrop. Preview and export both call this, so they cannot drift.
     /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
     /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
     /// `cache` lets renders of one edit share the burned-in shot. It never changes the picture.

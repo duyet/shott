@@ -53,7 +53,7 @@ final class PhotoBackdropStore: Sendable {
     func add(_ data: Data, keeping: Set<String> = []) throws -> String {
         let image = try ImageLoader.decode(data, maxPixel: Self.maxPixel)
         let id = UUID().uuidString
-        try insert(id: id, jpeg: RecentStore.jpegData(image), image: image, keeping: keeping)
+        try insert(id: id, jpeg: Exporter.jpegData(image), image: image, keeping: keeping)
         return id
     }
 
@@ -118,7 +118,7 @@ final class PhotoBackdropStore: Sendable {
     }
 
     private func insert(id: String, jpeg: Data, image: CGImage, keeping: Set<String>) throws {
-        let thumbnail = try RecentStore.jpegData(Self.thumbnail(of: image))
+        let thumbnail = try Exporter.jpegData(Self.thumbnail(of: image))
         try cache.withLock { entries in
             let listed = try writeLocked(id: id, jpeg: jpeg, thumbnail: thumbnail, keeping: keeping)
             entries.forget(except: listed.subtracting([id]))

@@ -56,7 +56,7 @@ struct ImageLoaderTests {
 
     @Test @MainActor func loadReadsAnImageFromAShareItem() async throws {
         let provider = Self.provider(for: Self.pngData(width: 90, height: 160))
-        let image = try await ImageLoader.load(from: [provider], maxPixel: 80)
+        let image = try await ImageLoader.load(from: [provider], pixelBudget: 3_600)
         #expect(image.height == 80)
         #expect(image.width == 45)
     }

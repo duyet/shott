@@ -31,22 +31,28 @@ enum ImageLoader {
     }
 
     private static func decode(_ source: CGImageSource, maxPixel: Int?, pixelBudget: Int) throws -> CGImage {
-        guard CGImageSourceGetCount(source) > 0,
-            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int
-        else { throw ImageLoadError.undecodable }
+        guard let size = pixelSize(of: source) else { throw ImageLoadError.undecodable }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: longSide(
-                width: width, height: height, maxPixel: maxPixel, pixelBudget: pixelBudget),
+                width: size.width, height: size.height, maxPixel: maxPixel, pixelBudget: pixelBudget),
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw ImageLoadError.undecodable
         }
         return image
+    }
+
+    /// The pixel size in an image's header, without decoding the pixels.
+    static func pixelSize(of source: CGImageSource) -> PixelSize? {
+        guard CGImageSourceGetCount(source) > 0,
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return PixelSize(width: width, height: height)
     }
 
     /// At most this many pixels are decoded. A tall scrolling screenshot fits whole; a 48 MP photo or a huge panorama
@@ -72,11 +78,9 @@ enum ImageLoader {
     /// Tries each provider in order, and within a provider each way it offers an image: its image representations,
     /// then a file URL, then a `UIImage` object. One that fails to decode does not end the search.
     @MainActor
-    static func load(
-        from providers: [NSItemProvider], maxPixel: Int? = nil, pixelBudget: Int = maxPixelCount
-    ) async throws -> CGImage {
+    static func load(from providers: [NSItemProvider], pixelBudget: Int = maxPixelCount) async throws -> CGImage {
         for provider in providers {
-            if let image = await load(from: provider, maxPixel: maxPixel, pixelBudget: pixelBudget) {
+            if let image = await load(from: provider, pixelBudget: pixelBudget) {
                 return image
             }
         }
@@ -84,19 +88,18 @@ enum ImageLoader {
     }
 
     @MainActor
-    private static func load(from provider: NSItemProvider, maxPixel: Int?, pixelBudget: Int) async -> CGImage? {
+    private static func load(from provider: NSItemProvider, pixelBudget: Int) async -> CGImage? {
         for typeID in provider.registeredTypeIdentifiers where UTType(typeID)?.conforms(to: .image) == true {
-            let image = try? await loadData(
-                from: provider, typeID: typeID, maxPixel: maxPixel, pixelBudget: pixelBudget)
+            let image = try? await loadData(from: provider, typeID: typeID, pixelBudget: pixelBudget)
             if let image { return image }
         }
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
-            let image = try? await loadFile(from: provider, maxPixel: maxPixel, pixelBudget: pixelBudget)
+            let image = try? await loadFile(from: provider, pixelBudget: pixelBudget)
         {
             return image
         }
         if provider.canLoadObject(ofClass: UIImage.self),
-            let image = try? await loadObject(from: provider, maxPixel: maxPixel, pixelBudget: pixelBudget)
+            let image = try? await loadObject(from: provider, pixelBudget: pixelBudget)
         {
             return image
         }
@@ -105,23 +108,21 @@ enum ImageLoader {
 
     @MainActor
     private static func loadData(
-        from provider: NSItemProvider, typeID: String, maxPixel: Int?, pixelBudget: Int
+        from provider: NSItemProvider, typeID: String, pixelBudget: Int
     ) async throws -> CGImage {
         try await withCheckedThrowingContinuation { continuation in
             provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, error in
                 continuation.resume(
                     with: Result {
                         guard let data else { throw error ?? ImageLoadError.noImage }
-                        return try decode(data, maxPixel: maxPixel, pixelBudget: pixelBudget)
+                        return try decode(data, pixelBudget: pixelBudget)
                     })
             }
         }
     }
 
     @MainActor
-    private static func loadFile(
-        from provider: NSItemProvider, maxPixel: Int?, pixelBudget: Int
-    ) async throws -> CGImage {
+    private static func loadFile(from provider: NSItemProvider, pixelBudget: Int) async throws -> CGImage {
         try await withCheckedThrowingContinuation { continuation in
             provider.loadObject(ofClass: URL.self) { url, error in
                 continuation.resume(
@@ -129,22 +130,20 @@ enum ImageLoader {
                         guard let url else { throw error ?? ImageLoadError.noImage }
                         let scoped = url.startAccessingSecurityScopedResource()
                         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                        return try decode(contentsOf: url, maxPixel: maxPixel, pixelBudget: pixelBudget)
+                        return try decode(contentsOf: url, pixelBudget: pixelBudget)
                     })
             }
         }
     }
 
     @MainActor
-    private static func loadObject(
-        from provider: NSItemProvider, maxPixel: Int?, pixelBudget: Int
-    ) async throws -> CGImage {
+    private static func loadObject(from provider: NSItemProvider, pixelBudget: Int) async throws -> CGImage {
         try await withCheckedThrowingContinuation { continuation in
             _ = provider.loadObject(ofClass: UIImage.self) { object, error in
                 continuation.resume(
                     with: Result {
                         guard let image = object as? UIImage,
-                            let cgImage = upright(image, maxPixel: maxPixel, pixelBudget: pixelBudget)
+                            let cgImage = upright(image, pixelBudget: pixelBudget)
                         else { throw error ?? ImageLoadError.noImage }
                         return cgImage
                     })
@@ -152,13 +151,13 @@ enum ImageLoader {
         }
     }
 
-    /// A `UIImage` turned upright and held to the same caps as every other way in. It is drawn at one pixel per
+    /// A `UIImage` turned upright and held to the same budget as every other way in. It is drawn at one pixel per
     /// point in the standard range, so a wide-color 3x image does not cost four times the memory.
-    static func upright(_ image: UIImage, maxPixel: Int? = nil, pixelBudget: Int = maxPixelCount) -> CGImage? {
+    static func upright(_ image: UIImage, pixelBudget: Int = maxPixelCount) -> CGImage? {
         let width = Int((image.size.width * image.scale).rounded())
         let height = Int((image.size.height * image.scale).rounded())
         guard width > 0, height > 0 else { return nil }
-        let side = longSide(width: width, height: height, maxPixel: maxPixel, pixelBudget: pixelBudget)
+        let side = longSide(width: width, height: height, maxPixel: nil, pixelBudget: pixelBudget)
         if side >= max(width, height), image.imageOrientation == .up, let cgImage = image.cgImage { return cgImage }
         let ratio = Double(side) / Double(max(width, height))
         let size = CGSize(

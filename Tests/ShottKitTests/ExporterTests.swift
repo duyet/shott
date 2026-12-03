@@ -12,4 +12,18 @@ struct ExporterTests {
         let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(decoded.width == 37 && decoded.height == 21)
     }
+
+    /// JPEG has no alpha, so a transparent pixel must come out white, not black.
+    @Test func jpegDataFlattensTransparencyOntoWhite() throws {
+        let ctx = try Raster.makeContext(width: 16, height: 16)
+        let image = try Raster.finish(ctx)
+
+        let data = try Exporter.jpegData(image)
+
+        #expect(Array(data.prefix(2)) == [0xFF, 0xD8])
+        let decoded = try ImageLoader.decode(data)
+        #expect(decoded.width == 16 && decoded.height == 16)
+        let pixel = PixelGrid(decoded).pixel(8, 8)
+        #expect(pixel.r > 240 && pixel.g > 240 && pixel.b > 240)
+    }
 }

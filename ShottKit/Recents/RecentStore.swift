@@ -1,18 +1,13 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 struct RecentEdit: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var createdAt: Date
     var updatedAt: Date
-    /// Size of the rendered result, so a grid can reserve the card's aspect ratio before the thumbnail loads.
+    /// Size of the rendered result when the edit was saved.
     var pixelSize: PixelSize
-}
-
-enum RecentStoreError: Error, Equatable {
-    case encodingFailed
 }
 
 /// One folder per edit under `directory`: `source.png` (written once), `backdrop-<id>.jpg` (a photo backdrop's copy), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
@@ -70,7 +65,7 @@ actor RecentStore {
         keepBackdropPhoto(of: doc, in: folder)
 
         let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel, photos: photos, cache: cache)
-        try Self.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
+        try Exporter.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
 
         let date = now()
         let edit = RecentEdit(
@@ -140,11 +135,9 @@ actor RecentStore {
     /// The pixel size in an image file's header, without decoding the pixels.
     private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int
+            let size = ImageLoader.pixelSize(of: source)
         else { throw ImageLoadError.undecodable }
-        return PixelSize(width: width, height: height)
+        return size
     }
 
     /// The edit's geometry for a source decoded at `decoded` pixels when it was made on one of `saved` pixels. Boxes
@@ -258,31 +251,5 @@ actor RecentStore {
         guard !FileManager.default.fileExists(atPath: document.path) else { return false }
         let changed = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         return changed.map { Date().timeIntervalSince($0) < abandonedAfter } ?? false
-    }
-
-    /// JPEG has no alpha, so the render is flattened onto white first.
-    static func jpegData(_ image: CGImage) throws -> Data {
-        guard
-            let ctx = CGContext(
-                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-                space: Raster.srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            )
-        else { throw RecentStoreError.encodingFailed }
-        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-        ctx.fill(bounds)
-        ctx.draw(image, in: bounds)
-        guard let flat = ctx.makeImage() else { throw RecentStoreError.encodingFailed }
-
-        let data = NSMutableData()
-        guard
-            let destination = CGImageDestinationCreateWithData(
-                data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil)
-        else {
-            throw RecentStoreError.encodingFailed
-        }
-        CGImageDestinationAddImage(destination, flat, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { throw RecentStoreError.encodingFailed }
-        return data as Data
     }
 }
