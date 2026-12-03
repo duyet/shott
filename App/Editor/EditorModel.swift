@@ -561,9 +561,14 @@ final class EditorModel {
         }
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
         // picture, as every other box does.
-        let covered = document.redactions.map(\.rect.cgRect)
+        let existing = document.redactions
         let added = Orientation.rotateCW(found, in: scanned, quarters: document.quarters - quarters)
-            .filter { box in !covered.contains { $0.contains(box.rect.cgRect) } }
+            .filter { box in
+                // Skipped only when a box already hides the detail itself. Sitting inside a text box's outline is
+                // not enough: that box hides its own words and nothing else.
+                guard case .text(let words) = box.target else { return true }
+                return !existing.contains { old in words.allSatisfy(old.hides) }
+            }
         guard !added.isEmpty else {
             if reportsNone { notice = EditorNotice(message: "No private details found.") }
             track(.none)

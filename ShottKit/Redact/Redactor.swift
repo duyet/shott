@@ -126,3 +126,20 @@ enum Redactor {
         return PixelRect(x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad)
     }
 }
+
+extension Redaction {
+    /// Whether this box hides what is in `box`. An area box hides all it covers. A text box hides only its words, so
+    /// something that merely sits inside its outline is still visible.
+    func hides(_ box: PixelRect) -> Bool {
+        switch target {
+        case .area:
+            return rect.cgRect.contains(box.cgRect)
+        case .text(let words):
+            let hidden = words.reduce(0.0) { sum, word in
+                let overlap = word.cgRect.intersection(box.cgRect)
+                return sum + (overlap.isNull ? 0 : Double(overlap.width * overlap.height))
+            }
+            return hidden * 2 >= Double(box.width * box.height)
+        }
+    }
+}

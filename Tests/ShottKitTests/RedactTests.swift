@@ -240,6 +240,18 @@ struct RedactTests {
         #expect(darkest > 150, "The darkest pixel is \(darkest)")
     }
 
+    /// Auto-hide skips a detail that a box already hides. A text box hides only its words, so a detail that merely
+    /// sits inside its outline is still visible and must get its own box.
+    @Test func aTextBoxHidesItsWordsAndNothingElseInItsOutline() {
+        let word = PixelRect(x: 10, y: 10, width: 80, height: 20)
+        let other = PixelRect(x: 200, y: 10, width: 120, height: 20)
+        let outline = PixelRect(x: 0, y: 0, width: 400, height: 40)
+        let text = Redaction(rect: outline, style: .blur, target: .text(boxes: [word]))
+        #expect(text.hides(word))
+        #expect(!text.hides(other), "The outline covers it, the blur does not")
+        #expect(Redaction(rect: outline, style: .blur).hides(other), "An area box hides all it covers")
+    }
+
     /// Redact is a flat bar in the picked color: nothing of the covered pixels is left, and nothing outside changes.
     @Test func solidFillsTheBoxWithTheTintAndTouchesNothingOutside() throws {
         let image = Fixtures.noise(width: 100, height: 80)
