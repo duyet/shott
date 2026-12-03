@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.12](https://github.com/duyet/shott/compare/v0.1.11...v0.1.12) (2026-12-03)
+
+
+### Features
+
+* **analytics:** report how an edit ends, how long it took and what failed ([43ecee6](https://github.com/duyet/shott/commit/43ecee60558a20c6933fa404143ebe6162503eea))
+* **editor:** hide private details on open, add Redact style and tune pixelate ([769ba52](https://github.com/duyet/shott/commit/769ba5223e506410517477565c53b1d5c75eb6a8))
+* **redact:** put style, color and strength behind one options button ([2df1918](https://github.com/duyet/shott/commit/2df19187325178023c7075e44286c28ff5b89a99))
+* **settings:** let Copy also save to Photos or keep the editor open ([2ac12f7](https://github.com/duyet/shott/commit/2ac12f72d8651ab6ee99532f2a3f9b3e2fdca204))
+* **site:** retitle for screenshot editor search, add sitemap and robots ([6198537](https://github.com/duyet/shott/commit/6198537672d96b6e67df055361ea8ac3a581559e))
+
+
+### Bug Fixes
+
+* **a11y:** read the editor's messages out and let VoiceOver close the tool coach ([aa94e2a](https://github.com/duyet/shott/commit/aa94e2a013256b1489d4d98c998abd7fb822543b))
+* **editor:** give the Backdrop tool a symbol that shows a backdrop ([57bc415](https://github.com/duyet/shott/commit/57bc41513a7dc9984d54d263e939dcd0ba5ee0f0))
+* **editor:** hold Share until private details are hidden ([7b90b46](https://github.com/duyet/shott/commit/7b90b465923e3ca85efb9ec24babf075853da5b2))
+* **editor:** keep an edit on every way out of the editor ([ed82325](https://github.com/duyet/shott/commit/ed82325e25cf27861621cea7896aa2eca74695fc))
+* **editor:** make auto-hide safe before export and catch more details ([595d251](https://github.com/duyet/shott/commit/595d251cb60f101278b32f54b2f889a147c6a800))
+* **editor:** show the first-run hint after the auto-hide notice ([4a3f2be](https://github.com/duyet/shott/commit/4a3f2beda3e82521ea64b88e35e95fb3d797b202))
+* get the App Store listing ready to submit ([d3b1c2f](https://github.com/duyet/shott/commit/d3b1c2fb6924a0a161f0bc579e513b2b6d8b72b6))
+* **home:** hide the Paste card when the clipboard has no image ([387eef6](https://github.com/duyet/shott/commit/387eef6b995451f89e5ff1cc47e58d7b4546db82))
+* **icon:** bring back the flat corner icon ([ecbaa73](https://github.com/duyet/shott/commit/ecbaa7302e0ed593307a8ca5cccd27032f425e54))
+* **redact:** keep a light blur at the soft end of the strength slider ([4335a81](https://github.com/duyet/shott/commit/4335a81ed7c75dce893948215f91b0dffda3165b))
+* **redact:** show blurred text as one smooth band per line ([d556999](https://github.com/duyet/shott/commit/d556999e68106f52327f5089b801c91a635a3552))
+* **render:** hold one render to 48 megapixels ([18335a7](https://github.com/duyet/shott/commit/18335a75f8a243460dcf0a1a136bc0db992d87ad))
+
+
+### Performance
+
+* **render:** burn redactions in once per edit, not once per render ([585b47b](https://github.com/duyet/shott/commit/585b47b719e47dcb7564d909b8bb93fc1f9bf828))
+
 ## [0.1.11](https://github.com/duyet/shott/compare/v0.1.10...v0.1.11) (2026-12-03)
 
 
