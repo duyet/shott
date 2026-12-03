@@ -71,7 +71,7 @@ SLIDES = [
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), "sky"),
     Slide("dark", ("Easy on the eyes", "*after dark*"), "Shott follows your system appearance.",
-          ("*home-empty-dark*",), "sage"),
+          ("*home-empty-dark*",), "mint"),
 ]
 
 

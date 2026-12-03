@@ -12,6 +12,19 @@ report() { # rule, matches
   fi
 }
 
+# A store slide names a pastel; store_kit.py reads the pastels from Theme.swift, so a rename breaks the store pictures.
+report "Every store slide pastel in scripts/appstore_screens.py exists in App/Design/Theme.swift" \
+  "$(python3 - <<'PY'
+import re
+theme = open("App/Design/Theme.swift").read()
+known = set(re.findall(r"case \.(\w+): Color\(light: 0x", theme))
+slides = open("scripts/appstore_screens.py").read()
+for pastel in re.findall(r'\),\s*"(\w+)"\),', slides):
+    if pastel not in known:
+        print(f"slide pastel '{pastel}' is not a Theme pastel ({', '.join(sorted(known))})")
+PY
+)"
+
 report "ShottKit holds pure engine code with no SwiftUI" \
   "$(git grep -n "import SwiftUI" -- ShottKit || true)"
 
