@@ -10,6 +10,8 @@ enum BackdropRenderer {
     static let shadowBlurFraction = 0.08
     static let wallpaperBlurFraction = 0.03
     static let meshSide = 96
+    /// A blurred wallpaper is blurred at this size and drawn up, so the blur never holds a canvas-size copy.
+    static let blurLayerSide = 1024.0
 
     /// imageRect is in canvas pixels with a top-left origin.
     static func render(
@@ -102,9 +104,15 @@ enum BackdropRenderer {
             ctx.draw(wallpaper, in: rect)
             return
         }
-        let layer = try Raster.makeContext(width: Int(bounds.width), height: Int(bounds.height))
-        layer.draw(wallpaper, in: rect)
-        ctx.draw(Raster.blurred(try Raster.finish(layer), sigma: sigma), in: bounds)
+        let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
+        let width = max(1, Int((bounds.width * scale).rounded()))
+        let height = max(1, Int((bounds.height * scale).rounded()))
+        let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
+        let layer = try Raster.makeContext(width: width, height: height)
+        layer.draw(
+            wallpaper,
+            in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
+        ctx.draw(Raster.blurred(try Raster.finish(layer), sigma: sigma * scale), in: bounds)
     }
 
     // MARK: Mesh
