@@ -12,6 +12,8 @@ enum Theme {
     static let hairline = Color(light: 0xE6DDD8, dark: 0x34313A)
     /// The one accent: the coral of the AccentColor asset, fixed here so it never follows a tint.
     static let accent = Color(hex: 0xFF6B4A)
+    /// A switch that is on. The ink is near white in dark mode, where the white knob could not be seen on it.
+    static let switchOn = accent
     /// Text and symbols on the accent.
     static let onAccent = Color(hex: 0x141416)
 

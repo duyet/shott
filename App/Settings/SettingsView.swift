@@ -27,6 +27,7 @@ struct SettingsView: View {
                 Group {
                     Section {
                         Toggle("Hide private details", isOn: $autoHides)
+                            .tint(Theme.switchOn)
                             .accessibilityIdentifier("settings.autoHide")
                     } footer: {
                         Text(
@@ -37,8 +38,10 @@ struct SettingsView: View {
                     }
                     Section {
                         Toggle("Save to Photos on Copy", isOn: $copySaves)
+                            .tint(Theme.switchOn)
                             .accessibilityIdentifier("settings.copySaves")
                         Toggle("Keep editing after Copy", isOn: $copyStays)
+                            .tint(Theme.switchOn)
                             .accessibilityIdentifier("settings.copyStays")
                     } header: {
                         header("Copy")
@@ -54,6 +57,7 @@ struct SettingsView: View {
                             "Share anonymous usage",
                             isOn: Binding(get: { analytics.isEnabled }, set: { analytics.setEnabled($0) })
                         )
+                        .tint(Theme.switchOn)
                         .accessibilityIdentifier("settings.analytics")
                     } footer: {
                         Text("Counts which tools you use and crash reports. Never your screenshots, text or files.")
