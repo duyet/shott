@@ -12,8 +12,8 @@ struct PhotoBackdropStoreTests {
 
     private func photo(
         width: Int = 300, height: Int = 200, color: (r: UInt8, g: UInt8, b: UInt8) = (0, 0, 255)
-    ) -> Data {
-        Exporter.pngData(RenderFixture.image(width: width, height: height, color: color))
+    ) throws -> Data {
+        try Exporter.pngData(RenderFixture.image(width: width, height: height, color: color))
     }
 
     private func near(_ pixel: (r: Int, g: Int, b: Int, a: Int), _ color: (r: UInt8, g: UInt8, b: UInt8)) -> Bool {

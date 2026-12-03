@@ -44,6 +44,6 @@ struct BackdropTests {
             #expect(p.a == 255)
             #expect(max(p.r, p.g, p.b) > 12)
         }
-        Attachment.record(Exporter.pngData(image), named: "\(preset.id)-\(style.rawValue).png")
+        Attachment.record(try Exporter.pngData(image), named: "\(preset.id)-\(style.rawValue).png")
     }
 }

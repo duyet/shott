@@ -134,9 +134,9 @@ final class PhotoBackdropStore: Sendable {
         }
     }
 
-    private static func thumbnail(of image: CGImage) -> CGImage {
+    private static func thumbnail(of image: CGImage) throws -> CGImage {
         let scale = min(1, Double(thumbnailMaxPixel) / Double(max(image.width, image.height)))
-        return Raster.scaled(
+        return try Raster.scaled(
             image,
             to: PixelSize(
                 width: max(1, Int((Double(image.width) * scale).rounded())),

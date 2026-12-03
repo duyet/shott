@@ -606,7 +606,8 @@ final class EditorModel {
         let scanned = document.orientedSize
         let boxes: [PixelRect]
         do {
-            boxes = try await TextFinder.sensitiveBoxes(in: document.orientedImage)
+            guard let image = renderCache.orientedImage(of: document) else { throw ImageLoadError.undecodable }
+            boxes = try await TextFinder.sensitiveBoxes(in: image)
         } catch {
             notice = EditorNotice(message: "Couldn't look for private details. Tap the wand to try again.")
             track(.failed)
@@ -641,8 +642,9 @@ final class EditorModel {
 
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
         pendingSelection = rect
-        let boxes = try? await TextFinder.wordBoxes(in: document.orientedImage, rect: rect)
-        pendingSelection = nil
+        defer { pendingSelection = nil }
+        guard let image = renderCache.orientedImage(of: document) else { return nil }
+        let boxes = try? await TextFinder.wordBoxes(in: image, rect: rect)
         guard let boxes, !boxes.isEmpty else { return nil }
         return boxes
     }
@@ -665,7 +667,10 @@ final class EditorModel {
     /// Reads the text and QR codes in `rect`, in source pixels. The editor copies the result.
     func recognize(_ rect: PixelRect) async {
         pendingSelection = rect
-        let items = try? await TextFinder.recognize(in: document.orientedImage, rect: rect)
+        var items: [RecognizedItem]?
+        if let image = renderCache.orientedImage(of: document) {
+            items = try? await TextFinder.recognize(in: image, rect: rect)
+        }
         pendingSelection = nil
         guard let copy = RecognizedCopy(items ?? []) else {
             notice = EditorNotice(message: "No text or QR code found there.")
