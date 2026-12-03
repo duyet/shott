@@ -69,7 +69,13 @@ final class AccessibilityAuditTests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ screen: String) {
         do {
             try app.performAccessibilityAudit { issue in
-                print("a11y \(screen): \(issue.compactDescription). \(issue.detailedDescription)")
+                // The element names what to fix: its type, label, identifier and frame.
+                let element = issue.element
+                let named =
+                    element.map {
+                        "\($0.elementType.rawValue) label=\"\($0.label)\" id=\"\($0.identifier)\" frame=\($0.frame)"
+                    } ?? "no element"
+                print("a11y \(screen): \(issue.compactDescription). \(issue.detailedDescription) [\(named)]")
                 return true
             }
         } catch {
