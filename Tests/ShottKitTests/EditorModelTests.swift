@@ -298,6 +298,28 @@ struct EditorModelTests {
         #expect(await model.switched(to: ownID) == nil)
     }
 
+    /// Leaving the editor in any way keeps an edit with changes. An untouched screenshot leaves no Recent behind,
+    /// and keeping the same edit twice writes it once.
+    @Test func leavingKeepsAnEditWithChangesAndWritesItOnce() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        #expect(await model.keepEdits())
+        #expect(await recents.list().isEmpty, "Nothing was changed, so nothing is kept")
+
+        model.apply { $0.backdrop = Backdrop() }
+        #expect(await model.keepEdits())
+        let first = try #require(await recents.list().first)
+        #expect(await model.keepEdits())
+        let edits = await recents.list()
+        #expect(edits.count == 1)
+        #expect(edits.first?.updatedAt == first.updatedAt, "The same edit is not written again")
+
+        model.apply { $0.backdrop?.padding = 0.9 }
+        #expect(await model.keepEdits())
+        let id = try #require(model.recentID)
+        #expect(try await recents.load(id).backdrop?.padding == 0.9)
+    }
+
     // MARK: Settings
 
     /// Copy is the core loop's last tap. Out of the box it only copies and goes back to Home. Saving to Photos and

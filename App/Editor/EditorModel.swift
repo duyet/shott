@@ -175,6 +175,8 @@ final class EditorModel {
     @ObservationIgnored private var exportCount = 0
     @ObservationIgnored private var didTrackClose = false
     @ObservationIgnored private var didTrackPreviewFailure = false
+    /// The document as Recent last got it, so keeping an unchanged edit again writes nothing.
+    @ObservationIgnored private var keptDocument: ShotDocument?
 
     init(
         source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
@@ -627,9 +629,21 @@ final class EditorModel {
     @discardableResult
     func saveToRecents() async -> Bool {
         endGesture()
+        let document = document
+        if recentID != nil, document == keptDocument { return true }
         guard let edit = try? await recents.save(document, id: recentID) else { return false }
         recentID = edit.id
+        keptDocument = document
         return true
+    }
+
+    /// Keeps the edit in Recent when it has changes. Every way out of the editor calls this (Back, Copy, the app
+    /// going to the background, another image taking the editor's place), so leaving never loses work. An untouched
+    /// screenshot leaves nothing behind. False when the edit could not be written.
+    @discardableResult
+    func keepEdits() async -> Bool {
+        guard canUndo else { return true }
+        return await saveToRecents()
     }
 
     /// Recent edits other than this one, newest first, for the stack button. Empty until `reloadRecentEdits` runs.

@@ -16,7 +16,10 @@ struct EditorView: View {
     @State private var successCount = 0
     @State private var failureCount = 0
     @State private var coach: EditorTool?
+    /// Back was tapped and the edit could not be kept. The next Back leaves without it.
+    @State private var didFailToKeep = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(EditorModel.drawHintKey, store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
@@ -57,7 +60,15 @@ struct EditorView: View {
                 UIPasteboard.general.string = copy.text
                 successCount += 1
             }
-            .onDisappear { model.trackClosed() }
+            .onDisappear {
+                model.trackClosed()
+                // Another image can take the editor's place, for instance one sent by a shortcut.
+                Task { [model] in await model.keepEdits() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // iOS may end the app while it waits in the background.
+                if phase == .background { Task { await model.keepEdits() } }
+            }
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
                 if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
@@ -178,10 +189,15 @@ struct EditorView: View {
     /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. This holds in the share
     /// extension too, where Recent is the app's.
     private func close() {
-        guard model.canUndo else { return finish() }
         Task {
-            await model.saveToRecents()
-            finish()
+            if await model.keepEdits() || didFailToKeep { return finish() }
+            // A full disk must not trap the user in the editor, and must not drop the edit without a word.
+            didFailToKeep = true
+            failureCount += 1
+            show(
+                Toast(
+                    message: "Couldn't keep this edit. Tap back again to leave without it.",
+                    symbol: "exclamationmark.triangle.fill"), for: .seconds(4))
         }
     }
 
