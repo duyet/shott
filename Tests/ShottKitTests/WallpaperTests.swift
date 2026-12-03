@@ -4,7 +4,8 @@ import UIKit
 
 struct WallpaperTests {
     static let names = [
-        "meadow", "sorbet", "launch", "holo", "dune", "lagoon", "bloom", "pixel-sky", "mist", "mint", "canyon", "aurora",
+        "meadow", "sorbet", "launch", "holo", "dune", "lagoon",
+        "bloom", "pixel-sky", "mist", "mint", "canyon", "aurora",
     ]
 
     @Test(arguments: names)

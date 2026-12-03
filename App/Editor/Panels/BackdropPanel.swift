@@ -198,10 +198,11 @@ struct BackdropPanel: View {
     /// One row of swatches that scrolls sideways and bleeds to the panel's edges. It opens with the `selected` swatch
     /// (a `ForEach` id) in view.
     private func swatchRow(selected: String?, @ViewBuilder _ swatches: () -> some View) -> some View {
-        ScrollViewReader { proxy in
+        let content = swatches()
+        return ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 2) {
-                    swatches()
+                    content
                 }
                 .padding(.horizontal, Self.inset - Self.swatchRing)
             }
