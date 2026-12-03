@@ -36,6 +36,8 @@ struct ToolCoach: View {
             .padding(.bottom, 88)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isModal)
+            // The card is modal, so VoiceOver cannot reach the scrim that closes it. The escape gesture closes it.
+            .accessibilityAction(.escape, dismiss)
             .accessibilityIdentifier("tool.coach")
         }
     }

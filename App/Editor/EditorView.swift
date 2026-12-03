@@ -406,6 +406,8 @@ struct EditorView: View {
 
     private func show(_ next: Toast, for duration: Duration = .seconds(1.8)) {
         withAnimation(.snappy) { toast = next }
+        // A toast is gone in two seconds and VoiceOver's focus is elsewhere, so it is read out.
+        AccessibilityNotification.Announcement(next.message).post()
         Task {
             try? await Task.sleep(for: duration)
             if toast == next {
@@ -430,6 +432,7 @@ struct EditorView: View {
             successCount += 1
             model.trackExport(.copy)
             withAnimation(.snappy) { didCopy = true }
+            AccessibilityNotification.Announcement("Copied").post()
             let shown = ContinuousClock.now
             await model.saveToRecents()
             let defaults = SharedContainer.defaults
