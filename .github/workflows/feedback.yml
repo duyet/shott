@@ -1,12 +1,10 @@
 name: TestFlight feedback
 
-# Every three hours, opens a GitHub issue (label testflight-feedback) for each new TestFlight
+# Started by the Herdr desk (docs/herdr-desk/issue-fix.md) or by hand, opens a GitHub issue (label testflight-feedback) for each new TestFlight
 # screenshot or crash submission. Emails and screenshots stay in App Store Connect: this repo is
 # public. The Herdr desk on the dev machine (.herdr-desk.json) fixes and closes them.
 
 on:
-  schedule:
-    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
