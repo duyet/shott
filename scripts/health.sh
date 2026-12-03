@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One snapshot of Shott's health for the shott-health skill: open work, CI on main, the release PR,
-# and the last TestFlight upload. Read-only and safe to rerun. Crash events come from PostHog (see the skill).
+# the last TestFlight upload and the release gate. Read-only and safe to rerun. Crash events come from PostHog
+# (see the skill).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,3 +26,22 @@ echo
 echo "## Last TestFlight upload"
 gh run list --workflow testflight.yml --limit 1 --json conclusion,headBranch,createdAt \
   -q '.[] | "\(.conclusion // "running") \(.headBranch) \(.createdAt[:16])"'
+echo
+# The one answer to "may the release PR be merged now". A docs-only push starts no CI run, so the gate reads the
+# newest run on main and checks none is waiting, not the run of the head commit.
+echo "## Release gate"
+hold=""
+newest=$(gh run list --workflow ci.yml --branch main --limit 1 --json status,conclusion \
+  -q '.[0] | "\(.status)/\(.conclusion // "-")"')
+[ "$newest" = "completed/success" ] || hold+="the newest CI run on main is ${newest:-missing}; "
+waiting=$(gh run list --workflow ci.yml --branch main --limit 10 --json status \
+  -q '[.[] | select(.status != "completed")] | length')
+[ "$waiting" = 0 ] || hold+="$waiting CI run(s) on main not finished; "
+uploading=$(gh run list --workflow testflight.yml --limit 5 --json status \
+  -q '[.[] | select(.status != "completed")] | length')
+[ "$uploading" = 0 ] || hold+="a TestFlight run is in progress; "
+notes=$(gh pr list --state open --json title,body,author,isCrossRepository \
+  -q '.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not)
+        and (.title | startswith("chore(main): release"))) | .body')
+grep -Eq '^### (Features|Bug Fixes)' <<<"$notes" || hold+="no release PR from release-please lists a feat or fix; "
+if [ -z "$hold" ]; then echo "PASS"; else echo "HOLD: ${hold%; }"; fi
