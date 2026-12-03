@@ -471,8 +471,8 @@ struct EditorModelTests {
         let defaults = try makeDefaults()
         #expect(!EditorModel.copySavesToPhotos(in: defaults))
         #expect(!EditorModel.copyKeepsEditing(in: defaults))
-        defaults.set(true, forKey: EditorModel.copySavesKey)
-        defaults.set(true, forKey: EditorModel.copyStaysKey)
+        defaults.set(true, forKey: SettingKey.copySaves)
+        defaults.set(true, forKey: SettingKey.copyStays)
         #expect(EditorModel.copySavesToPhotos(in: defaults))
         #expect(EditorModel.copyKeepsEditing(in: defaults))
     }
@@ -487,10 +487,10 @@ struct EditorModelTests {
         await model.chooseRedactScope(.area)
         model.chooseRedactTint(.custom(rgb: 0x902CF5))
         model.chooseRedactStrength(0.4)
-        for key in [EditorModel.copySavesKey, EditorModel.copyStaysKey, EditorModel.drawHintKey] {
+        for key in [SettingKey.copySaves, SettingKey.copyStays, SettingKey.drawHint] {
             defaults.set(true, forKey: key)
         }
-        defaults.set(false, forKey: EditorModel.autoHideKey)
+        defaults.set(false, forKey: SettingKey.autoHide)
 
         EditorModel.resetChoices(in: defaults)
 
@@ -504,7 +504,7 @@ struct EditorModelTests {
         #expect(EditorModel.autoHides(in: defaults))
         #expect(!EditorModel.copySavesToPhotos(in: defaults))
         #expect(!EditorModel.copyKeepsEditing(in: defaults))
-        #expect(!defaults.bool(forKey: EditorModel.drawHintKey), "The first-run hint shows again")
+        #expect(!defaults.bool(forKey: SettingKey.drawHint), "The first-run hint shows again")
     }
 
     // MARK: Auto-hide and fitted boxes
@@ -512,7 +512,7 @@ struct EditorModelTests {
     @Test func autoHideIsOnUntilTurnedOff() throws {
         let defaults = try makeDefaults()
         #expect(EditorModel.autoHides(in: defaults))
-        defaults.set(false, forKey: EditorModel.autoHideKey)
+        defaults.set(false, forKey: SettingKey.autoHide)
         #expect(!EditorModel.autoHides(in: defaults))
     }
 
@@ -662,7 +662,6 @@ struct EditorModelTests {
         #expect(model.recognized?.text.contains("jane@example.com") == true, "The fixture is readable")
 
         #expect(await model.hidePrivateDetails() == 1)
-        model.clearRecognized()
         await model.recognize(whole)
         let text = model.recognized?.text ?? ""
         #expect(text.contains("Hello"))

@@ -26,7 +26,7 @@ struct EditorView: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 56
     @ScaledMetric(relativeTo: .body) private var stackSheetHeight: CGFloat = 236
-    @AppStorage(EditorModel.drawHintKey, store: SharedContainer.defaults) private var didShowDrawHint = false
+    @AppStorage(SettingKey.drawHint, store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
@@ -146,7 +146,6 @@ struct EditorView: View {
 
     // MARK: Top bar
 
-    /// One row: Back and history on the left, the output size in the middle, export on the right.
     private var topBar: some View {
         HStack(spacing: 8) {
             Button(action: close) {
@@ -273,7 +272,6 @@ struct EditorView: View {
         .accessibilityLabel(label)
     }
 
-    /// Share, Save and Copy in one menu, so the bottom bar keeps only the fastest one.
     private var exportMenu: some View {
         Menu {
             // Share renders the document it was given. While the look for private details runs or a box is being
@@ -477,23 +475,8 @@ struct EditorView: View {
             var staysOpen = EditorModel.copyKeepsEditing(in: defaults)
             if EditorModel.copySavesToPhotos(in: defaults) {
                 // A save that did not happen must be seen, so the editor stays open under its message.
-                switch await PhotoLibrary.add(png) {
-                case .saved:
-                    break
-                case .photosDenied:
-                    staysOpen = true
-                    failureCount += 1
-                    isPhotosAccessDenied = true
-                    Analytics.shared.track(.exportFailed(.save, reason: .photosDenied))
-                case .saveFailed:
-                    staysOpen = true
-                    failureCount += 1
-                    Analytics.shared.track(.exportFailed(.save, reason: .saveFailed))
-                    show(
-                        Toast(
-                            message: "Copied, but couldn't save to Photos.",
-                            symbol: "exclamationmark.triangle.fill"))
-                }
+                let message = "Copied, but couldn't save to Photos."
+                if !didSave(await PhotoLibrary.add(png), failureMessage: message) { staysOpen = true }
             }
             let remaining = Duration.milliseconds(1000) - shown.duration(to: .now)
             if remaining > .zero { try? await Task.sleep(for: remaining) }
@@ -518,21 +501,29 @@ struct EditorView: View {
             let result = await PhotoLibrary.add(png)
             if result == .saved { await model.saveToRecents() }
             isSaving = false
-            switch result {
-            case .saved:
+            if didSave(result, failureMessage: "Couldn't save. Try again.") {
                 successCount += 1
                 model.trackExport(.save)
                 show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
-            case .photosDenied:
-                failureCount += 1
-                isPhotosAccessDenied = true
-                Analytics.shared.track(.exportFailed(.save, reason: .photosDenied))
-            case .saveFailed:
-                failureCount += 1
-                Analytics.shared.track(.exportFailed(.save, reason: .saveFailed))
-                show(Toast(message: "Couldn't save. Try again.", symbol: "exclamationmark.triangle.fill"))
             }
         }
+    }
+
+    /// Whether the save to Photos worked. When it did not, it reports why: the Photos access alert, or a notice.
+    private func didSave(_ result: SaveResult, failureMessage: String) -> Bool {
+        switch result {
+        case .saved:
+            return true
+        case .photosDenied:
+            failureCount += 1
+            isPhotosAccessDenied = true
+            Analytics.shared.track(.exportFailed(.save, reason: .photosDenied))
+        case .saveFailed:
+            failureCount += 1
+            Analytics.shared.track(.exportFailed(.save, reason: .saveFailed))
+            show(Toast(message: failureMessage, symbol: "exclamationmark.triangle.fill"))
+        }
+        return false
     }
 
     /// A redaction that cannot be burned in blocks the export. Hidden pixels never leave the app.

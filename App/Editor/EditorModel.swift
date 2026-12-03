@@ -119,17 +119,6 @@ enum ExportError: Error {
 
 @Observable @MainActor
 final class EditorModel {
-    /// The last backdrop picked in any editor. New screenshots open with it.
-    static let lastBackdropKey = "lastBackdrop"
-    static let redactStyleKey = "redactStyle"
-    static let redactScopeKey = "redactScope"
-    static let redactTintKey = "redactTint"
-    static let redactStrengthKey = "redactStrength"
-    static let autoHideKey = "autoHidePrivateDetails"
-    static let copySavesKey = "copySavesToPhotos"
-    static let copyStaysKey = "copyKeepsEditing"
-    static let drawHintKey = "didShowDrawHint"
-
     private(set) var history: History {
         didSet {
             scheduleRender()
@@ -207,38 +196,40 @@ final class EditorModel {
     /// The save to Recent in flight. The next one waits for it.
     @ObservationIgnored private var saving: Task<Bool, Never>?
 
-    init(
-        source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
-        recents: RecentStore = .shared, analytics: Analytics = .shared
+    private init(
+        history: History, recentID: UUID?, defaults: UserDefaults, previewMaxPixel: Int?, recents: RecentStore,
+        analytics: Analytics
     ) {
         self.defaults = defaults
         self.recents = recents
         self.analytics = analytics
-        self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
-        self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
-        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
+        self.redactStyle = defaults.string(forKey: SettingKey.redactStyle).flatMap(RedactStyle.init(rawValue:)) ?? .blur
+        self.redactScope = defaults.string(forKey: SettingKey.redactScope).flatMap(RedactScope.init(rawValue:)) ?? .text
+        self.redactTint = defaults.string(forKey: SettingKey.redactTint).flatMap(RedactTint.init(storage:)) ?? .gray
         self.redactStrength = Self.storedStrength(in: defaults)
-        self.history = History(ShotDocument(source: source, backdrop: Self.lastBackdrop(in: defaults)))
+        self.recentID = recentID
+        self.history = history
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
     }
 
+    convenience init(
+        source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
+        recents: RecentStore = .shared, analytics: Analytics = .shared
+    ) {
+        self.init(
+            history: History(ShotDocument(source: source, backdrop: Self.lastBackdrop(in: defaults))), recentID: nil,
+            defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents, analytics: analytics)
+    }
+
     /// Reopens a Recent edit exactly as it was left. The remembered backdrop is not applied to it.
-    init(
+    convenience init(
         document: ShotDocument, recentID: UUID, defaults: UserDefaults = SharedContainer.defaults,
         previewMaxPixel: Int? = 1600, recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
-        self.defaults = defaults
-        self.recents = recents
-        self.analytics = analytics
-        self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
-        self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
-        self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
-        self.redactStrength = Self.storedStrength(in: defaults)
-        self.recentID = recentID
-        self.history = History(document)
-        self.previewMaxPixel = previewMaxPixel
-        scheduleRender()
+        self.init(
+            history: History(document), recentID: recentID, defaults: defaults, previewMaxPixel: previewMaxPixel,
+            recents: recents, analytics: analytics)
     }
 
     var document: ShotDocument { draft ?? history.current }
@@ -331,7 +322,7 @@ final class EditorModel {
         backdrop.offsetX = 0
         backdrop.offsetY = 0
         guard let data = try? JSONEncoder().encode(backdrop) else { return }
-        defaults.set(data, forKey: Self.lastBackdropKey)
+        defaults.set(data, forKey: SettingKey.lastBackdrop)
     }
 
     /// Saves a picked photo, remembers it for next time and makes it the backdrop. It keeps the blur an image backdrop
@@ -354,23 +345,25 @@ final class EditorModel {
 
     /// Missing means full strength. `double(forKey:)` would turn that into 0.
     static func storedStrength(in defaults: UserDefaults) -> Double {
-        guard let stored = defaults.object(forKey: redactStrengthKey) as? Double else { return 1 }
-        return min(max(stored, 0), 1)
+        guard let stored = defaults.object(forKey: SettingKey.redactStrength) as? Double else { return 1 }
+        return unitRange(stored)
     }
+
+    private static func unitRange(_ value: Double) -> Double { min(max(value, 0), 1) }
 
     /// Whether a newly opened screenshot gets its private details hidden. On until turned off in Settings.
     static func autoHides(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: autoHideKey) as? Bool ?? true
+        defaults.object(forKey: SettingKey.autoHide) as? Bool ?? true
     }
 
     /// Whether Copy also saves the image to Photos. Off until turned on in Settings.
     static func copySavesToPhotos(in defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: copySavesKey)
+        defaults.bool(forKey: SettingKey.copySaves)
     }
 
     /// Whether Copy leaves the editor open, for another copy with a different look. Off: Copy goes back to Home.
     static func copyKeepsEditing(in defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: copyStaysKey)
+        defaults.bool(forKey: SettingKey.copyStays)
     }
 
     /// Puts the editor's choices back to how a new install has them: no remembered backdrop, new boxes blur text under
@@ -378,14 +371,15 @@ final class EditorModel {
     /// shows again. Recent edits and the usage choice are not touched.
     static func resetChoices(in defaults: UserDefaults) {
         let keys = [
-            lastBackdropKey, redactStyleKey, redactScopeKey, redactTintKey, redactStrengthKey, autoHideKey,
-            copySavesKey, copyStaysKey, drawHintKey,
+            SettingKey.lastBackdrop, SettingKey.redactStyle, SettingKey.redactScope, SettingKey.redactTint,
+            SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves, SettingKey.copyStays,
+            SettingKey.drawHint,
         ]
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
     static func lastBackdrop(in defaults: UserDefaults) -> Backdrop? {
-        guard let data = defaults.data(forKey: lastBackdropKey) else { return nil }
+        guard let data = defaults.data(forKey: SettingKey.lastBackdrop) else { return nil }
         return try? JSONDecoder().decode(Backdrop.self, from: data)
     }
 
@@ -447,6 +441,12 @@ final class EditorModel {
     var selectedRedaction: Redaction? {
         guard let id = selectedRedactionID else { return nil }
         return document.redactions.first { $0.id == id }
+    }
+
+    /// What the picked box does, or what the next box will do when none is picked.
+    var activeRedact: (style: RedactStyle, scope: RedactScope, tint: RedactTint, strength: Double) {
+        guard let box = selectedRedaction else { return (redactStyle, redactScope, redactTint, redactStrength) }
+        return (box.style, RedactScope(box.target), box.tint, box.strength)
     }
 
     /// Runs box work after any earlier box work, so placements finish in the order they were asked for.
@@ -513,16 +513,16 @@ final class EditorModel {
     /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
     func chooseRedactStyle(_ style: RedactStyle) {
         redactStyle = style
-        defaults.set(style.rawValue, forKey: Self.redactStyleKey)
+        defaults.set(style.rawValue, forKey: SettingKey.redactStyle)
         guard let selected = selectedRedaction, selected.style != style else { return }
         update(selected.id) { $0.style = style }
     }
 
     /// Sets how far new blurs spread. When a box is selected, it changes that box too, as one undo step.
     func chooseRedactStrength(_ strength: Double) {
-        let clamped = min(max(strength, 0), 1)
+        let clamped = Self.unitRange(strength)
         redactStrength = clamped
-        defaults.set(clamped, forKey: Self.redactStrengthKey)
+        defaults.set(clamped, forKey: SettingKey.redactStrength)
         guard let selected = selectedRedaction, selected.strength != clamped else { return }
         update(selected.id) { $0.strength = clamped }
     }
@@ -530,7 +530,7 @@ final class EditorModel {
     /// Sets the wash color. When a box is selected, it recolors that box too, as one undo step.
     func chooseRedactTint(_ tint: RedactTint) {
         redactTint = tint
-        defaults.set(tint.storage, forKey: Self.redactTintKey)
+        defaults.set(tint.storage, forKey: SettingKey.redactTint)
         guard let selected = selectedRedaction, selected.tint != tint else { return }
         update(selected.id) { $0.tint = tint }
     }
@@ -538,7 +538,7 @@ final class EditorModel {
     /// Sets what new boxes cover. When a box is selected, it switches that box too. Text finds the words in it.
     func chooseRedactScope(_ scope: RedactScope) async {
         redactScope = scope
-        defaults.set(scope.rawValue, forKey: Self.redactScopeKey)
+        defaults.set(scope.rawValue, forKey: SettingKey.redactScope)
         await placing { [self] in
             guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
             let whole = selected.drawn ?? selected.rect
@@ -595,10 +595,6 @@ final class EditorModel {
     /// Selects the topmost redaction under a source-pixel point, or clears the selection.
     func selectRedaction(at point: CGPoint) {
         selectedRedactionID = document.redactions.last { $0.rect.cgRect.contains(point) }?.id
-    }
-
-    func deselectRedaction() {
-        selectedRedactionID = nil
     }
 
     /// The stored target for a scope. Text asks Vision for the word boxes once, so rendering never runs it. With no
@@ -775,10 +771,6 @@ final class EditorModel {
 
     func joinRecognizedLines() {
         recognized = recognized?.joiningLines()
-    }
-
-    func clearRecognized() {
-        recognized = nil
     }
 
     /// Keeps the edit in Recent. The first save makes the entry and later saves update it. Saves run one after the

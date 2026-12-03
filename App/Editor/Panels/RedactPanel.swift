@@ -74,15 +74,15 @@ struct RedactPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: Theme.target)
-                .background(Theme.ink.opacity(0.07), in: .capsule)
+                .background(Theme.softFill, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
     }
 
-    private var style: RedactStyle { model.selectedRedaction?.style ?? model.redactStyle }
-    private var tint: RedactTint { model.selectedRedaction?.tint ?? model.redactTint }
-    private var scope: RedactScope { model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope }
+    private var style: RedactStyle { model.activeRedact.style }
+    private var tint: RedactTint { model.activeRedact.tint }
+    private var scope: RedactScope { model.activeRedact.scope }
 
     private var hint: String {
         "Drag over what you want to hide, or tap a box to change it. \(scope.hint) \(style.hint)"

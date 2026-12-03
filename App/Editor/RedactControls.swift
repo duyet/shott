@@ -135,7 +135,6 @@ extension RedactTint {
 
     var color: Color { Color(hex: rgb) }
 
-    /// The presets, then this color when it is a custom one.
     var swatches: [RedactTint] {
         if case .custom = self { RedactTint.presets + [self] } else { RedactTint.presets }
     }
@@ -184,7 +183,6 @@ struct RedactTintSwatches: View {
         .sensoryFeedback(.selection, trigger: current)
     }
 
-    /// A hold opens the fuller set of colors.
     private var hold: some Gesture {
         LongPressGesture(minimumDuration: 0.45).onEnded { _ in onMore?() }
     }
@@ -233,9 +231,7 @@ struct RedactionBar: View {
     private static let gridColumns = 8
 
     var body: some View {
-        let style = model.selectedRedaction?.style ?? model.redactStyle
-        let scope = model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope
-        let tint = model.selectedRedaction?.tint ?? model.redactTint
+        let (style, scope, tint, _) = model.activeRedact
         let columns = showsColors && style.takesTint ? Self.gridColumns : tint.swatches.count
         VStack(spacing: 4) {
             HStack(spacing: 4) {
@@ -258,7 +254,7 @@ struct RedactionBar: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.danger)
                 .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.ink.opacity(0.07), in: .circle)
+                .background(Theme.softFill, in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -276,7 +272,7 @@ struct RedactStrengthSlider: View {
 
     private var strength: Binding<Double> {
         Binding(
-            get: { model.selectedRedaction?.strength ?? model.redactStrength },
+            get: { model.activeRedact.strength },
             set: { model.chooseRedactStrength($0) }
         )
     }
