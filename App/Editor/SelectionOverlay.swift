@@ -8,8 +8,10 @@ struct SelectionOverlay: View {
     let displaySize: CGSize
     /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
     let imageFrame: CGRect
-    /// A pinch is running. A box being drawn is dropped, so a pinch never leaves one behind.
-    let isPinching: Bool
+    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
+    let zoom: CGFloat
+    /// A pinch or a two-finger pan is running. A box being drawn is dropped, so neither leaves one behind.
+    let hasSecondFinger: Bool
 
     @State private var action: Action?
     /// Touched only on the main actor. A class so the hold's delay can finish without capturing this view.
@@ -72,8 +74,8 @@ struct SelectionOverlay: View {
         .gesture(drag)
         .allowsHitTesting(model.pendingSelection == nil)
         .sensoryFeedback(.impact(weight: .light), trigger: action == nil)
-        .onChange(of: isPinching) { _, pinching in
-            if pinching {
+        .onChange(of: hasSecondFinger) { _, has in
+            if has {
                 cancelHold()
                 if case .draw? = action { action = .cancelled }
             }
@@ -242,8 +244,8 @@ struct SelectionOverlay: View {
         if !isReading, let selected = model.selectedRedaction {
             let frame = displayFrame(of: selected.rect)
             let handle: CropHandle? =
-                SelectionGeometry.corner(near: point, of: frame, reach: Self.cornerReach)
-                ?? (frame.insetBy(dx: -6, dy: -6).contains(point) ? .move : nil)
+                SelectionGeometry.corner(near: point, of: frame, reach: Self.cornerReach / zoom)
+                ?? (frame.insetBy(dx: -6 / zoom, dy: -6 / zoom).contains(point) ? .move : nil)
             if let handle {
                 model.beginReshape()
                 return .reshape(handle: handle, start: selected.rect.cgRect)
@@ -256,7 +258,7 @@ struct SelectionOverlay: View {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 let distance = hypot(value.translation.width, value.translation.height)
-                if distance > 12 {
+                if distance > 12 / zoom {
                     cancelHold()
                     hold.moved = true
                 }

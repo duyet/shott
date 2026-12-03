@@ -138,6 +138,29 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["redact.scope"].exists, "Delete on the box removes it")
     }
 
+    /// Issue #20: zoomed in, a drag must still draw a box, not only pan the picture.
+    func testDragOnTheZoomedImageAddsABox() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        // Read before zooming: points near the middle stay on the image at any zoom.
+        let image = try imageFrame(app)
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: image.midX, dy: image.midY)).doubleTap()
+        let zoomed = expectation(for: NSPredicate(format: "value == %@", "Zoomed 2 times"), evaluatedWith: canvas)
+        wait(for: [zoomed], timeout: 5)
+        let scope = app.buttons["redact.scope"]
+        XCTAssertFalse(scope.exists, "The double tap only zooms")
+
+        drag(app, in: image, from: CGVector(dx: 0.25, dy: 0.42), to: CGVector(dx: 0.75, dy: 0.58))
+        let barShown = scope.waitForExistence(timeout: 10)
+        attachScreenshot("Box drawn while zoomed", app)
+        XCTAssertTrue(barShown, "A drag on the zoomed image should add a picked box")
+        XCTAssertEqual(canvas.value as? String, "Zoomed 2 times", "Drawing keeps the zoom")
+    }
+
     /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.
     func testPrivateDetailsAreHiddenWhenAScreenshotOpens() throws {
         let app = XCUIApplication()

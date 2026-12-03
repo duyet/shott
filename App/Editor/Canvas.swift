@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Shows through the transparent parts of the image only. The screen around the image stays plain.
 struct Checkerboard: View {
@@ -23,7 +24,8 @@ struct Checkerboard: View {
     private static let square = Color(light: 0xEFE8E4, dark: 0x2A2A30)
 }
 
-/// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom.
+/// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom. Where one finger draws
+/// boxes, two fingers pan.
 struct EditorCanvas: View {
     let model: EditorModel
 
@@ -32,6 +34,7 @@ struct EditorCanvas: View {
     @State private var zoomAtGestureStart: CGFloat?
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
+    @State private var isTwoFingerPanning = false
     @State private var barSize = CGSize(width: 340, height: 50)
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -79,10 +82,8 @@ struct EditorCanvas: View {
                             } else if model.drawsOnImage {
                                 SelectionOverlay(
                                     model: model, displaySize: fitted, imageFrame: imageFrame(in: fitted),
-                                    isPinching: zoomAtGestureStart != nil
+                                    zoom: zoom, hasSecondFinger: zoomAtGestureStart != nil || isTwoFingerPanning
                                 )
-                                // Zoomed in, a drag pans instead.
-                                .allowsHitTesting(zoom <= 1)
                             }
                         }
                         .scaleEffect(zoom)
@@ -109,6 +110,16 @@ struct EditorCanvas: View {
             // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes.
             .simultaneousGesture(
                 zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all
+            )
+            .gesture(
+                TwoFingerPan { translation in
+                    isTwoFingerPanning = true
+                    pan = clampedPan(
+                        CGSize(width: pan.width + translation.width, height: pan.height + translation.height),
+                        area: area)
+                } onEnd: {
+                    isTwoFingerPanning = false
+                }
             )
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
@@ -215,7 +226,7 @@ struct EditorCanvas: View {
             }
         let drag = DragGesture(minimumDistance: 8)
             .onChanged { value in
-                guard zoom > 1 else { return }
+                guard zoom > 1, !model.drawsOnImage else { return }
                 let start = panAtGestureStart ?? pan
                 panAtGestureStart = start
                 pan = clampedPan(
@@ -238,6 +249,43 @@ struct EditorCanvas: View {
                 }
             }
         return SimultaneousGesture(SimultaneousGesture(magnify, drag), doubleTap)
+    }
+}
+
+/// SwiftUI's drag cannot ask for two touches. Reports how far the fingers moved since the last call.
+private struct TwoFingerPan: UIGestureRecognizerRepresentable {
+    let onPan: (CGSize) -> Void
+    let onEnd: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// The pinch runs at the same time.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.minimumNumberOfTouches = 2
+        recognizer.maximumNumberOfTouches = 2
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed:
+            let moved = recognizer.translation(in: nil)
+            recognizer.setTranslation(.zero, in: nil)
+            onPan(CGSize(width: moved.x, height: moved.y))
+        default:
+            onEnd()
+        }
     }
 }
 
