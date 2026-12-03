@@ -72,4 +72,15 @@ struct ImageLoaderTests {
             try await ImageLoader.load(from: [text])
         }
     }
+
+    /// A 48 MP photo or a giant panorama is scaled under the pixel budget; a tall scrolling screenshot keeps every pixel.
+    @Test func hugeImagesAreDecodedUnderThePixelBudget() {
+        #expect(ImageLoader.longSide(width: 1320, height: 20_000, maxPixel: nil) == 20_000)
+        let photo = ImageLoader.longSide(width: 8064, height: 6048, maxPixel: nil)
+        #expect(photo < 8064)
+        #expect(Double(photo) * Double(photo) * 0.75 <= Double(ImageLoader.maxPixelCount))
+        #expect(ImageLoader.longSide(width: 40_000, height: 20_000, maxPixel: nil) < 9000)
+        #expect(ImageLoader.longSide(width: 1179, height: 2556, maxPixel: 4096) == 2556)
+        #expect(ImageLoader.longSide(width: 1179, height: 2556, maxPixel: 1000) == 1000)
+    }
 }

@@ -25,8 +25,8 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings.autoHide")
                     } footer: {
                         Text(
-                            "When a screenshot opens, Shott hides emails, phone and card numbers, codes and keys it "
-                                + "finds. It all happens on your iPhone."
+                            "When a screenshot opens, Shott hides common details it finds, such as emails, phone and "
+                                + "card numbers, codes and keys. Check before you share. It all happens on your iPhone."
                         )
                         .foregroundStyle(Theme.ink.opacity(0.6))
                     }

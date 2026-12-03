@@ -1,36 +1,32 @@
 # App Store listing for Shott
 
-Paste each block into App Store Connect. Every field shows its limit and its count. Run `python3 scripts/launch_copy_check.py` after you edit a block. It checks the counts, the banned words, the dashes, and competitor names.
+`scripts/asc_metadata.json` is the source of truth: the **App Store metadata** workflow (`.github/workflows/appstore.yml`) pushes it to App Store Connect with `scripts/asc_metadata.py` and uploads the art with `scripts/asc_assets.py`. This page mirrors it for reading. Run `python3 scripts/launch_copy_check.py --fix` after you edit a block here.
 
-The copy matches the shipped binary (release 0.1.4 and later). It describes only what the build does. Redact, and Text and QR, are not in the listing until those tools ship.
+The copy describes only what the build does. Submit a build that has auto-hide and the Redact style (release 0.1.12 or later).
 
 ## Claim ledger
 
 Every sentence in the listing traces to a row here.
 
-| Claim | Status on main | Evidence |
-| --- | --- | --- |
-| Backdrop: 8 solid colors, 18 gradients with Linear or Mesh, 8 bundled wallpapers with blur | Live | `ShottKit/Presets/BackdropPresets.swift`, `App/Editor/Panels/BackdropPanel.swift` |
-| Sliders for backdrop, shadow, inset, outer radius, inner radius | Live | `BackdropPanel.swift` |
-| Aspect: auto, 1:1, 4:5, 9:16, 16:9 | Live | `Aspect` in `Models.swift` |
-| Crop, zoom 1x to 16x, undo and redo, size label | Live | `CropPanel.swift`, `Canvas.swift`, `EditorView.swift` |
-| Copy full-resolution PNG, Save to Photos, Share | Live | `ExportBar.swift` |
-| Open latest screenshot, Paste, Photos picker, Open File | Live | `HomeView.swift`, `LatestScreenshot.swift` |
-| Photos read access asked only on tap, saving is add-only | Live | `AGENTS.md`, `ExportBar.swift` |
-| Shortcuts action "Edit in Shott" with an image input | Live | `EditInShottIntent.swift` |
-| Share sheet action "Edit in Shott" (preview and Copy) | Live, copy only | `ShottAction/ActionRootView.swift` |
-| Every feature is open: mesh gradients, wallpapers, your own photos, Set as Default, no purchase | Live | `BackdropPanel.swift` has no gate |
-| No account, no tracking, anonymous usage stats that Settings turns off | Live | `App/Analytics` posts batched events and MetricKit crash reports to PostHog over `URLSession`, with no SDK. It does nothing in the share extension, UI tests or unit tests. Images, recognized text and file names are never sent. iOS may download an iCloud photo for Shott |
-| Redact: pixelate, erase, hide text | Not in the listing | Toolbar shows SOON until the redact lane lands |
-| Text and QR: copy text, open QR links | Not in the listing | Toolbar shows SOON until the OCR lane lands |
-| Editing inside the share sheet | Not in the listing | The action does not host the editor |
+| Claim | Evidence |
+| --- | --- |
+| Auto-hide on open: emails, phone and card numbers, IBANs, IP addresses, codes, keys; wand runs it again; Settings turns it off | `ShottKit/Recognize/SensitiveText.swift`, `TextFinder.sensitiveBoxes`, `EditorModel.hidePrivateDetails`, `SettingsView.swift` |
+| Blur, Pixelate, Redact, Erase; text or area; color and strength | `RedactStyle` in `Models.swift`, `Redactor.swift`, `RedactControls.swift` |
+| Backdrop: solid colors, 18 gradients with Linear or Mesh, 8 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
+| Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
+| Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
+| Copy text, read QR codes | `TextFinder.recognize`, `TextPanel.swift` |
+| Edit latest, Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
+| Share sheet and Shortcuts "Edit in Shott" with the full editor | `ShottAction/`, `EditInShottIntent.swift` |
+| Paid download, no in-app purchase | No StoreKit code |
+| Anonymous usage and crash reports only after consent | `App/Analytics`, `CrashReporter.swift`, `UsageConsentCard` |
 
 ## Before you submit
 
-1. Review rejects listings that promise features the binary lacks (Guideline 2.3). When Redact, or Text and QR, land in the build you submit, add their sections and keywords back (`pixelate,censor,ocr,qr`, check the 100-byte limit) and delete line 3 of the App Review notes.
-2. Do not name any other app anywhere in the listing (Guideline 2.3.7). The checker fails if one slips in. Keep "free" out of the name, subtitle, keywords, and screenshots.
-3. The privacy and support pages are on shott.duyet.net (see URLs below). Confirm they return 200 before you set the URLs.
-4. Set the one-time price first. See the operator checklist in `docs/app-store.md`.
+1. The App Store version follows the build: `versionString` is `auto`, so the script uses `MARKETING_VERSION` from `Config/Base.xcconfig` and renames an editable version to match.
+2. Do not name any other app in the listing (Guideline 2.3.7). Keep "free" out of the name, subtitle, keywords and screenshots.
+3. Confirm the Paid Apps Agreement, banking and tax are Active and the price is set (`docs/app-store.md`).
+4. In PostHog project settings, turn on "Discard client IP data" so the privacy answers below stay true.
 
 ## Name
 
@@ -47,10 +43,10 @@ Count: 25/30
 ### Subtitle (limit 30)
 
 ```text
-Backdrops for your screenshots
+Backdrops, blur and redaction
 ```
 
-Count: 30/30
+Count: 29/30
 
 ## Promotional text
 
@@ -59,102 +55,132 @@ You can change this at any time without a new build.
 ### Promotional text (limit 170)
 
 ```text
-Open your latest screenshot, add a backdrop, and copy it. Everything stays on your iPhone. No account, no tracking. Anonymous usage stats are optional.
+New: Shott hides emails, phone and card numbers, codes and keys as soon as a screenshot opens. Add a backdrop, check the result, and copy. Images stay on your iPhone.
 ```
 
-Count: 129/170
+Count: 166/170
 
 ## Description
 
 ### Description (limit 4000)
 
 ```text
-Shott makes a raw screenshot look finished. Open your latest screenshot, add a backdrop, and copy it. That is the whole loop.
+Shott turns a raw iPhone screenshot into one you are happy to share. Open it, hide what is private, add a backdrop, and copy. Everything happens on your iPhone.
+
+HIDE WHAT IS PRIVATE
+• When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap the wand to look again, or turn it off in Settings.
+• Drag over anything to hide it. Hide only the words in the box, or the whole area.
+• Four styles: Blur, Pixelate, Redact (a solid bar) and Erase (fills from the edges, so nothing of the original is left).
+• Pick the color and set how strong the blur or how coarse the blocks are.
+• Move a box by dragging it, and resize it from its corners.
 
 BEAUTIFY
-• Put your screenshot on a backdrop: a solid color, a gradient, a mesh gradient, or one of 8 wallpapers.
-• Set padding, shadow, inset, and the outer and inner corner radius with sliders.
-• Choose the shape of the result: auto, square, 4:5, 9:16, or 16:9.
-• Crop freely or lock an aspect. Pinch to zoom up to 16x and check every pixel.
-• Undo and redo every change.
-• Copy a full-resolution PNG, save it to Photos, or share it.
+• Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 8 wallpapers, or your own photo, with blur.
+• Set padding, shadow, inset and corner radius. Drag the screenshot to place it.
+• Choose the shape: auto, square, 4:5, 9:16 or 16:9.
+• Crop freely or lock an aspect, and rotate.
+• Pinch to zoom up to 16x. Undo and redo every change.
+• Save any backdrop as the default for new screenshots.
 
-OPEN FROM ANYWHERE
+COPY TEXT
+• Drag over a line to copy its text, or copy all the text at once.
+• Read QR codes and open their links.
+
+OPEN AND SHARE FROM ANYWHERE
 • Open your latest screenshot with one tap, paste an image, or pick one from Photos or Files.
-• Choose Edit in Shott in the share sheet to preview an image and copy it.
-• Add the Edit in Shott action to a shortcut to open any image in the editor. Run it from Back Tap or the Action Button.
+• Take a screenshot, tap Share, then Edit in Shott: the full editor opens right in the share sheet.
+• Use the Edit in Shott action in Shortcuts, and run it from Back Tap or the Action button.
+• Copy a full-resolution PNG, save it to Photos, or share it.
+• Every copied edit stays in Recent on Home, ready to reopen.
 
 PRIVATE BY DESIGN
-• Everything happens on your iPhone.
-• No account. No ads. No tracking. Anonymous usage stats you can turn off.
-• Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
+• Your images and the text in them never leave your iPhone.
+• No account. No ads. No tracking.
+• Shott asks before it shares anonymous usage counts and crash reports, and a switch in Settings changes your answer.
+• Shott asks for photo access only when you tap Edit latest. Saving uses add-only access.
 
-Shott is a small, focused app and I read every piece of feedback. Tell me what is missing from the support link below.
+EVERYTHING INCLUDED
+• Every tool and backdrop is in the app. No subscription and no in-app purchase.
+
+Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 1207/4000
+Count: 2342/4000
 
 ## Keywords
 
-Words already in the name or subtitle are left out, because Apple indexes them anyway.
+No words from the name or subtitle. Commas, no spaces.
 
 ### Keywords (limit 100)
 
 ```text
-gradient,wallpaper,background,crop,border,corner,shadow,beautify,share,photo,shortcuts,paste,copy
+redact,pixelate,censor,hide,private,ocr,qr,crop,rotate,gradient,wallpaper,border,shadow,beautify
 ```
 
-Count: 97/100
+Count: 96/100
 
 ## What's New
 
-Not shown for a first version. Write it for the first update.
+Not shown for a first version. Use it as TestFlight "What to Test" until then.
+
+```text
+• Private details are hidden as soon as a screenshot opens: emails, phone and card numbers, codes and keys. Tap the wand to look again, or turn it off in Settings.
+• New Redact style: cover anything with a solid bar.
+• Set the color and strength of Blur and Pixelate right next to the box.
+```
 
 ## URLs and contact
-
-The pages are served from `site/` by Cloudflare Workers static assets (`site/wrangler.jsonc`) and deployed by `.github/workflows/site.yml`.
 
 | Field | Value |
 | --- | --- |
 | Support URL | `https://shott.duyet.net/support/` |
 | Marketing URL | `https://shott.duyet.net/` |
-| Privacy Policy URL | `https://shott.duyet.net/privacy/` (same one the app links to in `AppLinks.swift`) |
-| Contact email | `me@duyet.net` (set once as `CONTACT_EMAIL` in `site/src/routes.ts`) |
-| Copyright | `2026 <your name>` (fill in before you submit) |
+| Privacy Policy URL | `https://shott.duyet.net/privacy/` |
+| Contact email | `me@duyet.net` |
+| Copyright | `2026 Duyet Le` |
 
 ## App Privacy
 
-Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: No. Pick **Product Interaction** (Analytics) and **Crash Data** (App Functionality, Analytics). Both are "Not linked to the user".
+Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: No.
 
-Why this is true on `main`. The app has no accounts, no ad SDK, and no third-party code. `App/Analytics` sends anonymous events (app opened, editor source, tool, redaction style and scope, backdrop kind, export method, a line-count bucket) and MetricKit crash reports (exception type, signal, termination reason, app version, top binary name) to PostHog. Each carries a random id kept on the device, the app version, build, iOS version and device family. It never sends images, recognized text or file names. Nothing is sent until the user agrees on first launch. Settings has a switch that stops sending and clears the queue. The share extension follows the same answer. Photos stay on the device. The app bundle's `PrivacyInfo.xcprivacy` declares UserDefaults (reasons CA92.1 and 1C8F.1), no tracking, and three collected types (product interaction, device ID, crash data), not linked to the user. The extension's manifest declares the same. Add a required-reason category there if new code reads file timestamps or disk space.
+| Type | Purpose | Linked | Tracking |
+| --- | --- | --- | --- |
+| Usage Data, Product Interaction | Analytics | No | No |
+| Diagnostics, Crash Data | App Functionality, Analytics | No | No |
+| Identifiers, Device ID (a random id made by the app, replaced on opt-out) | Analytics | No | No |
+
+These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data). Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
 
 ## Other fields
 
 | Field | Value |
 | --- | --- |
-| Primary category | Photo & Video |
-| Secondary category | Graphics & Design |
-| Age rating | 4+ (answer every question No or None) |
+| Primary category | Graphics & Design |
+| Secondary category | Photo & Video |
+| Age rating | 4+ (every question No or None; `asc_metadata.py agerating`) |
 | Price | Paid, one-time, no in-app purchase |
-| Devices | iPhone only (`TARGETED_DEVICE_FAMILY: "1"`, checked in CI) |
-| Export compliance | No encryption beyond Apple's (`ITSAppUsesNonExemptEncryption` is NO in the build) |
+| Devices | iPhone only (`TARGETED_DEVICE_FAMILY: "1"`) |
+| Export compliance | `ITSAppUsesNonExemptEncryption` is NO |
 
 ## App Review notes
-
-Delete line 3 when the SOON tools are finished or hidden.
 
 ### App Review notes (limit 4000)
 
 ```text
-No account or sign-in is needed. No demo mode is needed.
+No account or sign-in is needed. Every feature is included in the paid download; there is no in-app purchase.
 
-1. Launch Shott. Tap Edit latest screenshot and allow Photos access (asked only at that tap). If the device has no screenshot, use Choose from Photos, Open File, or Paste instead.
-2. In the editor tap Backdrop, pick a gradient, then tap Done and Copy. The PNG is on the pasteboard. Save to Photos uses add-only access.
-3. Redact and Text appear in the toolbar with a SOON label and do nothing yet.
+1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
+2. Tap "Edit latest" and allow Photos access (asked only at that tap, to find the newest screenshot). If the device has no screenshot, use Paste, Photos or Files instead; those need no permission.
+3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
+4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), Text, the wand, then Copy.
+- Backdrop: pick a gradient or tap Image, Your photo; tap Done.
+- Hide: drag over text on the image. The bar next to the box switches Text or Area and Blur, Pixelate, Redact or Erase; the color dot sets color and strength.
+- Text: drag over a line or tap Copy all text. QR codes are read too.
+- Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
+5. Share extension: take a screenshot, tap Share, then Edit in Shott (if missing, tap Edit Actions and enable it). The same editor opens in the sheet.
+6. Shortcuts: add the "Edit in Shott" action with an image input and run it.
 
-Extensions: In Photos, share an image and choose Edit in Shott (preview and Copy). In the Shortcuts app, add the Edit in Shott action and run it with an image.
-
-Shott sends anonymous usage counts and crash reports only, never your images, and Settings turns it off.
+Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
-Count: 682/4000
+Count: 1686/4000

@@ -22,6 +22,20 @@ import jwt
 
 API = "https://api.appstoreconnect.apple.com"
 CFG = json.loads((Path(__file__).with_name("asc_metadata.json")).read_text())
+
+
+def build_version():
+    """MARKETING_VERSION from Config/Base.xcconfig, the version release-please stamps on every build."""
+    xcconfig = Path(__file__).resolve().parent.parent / "Config" / "Base.xcconfig"
+    for line in xcconfig.read_text().splitlines():
+        if line.strip().startswith("MARKETING_VERSION"):
+            return line.split("=", 1)[1].split("//", 1)[0].strip()
+    raise SystemExit("MARKETING_VERSION not found in Config/Base.xcconfig")
+
+
+# "auto" keeps the App Store version equal to the build's, so the build can always be attached.
+if CFG["versionString"] == "auto":
+    CFG["versionString"] = build_version()
 APP = CFG["appId"]
 LOCALE = CFG["locale"]
 
@@ -103,6 +117,10 @@ def editable_version():
     vs = get_all(f"/v1/apps/{APP}/appStoreVersions?filter[platform]={CFG['platform']}&limit=50")
     for v in vs:
         if v["attributes"].get("appStoreState") in states:
+            if v["attributes"].get("versionString") != CFG["versionString"]:
+                call("PATCH", f"/v1/appStoreVersions/{v['id']}", {"data": {"type": "appStoreVersions", "id": v["id"],
+                    "attributes": {"versionString": CFG["versionString"]}}})
+                return v["id"], f"renamed from {v['attributes'].get('versionString')}"
             return v["id"], "found"
     r = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
         "attributes": {"platform": CFG["platform"], "versionString": CFG["versionString"]},

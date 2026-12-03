@@ -24,7 +24,7 @@ export function Privacy() {
         <p>Shott sends a few anonymous events to PostHog, a product analytics service, so the developer can see how the app is used and whether it crashes. Shott asks first, on the first launch, and sends nothing until you tap Share. Change your answer in Settings with Share anonymous usage. Turning it off stops sending and discards anything waiting to be sent. The share extension, Edit in Shott, follows the same answer.</p>
         <ul>
           <li>
-            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste or Recent), which tool you opened, the style and kind of a redaction, a rough count of private details hidden automatically, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
+            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste, Recent, the share sheet or Shortcuts), which tool you opened, the style and kind of a redaction, a rough count of private details hidden automatically, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
           </li>
           <li>
             <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.
@@ -33,7 +33,7 @@ export function Privacy() {
             <strong>With every event.</strong> The app version and build, the iOS version, the device family (iPhone), and a random identifier that Shott makes on your iPhone. The identifier is not linked to your name, your Apple Account or your device, and Shott replaces it when you turn sharing off.
           </li>
         </ul>
-        <p>Shott never sends your images, the text in them, file names, or anything you type. Events travel over HTTPS to PostHog's US servers. Shott does not use this data to track you across other apps or sites.</p>
+        <p>Shott never sends your images, the text in them, file names, or anything you type. Events travel over HTTPS to PostHog's US servers. Like any web request, they arrive from your network's IP address; Shott asks PostHog not to look up a location from it. Shott does not use this data to track you across other apps or sites.</p>
       </DocSection>
       <DocSection title="What Shott does not do">
         <p>Shott has no account, no advertising, no tracking, and no third-party code. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>

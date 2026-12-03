@@ -34,17 +34,31 @@ enum ImageLoader {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int
         else { throw ImageLoadError.undecodable }
-        let longest = max(width, height)
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(longest, maxPixel ?? longest),
+            kCGImageSourceThumbnailMaxPixelSize: longSide(width: width, height: height, maxPixel: maxPixel),
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw ImageLoadError.undecodable
         }
         return image
+    }
+
+    /// At most this many pixels are decoded. A tall scrolling screenshot fits whole; a 48 MP photo or a huge panorama
+    /// is scaled down so rendering never runs out of memory.
+    static let maxPixelCount = 36_000_000
+
+    /// The long side to decode at: the caller's cap, then the pixel budget, never larger than the image.
+    static func longSide(width: Int, height: Int, maxPixel: Int?) -> Int {
+        let longest = max(width, height)
+        var side = min(longest, maxPixel ?? longest)
+        let count = Double(width) * Double(height)
+        if count > Double(maxPixelCount) {
+            side = min(side, Int(Double(longest) * (Double(maxPixelCount) / count).squareRoot()))
+        }
+        return max(side, 1)
     }
 
     /// Tries each provider in order: raw image data first, then a file URL, then a `UIImage` object.

@@ -33,7 +33,7 @@ Everything happens on your iPhone. There is no account and no tracking. Shott as
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1179/4000
+Count: 1265/4000
 
 ## What to Test
 

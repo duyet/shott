@@ -56,7 +56,7 @@ Everything runs on your iPhone. No account, no tracking, and anonymous usage sta
 Redact and text and QR recognition are next. The buttons are there and say SOON.
 ```
 
-Count: 221/280
+Count: 251/280
 
 ### X post 5 (limit 280, x)
 
@@ -107,7 +107,7 @@ Join me to test it and tell me what to fix. I read every message.
 https://testflight.apple.com/join/6Abrt6K6
 ```
 
-Count: 880/3000
+Count: 905/3000
 
 ## Reddit
 
@@ -154,7 +154,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 What would make you use this over the share sheet and Markup? I read every reply.
 ```
 
-Count: 1261/6000
+Count: 1287/6000
 
 ### r/apple title (limit 300)
 
@@ -211,7 +211,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 I would like feedback on the first minute of use, and on what you reach for that is missing.
 ```
 
-Count: 1204/2000
+Count: 1232/2000
 
 ## Product Hunt
 
@@ -247,4 +247,4 @@ Join the beta: https://testflight.apple.com/join/6Abrt6K6
 What is the first thing you would change?
 ```
 
-Count: 803/1500
+Count: 829/1500
