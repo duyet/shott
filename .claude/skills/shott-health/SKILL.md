@@ -44,7 +44,7 @@ Each fix leaves something that stops the next one.
 
 ## 5. Release
 
-After at least one fix lands and CI on main is green, merge the open `chore(main): release 0.1.x` PR once its checks pass (`gh pr merge <n> --squash`; never `--auto`). That tags the build and uploads it to TestFlight. Check the TestFlight run finishes.
+The desk runs this as `local:ship` (`docs/herdr-desk/ship.md`); skip it there. Run by hand: after at least one fix lands and CI on main is green, merge the open `chore(main): release 0.1.x` PR once its checks pass (`gh pr merge <n> --squash`; never `--auto`). That tags the build and uploads it to TestFlight. Check the TestFlight run finishes.
 
 ## 6. Report
 

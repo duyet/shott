@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/duyet/herdr-desk/main/herdr-desk.schema.json",
+  "name": "shott",
+  "agent": {
+    "ladder": [
+      "claude",
+      "codex"
+    ],
+    "permission": "yolo"
+  },
+  "tasks": [
+    {
+      "id": "desk:github-issues",
+      "label": "Issue fixer (TestFlight first)",
+      "playbook": "docs/herdr-desk/issue-fix.md",
+      "agentName": "shott-fix",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/issue-fix",
+      "schedule": "41 * * * *",
+      "describe": "Hourly: pull TestFlight feedback and crashes into issues, fix the oldest untried one in one child worktree, land it on main.",
+      "extra": "Follow docs/herdr-desk/issue-fix.md exactly. One issue per run, one child. Never force-push main. Do not release; local:ship does."
+    },
+    {
+      "id": "local:ship",
+      "label": "Merge, release, deploy",
+      "playbook": "docs/herdr-desk/ship.md",
+      "agentName": "shott-ship",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/ship",
+      "schedule": "15 */2 * * *",
+      "describe": "Every 2h: land or close open PRs, cut the release when fixes are waiting and main is green, verify TestFlight, the site and the App Store listing."
+    },
+    {
+      "id": "local:improve",
+      "label": "Self improvement",
+      "playbook": "docs/herdr-desk/improve.md",
+      "agentName": "shott-improve",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/improve",
+      "schedule": "27 3 * * *",
+      "describe": "Nightly: read crash events and the week's Lesson lines, turn a repeated problem into a test or CI check."
+    }
+  ]
+}

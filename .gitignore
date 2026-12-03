@@ -40,3 +40,5 @@ feedback/
 # Python and rendered placeholders
 __pycache__/
 docs/launch/art/appstore-placeholder/
+# herdr-desk run state
+.herdr-desk/
