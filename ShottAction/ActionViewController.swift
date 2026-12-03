@@ -26,7 +26,8 @@ final class ActionViewController: UIViewController {
             Self.log.info(
                 "loaded \(image.width)x\(image.height), available memory \(os_proc_available_memory() / 1_048_576) MB")
             Analytics.shared.track(.editorOpened(.share))
-            root = AnyView(ActionRootView(source: SourceImage(image), onDone: { [weak self] in self?.finish() }))
+            // The same editor as the app: Copy and Done keep the edit in Recent, which lives in the shared App Group.
+            root = AnyView(EditorView(source: SourceImage(image), onClose: { [weak self] in self?.finish() }))
         } catch {
             root = AnyView(ActionFailedView(onDone: { [weak self] in self?.finish() }))
         }
