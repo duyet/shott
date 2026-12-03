@@ -27,7 +27,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .backdrop: "photo.on.rectangle"
+        case .backdrop: "rectangle.center.inset.filled"
         case .crop: "crop"
         case .redact: "eye.slash"
         case .text: "text.viewfinder"
