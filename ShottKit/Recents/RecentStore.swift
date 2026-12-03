@@ -27,6 +27,9 @@ actor RecentStore {
     private struct StoredDocument: Codable {
         var edit: RecentEdit
         var state: DocumentState
+        /// The edit's crop and boxes are pixels of a source this size. Edits saved before this was recorded have
+        /// none, and `source.png`'s own size stands in for it.
+        var sourceSize: PixelSize?
     }
 
     private let directory: URL
@@ -71,7 +74,7 @@ actor RecentStore {
             updatedAt: date,
             pixelSize: Renderer.outputSize(canvas: Layout.canvas(for: doc).size)
         )
-        let encoded = try JSONEncoder().encode(StoredDocument(edit: edit, state: doc.state))
+        let encoded = try JSONEncoder().encode(StoredDocument(edit: edit, state: doc.state, sourceSize: doc.source.pixelSize))
         try encoded.write(to: folder.appending(path: "document.json"), options: .atomic)
 
         for stale in scan().dropFirst(Self.limit) {
@@ -85,17 +88,69 @@ actor RecentStore {
     }
 
     /// `keeping` names backdrop photos that must stay in the photo store when this edit's photo is put back there,
-    /// such as the default backdrop's.
-    func load(_ id: UUID, keeping: Set<String> = []) async throws -> ShotDocument {
+    /// such as the default backdrop's. The screenshot is decoded within `pixelBudget` pixels, and the edit's crop and
+    /// boxes are scaled to the size that came out.
+    func load(
+        _ id: UUID, keeping: Set<String> = [], pixelBudget: Int = ImageLoader.maxPixelCount
+    ) async throws -> ShotDocument {
         let folder = folder(for: id)
         let data = try Data(contentsOf: folder.appending(path: "document.json"))
         let stored = try JSONDecoder().decode(StoredDocument.self, from: data)
-        let source = try ImageLoader.decode(contentsOf: folder.appending(path: "source.png"))
+        let sourceURL = folder.appending(path: "source.png")
+        let source = try ImageLoader.decode(contentsOf: sourceURL, pixelBudget: pixelBudget)
+        // Never guess: boxes scaled from the wrong size would sit beside what they hide.
+        let saved = try stored.sourceSize ?? Self.pixelSize(ofImageAt: sourceURL)
+        let state = Self.scaled(stored.state, from: saved, to: PixelSize(width: source.width, height: source.height))
         if case .photo(let photoID, _)? = stored.state.backdrop?.fill, !photos.hasPhoto(photoID) {
             // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
             try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder), keeping: keeping)
         }
-        return ShotDocument(source: SourceImage(source), state: stored.state)
+        return ShotDocument(source: SourceImage(source), state: state)
+    }
+
+    /// The pixel size in an image file's header, without decoding the pixels.
+    private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { throw ImageLoadError.undecodable }
+        return PixelSize(width: width, height: height)
+    }
+
+    /// The edit's geometry for a source decoded at `decoded` pixels when it was made on one of `saved` pixels. Boxes
+    /// and word boxes grow outward when rounded, so a box never hides less than it did. The crop rounds to the
+    /// nearest pixel and stays inside the picture.
+    static func scaled(_ state: DocumentState, from saved: PixelSize, to decoded: PixelSize) -> DocumentState {
+        guard saved != decoded, saved.width > 0, saved.height > 0 else { return state }
+        // Crop and boxes live in the turned frame, so the ratio is taken there.
+        let from = Orientation.size(saved, quarters: state.quarters)
+        let to = Orientation.size(decoded, quarters: state.quarters)
+        let sx = Double(to.width) / Double(from.width)
+        let sy = Double(to.height) / Double(from.height)
+
+        func outward(_ rect: PixelRect) -> PixelRect {
+            let x0 = min(max(Int((Double(rect.x) * sx).rounded(.down)), 0), to.width - 1)
+            let y0 = min(max(Int((Double(rect.y) * sy).rounded(.down)), 0), to.height - 1)
+            let x1 = min(max(Int((Double(rect.x + rect.width) * sx).rounded(.up)), x0 + 1), to.width)
+            let y1 = min(max(Int((Double(rect.y + rect.height) * sy).rounded(.up)), y0 + 1), to.height)
+            return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        }
+
+        var result = state
+        let crop = state.crop
+        let cx0 = min(max(Int((Double(crop.x) * sx).rounded()), 0), to.width - 1)
+        let cy0 = min(max(Int((Double(crop.y) * sy).rounded()), 0), to.height - 1)
+        let cx1 = min(max(Int((Double(crop.x + crop.width) * sx).rounded()), cx0 + 1), to.width)
+        let cy1 = min(max(Int((Double(crop.y + crop.height) * sy).rounded()), cy0 + 1), to.height)
+        result.crop = PixelRect(x: cx0, y: cy0, width: cx1 - cx0, height: cy1 - cy0)
+        result.redactions = state.redactions.map { redaction in
+            var scaled = redaction
+            scaled.rect = outward(redaction.rect)
+            if case .text(let boxes) = redaction.target { scaled.target = .text(boxes: boxes.map(outward)) }
+            return scaled
+        }
+        return result
     }
 
     nonisolated func thumbnailURL(_ id: UUID) -> URL {

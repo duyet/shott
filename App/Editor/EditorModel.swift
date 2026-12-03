@@ -806,7 +806,10 @@ final class EditorModel {
     func switched(to id: UUID) async -> EditorModel? {
         if canUndo { await saveToRecents() }
         let keeping = Self.defaultPhotoIDs(in: defaults)
-        guard id != recentID, let document = try? await recents.load(id, keeping: keeping) else { return nil }
+        // The share extension is ended by iOS at about 120 MB, so it opens another Recent at its own budget.
+        let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount
+        guard id != recentID, let document = try? await recents.load(id, keeping: keeping, pixelBudget: pixelBudget)
+        else { return nil }
         return EditorModel(
             document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents)
     }

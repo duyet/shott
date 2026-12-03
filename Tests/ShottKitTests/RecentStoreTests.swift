@@ -147,6 +147,82 @@ struct RecentStoreTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path), "What a cut-short save left is cleared")
     }
 
+    /// An edit made on a 48 MP photo reopens at 36 MP, or in the share extension at 6 MP. Its boxes are pixels of the
+    /// bigger picture and must follow what they hide.
+    @Test func aRecentDecodedSmallerKeepsItsBoxesOnTheSamePixels() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doc = edited()
+        let saved = try await store.save(doc, id: nil)
+
+        let loaded = try await store.load(saved.id, pixelBudget: 5_000)
+        let size = loaded.source.pixelSize
+        #expect(size.width * size.height <= 5_000)
+        #expect(size.width < 100)
+        Self.expectBoxesFollow(doc.state, loaded.state, from: doc.source.pixelSize, to: size)
+    }
+
+    /// Edits saved before the size was recorded take it from the screenshot file.
+    @Test func anOldSaveWithoutASourceSizeUsesThePNGSize() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doc = edited()
+        let saved = try await store.save(doc, id: nil)
+        let url = directory.appending(path: "\(saved.id.uuidString)/document.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect(json.removeValue(forKey: "sourceSize") != nil, "A new save records the size")
+        try JSONSerialization.data(withJSONObject: json).write(to: url)
+
+        let loaded = try await store.load(saved.id, pixelBudget: 5_000)
+        Self.expectBoxesFollow(
+            doc.state, loaded.state, from: doc.source.pixelSize, to: loaded.source.pixelSize)
+    }
+
+    @Test func scaledKeepsATurnedEditInItsFrame() {
+        let state = DocumentState(
+            crop: PixelRect(x: 0, y: 0, width: 200, height: 100),
+            backdrop: nil,
+            redactions: [Redaction(rect: PixelRect(x: 20, y: 10, width: 40, height: 10), style: .blur)],
+            quarters: 1)
+        // A 100 x 200 source turned once is 200 x 100. Decoded at half size it is 100 x 50.
+        let scaled = RecentStore.scaled(
+            state, from: PixelSize(width: 100, height: 200), to: PixelSize(width: 50, height: 100))
+        #expect(scaled.crop == PixelRect(x: 0, y: 0, width: 100, height: 50))
+        #expect(scaled.redactions[0].rect == PixelRect(x: 10, y: 5, width: 20, height: 5))
+    }
+
+    @Test func scaledGrowsABoxOutwardAndKeepsTheCropInside() {
+        let state = DocumentState(
+            crop: PixelRect(x: 3, y: 3, width: 94, height: 94),
+            backdrop: nil,
+            redactions: [Redaction(rect: PixelRect(x: 5, y: 5, width: 7, height: 7), style: .blur)])
+        let scaled = RecentStore.scaled(
+            state, from: PixelSize(width: 100, height: 100), to: PixelSize(width: 33, height: 33))
+        let box = scaled.redactions[0].rect
+        #expect(box == PixelRect(x: 1, y: 1, width: 3, height: 3), "1.65 to 3.96 grows to 1 to 4")
+        #expect(scaled.crop.x + scaled.crop.width <= 33 && scaled.crop.y + scaled.crop.height <= 33)
+    }
+
+    /// Every box, divided back, still holds the box it was.
+    private static func expectBoxesFollow(
+        _ before: DocumentState, _ after: DocumentState, from saved: PixelSize, to decoded: PixelSize
+    ) {
+        let sx = Double(decoded.width) / Double(saved.width)
+        let sy = Double(decoded.height) / Double(saved.height)
+        #expect(before.redactions.count == after.redactions.count)
+        for (old, new) in zip(before.redactions, after.redactions) {
+            #expect(Double(new.rect.x) <= Double(old.rect.x) * sx)
+            #expect(Double(new.rect.x + new.rect.width) >= Double(old.rect.x + old.rect.width) * sx)
+            #expect(Double(new.rect.y) <= Double(old.rect.y) * sy)
+            #expect(Double(new.rect.y + new.rect.height) >= Double(old.rect.y + old.rect.height) * sy)
+            guard case .text(let oldBoxes) = old.target, case .text(let newBoxes) = new.target else { continue }
+            for (a, b) in zip(oldBoxes, newBoxes) {
+                #expect(Double(b.x) <= Double(a.x) * sx)
+                #expect(Double(b.x + b.width) >= Double(a.x + a.width) * sx)
+            }
+        }
+    }
+
     /// Adding a required field to a stored type, or opening an edit from a newer build, made every saved edit
     /// undecodable, and the next listing of Home deleted them all.
     @Test func anEditThisVersionCannotReadIsKeptNotDeleted() async throws {
