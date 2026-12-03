@@ -686,13 +686,20 @@ final class EditorModel {
 
     // MARK: Text
 
-    /// Reads the text and QR codes in `rect`, in source pixels. The editor copies the result.
+    /// Reads the text and QR codes in `rect`, in source pixels, as the picture shows them: with every box burned in,
+    /// so text a box hides never reaches the clipboard. The editor copies the result.
     func recognize(_ rect: PixelRect) async {
         pendingSelection = rect
+        await settle()
+        let document = document
+        let cache = renderCache
+        let visible = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            guard let turned = cache.orientedImage(of: document) else { return nil }
+            return try? Redactor.apply(document.redactions, to: turned)
+        }.value
         var items: [RecognizedItem]?
-        if let image = renderCache.orientedImage(of: document) {
-            items = try? await TextFinder.recognize(in: image, rect: rect)
-        }
+        // Never fall back to the original: a picture that could not be burned in reads as empty.
+        if let visible { items = try? await TextFinder.recognize(in: visible, rect: rect) }
         pendingSelection = nil
         guard let copy = RecognizedCopy(items ?? []) else {
             notice = EditorNotice(message: "No text or QR code found there.")

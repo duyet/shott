@@ -485,6 +485,31 @@ struct EditorModelTests {
         #expect(!EditorModel.isSparse(PixelRect(x: 0, y: 0, width: 100, height: 40), in: drawn))
     }
 
+    /// The Text tool copies what the picture shows. It read the original pixels, so "Copy all text" put the emails and
+    /// numbers that auto-hide had just hidden on the clipboard, where Universal Clipboard can carry them on.
+    @Test func copyingTextLeavesOutWhatABoxHides() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let whole = PixelRect(x: 0, y: 0, width: 1100, height: 320)
+        await model.recognize(whole)
+        #expect(model.recognized?.text.contains("jane@example.com") == true, "The fixture is readable")
+
+        #expect(await model.hidePrivateDetails() == 1)
+        model.clearRecognized()
+        await model.recognize(whole)
+        let text = model.recognized?.text ?? ""
+        #expect(text.contains("Hello"))
+        #expect(!text.contains("jane@") && !text.contains("example.com"), "What a box hides is not copied")
+    }
+
+    @Test func copyingWithNoBoxesReadsEverything() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.recognize(PixelRect(x: 0, y: 0, width: 900, height: 300))
+        #expect(model.recognized?.text.contains("Shott") == true)
+    }
+
     /// A Copy right after a drag used to export before Vision placed the box, so the picture left with the words
     /// the user had just boxed.
     @Test func anExportRightAfterDrawingABoxHidesIt() async throws {
