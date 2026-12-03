@@ -87,38 +87,43 @@ struct SelectionOverlay: View {
     private var accessibleBoxes: some View {
         let redactions = model.document.redactions
         return ForEach(Array(redactions.enumerated()), id: \.element.id) { index, redaction in
-            let frame = displayFrame(of: redaction.rect)
-            let isSelected = redaction.id == model.selectedRedactionID
-            Color.clear
-                .frame(width: max(frame.width, 1), height: max(frame.height, 1))
-                .accessibilityElement()
-                .accessibilityLabel("Hidden area \(index + 1) of \(redactions.count)")
-                .accessibilityValue(
-                    "\(redaction.style.title), \(redaction.rect.width) by \(redaction.rect.height) pixels"
-                )
-                .accessibilityHint("Swipe up or down to make it bigger or smaller")
-                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityAction { select(redaction) }
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: nudge(redaction, handle: .bottomTrailing, sign: 1)
-                    case .decrement: nudge(redaction, handle: .bottomTrailing, sign: -1)
-                    @unknown default: break
-                    }
-                }
-                .accessibilityAction(named: "Move left") { nudge(redaction, handle: .move, dx: -1) }
-                .accessibilityAction(named: "Move right") { nudge(redaction, handle: .move, dx: 1) }
-                .accessibilityAction(named: "Move up") { nudge(redaction, handle: .move, dy: -1) }
-                .accessibilityAction(named: "Move down") { nudge(redaction, handle: .move, dy: 1) }
-                .accessibilityAction(named: "Delete") {
-                    guard select(redaction) else { return }
-                    model.deleteSelectedRedaction()
-                    AccessibilityNotification.Announcement("Hidden area deleted").post()
-                }
-                .accessibilityIdentifier("editor.box.\(index)")
-                .position(x: frame.midX, y: frame.midY)
-                .allowsHitTesting(false)
+            accessibleBox(redaction, index: index, count: redactions.count)
         }
+    }
+
+    private func accessibleBox(_ redaction: Redaction, index: Int, count: Int) -> some View {
+        let frame: CGRect = displayFrame(of: redaction.rect)
+        let traits: AccessibilityTraits =
+            redaction.id == model.selectedRedactionID ? [.isButton, .isSelected] : .isButton
+        let label: String = "Hidden area \(index + 1) of \(count)"
+        let value: String = "\(redaction.style.title), \(redaction.rect.width) by \(redaction.rect.height) pixels"
+        return Color.clear
+            .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityHint("Swipe up or down to make it bigger or smaller")
+            .accessibilityAddTraits(traits)
+            .accessibilityAction { _ = select(redaction) }
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: nudge(redaction, handle: .bottomTrailing, sign: 1)
+                case .decrement: nudge(redaction, handle: .bottomTrailing, sign: -1)
+                @unknown default: break
+                }
+            }
+            .accessibilityAction(named: "Move left") { nudge(redaction, handle: .move, dx: -1) }
+            .accessibilityAction(named: "Move right") { nudge(redaction, handle: .move, dx: 1) }
+            .accessibilityAction(named: "Move up") { nudge(redaction, handle: .move, dy: -1) }
+            .accessibilityAction(named: "Move down") { nudge(redaction, handle: .move, dy: 1) }
+            .accessibilityAction(named: "Delete") {
+                guard select(redaction) else { return }
+                model.deleteSelectedRedaction()
+                AccessibilityNotification.Announcement("Hidden area deleted").post()
+            }
+            .accessibilityIdentifier("editor.box.\(index)")
+            .position(x: frame.midX, y: frame.midY)
+            .allowsHitTesting(false)
     }
 
     /// Picks the box. A box under another one cannot be picked from its center, and then nothing moves.
