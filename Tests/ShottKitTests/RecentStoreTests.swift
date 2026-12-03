@@ -94,6 +94,22 @@ struct RecentStoreTests {
         }
     }
 
+    /// Sixty lossless sources of up to 36 MP can fill the disk, so Recent also stops at a total size.
+    @Test func pruningAlsoStopsAtATotalSize() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TickClock()
+        let store = RecentStore(directory: directory, maxBytes: 1, now: { clock.next() })
+        let doc = RenderFixture.document(width: 20, height: 20)
+
+        let first = try await store.save(doc, id: nil)
+        #expect(await store.list() == [first], "The edit just saved stays, even over the limit")
+        let second = try await store.save(doc, id: nil)
+        #expect(await store.list() == [second], "The oldest edit goes first")
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: first.id.uuidString).path))
+    }
+
     @Test func deleteRemovesTheFiles() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -22,6 +22,9 @@ actor RecentStore {
         directory: SharedContainer.directory.appending(path: "Recents", directoryHint: .isDirectory))
 
     static let limit = 60
+    /// Every screenshot is kept as a lossless PNG, up to 36 MP, so sixty edits can fill the disk. Past this many
+    /// bytes in all, the oldest edits go.
+    static let maxBytes: Int64 = 1_500_000_000
     static let thumbnailMaxPixel = 600
 
     private struct StoredDocument: Codable {
@@ -38,11 +41,13 @@ actor RecentStore {
     /// A folder with no document yet is a save in flight, here or in the other process: the app lists Recent while
     /// the share extension saves. It is left alone for this long. After that it is what a save cut short left.
     private let abandonedAfter: TimeInterval
+    private let maxBytes: Int64
 
     init(
         directory: URL, photos: PhotoBackdropStore = .shared, abandonedAfter: TimeInterval = 600,
-        now: @escaping @Sendable () -> Date = { Date() }
+        maxBytes: Int64 = RecentStore.maxBytes, now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.maxBytes = maxBytes
         self.directory = directory
         self.photos = photos
         self.abandonedAfter = abandonedAfter
@@ -77,10 +82,33 @@ actor RecentStore {
         let encoded = try JSONEncoder().encode(StoredDocument(edit: edit, state: doc.state, sourceSize: doc.source.pixelSize))
         try encoded.write(to: folder.appending(path: "document.json"), options: .atomic)
 
-        for stale in scan().dropFirst(Self.limit) {
-            try? FileManager.default.removeItem(at: self.folder(for: stale.id))
-        }
+        trim(keeping: id)
         return edit
+    }
+
+    /// Removes the oldest edits past the count limit, then past the size limit. The edit just saved always stays.
+    private func trim(keeping id: UUID) {
+        let manager = FileManager.default
+        let listed = scan()
+        for stale in listed.dropFirst(Self.limit) { try? manager.removeItem(at: folder(for: stale.id)) }
+        var kept = Array(listed.prefix(Self.limit))
+        var sizes = Dictionary(uniqueKeysWithValues: kept.map { ($0.id, bytes(in: folder(for: $0.id))) })
+        var total = sizes.values.reduce(0, +)
+        while total > maxBytes, let oldest = kept.last, oldest.id != id {
+            try? manager.removeItem(at: folder(for: oldest.id))
+            total -= sizes.removeValue(forKey: oldest.id) ?? 0
+            kept.removeLast()
+        }
+    }
+
+    private func bytes(in folder: URL) -> Int64 {
+        var total: Int64 = 0
+        guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+        else { return total }
+        for case let url as URL in files {
+            total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        }
+        return total
     }
 
     func list() async -> [RecentEdit] {
