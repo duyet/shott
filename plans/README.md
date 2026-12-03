@@ -28,18 +28,18 @@ who updates this table.
 | [010](010-ci-flake-report.md) | CI says which UI test passed only on retry | P2 | S | - | - | DONE (`4ecdcaf`) |
 | [011](011-rule-check.md) | A CI check keeps the AGENTS.md code rules true | P2 | S | - | - | DONE (`04740c8`) |
 | [012](012-docs-truth.md) | The README, release comments and launch posts say what the app does | P2 | S | - | - | DONE (`a9bc207`) |
-| [013](013-draw-while-zoomed.md) | A finger draws, moves and resizes a box at any zoom, and the bar never zooms or pans the image | P1 | M | - | W1 | TODO |
-| [015](015-area-hides-what-was-drawn.md) | Switching a text box to Area hides the box the user drew | P1 | M | - | W2 | TODO |
-| [017](017-auto-hide-recall-2.md) | Auto-hide catches accented emails, quoted key names and an address that ends a sentence | P1 | S | - | W3 | TODO |
-| [018](018-render-memory-and-photo-store.md) | The share extension renders inside its memory budget, and picked photos can be cleared | P1 | M | - | W3 | TODO |
-| [019](019-shell-privacy.md) | Clear removes picked photos, the privacy manifest is complete, the opt-out holds in the extension | P1 | M | 018 step 4 (one step) | W4 | TODO |
-| [020](020-automation-safety.md) | Tester text cannot steer the issue agent, a broken feedback run fails, more rules are checked | P1 | M | - | W5 | TODO |
-| [014](014-movable-redaction-bar.md) | The redaction bar can be dragged out of the way | P2 | S | 013 | W1 | TODO |
-| [016](016-editor-exits-and-notices.md) | Leaving keeps a box still being placed, notices stay readable, the bar fits large text | P2 | M | 015 (same files) | W2 | TODO |
-| [022](022-a11y-and-panels.md) | Tool buttons work with VoiceOver, the audit can fail, panel labels fit | P2 | S | - | W6 | TODO |
-| [021](021-docs-truth-2.md) | The docs, the site and AGENTS.md say what v0.1.13 does | P2 | S | step 5 waits for 013, 014, 019 | W5 | TODO |
-| [023](023-cleanup-worklist.md) | Dead code, wrappers, duplicates and restating comments are gone (operator step 2) | P3 | M | each worker's own plans | all | TODO |
-| [024](024-architecture-review.md) | Every module boundary carries the right shape (operator step 3) | P2 | M | 015, 018, then 023 | W2, W3, W4 | TODO |
+| [013](013-draw-while-zoomed.md) | A finger draws, moves and resizes a box at any zoom, and the bar never zooms or pans the image | P1 | M | - | W1 | DONE (`4eb16e5`, `085b4d0`; CI green 47213134076) |
+| [015](015-area-hides-what-was-drawn.md) | Switching a text box to Area hides the box the user drew | P1 | M | - | W2 | DONE (`f14f833`; CI green 47213134076) |
+| [017](017-auto-hide-recall-2.md) | Auto-hide catches accented emails, quoted key names and an address that ends a sentence | P1 | S | - | W3 | DONE (`1a6f7e4`; CI green 47213134076) |
+| [018](018-render-memory-and-photo-store.md) | The share extension renders inside its memory budget, and picked photos can be cleared | P1 | M | - | W3 | DONE (`ddf8479`, `3cfa0fe`, `8bfbbe8`, `18afd17`, `9dc7558`; CI green 47213134076) |
+| [019](019-shell-privacy.md) | Clear removes picked photos, the privacy manifest is complete, the opt-out holds in the extension | P1 | M | 018 step 4 (one step) | W4 | DONE (`be6d284`, `673c4ea`, `73cf456`, `03e1304`, `19a490a`; CI green 47213134076) |
+| [020](020-automation-safety.md) | Tester text cannot steer the issue agent, a broken feedback run fails, more rules are checked | P1 | M | - | W5 | DONE (`1477217`, `d828950`; CI green 47213134076) |
+| [014](014-movable-redaction-bar.md) | The redaction bar can be dragged out of the way | P2 | S | 013 | W1 | DONE (`085b4d0`; CI green 47213134076) |
+| [016](016-editor-exits-and-notices.md) | Leaving keeps a box still being placed, notices stay readable, the bar fits large text | P2 | M | 015 (same files) | W2 | DONE (`a384442`, `5eb30e0`; CI green 47213134076) |
+| [022](022-a11y-and-panels.md) | Tool buttons work with VoiceOver, the audit can fail, panel labels fit | P2 | S | - | W6 | DONE (`ccf5fec`; CI green 47213134076) |
+| [021](021-docs-truth-2.md) | The docs, the site and AGENTS.md say what v0.1.13 does | P2 | S | step 5 waits for 013, 014, 019 | W5 | DONE (`7e29459`, `5c3e48f`; CI green 47213134076) |
+| [023](023-cleanup-worklist.md) | Dead code, wrappers, duplicates and restating comments are gone (operator step 2) | P3 | M | each worker's own plans | all | DONE (`8a28757`, `6290ce4`, `7975525`, `7a2748b`, `d1b3651`, `085b4d0`; CI green 47213134076) |
+| [024](024-architecture-review.md) | Every module boundary carries the right shape (operator step 3) | P2 | M | 015, 018, then 023 | W2, W3, W4 | DONE (R3, R4: `409d50d`, `2f479d7`, `d1b3651`; CI green 47213134076) |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
