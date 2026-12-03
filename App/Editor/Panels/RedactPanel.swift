@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// Hide: add a box, find private details, and Copy. How a box hides (style, color, strength) is the box's own bar on
-/// the image, so this panel holds it behind one row that starts closed instead of repeating it.
+/// Hide: add a box, find private details, and Copy. How a box hides (style, color, strength) uses the same inline
+/// controls as the box's own bar on the image.
 struct RedactPanel: View {
     let model: EditorModel
     let onCopy: () -> Void
 
-    @State private var showsOptions = false
     @State private var showsColors = false
 
     var body: some View {
@@ -20,9 +19,8 @@ struct RedactPanel: View {
                     PanelDoneButton { model.panel = nil }
                 }
 
-                RedactScopeToggle(model: model, current: scope, stretches: true)
-                optionsRow
-                if showsOptions { options }
+                RedactScopeToggle(model: model, current: scope)
+                RedactStyleOptions(model: model, style: style, tint: tint, showsColors: $showsColors)
 
                 HStack(spacing: 8) {
                     action("Add a box", symbol: "plus") {
@@ -52,60 +50,7 @@ struct RedactPanel: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .motion(.snappy, value: model.selectedRedactionID)
-        .motion(.snappy, value: showsOptions)
         .motion(.snappy, value: showsColors)
-    }
-
-    /// How the picked box hides, or how the next one will. A tap opens the style, strength and colors.
-    private var optionsRow: some View {
-        Button {
-            showsOptions.toggle()
-        } label: {
-            HStack(spacing: 8) {
-                RedactStyleGlyph(style: style, color: Theme.ink)
-                    .frame(width: 24, height: 20)
-                if style.takesTint {
-                    Circle()
-                        .fill(tint.color)
-                        .overlay { Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1) }
-                        .frame(width: 16, height: 16)
-                }
-                Text("Style and color")
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 12, weight: .bold))
-                    .rotationEffect(.degrees(showsOptions ? 180 : 0))
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 14)
-            .frame(minHeight: Theme.target)
-            .background(style.pastel.color, in: .capsule)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("Style and color")
-        .accessibilityValue(style.takesTint ? "\(style.title), \(tint.title)" : style.title)
-        .accessibilityAddTraits(showsOptions ? .isSelected : [])
-        .accessibilityIdentifier("redact.panelOptions")
-    }
-
-    @ViewBuilder private var options: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RedactStylePicker(model: model, current: style)
-            if style.takesStrength {
-                RedactStrengthSlider(model: model, style: style)
-            }
-            if style.takesTint {
-                if showsColors {
-                    RedactColorGrid(model: model, current: tint)
-                    PanelPillButton(title: "Fewer colors") { showsColors = false }
-                        .accessibilityIdentifier("redact.fewerColors")
-                } else {
-                    RedactTintPicker(model: model, current: tint) { showsColors = true }
-                }
-            }
-        }
     }
 
     private var copyButton: some View {

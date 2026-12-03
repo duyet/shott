@@ -42,78 +42,72 @@ struct RedactStyleGlyph: View {
     }
 }
 
-/// Text or Area: what the box hides. The same control sits on the box's bar, as names only, and in the Redact panel,
-/// with a symbol beside each name.
+/// Text or Area: what the box hides. One control, shown the same on the box's bar and in the Hide panel. It shows
+/// both names with the current one filled, and a tap anywhere on it flips to the other.
 struct RedactScopeToggle: View {
     let model: EditorModel
     let current: RedactScope
-    var stretches = false
-    var titlesOnly = false
+
+    private var other: RedactScope { current == .text ? .area : .text }
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(RedactScope.allCases) { scope in
-                let isSelected = scope == current
-                Button {
-                    Task { await model.chooseRedactScope(scope) }
-                } label: {
+        Button {
+            Task { await model.chooseRedactScope(other) }
+        } label: {
+            HStack(spacing: 2) {
+                ForEach(RedactScope.allCases) { scope in
+                    let isSelected = scope == current
                     HStack(spacing: 5) {
-                        if !titlesOnly { Image(systemName: scope.symbol) }
+                        Image(systemName: scope.symbol)
                         Text(scope.title)
                     }
                     .font(.footnote.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: stretches ? .infinity : nil, minHeight: Theme.target)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: Theme.target)
                     .background {
                         if isSelected { Capsule().fill(Theme.ink) }
                     }
-                    .contentShape(.capsule)
                 }
-                .buttonStyle(.plain)
-                .disabled(model.pendingSelection != nil)
-                .accessibilityLabel("Hide \(scope.title.lowercased())")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("redact.scope.\(scope.rawValue)")
             }
+            .padding(3)
+            .background(Theme.Pastel.blush.color, in: .capsule)
+            .contentShape(.capsule)
         }
-        .padding(3)
-        .background(Theme.Pastel.blush.color, in: .capsule)
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(model.pendingSelection != nil)
+        .accessibilityLabel("Hide")
+        .accessibilityValue(current.title)
+        .accessibilityHint("Switches to \(other.title.lowercased())")
+        .accessibilityIdentifier("redact.scope")
         .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 }
 
-/// The four styles as pastel tiles with a sample and a name, for the Redact panel and, smaller, for the options of
-/// the box's bar.
-struct RedactStylePicker: View {
+/// The four styles as one row of small buttons, each a sample of what it does to a word. The current one is filled
+/// ink. The names are for VoiceOver. A tap applies a style to the picked box, and to new boxes after it.
+struct RedactStyleRow: View {
     let model: EditorModel
     let current: RedactStyle
-    var compact = false
 
     var body: some View {
-        let corner: CGFloat = compact ? 14 : 18
-        HStack(spacing: compact ? 4 : 8) {
+        HStack(spacing: 2) {
             ForEach(RedactStyle.allCases) { style in
                 let isSelected = style == current
                 Button {
                     model.chooseRedactStyle(style)
                 } label: {
-                    VStack(spacing: compact ? 2 : 6) {
-                        RedactStyleGlyph(style: style, color: isSelected ? Theme.page : Theme.ink)
-                            .frame(height: 20)
-                        Text(style.title)
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: compact ? 48 : 64)
-                    .background(
-                        isSelected ? Theme.ink : style.pastel.color,
-                        in: .rect(cornerRadius: corner, style: .continuous)
-                    )
-                    .contentShape(.rect(cornerRadius: corner, style: .continuous))
+                    RedactStyleGlyph(style: style, color: isSelected ? Theme.page : Theme.ink)
+                        .frame(maxWidth: .infinity, minHeight: Theme.target)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink)
+                            }
+                        }
+                        .contentShape(.rect(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityLabel(style.title)
@@ -139,6 +133,11 @@ extension RedactTint {
     }
 
     var color: Color { Color(hex: rgb) }
+
+    /// The presets, then this color when it is a custom one.
+    var swatches: [RedactTint] {
+        if case .custom = self { RedactTint.presets + [self] } else { RedactTint.presets }
+    }
 }
 
 /// One color as a dot, with a ring when it is the picked one. The dot sits in a 44 point target.
@@ -159,24 +158,19 @@ struct RedactColorDot: View {
     }
 }
 
-/// The colors as a row of dots. One tap picks a color, for the picked box and for new boxes. A custom color shows as
-/// one more dot while it is the picked one. With `onMore`, a hold on any dot opens the fuller set of colors, and a
-/// last dot does the same with a tap.
+/// The colors as one row of dots. A tap picks a color, for the picked box and for new boxes. A custom color shows as
+/// one more dot while it is the picked one. A hold on any dot opens the fuller set of colors through `onMore`.
 struct RedactTintSwatches: View {
     let model: EditorModel
     let current: RedactTint
-    var size: CGFloat = 32
     var onMore: (() -> Void)?
 
-    private var tints: [RedactTint] {
-        if case .custom = current { RedactTint.presets + [current] } else { RedactTint.presets }
-    }
-
     var body: some View {
-        HStack(spacing: onMore == nil ? 8 : 4) {
-            ForEach(tints, id: \.self) { tint in
+        HStack(spacing: 0) {
+            ForEach(current.swatches, id: \.self) { tint in
                 let isSelected = tint == current
-                RedactColorDot(color: tint.color, isSelected: isSelected, size: size)
+                RedactColorDot(color: tint.color, isSelected: isSelected, size: 28)
+                    .frame(maxWidth: .infinity)
                     .gesture(hold.exclusively(before: TapGesture().onEnded { model.chooseRedactTint(tint) }))
                     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                     .accessibilityLabel(tint.title)
@@ -184,170 +178,91 @@ struct RedactTintSwatches: View {
                     .accessibilityAction(named: "More colors") { onMore?() }
                     .accessibilityIdentifier("redact.tint.\(tint.storage)")
             }
-            if let onMore {
-                Button(action: onMore) {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: size, height: size)
-                        .background(Theme.ink.opacity(0.07), in: .circle)
-                        .frame(minWidth: Theme.target, minHeight: Theme.target)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("More colors")
-                .accessibilityIdentifier("redact.tint.more")
-            }
         }
         .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 
-    /// A hold opens the fuller set of colors. Where there is none to open, a hold does nothing.
+    /// A hold opens the fuller set of colors.
     private var hold: some Gesture {
         LongPressGesture(minimumDuration: 0.45).onEnded { _ in onMore?() }
     }
 }
 
-/// The colors with their label, for the Redact panel. With `onMore`, a hold on a color or the last dot opens the
-/// fuller set of colors.
-struct RedactTintPicker: View {
+/// How a box hides, all inline, for the box's bar and the Hide panel alike: the four styles, then only what the
+/// style takes: the colors, and for blur and pixelate a strength. A hold on a color swaps these for the fuller set
+/// of colors until one is picked or Fewer colors is tapped.
+struct RedactStyleOptions: View {
     let model: EditorModel
-    let current: RedactTint
-    var onMore: (() -> Void)?
+    let style: RedactStyle
+    let tint: RedactTint
+    @Binding var showsColors: Bool
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                label
-                Spacer(minLength: 0)
-                RedactTintSwatches(model: model, current: current, onMore: onMore)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                label
-                RedactTintSwatches(model: model, current: current, onMore: onMore)
+        VStack(spacing: 2) {
+            if showsColors, style.takesTint {
+                RedactColorGrid(model: model, current: tint) { showsColors = false }
+                PanelPillButton(title: "Fewer colors") { showsColors = false }
+                    .accessibilityIdentifier("redact.fewerColors")
+            } else {
+                RedactStyleRow(model: model, current: style)
+                if style.takesTint {
+                    RedactTintSwatches(model: model, current: tint) { showsColors = true }
+                }
+                if style.takesStrength {
+                    RedactStrengthSlider(model: model, style: style)
+                        .padding(.horizontal, 8)
+                }
             }
         }
-    }
-
-    private var label: some View {
-        Text("Color")
-            .font(.subheadline)
-            .opacity(Theme.mutedOpacity)
-            .fixedSize()
+        .motion(.snappy(duration: 0.2), value: style)
+        .motion(.snappy(duration: 0.2), value: showsColors)
     }
 }
 
-/// Floats next to the picked box. Text or Area, what the box hides, is the main switch. One button beside it shows
-/// how the box hides (its style and color) and opens the options right here: the four styles, the colors and the
-/// strength. A hold on that button, or on a color, opens the fuller set of colors. Then comes Delete. The canvas
-/// places the bar above the box, or below it when there is no room above.
+/// Floats next to the picked box, with everything inline and nothing to open. Row one is the Text or Area switch (a
+/// tap flips it) and Delete. Row two is the four styles. Row three holds only what the style takes: the colors (a
+/// hold on one opens the fuller set) and, for blur and pixelate, a strength. The canvas places the bar above the box,
+/// or below it when there is no room above.
 struct RedactionBar: View {
     let model: EditorModel
-    @State private var expansion: Expansion?
+    @State private var showsColors = false
 
-    private enum Expansion {
-        case options, colors
-    }
-
-    /// As wide as the fuller set of colors: eight 44 point targets.
-    private static let optionsWidth: CGFloat = 8 * Theme.target
+    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its colors.
+    private static let gridColumns = 8
 
     var body: some View {
         let style = model.selectedRedaction?.style ?? model.redactStyle
         let scope = model.selectedRedaction.map { RedactScope($0.target) } ?? model.redactScope
         let tint = model.selectedRedaction?.tint ?? model.redactTint
-        VStack(spacing: 6) {
+        let columns = showsColors && style.takesTint ? Self.gridColumns : tint.swatches.count
+        VStack(spacing: 4) {
             HStack(spacing: 4) {
-                RedactScopeToggle(model: model, current: scope, titlesOnly: true)
-
-                optionsButton(style: style, tint: tint)
-
-                Button {
-                    model.deleteSelectedRedaction()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.danger)
-                        .frame(width: Theme.target, height: Theme.target)
-                        .background(Theme.ink.opacity(0.07), in: .circle)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("Delete")
-                .accessibilityIdentifier("redact.delete")
+                RedactScopeToggle(model: model, current: scope)
+                deleteButton
             }
-
-            if expansion == .colors, style.takesTint {
-                RedactColorGrid(model: model, current: tint)
-                    .padding(.bottom, 4)
-                    .motionTransition(.opacity.combined(with: .move(edge: .top)))
-            } else if expansion != nil {
-                VStack(spacing: 6) {
-                    RedactStylePicker(model: model, current: style, compact: true)
-                    if style.takesTint {
-                        RedactTintSwatches(model: model, current: tint, size: 26) { expansion = .colors }
-                    }
-                    if style.takesStrength {
-                        RedactStrengthSlider(model: model, style: style, compact: true)
-                            .padding(.horizontal, 8)
-                    }
-                }
-                .frame(width: Self.optionsWidth)
-                .padding(.bottom, 4)
-                .motionTransition(.opacity.combined(with: .move(edge: .top)))
-            }
+            RedactStyleOptions(model: model, style: style, tint: tint, showsColors: $showsColors)
         }
+        .frame(width: CGFloat(columns) * Theme.target)
         .padding(4)
         .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .motion(.snappy(duration: 0.2), value: style)
-        .motion(.snappy(duration: 0.2), value: expansion)
-        .sensoryFeedback(.selection, trigger: style)
+        .motion(.snappy(duration: 0.2), value: columns)
     }
 
-    /// How the box hides: the style's sample and, for a style that takes one, its color. A tap opens or closes the
-    /// options. A hold goes straight to the fuller set of colors.
-    private func optionsButton(style: RedactStyle, tint: RedactTint) -> some View {
-        let isOpen = expansion != nil
-        return HStack(spacing: 5) {
-            RedactStyleGlyph(style: style, color: Theme.ink)
-                .frame(width: 24, height: 20)
-            if style.takesTint {
-                Circle()
-                    .fill(tint.color)
-                    .overlay { Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1) }
-                    .frame(width: 16, height: 16)
-            }
-            Image(systemName: "chevron.down")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Theme.ink.opacity(0.5))
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
+    private var deleteButton: some View {
+        Button {
+            model.deleteSelectedRedaction()
+        } label: {
+            Image(systemName: "trash")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.danger)
+                .frame(width: Theme.target, height: Theme.target)
+                .background(Theme.ink.opacity(0.07), in: .circle)
+                .contentShape(.circle)
         }
-        .padding(.horizontal, 10)
-        .frame(minHeight: Theme.target)
-        .background(style.pastel.color, in: .capsule)
-        .contentShape(.capsule)
-        .gesture(
-            LongPressGesture(minimumDuration: 0.45)
-                .onEnded { _ in showMoreColors(for: style) }
-                .exclusively(before: TapGesture().onEnded { toggleOptions() })
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityLabel(style.takesTint ? "Style and color" : "Style")
-        .accessibilityValue(style.takesTint ? "\(style.title), \(tint.title)" : style.title)
-        .accessibilityAction { toggleOptions() }
-        .accessibilityAction(named: "More colors") { showMoreColors(for: style) }
-        .accessibilityIdentifier("redact.options")
-    }
-
-    private func toggleOptions() {
-        expansion = expansion == nil ? .options : nil
-    }
-
-    /// Pixelate keeps the colors it averages, so it has no colors to open: the hold opens its options instead.
-    private func showMoreColors(for style: RedactStyle) {
-        expansion = style.takesTint ? .colors : .options
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel("Delete")
+        .accessibilityIdentifier("redact.delete")
     }
 }
 
@@ -356,7 +271,6 @@ struct RedactionBar: View {
 struct RedactStrengthSlider: View {
     let model: EditorModel
     let style: RedactStyle
-    var compact = false
 
     private var strength: Binding<Double> {
         Binding(
@@ -370,27 +284,13 @@ struct RedactStrengthSlider: View {
     }
 
     var body: some View {
-        Group {
-            if compact {
-                HStack(spacing: 8) {
-                    Text(ends.low)
-                    slider
-                    Text(ends.high)
-                }
-                .font(.caption2.weight(.semibold))
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(ends.low)
-                        Spacer(minLength: 4)
-                        Text(ends.high)
-                    }
-                    .font(.caption.weight(.semibold))
-                    .opacity(Theme.mutedOpacity)
-                    slider
-                }
-            }
+        HStack(spacing: 8) {
+            Text(ends.low)
+            slider
+            Text(ends.high)
         }
+        .font(.caption2.weight(.semibold))
+        .frame(minHeight: 32)
         .sensoryFeedback(.selection, trigger: Int((strength.wrappedValue * 4).rounded()))
     }
 

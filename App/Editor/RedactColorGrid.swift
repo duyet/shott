@@ -37,10 +37,12 @@ enum RedactPalette {
     }
 }
 
-/// The fuller set of colors as a grid of dots. One tap recolors the picked box, and new boxes after it.
+/// The fuller set of colors as a grid of dots. One tap recolors the picked box, and new boxes after it, then calls
+/// `onPick`.
 struct RedactColorGrid: View {
     let model: EditorModel
     let current: RedactTint
+    var onPick: (() -> Void)?
 
     var body: some View {
         Grid(horizontalSpacing: 0, verticalSpacing: 0) {
@@ -51,6 +53,7 @@ struct RedactColorGrid: View {
                         let isSelected = tint == current
                         Button {
                             model.chooseRedactTint(tint)
+                            onPick?()
                         } label: {
                             RedactColorDot(color: tint.color, isSelected: isSelected, size: 30)
                         }
