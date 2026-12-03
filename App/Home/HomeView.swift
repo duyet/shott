@@ -206,6 +206,7 @@ struct HomeView: View {
             .sheet(item: $model.sharedFile) { file in
                 ShareSheet(url: file.url)
                     .presentationDetents([.medium, .large])
+                    .presentationBackground(Theme.page)
             }
             .alert(
                 "Couldn't Open Image",
