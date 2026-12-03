@@ -42,7 +42,8 @@ targets:
       path: App/Info.plist
       properties:
         NSPhotoLibraryAddUsageDescription: Shott saves edited screenshots to your Photos.
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchPage
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
