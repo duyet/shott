@@ -6,6 +6,7 @@ struct RedactPanel: View {
     let model: EditorModel
     let onCopy: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsColors = false
 
     var body: some View {
@@ -22,26 +23,12 @@ struct RedactPanel: View {
                 RedactScopeToggle(model: model, current: scope)
                 RedactStyleOptions(model: model, style: style, tint: tint, showsColors: $showsColors)
 
-                HStack(spacing: 8) {
-                    action("Add a box", symbol: "plus") {
-                        Task { await model.addRedactionBox() }
-                    }
-                    .disabled(model.pendingSelection != nil)
-                    .accessibilityIdentifier("editor.addBox")
-
-                    action("Find private", symbol: "wand.and.sparkles") {
-                        Task { await model.hidePrivateDetails(reportsNone: true) }
-                    }
-                    .disabled(model.isScanning)
-                    .accessibilityLabel("Hide private details")
-                    .accessibilityIdentifier("redact.auto")
-                }
+                actions
 
                 copyButton
 
-                Text(hint)
+                Text(Self.hint)
                     .font(.footnote)
-                    .opacity(Theme.mutedOpacity)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16)
@@ -51,6 +38,27 @@ struct RedactPanel: View {
         .scrollBounceBehavior(.basedOnSize)
         .motion(.snappy, value: model.selectedRedactionID)
         .motion(.snappy, value: showsColors)
+    }
+
+    /// Side by side at normal sizes, stacked at accessibility sizes so neither label touches its capsule edge.
+    private var actions: some View {
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            action("Add a box", symbol: "plus") {
+                Task { await model.addRedactionBox() }
+            }
+            .disabled(model.pendingSelection != nil)
+            .accessibilityIdentifier("editor.addBox")
+
+            action("Find private", symbol: "wand.and.sparkles") {
+                Task { await model.hidePrivateDetails(reportsNone: true) }
+            }
+            .disabled(model.isScanning)
+            .accessibilityLabel("Hide private details")
+            .accessibilityIdentifier("redact.auto")
+        }
     }
 
     private var copyButton: some View {
@@ -71,8 +79,9 @@ struct RedactPanel: View {
             Label(title, systemImage: symbol)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.8)
+                .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: Theme.target)
                 .background(Theme.softFill, in: .capsule)
                 .contentShape(.capsule)
@@ -84,7 +93,6 @@ struct RedactPanel: View {
     private var tint: RedactTint { model.activeRedact.tint }
     private var scope: RedactScope { model.activeRedact.scope }
 
-    private var hint: String {
-        "Drag over what you want to hide, or tap a box to change it. \(scope.hint) \(style.hint)"
-    }
+    /// One sentence at full ink: the scope and style already show on the controls above.
+    static let hint = "Drag over what you want to hide, or tap a box to change it."
 }

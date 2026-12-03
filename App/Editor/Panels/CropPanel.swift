@@ -63,7 +63,7 @@ private struct AspectChip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 glyph
                 Text(aspect.title)
                     .font(.subheadline.weight(.semibold))
@@ -85,11 +85,11 @@ private struct AspectChip: View {
             RoundedRectangle(cornerRadius: 2)
                 .strokeBorder(lineWidth: 1.5)
                 .frame(width: ratio >= 1 ? side : side * ratio, height: ratio >= 1 ? side / ratio : side)
-                .frame(width: side, height: side)
+                .frame(width: 18, height: side)
         } else {
             Image(systemName: "crop")
                 .font(.caption)
-                .frame(width: 14, height: 14)
+                .frame(width: 18, height: 14)
         }
     }
 }
