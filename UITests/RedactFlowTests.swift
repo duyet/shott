@@ -101,7 +101,9 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertEqual(scope.value as? String, "Area", "A tap flips the box to cover its whole area")
         attachScreenshot("3 Box blurred", app)
         scope.tap()
-        XCTAssertEqual(scope.value as? String, "Text", "A second tap flips it back")
+        // Back to Text reads the words in the box again before the box changes.
+        let backToText = expectation(for: NSPredicate(format: "value == %@", "Text"), evaluatedWith: scope)
+        wait(for: [backToText], timeout: 10)
         scope.tap()
         XCTAssertEqual(scope.value as? String, "Area")
 

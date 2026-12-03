@@ -382,7 +382,8 @@ struct EditorModelTests {
         let firstID = try #require(first.recentID)
 
         let second = EditorModel(source: try makeSource(width: 40, height: 30), defaults: defaults, recents: recents)
-        second.apply { $0.backdrop = Backdrop() }
+        // A new edit opens with the remembered backdrop, so a turn is what makes it worth keeping.
+        second.rotateClockwise()
         await second.reloadRecentEdits()
         #expect(second.hasOtherRecentEdits)
 

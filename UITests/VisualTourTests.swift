@@ -161,7 +161,7 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { self.recentTiles(app).count == 0 }, "Home shows no recent edit after the clear")
     }
 
-    /// Picking the Image fill applies the first wallpaper.
+    /// Picking the Image fill applies the first wallpaper, the meadow.
     func testImageFillAppliesAWallpaper() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -174,7 +174,7 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         image.tap()
 
-        let wallpaper = app.buttons["wallpaper.dune"]
+        let wallpaper = app.buttons["wallpaper.meadow"]
         XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
         XCTAssertTrue(wallpaper.isSelected)
         attachScreenshot("Image backdrops", app)
