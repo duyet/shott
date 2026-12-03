@@ -129,7 +129,12 @@ final class EditorModel {
     static let copyStaysKey = "copyKeepsEditing"
     static let drawHintKey = "didShowDrawHint"
 
-    private(set) var history: History { didSet { scheduleRender() } }
+    private(set) var history: History {
+        didSet {
+            scheduleRender()
+            if history.current != oldValue.current, !isAutomatic { taps += 1 }
+        }
+    }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
     private var draft: ShotDocument? { didSet { scheduleRender() } }
     var panel: EditorTool? {
@@ -173,6 +178,11 @@ final class EditorModel {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let recents: RecentStore
+    @ObservationIgnored private let analytics: Analytics
+    /// Steps since the editor opened or the last export: tool opens, edits, undo and redo, and the wand. What Shott
+    /// does by itself on the user's behalf is not counted. The loop is meant to take five or fewer.
+    @ObservationIgnored private var taps = 0
+    @ObservationIgnored private var isAutomatic = false
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
     /// Preview and export share the burned-in shot, so a backdrop drag or a Copy does not redact the pixels again.
@@ -197,10 +207,11 @@ final class EditorModel {
 
     init(
         source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
-        recents: RecentStore = .shared
+        recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
         self.defaults = defaults
         self.recents = recents
+        self.analytics = analytics
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
@@ -213,10 +224,11 @@ final class EditorModel {
     /// Reopens a Recent edit exactly as it was left. The stored default backdrop is not applied again.
     init(
         document: ShotDocument, recentID: UUID, defaults: UserDefaults = SharedContainer.defaults,
-        previewMaxPixel: Int? = 1600, recents: RecentStore = .shared
+        previewMaxPixel: Int? = 1600, recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
         self.defaults = defaults
         self.recents = recents
+        self.analytics = analytics
         self.redactStyle = defaults.string(forKey: Self.redactStyleKey).flatMap(RedactStyle.init(rawValue:)) ?? .blur
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
@@ -294,11 +306,14 @@ final class EditorModel {
     }
 
     func open(_ tool: EditorTool) {
+        taps += 1
         if tool == .backdrop, document.backdrop == nil {
+            isAutomatic = true
             apply { $0.backdrop = Self.storedDefault(in: defaults) ?? Backdrop() }
+            isAutomatic = false
         }
         panel = tool
-        Analytics.shared.track(.toolOpened(tool))
+        analytics.track(.toolOpened(tool))
     }
 
     func removeBackdrop() {
@@ -398,7 +413,9 @@ final class EditorModel {
     /// Reports one export, with what the picture had and a band for how long the edit took.
     func trackExport(_ method: ExportMethod) {
         exportCount += 1
-        Analytics.shared.track(.exported(method, document: document, after: openedAt.duration(to: .now)))
+        analytics.track(
+            .exported(method, document: document, after: openedAt.duration(to: .now), taps: taps + 1))
+        taps = 0
     }
 
     /// Reports how this edit ended, once. An edit that closes with no export is where the user dropped off. False
@@ -407,8 +424,8 @@ final class EditorModel {
     func trackClosed() -> Bool {
         guard !didTrackClose else { return false }
         didTrackClose = true
-        Analytics.shared.track(
-            .editorClosed(exports: exportCount, edited: canUndo, after: openedAt.duration(to: .now)))
+        analytics.track(
+            .editorClosed(exports: exportCount, edited: canUndo, after: openedAt.duration(to: .now), taps: taps))
         return true
     }
 
@@ -476,7 +493,7 @@ final class EditorModel {
                 strength: redactStrength)
             apply { $0.redactions.append(redaction) }
             selectedRedactionID = redaction.id
-            Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
+            analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
         }
     }
 
@@ -606,6 +623,8 @@ final class EditorModel {
     /// readable.
     @discardableResult
     func hidePrivateDetails(reportsNone: Bool = false) async -> Int {
+        // The wand is a tap. The look on open is not.
+        if reportsNone { taps += 1 }
         if let scan { return await scan.value }
         let task = Task { await scanForPrivateDetails(reportsNone: reportsNone) }
         scan = task
@@ -619,7 +638,7 @@ final class EditorModel {
         defer { isScanning = false }
         let started = ContinuousClock.now
         func track(_ outcome: ScanOutcome, count: Int = 0) {
-            Analytics.shared.track(
+            analytics.track(
                 .privateScan(
                     trigger: reportsNone ? .wand : .open, outcome: outcome, count: count,
                     took: started.duration(to: .now)))
@@ -655,7 +674,9 @@ final class EditorModel {
             track(.none)
             return 0
         }
+        isAutomatic = true
         apply { $0.redactions.append(contentsOf: added) }
+        isAutomatic = false
         notice = EditorNotice(
             message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")
         track(.hidden, count: added.count)
@@ -706,7 +727,7 @@ final class EditorModel {
             return
         }
         recognized = copy
-        Analytics.shared.track(.textCopied(lineCount: copy.lineCount))
+        analytics.track(.textCopied(lineCount: copy.lineCount))
         recognizedExpiry?.cancel()
         recognizedExpiry = nil
         guard panel != .text else { return }
@@ -811,7 +832,8 @@ final class EditorModel {
         guard id != recentID, let document = try? await recents.load(id, keeping: keeping, pixelBudget: pixelBudget)
         else { return nil }
         return EditorModel(
-            document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents)
+            document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents,
+            analytics: analytics)
     }
 
     /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go.
@@ -853,7 +875,7 @@ final class EditorModel {
                 preview = image
             } else if !didTrackPreviewFailure {
                 didTrackPreviewFailure = true
-                Analytics.shared.track(.previewFailed())
+                analytics.track(.previewFailed())
             }
         }
         renderTask = nil

@@ -66,12 +66,16 @@ struct AnalyticsEvent: Equatable, Sendable {
     /// The end of the core loop. It says whether the picture left with a backdrop, a bucket for its hidden boxes and
     /// a band for the time since the editor opened (none for a share from Home, where no editor was open). Nothing
     /// of the picture itself.
-    static func exported(_ method: ExportMethod, document: ShotDocument, after elapsed: Duration?) -> Self {
+    /// `taps` is how many steps the loop took since the editor opened or the last export, the export included.
+    static func exported(
+        _ method: ExportMethod, document: ShotDocument, after elapsed: Duration?, taps: Int? = nil
+    ) -> Self {
         var properties = [
             "method": method.rawValue, "backdrop": document.backdrop == nil ? "no" : "yes",
             "redactions": countBucket(document.redactions.count),
         ]
         if let elapsed { properties["seconds"] = secondsBucket(elapsed) }
+        if let taps { properties["taps"] = tapBucket(taps) }
         return Self("exported", properties)
     }
     static func exportFailed(_ method: ExportMethod, reason: ExportFailure) -> Self {
@@ -83,13 +87,14 @@ struct AnalyticsEvent: Equatable, Sendable {
     /// The preview could not be rendered. Sent at most once per edit.
     static func previewFailed() -> Self { Self("preview_failed") }
     /// How an edit ended. One with no export is where the user dropped off.
-    static func editorClosed(exports: Int, edited: Bool, after elapsed: Duration) -> Self {
-        Self(
-            "editor_closed",
-            [
-                "exports": exports > 1 ? "2+" : String(max(exports, 0)), "edited": edited ? "yes" : "no",
-                "seconds": secondsBucket(elapsed),
-            ])
+    /// `taps` is how many steps the last loop had taken when the editor closed.
+    static func editorClosed(exports: Int, edited: Bool, after elapsed: Duration, taps: Int? = nil) -> Self {
+        var properties = [
+            "exports": exports > 1 ? "2+" : String(max(exports, 0)), "edited": edited ? "yes" : "no",
+            "seconds": secondsBucket(elapsed),
+        ]
+        if let taps { properties["taps"] = tapBucket(taps) }
+        return Self("editor_closed", properties)
     }
     /// Only a coarse bucket of the line count, never the text.
     static func textCopied(lineCount: Int) -> Self { Self("text_copied", ["lines": lineBucket(lineCount)]) }
@@ -100,6 +105,15 @@ struct AnalyticsEvent: Equatable, Sendable {
         case 2...5: "2-5"
         case 6...20: "6-20"
         default: "21+"
+        }
+    }
+
+    /// Steps in a loop, one by one up to the core loop's five, then a bucket.
+    static func tapBucket(_ taps: Int) -> String {
+        switch taps {
+        case ..<1: "0"
+        case 1...5: String(taps)
+        default: "6+"
         }
     }
 

@@ -466,6 +466,28 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
+    /// The core loop is meant to take five taps or fewer. The count comes from what the editor saw, and Shott's own
+    /// steps (the backdrop a tool opens with, the look on open) are not the user's taps.
+    @Test func eachLoopReportsHowManyStepsItTook() async throws {
+        let analyticsDefaults = try makeDefaults()
+        analyticsDefaults.set(true, forKey: Analytics.optOutKey)
+        let analytics = Analytics(defaults: analyticsDefaults, isActive: true)
+        let model = EditorModel(
+            source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents(), analytics: analytics)
+
+        model.open(.backdrop)
+        model.apply { $0.backdrop?.padding = 0.3 }
+        model.open(.redact)
+        await model.redact(PixelRect(x: 2, y: 2, width: 20, height: 20))
+        model.trackExport(.copy)
+        model.trackExport(.copy)
+        _ = model.trackClosed()
+
+        let exports = analytics.queue.filter { $0.name == "exported" }.map { $0.properties["taps"] }
+        #expect(exports == ["4", "1"], "Two opens, a change and a box, then a second export with nothing between")
+        #expect(analytics.queue.last?.properties["taps"] == "0")
+    }
+
     /// A line Vision misses stays visible inside a text box, so a box that found far less than was drawn says so.
     @Test func aTextBoxThatFoundLittleSaysSo() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
