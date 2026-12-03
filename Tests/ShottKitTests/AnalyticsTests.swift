@@ -37,7 +37,8 @@ struct AnalyticsTests {
 
     /// An instance the user has already said yes to, unless `answered` is false.
     private func makeAnalytics(
-        sender: FakeSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true, answered: Bool = true
+        sender: any AnalyticsSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true,
+        answered: Bool = true
     ) -> Analytics {
         if answered, defaults.object(forKey: Analytics.optOutKey) == nil {
             defaults.set(true, forKey: Analytics.optOutKey)
