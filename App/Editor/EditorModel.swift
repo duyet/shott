@@ -164,6 +164,8 @@ final class EditorModel {
     private(set) var notice: EditorNotice?
     /// Vision is looking for private details in the whole picture.
     private(set) var isScanning = false
+    /// A box is being placed: Vision is reading the words it covers.
+    var isPlacing: Bool { placements > 0 }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let recents: RecentStore
@@ -174,6 +176,11 @@ final class EditorModel {
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
     @ObservationIgnored private var scan: Task<Int, Never>?
+    /// Box work that waits for Vision: a new box, a scope switch, the end of a move. Export and Recent wait for it, so
+    /// a quick Copy never leaves out a box the user just drew.
+    @ObservationIgnored private var placement: Task<Void, Never>?
+    /// How many boxes are being placed. Share is unavailable until it is zero.
+    private var placements = 0
     /// For the usage events: when this edit opened, how often it was exported, and what was already reported.
     @ObservationIgnored private let openedAt = ContinuousClock.now
     @ObservationIgnored private var exportCount = 0
@@ -402,7 +409,7 @@ final class EditorModel {
     }
 
     func exportPNG() async throws -> Data {
-        if let scan { _ = await scan.value }
+        await settle()
         endGesture()
         let document = document
         let cache = renderCache
@@ -420,15 +427,36 @@ final class EditorModel {
         return document.redactions.first { $0.id == id }
     }
 
+    /// Runs box work after any earlier box work, so placements finish in the order they were asked for.
+    private func placing(_ work: @escaping @MainActor @Sendable () async -> Void) async {
+        let earlier = placement
+        placements += 1
+        let task = Task {
+            _ = await earlier?.value
+            await work()
+            placements -= 1
+        }
+        placement = task
+        await task.value
+    }
+
+    /// Waits for the look for private details and for any box still being placed, so what leaves the editor has them.
+    private func settle() async {
+        if let scan { _ = await scan.value }
+        while isPlacing { _ = await placement?.value }
+    }
+
     /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
-        let target = await target(for: redactScope, over: rect)
-        let redaction = Redaction(
-            rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint,
-            strength: redactStrength)
-        apply { $0.redactions.append(redaction) }
-        selectedRedactionID = redaction.id
-        Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
+        await placing { [self] in
+            let target = await target(for: redactScope, over: rect)
+            let redaction = Redaction(
+                rect: fitted(rect, to: target), style: redactStyle, target: target, tint: redactTint,
+                strength: redactStrength)
+            apply { $0.redactions.append(redaction) }
+            selectedRedactionID = redaction.id
+            Analytics.shared.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
+        }
     }
 
     /// For people who don't know a drag draws a box: adds one across the middle of the image, then selects it so it
@@ -472,12 +500,14 @@ final class EditorModel {
     func chooseRedactScope(_ scope: RedactScope) async {
         redactScope = scope
         defaults.set(scope.rawValue, forKey: Self.redactScopeKey)
-        guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
-        let target = await target(for: scope, over: selected.rect)
-        let rect = fitted(selected.rect, to: target)
-        update(selected.id) {
-            $0.target = target
-            $0.rect = rect
+        await placing { [self] in
+            guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
+            let target = await target(for: scope, over: selected.rect)
+            let rect = fitted(selected.rect, to: target)
+            update(selected.id) {
+                $0.target = target
+                $0.rect = rect
+            }
         }
     }
 
@@ -499,15 +529,23 @@ final class EditorModel {
     /// Ends a move or resize as one undo step. A text box finds its words again in the new area, and covers the whole
     /// area when it finds none, so a word it hid before never shows again.
     func finishReshape() async {
-        if let selected = selectedRedaction, case .text = selected.target, draft != nil {
-            let target = await target(for: .text, over: selected.rect)
-            let rect = fitted(selected.rect, to: target)
-            update(selected.id) {
-                $0.target = target
-                $0.rect = rect
-            }
+        // Decided now, not when the placement runs: a Copy or Back in between ends the gesture and closes the draft.
+        guard let selected = selectedRedaction, case .text = selected.target, draft != nil else {
+            endGesture()
+            return
         }
-        endGesture()
+        let id = selected.id
+        await placing { [self] in
+            if let current = document.redactions.first(where: { $0.id == id }) {
+                let target = await target(for: .text, over: current.rect)
+                let rect = fitted(current.rect, to: target)
+                update(id) {
+                    $0.target = target
+                    $0.rect = rect
+                }
+            }
+            endGesture()
+        }
     }
 
     /// Selects the topmost redaction under a source-pixel point, or clears the selection.
@@ -677,6 +715,7 @@ final class EditorModel {
         let earlier = saving
         let task = Task<Bool, Never> {
             _ = await earlier?.value
+            await settle()
             return await writeToRecents()
         }
         saving = task

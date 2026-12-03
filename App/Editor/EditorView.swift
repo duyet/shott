@@ -258,13 +258,14 @@ struct EditorView: View {
     /// Share, Save and Copy in one menu, so the bottom bar keeps only the fastest one.
     private var exportMenu: some View {
         Menu {
-            // Share renders the document it was given. While the look for private details runs, that document does
-            // not have them hidden yet, so Share waits. Copy and Save wait inside `exportPNG`.
+            // Share renders the document it was given. While the look for private details runs or a box is being
+            // placed, that document does not have them hidden yet, so Share waits. Copy and Save wait inside
+            // `exportPNG`.
             let shot = ShotPNG(document: model.document) { [model] in model.trackExport(.share) }
             ShareLink(item: shot, preview: sharePreview) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
-            .disabled(model.isScanning)
+            .disabled(model.isScanning || model.isPlacing)
             Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
                 .accessibilityIdentifier("export.save")
             Button("Copy", systemImage: "doc.on.doc") { copy() }
@@ -436,6 +437,8 @@ struct EditorView: View {
     private func copy() {
         guard !isCopying, !didCopy else { return }
         isCopying = true
+        // The stack button can swap `model` while this waits. The copy stays with the edit it started with.
+        let model = model
         Task {
             guard let png = try? await model.exportPNG() else {
                 isCopying = false
@@ -485,6 +488,7 @@ struct EditorView: View {
     private func save() {
         guard !isSaving else { return }
         isSaving = true
+        let model = model
         Task {
             guard let png = try? await model.exportPNG() else {
                 isSaving = false

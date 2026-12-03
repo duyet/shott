@@ -466,6 +466,41 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
+    /// A Copy right after a drag used to export before Vision placed the box, so the picture left with the words
+    /// the user had just boxed.
+    @Test func anExportRightAfterDrawingABoxHidesIt() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let whole = PixelRect(x: 0, y: 0, width: 900, height: 300)
+        let placing = Task { await model.redact(whole) }
+        for _ in 0..<100_000 where !model.isPlacing { await Task.yield() }
+        #expect(model.isPlacing)
+
+        let png = try await model.exportPNG()
+        await placing.value
+        #expect(model.document.redactions.count == 1)
+        let items = try await TextFinder.recognize(in: try ImageLoader.decode(png), rect: whole)
+        #expect(!(RecognizedCopy(items)?.text ?? "").contains("Shott"), "The export has the box burned in")
+    }
+
+    /// Leaving the editor while Vision looks for private details kept the edit without the boxes it was about to add,
+    /// and a reopened Recent is never scanned again.
+    @Test func aSaveDuringTheScanKeepsWhatItHides() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let recents = makeRecents()
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: recents)
+        let scan = Task { await model.hidePrivateDetails() }
+        for _ in 0..<100_000 where !model.isScanning { await Task.yield() }
+        #expect(model.isScanning)
+        model.apply { $0.backdrop = Backdrop() }
+
+        #expect(await model.keepEdits())
+        #expect(await scan.value == 1)
+        let kept = try await recents.load(try #require(model.recentID))
+        #expect(kept.redactions.count == 1)
+    }
+
     /// Copy keeps the edit while Back, or the app going to the background, keeps it too. Two saves of an edit that
     /// had no Recent yet each made one, with a second copy of the screenshot.
     @Test func twoSavesAtOnceKeepOneRecent() async throws {
