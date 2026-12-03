@@ -74,11 +74,59 @@ struct RenderPerfTests {
     }
 
     /// A shot over the pixel limit is never held between renders, so a huge image cannot sit in memory twice.
-    @Test func aHugeShotIsNotKeptInTheCache() throws {
-        let document = Self.redactedDocument(width: 4000, height: 2100)
+    @Test func aShotOverTheLimitIsNotKeptInTheCache() throws {
+        var document = Self.redactedDocument(width: 300, height: 600)
+        document.quarters = 1
+        let cache = RenderCache(maxPixels: 100_000)
+        _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        #expect(cache.burns == 2)
+        #expect(cache.turns == 2)
+    }
+
+    /// A long scrolling capture is well over 8 MP. It used to be burned in again on every backdrop change.
+    @Test func aLongCaptureIsKeptLikeAnyOtherShot() throws {
+        var document = Self.redactedDocument(width: 1179, height: 9000)
         let cache = RenderCache()
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        document.backdrop?.padding = 0.2
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
+        #expect(cache.burns == 1)
+    }
+
+    /// The scan, every drawn box and every hold on a turned picture ask for the turned source. It is turned once.
+    @Test func theTurnedSourceIsMadeOncePerSourceAndTurn() throws {
+        var document = RenderFixture.document(width: 40, height: 20)
+        let cache = RenderCache()
+        #expect(cache.orientedImage(of: document) === document.source.cgImage)
+        #expect(cache.turns == 0, "No turn, nothing to make")
+
+        document.quarters = 1
+        let first = try #require(cache.orientedImage(of: document))
+        let second = try #require(cache.orientedImage(of: document))
+        #expect(first === second)
+        #expect(first.width == 20 && first.height == 40)
+        #expect(cache.turns == 1)
+
+        document.quarters = 5
+        #expect(cache.orientedImage(of: document) === first, "Five quarter turns are one")
+        document.quarters = 2
+        let half = try #require(cache.orientedImage(of: document))
+        #expect(half.width == 40 && cache.turns == 2)
+    }
+
+    @Test func renderingATurnedShotThroughTheCacheTurnsItOnce() throws {
+        var document = Self.redactedDocument(width: 300, height: 600)
+        document.quarters = 1
+        document.crop = PixelRect(Orientation.size(document.source.pixelSize, quarters: 1))
+        let cache = RenderCache()
+        for padding in [0.1, 0.3] {
+            document.backdrop?.padding = padding
+            _ = try Renderer.render(document, maxPixel: 400, cache: cache)
+        }
+        document.redactions[0].rect.x += 10
+        _ = try Renderer.render(document, maxPixel: 400, cache: cache)
+        #expect(cache.turns == 1)
         #expect(cache.burns == 2)
     }
 

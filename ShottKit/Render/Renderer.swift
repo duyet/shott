@@ -10,7 +10,8 @@ enum Renderer {
     ) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
         func burn() throws -> CGImage {
-            guard let turned = doc.orientedImage else { throw RedactorError.unreadablePixels }
+            let turned = cache == nil ? doc.orientedImage : cache?.orientedImage(of: doc)
+            guard let turned else { throw RedactorError.unreadablePixels }
             let full = PixelRect(doc.orientedSize)
             let cropped: CGImage
             if crop == full {
