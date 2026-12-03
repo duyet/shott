@@ -74,7 +74,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.reset")
                     } footer: {
                         Text(
-                            "Clears the default backdrop and the hide style, color and strength Shott remembers, and "
+                            "Clears the backdrop and the hide style, color and strength Shott remembers, and "
                                 + "puts the Hide and Copy switches back to how they started. Your recent edits stay."
                         )
                         .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))

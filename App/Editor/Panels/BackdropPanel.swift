@@ -6,10 +6,10 @@ struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
 
-    @State private var kind: FillKind = .colormix
+    @State private var kind: FillKind
     @State private var showsMore = false
     @State private var pickedItem: PhotosPickerItem?
-    @State private var photoIDs: [String] = []
+    @State private var photoIDs: [String]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,6 +33,14 @@ struct BackdropPanel: View {
             case .wallpaper, .photo: self = .image
             }
         }
+    }
+
+    /// Opens on the tab of the current backdrop, with its photos already listed, so the picked item is in view at once.
+    init(model: EditorModel, onToast: @escaping (String, String) -> Void) {
+        self.model = model
+        self.onToast = onToast
+        _kind = State(initialValue: FillKind((model.document.backdrop ?? Backdrop()).fill))
+        _photoIDs = State(initialValue: PhotoBackdropStore.shared.list())
     }
 
     private var backdrop: Backdrop { model.document.backdrop ?? Backdrop() }
@@ -81,25 +89,6 @@ struct BackdropPanel: View {
 
     private var header: some View {
         PanelHeader(title: Theme.headline("Pick a ", bold: "backdrop")) {
-            Menu {
-                Button("Set as Default", systemImage: "star") {
-                    if model.setBackdropAsDefault() { onToast("New screenshots use this backdrop", "star.fill") }
-                }
-                Button("Clear Default", systemImage: "star.slash") {
-                    model.clearDefaultBackdrop()
-                    onToast("Default cleared", "star.slash")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: Theme.target, height: Theme.target)
-                    .background(Theme.ink.opacity(0.07), in: .circle)
-                    .contentShape(.circle)
-            }
-            .accessibilityLabel("More")
-            .accessibilityIdentifier("backdrop.more")
-
             PanelPillButton(title: "Remove", role: .destructive) { model.removeBackdrop() }
                 .accessibilityIdentifier("backdrop.remove")
             PanelDoneButton { model.panel = nil }
@@ -206,22 +195,28 @@ struct BackdropPanel: View {
     private static let swatchSide: CGFloat = 40
     private static let swatchRing: CGFloat = 3
 
-    /// One row of swatches that scrolls sideways and bleeds to the panel's edges.
-    private func swatchRow(@ViewBuilder _ swatches: () -> some View) -> some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 2) {
-                swatches()
+    /// One row of swatches that scrolls sideways and bleeds to the panel's edges. It opens with the `selected` swatch
+    /// (a `ForEach` id) in view.
+    private func swatchRow(selected: String?, @ViewBuilder _ swatches: () -> some View) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 2) {
+                    swatches()
+                }
+                .padding(.horizontal, Self.inset - Self.swatchRing)
             }
-            .padding(.horizontal, Self.inset - Self.swatchRing)
+            .scrollIndicators(.hidden)
+            .onAppear {
+                if let selected { proxy.scrollTo(selected, anchor: .center) }
+            }
         }
-        .scrollIndicators(.hidden)
         .frame(height: Self.swatchSide + 2 * Self.swatchRing)
         .padding(.horizontal, -Self.inset)
     }
 
     private var gradients: some View {
         VStack(spacing: Self.gap) {
-            swatchRow {
+            swatchRow(selected: currentGradient?.presetID) {
                 ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
                     gradientSwatch(preset, index: index)
                 }
@@ -317,7 +312,7 @@ struct BackdropPanel: View {
     /// Your photo first, then the photos Shott remembers, then the bundled wallpapers.
     private var images: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
-            swatchRow {
+            swatchRow(selected: currentPhotoID ?? currentWallpaperID) {
                 PhotosPicker(selection: $pickedItem, matching: .images) { yourPhotoTile }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Your photo")

@@ -119,7 +119,8 @@ enum ExportError: Error {
 
 @Observable @MainActor
 final class EditorModel {
-    static let defaultBackdropKey = "defaultBackdrop"
+    /// The last backdrop picked in any editor. New screenshots open with it.
+    static let lastBackdropKey = "lastBackdrop"
     static let redactStyleKey = "redactStyle"
     static let redactScopeKey = "redactScope"
     static let redactTintKey = "redactTint"
@@ -133,6 +134,7 @@ final class EditorModel {
         didSet {
             scheduleRender()
             if history.current != oldValue.current, !isAutomatic { taps += 1 }
+            if history.current.backdrop != oldValue.current.backdrop, !isAutomatic { rememberBackdrop() }
         }
     }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -216,12 +218,12 @@ final class EditorModel {
         self.redactScope = defaults.string(forKey: Self.redactScopeKey).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: Self.redactTintKey).flatMap(RedactTint.init(storage:)) ?? .gray
         self.redactStrength = Self.storedStrength(in: defaults)
-        self.history = History(ShotDocument(source: source, backdrop: Self.storedDefault(in: defaults)))
+        self.history = History(ShotDocument(source: source, backdrop: Self.lastBackdrop(in: defaults)))
         self.previewMaxPixel = previewMaxPixel
         scheduleRender()
     }
 
-    /// Reopens a Recent edit exactly as it was left. The stored default backdrop is not applied again.
+    /// Reopens a Recent edit exactly as it was left. The remembered backdrop is not applied to it.
     init(
         document: ShotDocument, recentID: UUID, defaults: UserDefaults = SharedContainer.defaults,
         previewMaxPixel: Int? = 1600, recents: RecentStore = .shared, analytics: Analytics = .shared
@@ -309,7 +311,7 @@ final class EditorModel {
         taps += 1
         if tool == .backdrop, document.backdrop == nil {
             isAutomatic = true
-            apply { $0.backdrop = Self.storedDefault(in: defaults) ?? Backdrop() }
+            apply { $0.backdrop = Self.lastBackdrop(in: defaults) ?? Backdrop() }
             isAutomatic = false
         }
         panel = tool
@@ -322,11 +324,14 @@ final class EditorModel {
         panel = nil
     }
 
-    @discardableResult
-    func setBackdropAsDefault() -> Bool {
-        guard let backdrop = document.backdrop, let data = try? JSONEncoder().encode(backdrop) else { return false }
-        defaults.set(data, forKey: Self.defaultBackdropKey)
-        return true
+    /// Remembers the backdrop the user just picked, so the next new screenshot opens with it. Removing the backdrop
+    /// remembers nothing, and the drag position stays with this edit.
+    private func rememberBackdrop() {
+        guard var backdrop = history.current.backdrop else { return }
+        backdrop.offsetX = 0
+        backdrop.offsetY = 0
+        guard let data = try? JSONEncoder().encode(backdrop) else { return }
+        defaults.set(data, forKey: Self.lastBackdropKey)
     }
 
     /// Saves a picked photo, remembers it for next time and makes it the backdrop. It keeps the blur an image backdrop
@@ -340,15 +345,11 @@ final class EditorModel {
         apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
     }
 
-    /// The default backdrop's photo must outlive the six-photo limit, or the default would quietly lose its image.
-    /// Every call that adds a photo to the store names it to keep.
+    /// The remembered backdrop's photo must outlive the six-photo limit, or the next new screenshot would quietly lose
+    /// its image. Every call that adds a photo to the store names it to keep.
     static func defaultPhotoIDs(in defaults: UserDefaults) -> Set<String> {
-        if case .photo(let photoID, _)? = storedDefault(in: defaults)?.fill { return [photoID] }
+        if case .photo(let photoID, _)? = lastBackdrop(in: defaults)?.fill { return [photoID] }
         return []
-    }
-
-    func clearDefaultBackdrop() {
-        defaults.removeObject(forKey: Self.defaultBackdropKey)
     }
 
     /// Missing means full strength. `double(forKey:)` would turn that into 0.
@@ -372,19 +373,19 @@ final class EditorModel {
         defaults.bool(forKey: copyStaysKey)
     }
 
-    /// Puts the editor's choices back to how a new install has them: no default backdrop, new boxes blur text under
+    /// Puts the editor's choices back to how a new install has them: no remembered backdrop, new boxes blur text under
     /// a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the first-run hint
     /// shows again. Recent edits and the usage choice are not touched.
     static func resetChoices(in defaults: UserDefaults) {
         let keys = [
-            defaultBackdropKey, redactStyleKey, redactScopeKey, redactTintKey, redactStrengthKey, autoHideKey,
+            lastBackdropKey, redactStyleKey, redactScopeKey, redactTintKey, redactStrengthKey, autoHideKey,
             copySavesKey, copyStaysKey, drawHintKey,
         ]
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
-    static func storedDefault(in defaults: UserDefaults) -> Backdrop? {
-        guard let data = defaults.data(forKey: defaultBackdropKey) else { return nil }
+    static func lastBackdrop(in defaults: UserDefaults) -> Backdrop? {
+        guard let data = defaults.data(forKey: lastBackdropKey) else { return nil }
         return try? JSONDecoder().decode(Backdrop.self, from: data)
     }
 

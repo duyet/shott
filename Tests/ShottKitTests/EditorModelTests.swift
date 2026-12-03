@@ -50,24 +50,107 @@ struct EditorModelTests {
         #expect(model.document.backdrop?.shadow == 0.9)
     }
 
-    @Test func aScreenshotOpensWithoutABackdropUntilOneIsSetAsDefault() throws {
+    /// The last pick is the default: no star to press, and opening the panel alone picks nothing.
+    @Test func aNewScreenshotOpensWithTheLastBackdropPicked() throws {
         let defaults = try makeDefaults()
         let first = EditorModel(source: try makeSource(), defaults: defaults)
         #expect(first.document.backdrop == nil)
 
         first.open(.backdrop)
+        #expect(
+            EditorModel(source: try makeSource(), defaults: defaults).document.backdrop == nil,
+            "Opening the panel only shows the shipped backdrop; nothing is picked yet")
+
         first.apply {
             $0.backdrop?.padding = 0.12
+            $0.backdrop?.shadow = 0.7
+            $0.backdrop?.aspect = .square
             $0.backdrop?.fill = .solid(RGBA(1, 0, 0))
         }
-        #expect(first.setBackdropAsDefault())
 
         let next = EditorModel(source: try makeSource(), defaults: defaults)
         #expect(next.document.backdrop == first.document.backdrop)
         #expect(!next.canUndo)
 
-        next.clearDefaultBackdrop()
-        #expect(EditorModel(source: try makeSource(), defaults: defaults).document.backdrop == nil)
+        next.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: "dune", blur: 0.3) }
+        let third = EditorModel(source: try makeSource(), defaults: defaults)
+        #expect(third.document.backdrop?.fill == .wallpaper(wallpaperID: "dune", blur: 0.3))
+        #expect(third.document.backdrop?.padding == 0.12, "The settings are remembered with the fill")
+    }
+
+    @Test func aSliderDragIsRememberedWhenItEnds() throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.beginGesture()
+        model.apply { $0.backdrop?.shadow = 0.9 }
+        model.endGesture()
+
+        #expect(EditorModel.lastBackdrop(in: defaults)?.shadow == 0.9)
+    }
+
+    @Test func removingTheBackdropAndTheDragPositionAreNotRemembered() throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply {
+            $0.backdrop?.fill = .solid(RGBA(0, 1, 0))
+            $0.backdrop?.offsetX = 0.5
+            $0.backdrop?.offsetY = -0.5
+        }
+        let remembered = try #require(EditorModel.lastBackdrop(in: defaults))
+        #expect(remembered.fill == .solid(RGBA(0, 1, 0)))
+        #expect(remembered.offsetX == 0 && remembered.offsetY == 0, "A moved screenshot stays with its own edit")
+
+        model.removeBackdrop()
+        #expect(EditorModel.lastBackdrop(in: defaults) == remembered, "Removing it from one edit forgets nothing")
+    }
+
+    @Test func aRecentKeepsItsOwnBackdrop() throws {
+        let defaults = try makeDefaults()
+        let own = Backdrop(padding: 0.2, fill: .solid(RGBA(0, 0, 1)))
+        let recent = EditorModel(source: try makeSource(), defaults: defaults)
+        recent.apply { $0.backdrop = own }
+
+        let picker = EditorModel(source: try makeSource(), defaults: defaults)
+        picker.open(.backdrop)
+        picker.apply { $0.backdrop?.fill = .solid(RGBA(1, 0, 0)) }
+
+        let reopened = EditorModel(
+            document: recent.document, recentID: UUID(), defaults: defaults, recents: makeRecents())
+        #expect(reopened.document.backdrop == own)
+        #expect(EditorModel.lastBackdrop(in: defaults)?.fill == .solid(RGBA(1, 0, 0)))
+        let noBackdrop = EditorModel(
+            document: ShotDocument(source: try makeSource(), backdrop: nil), recentID: UUID(), defaults: defaults,
+            recents: makeRecents())
+        #expect(noBackdrop.document.backdrop == nil, "A Recent without a backdrop does not gain the remembered one")
+    }
+
+    /// The photo store keeps six. The remembered photo is named to keep, so six newer picks cannot push it out.
+    @Test func theRememberedPhotoIsNotEvicted() throws {
+        let defaults = try makeDefaults()
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-remembered-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = PhotoBackdropStore(directory: root)
+        let image = try #require(
+            CGContext(
+                data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+        let jpeg = try RecentStore.jpegData(image)
+        let kept = try store.add(jpeg)
+
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply { $0.backdrop?.fill = .photo(photoID: kept, blur: 0.2) }
+        #expect(EditorModel.defaultPhotoIDs(in: defaults) == [kept])
+
+        for _ in 0..<(PhotoBackdropStore.limit + 2) {
+            try store.add(jpeg, keeping: EditorModel.defaultPhotoIDs(in: defaults))
+        }
+        #expect(store.hasPhoto(kept))
+        #expect(store.list().count == PhotoBackdropStore.limit)
     }
 
     @Test func removingTheBackdropShrinksOutputAndCanBeUndone() throws {
@@ -367,7 +450,7 @@ struct EditorModelTests {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         model.apply { $0.backdrop = Backdrop() }
-        #expect(model.setBackdropAsDefault())
+        #expect(EditorModel.lastBackdrop(in: defaults) != nil)
         model.chooseRedactStyle(.erase)
         await model.chooseRedactScope(.area)
         model.chooseRedactTint(.custom(rgb: 0x902CF5))
@@ -380,7 +463,8 @@ struct EditorModelTests {
         EditorModel.resetChoices(in: defaults)
 
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
-        #expect(next.document.backdrop == nil, "No default backdrop")
+        #expect(next.document.backdrop == nil, "No remembered backdrop")
+        #expect(EditorModel.lastBackdrop(in: defaults) == nil)
         #expect(next.redactStyle == .blur)
         #expect(next.redactScope == .text)
         #expect(next.redactTint == .gray)
