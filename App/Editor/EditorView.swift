@@ -55,6 +55,10 @@ struct EditorView: View {
             .onChange(of: model.notice) { _, notice in
                 if let notice { show(Toast(message: notice.message, symbol: "info.circle.fill")) }
             }
+            .onChange(of: model.panel) { _, panel in
+                // A toast written for the bare editor, such as the first-run hint, is wrong over a tool.
+                if panel != nil { toast = nil }
+            }
             .onChange(of: model.recognized) { _, copy in
                 guard let copy else { return }
                 UIPasteboard.general.string = copy.text
@@ -163,6 +167,8 @@ struct EditorView: View {
     /// Jumps to another recent edit without going back to Home. It shows only when there is one to jump to.
     private var stackButton: some View {
         Button {
+            // One sheet at a time: an open tool closes before the stack shows.
+            model.panel = nil
             Task {
                 await model.reloadRecentEdits()
                 showsStack = true
@@ -407,7 +413,8 @@ struct EditorView: View {
 
     /// The first time the editor opens, it says that a drag on the image hides an area.
     private func showDrawHintOnce() {
-        guard !didShowDrawHint else { return }
+        // With a tool open a drag does something else, so the hint waits for the next edit.
+        guard !didShowDrawHint, model.panel == nil else { return }
         didShowDrawHint = true
         show(Toast(message: "Drag on the image to hide something", symbol: "hand.draw"), for: .seconds(3))
     }

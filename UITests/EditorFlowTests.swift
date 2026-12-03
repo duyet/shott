@@ -47,6 +47,9 @@ final class EditorFlowTests: XCTestCase {
         app.buttons["tool.crop"].tap()
         let done = app.buttons["panel.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertFalse(
+            app.staticTexts["Drag on the image to hide something"].exists,
+            "The first-run hint is about the bare editor and stays off a tool")
         attachScreenshot("2 Crop panel", app)
         done.tap()
 
