@@ -151,15 +151,14 @@ struct SelectionOverlay: View {
     private func armHold(at start: CGPoint) {
         guard hold.task == nil, !hold.moved, !hold.didHold else { return }
         let point = SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop)
-        let reshaping: Bool
-        if case .reshape? = action { reshaping = true } else { reshaping = false }
+        // A press on a handle resizes; finishReshape re-reads the words when it ends, so no hold copies here.
+        if case .reshape? = action { return }
         let model = model
         let hold = hold
         hold.task = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             hold.didHold = true
-            if reshaping { model.endGesture() }
             await model.copyText(at: point)
         }
     }
