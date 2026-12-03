@@ -41,15 +41,21 @@ struct ToolCoach: View {
             .accessibilityIdentifier("tool.coach")
         }
     }
+
+    /// Where the demo's loop is, 0...1. With Reduce Motion it holds one frame that shows the gesture's result.
+    static func demoPhase(at date: Date, isStill: Bool) -> Double {
+        isStill ? 0.8 : date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.8) / 2.8
+    }
 }
 
 /// A two-second loop of the gesture the tool expects.
 private struct CoachDemo: View {
     let tool: EditorTool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.8) / 2.8
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+            let phase = ToolCoach.demoPhase(at: timeline.date, isStill: reduceMotion)
             ZStack {
                 Theme.page
                 content(phase)

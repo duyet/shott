@@ -504,6 +504,16 @@ struct EditorModelTests {
         #expect(!model.trackClosed())
     }
 
+    /// A hold on a tool plays a looping demo. With Reduce Motion it must hold still, on a frame that shows what
+    /// the gesture does.
+    @Test func theToolDemoHoldsStillWithReduceMotion() {
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        let later = start.addingTimeInterval(1)
+        #expect(ToolCoach.demoPhase(at: start, isStill: true) == ToolCoach.demoPhase(at: later, isStill: true))
+        #expect(ToolCoach.demoPhase(at: start, isStill: true) > 0.55, "Past the point where each demo shows its result")
+        #expect(ToolCoach.demoPhase(at: start, isStill: false) != ToolCoach.demoPhase(at: later, isStill: false))
+    }
+
     @Test func aSolidBoxTakesThePickedColor() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.chooseRedactStyle(.solid)
