@@ -173,7 +173,7 @@ struct SelectionOverlay: View {
                 SelectionGeometry.corner(near: point, of: frame, reach: Self.cornerReach)
                 ?? (frame.insetBy(dx: -6, dy: -6).contains(point) ? .move : nil)
             if let handle {
-                model.beginGesture()
+                model.beginReshape()
                 return .reshape(handle: handle, start: selected.rect.cgRect)
             }
         }

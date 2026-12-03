@@ -94,6 +94,9 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(gray.waitForExistence(timeout: 5))
         gray.tap()
         XCTAssertEqual(options.value as? String, "Blur, Gray")
+        let strength = app.sliders["redact.strength"]
+        strength.adjust(toNormalizedSliderPosition: 0.2)
+        XCTAssertTrue(strength.exists, "The bar stays while its strength slider is dragged")
 
         app.buttons["redact.scope.area"].tap()
         XCTAssertTrue(app.buttons["redact.scope.area"].isSelected, "The picked box should cover its whole area")

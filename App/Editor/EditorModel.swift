@@ -219,8 +219,9 @@ final class EditorModel {
     var isSelecting: Bool { panel == .redact || panel == .text }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
-    /// A box is being moved or resized. Its bar hides until the drag ends.
-    var isReshaping: Bool { draft != nil && selectedRedactionID != nil }
+    /// A box is being moved or resized. Its bar hides until the drag ends. The bar's own strength slider also edits in
+    /// a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
+    private(set) var isReshaping = false
     var isCropped: Bool { document.crop != PixelRect(document.orientedSize) }
 
     func apply(_ change: (inout ShotDocument) -> Void) {
@@ -238,6 +239,7 @@ final class EditorModel {
 
     func endGesture() {
         cancelPendingCommit()
+        if isReshaping { isReshaping = false }
         guard let finished = draft else { return }
         draft = nil
         history.apply { $0 = finished }
@@ -459,7 +461,13 @@ final class EditorModel {
         }
     }
 
-    /// Moves or resizes the selected box during a drag. Call `beginGesture` first and `finishReshape` at the end.
+    /// Starts a move or resize of the selected box. `reshapeSelectedRedaction` follows, then `finishReshape`.
+    func beginReshape() {
+        beginGesture()
+        isReshaping = selectedRedactionID != nil
+    }
+
+    /// Moves or resizes the selected box during a drag, between `beginReshape` and `finishReshape`.
     func reshapeSelectedRedaction(_ rect: PixelRect) {
         guard let id = selectedRedactionID else { return }
         apply { document in

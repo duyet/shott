@@ -217,15 +217,31 @@ struct EditorModelTests {
         let start = PixelRect(x: 4, y: 4, width: 20, height: 20)
         await model.redact(start)
 
-        model.beginGesture()
+        model.beginReshape()
         for x in [6, 8, 10] {
             model.reshapeSelectedRedaction(PixelRect(x: x, y: 4, width: 20, height: 20))
         }
+        #expect(model.isReshaping, "The box's bar hides while the box moves")
         await model.finishReshape()
+        #expect(!model.isReshaping)
         #expect(model.selectedRedaction?.rect == PixelRect(x: 10, y: 4, width: 20, height: 20))
 
         model.undo()
         #expect(model.document.redactions.first?.rect == start)
+    }
+
+    /// The box's bar holds the strength slider. A drag on the slider edits in a draft, as a move does, and used to
+    /// count as one: the bar hid as soon as the slider moved, so the slider could not be dragged.
+    @Test func draggingTheStrengthSliderKeepsTheBoxBar() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+
+        model.beginGesture()
+        model.chooseRedactStrength(0.4)
+        #expect(!model.isReshaping)
+        model.endGesture()
+        #expect(model.selectedRedaction?.strength == 0.4)
     }
 
     @Test func aBoxStaysPickedWhileHideOpensAndAfterItCloses() async throws {
