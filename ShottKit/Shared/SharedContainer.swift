@@ -20,6 +20,12 @@ enum SharedContainer {
     /// The root for the files both targets share.
     static let directory: URL = groupURL ?? URL.applicationSupportDirectory
 
+    /// True in the "Edit in Shott" share extension. An extension cannot open a link or the Settings app, so the
+    /// editor leaves those buttons out there.
+    static let isExtension = isExtensionBundle(Bundle.main.bundleURL)
+
+    static func isExtensionBundle(_ url: URL) -> Bool { url.pathExtension == "appex" }
+
     /// Clears the shared settings, for `-uitest` launches. Without the group, the app's own defaults are the shared ones.
     static func resetDefaults() {
         if groupURL != nil {

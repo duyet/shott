@@ -109,10 +109,14 @@ struct EditorView: View {
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                if SharedContainer.isExtension {
+                    Button("OK", role: .cancel) {}
+                } else {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    Button("Cancel", role: .cancel) {}
                 }
-                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Shott needs permission to add images to your library. You can allow it in Settings.")
             }
@@ -368,7 +372,7 @@ struct EditorView: View {
                     PanelPillButton(title: "Join lines") { model.joinRecognizedLines() }
                         .accessibilityIdentifier("text.join")
                 }
-                if let link = copy.link {
+                if let link = copy.link, !SharedContainer.isExtension {
                     PanelPillButton(title: "Open link") { openURL(link) }
                         .accessibilityIdentifier("text.openLink")
                 }
