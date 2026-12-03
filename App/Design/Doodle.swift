@@ -3,8 +3,7 @@ import SwiftUI
 /// Shott's hand-drawn line art. `design/doodles/doodles.py` draws every image, and each takes the ink it is given.
 struct Doodle: View {
     enum Name: String {
-        case shot, camera, sparkle, clipboard
-        case cameraBold = "camera-bold"
+        case clipboard
         case plantFrame = "plant-frame"
         case folderLeaves = "folder-leaves"
     }
@@ -61,13 +60,6 @@ struct DoodleSparkle: Shape {
             if step == 0 { path.move(to: next) } else { path.addLine(to: next) }
         }
         return path
-    }
-}
-
-extension View {
-    /// A card at the one card radius. Neutral by default, or on a pastel.
-    func card(_ color: Color = Theme.surface) -> some View {
-        background(color, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
 

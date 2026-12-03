@@ -15,7 +15,7 @@ extension PixelBuffer {
     /// about 1.5 times as tall as its letters, and a sixth of that left the line readable, so a small box gets two
     /// rows of blocks. `strength` 0 gives blocks 0.6 times as big, never under 8 pixels.
     static func pixelBlock(short: Int, strength: Double) -> Int {
-        let s = min(max(strength, 0), 1)
+        let s = Layout.clamp(strength, 0, 1)
         let coarse = max(short / 6, min(short / 2, lineBlock))
         return max(8, Int((Double(coarse) * (0.6 + 0.4 * s)).rounded()))
     }

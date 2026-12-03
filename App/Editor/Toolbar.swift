@@ -12,17 +12,6 @@ extension EditorTool {
     }
 }
 
-extension RedactStyle {
-    var pastel: Theme.Pastel {
-        switch self {
-        case .blur: .lavender
-        case .pixelate: .mustard
-        case .solid: .blush
-        case .erase: .mint
-        }
-    }
-}
-
 /// The four tools and auto-hide, as plain ink symbols on the bar. A tap opens the tool. A hold shows its name and a
 /// short demo.
 struct EditorTools: View {
@@ -122,7 +111,6 @@ struct PanelHeader<Trailing: View>: View {
     }
 }
 
-/// Done, for the tool panels: an ink capsule, like the primary action on Home.
 struct PanelDoneButton: View {
     let action: () -> Void
 
@@ -141,7 +129,6 @@ struct PanelDoneButton: View {
     }
 }
 
-/// A soft capsule control for the panels' secondary buttons, such as Reset and Remove.
 struct PanelPillButton: View {
     let title: String
     var role: ButtonRole?
@@ -161,7 +148,6 @@ struct PanelPillButton: View {
     }
 }
 
-/// A segmented control in the Home style: the choice is an ink capsule on a soft track.
 struct PastelSegmented<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     @Binding var selection: Value

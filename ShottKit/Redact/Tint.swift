@@ -6,7 +6,7 @@ extension PixelBuffer {
     /// back. A side that sits on the image edge has nothing beside it and stays as it is.
     mutating func roundCorners(_ rect: PixelRect, cornerRadius: Double) {
         guard let r = clamped(rect) else { return }
-        let radius = Float(min(max(cornerRadius, 0), Double(min(r.width, r.height)) / 2))
+        let radius = Float(Layout.clamp(cornerRadius, 0, Double(min(r.width, r.height)) / 2))
         let ends = Int(radius.rounded(.up))
         guard ends > 0 else { return }
         for j in 0..<r.height {
@@ -31,10 +31,10 @@ extension PixelBuffer {
     mutating func wash(_ rect: PixelRect, rgb: UInt32, opacity: Double, cornerRadius: Double = 0) {
         guard opacity > 0, let r = clamped(rect) else { return }
         let color: [Int] = [Int((rgb >> 16) & 0xFF), Int((rgb >> 8) & 0xFF), Int(rgb & 0xFF), 255]
-        let full = Int((min(max(opacity, 0), 1) * 256).rounded())
+        let full = Int((Layout.clamp(opacity, 0, 1) * 256).rounded())
         guard full > 0 else { return }
         let rowBytes = width * 4
-        let radius = Float(min(max(cornerRadius, 0), Double(min(r.width, r.height)) / 2))
+        let radius = Float(Layout.clamp(cornerRadius, 0, Double(min(r.width, r.height)) / 2))
         let ends = Int(radius.rounded(.up))
         bytes.withUnsafeMutableBufferPointer { pixels in
             for j in 0..<r.height {

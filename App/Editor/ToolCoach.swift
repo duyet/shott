@@ -48,7 +48,7 @@ struct ToolCoach: View {
     }
 }
 
-/// A two-second loop of the gesture the tool expects.
+/// A 2.8 second loop of the gesture the tool expects.
 private struct CoachDemo: View {
     let tool: EditorTool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

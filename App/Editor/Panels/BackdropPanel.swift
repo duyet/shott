@@ -323,12 +323,6 @@ struct BackdropPanel: View {
             }
             .sensoryFeedback(.selection, trigger: currentWallpaperID ?? currentPhotoID)
 
-            if BackdropPresets.wallpaperIDs.isEmpty {
-                ContentUnavailableView(
-                    "No Wallpapers Yet", systemImage: "photo.on.rectangle",
-                    description: Text("Bundled wallpapers arrive in an upcoming build."))
-            }
-
             SliderCell(
                 title: "Image Blur", identifier: "backdrop.slider.blur",
                 value: Binding(

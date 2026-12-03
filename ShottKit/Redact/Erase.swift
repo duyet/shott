@@ -1,9 +1,9 @@
 import Foundation
 
 extension PixelBuffer {
-    /// Fills `rect` from the 1px ring just outside it: a row-wise left/right lerp and a
-    /// column-wise top/bottom lerp, weighted toward the shorter span because that span's
-    /// border pixels are closer to the pixel being filled.
+    /// Covers `rect` with its surroundings. A flat ground around it gets one color. Otherwise the 1px ring just
+    /// outside is blended: a row-wise left/right lerp and a column-wise top/bottom lerp, weighted toward the shorter
+    /// span because that span's border pixels are closer to the pixel being filled.
     mutating func erase(_ rect: PixelRect) {
         guard let r = clamped(rect) else { return }
         // Most covered things sit on a flat ground (a bubble, a card, a page). Filling with that one color leaves

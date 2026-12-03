@@ -31,7 +31,7 @@ enum CropAspect: String, CaseIterable, Identifiable {
     }
 }
 
-enum CropHandle: CaseIterable, Identifiable {
+enum CropHandle: Identifiable {
     case topLeading, topTrailing, bottomLeading, bottomTrailing, move
 
     var id: Self { self }

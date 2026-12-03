@@ -117,7 +117,7 @@ enum Redactor {
 
     /// How much of the full blur a strength gives: two thirds at the soft end. Every setting has to hide. With less,
     /// a box drawn around one line of text left the line readable in the exported image.
-    static func amount(_ strength: Double) -> Double { (2 + min(max(strength, 0), 1)) / 3 }
+    static func amount(_ strength: Double) -> Double { (2 + Layout.clamp(strength, 0, 1)) / 3 }
 
     /// The radius of an area blur: half the box's short side at full strength, a third at the soft end.
     static func areaBlurRadius(short: Int, strength: Double) -> Int {
