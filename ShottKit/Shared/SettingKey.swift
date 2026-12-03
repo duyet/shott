@@ -1,0 +1,16 @@
+import Foundation
+
+/// The keys of the settings in `SharedContainer.defaults`. The values are stored on devices, so they never change.
+/// Read every setting from `SharedContainer.defaults`, never `.standard`.
+enum SettingKey {
+    /// The last backdrop picked in any editor. New screenshots open with it.
+    static let lastBackdrop = "lastBackdrop"
+    static let redactStyle = "redactStyle"
+    static let redactScope = "redactScope"
+    static let redactTint = "redactTint"
+    static let redactStrength = "redactStrength"
+    static let autoHide = "autoHidePrivateDetails"
+    static let copySaves = "copySavesToPhotos"
+    static let copyStays = "copyKeepsEditing"
+    static let drawHint = "didShowDrawHint"
+}
