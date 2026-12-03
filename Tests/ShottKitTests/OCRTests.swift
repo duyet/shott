@@ -47,6 +47,18 @@ struct OCRTests {
         }
     }
 
+    /// Vision read en-US only, so a text box over a line of Japanese with a number in it found the number alone and
+    /// shrank to it. With the language detected, the box covers the whole line.
+    @Test func aTextBoxOverMixedScriptCoversTheWholeLine() async throws {
+        let image = Fixtures.text(["東京タワー 2026"], width: 1000, height: 200, fontSize: 80)
+        let full = PixelRect(x: 0, y: 0, width: image.width, height: image.height)
+        let boxes = try await TextFinder.wordBoxes(in: image, rect: full)
+        print("ocr mixed boxes=\(boxes)")
+        #expect(!boxes.isEmpty)
+        let left = try #require(boxes.map(\.x).min())
+        #expect(left < image.width / 4, "The Japanese part should be read, not only the number")
+    }
+
     @Test func decodesTheQRCodePayloadFirst() async throws {
         let image = Fixtures.qr("https://example.com")
         let items = try await recognizeLogged(image, "qr")

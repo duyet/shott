@@ -96,6 +96,9 @@ enum TextFinder {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
+        // Screenshots hold many languages. Reading en-US only found the Latin words of a mixed line, so a text box
+        // shrank to them and left the rest showing.
+        request.automaticallyDetectsLanguage = true
         // Vision skips text shorter than 1/32 of the image height by default; screenshots have smaller text.
         request.minimumTextHeight = Float(min(1.0 / 32.0, 12.0 / Double(region.image.height)))
         return request
