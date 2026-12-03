@@ -47,7 +47,7 @@ actor RecentStore {
     }
 
     @discardableResult
-    func save(_ doc: ShotDocument, id: UUID?) async throws -> RecentEdit {
+    func save(_ doc: ShotDocument, id: UUID?, cache: RenderCache? = nil) async throws -> RecentEdit {
         let id = id ?? UUID()
         let folder = folder(for: id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -61,7 +61,7 @@ actor RecentStore {
 
         keepBackdropPhoto(of: doc, in: folder)
 
-        let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel, photos: photos)
+        let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel, photos: photos, cache: cache)
         try Self.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
 
         let date = now()
@@ -143,8 +143,9 @@ actor RecentStore {
         return try? JSONDecoder().decode(StoredDocument.self, from: data)
     }
 
-    /// Newest first. A folder whose document or source is unreadable is deleted rather than listed, unless it is a
-    /// save still in flight.
+    /// Newest first. A folder is deleted only when nothing could ever show it: a document whose screenshot is gone, or
+    /// no document at all and no save in flight. A document this version cannot read is not listed but kept. It may
+    /// come from another version of the app, and deleting it would lose the user's edit for good.
     private func scan() -> [RecentEdit] {
         let manager = FileManager.default
         guard let folders = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
@@ -153,11 +154,14 @@ actor RecentStore {
         var edits: [RecentEdit] = []
         for folder in folders {
             guard let id = UUID(uuidString: folder.lastPathComponent) else { continue }
-            if let stored = readDocument(in: folder), stored.edit.id == id,
-                manager.fileExists(atPath: folder.appending(path: "source.png").path)
-            {
+            guard manager.fileExists(atPath: folder.appending(path: "document.json").path) else {
+                if !isSaving(folder) { try? manager.removeItem(at: folder) }
+                continue
+            }
+            guard let stored = readDocument(in: folder), stored.edit.id == id else { continue }
+            if manager.fileExists(atPath: folder.appending(path: "source.png").path) {
                 edits.append(stored.edit)
-            } else if !isSaving(folder) {
+            } else {
                 try? manager.removeItem(at: folder)
             }
         }

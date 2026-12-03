@@ -759,7 +759,7 @@ final class EditorModel {
     private func writeToRecents() async -> Bool {
         let document = document
         if recentID != nil, document == keptDocument { return true }
-        guard let edit = try? await recents.save(document, id: recentID) else { return false }
+        guard let edit = try? await recents.save(document, id: recentID, cache: renderCache) else { return false }
         recentID = edit.id
         keptDocument = document
         return true

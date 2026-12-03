@@ -147,14 +147,43 @@ struct RecentStoreTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path), "What a cut-short save left is cleared")
     }
 
-    @Test func corruptDocumentIsSkippedAndDeleted() async throws {
+    /// Adding a required field to a stored type, or opening an edit from a newer build, made every saved edit
+    /// undecodable, and the next listing of Home deleted them all.
+    @Test func anEditThisVersionCannotReadIsKeptNotDeleted() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
         let good = try await store.save(edited(), id: nil)
         let bad = try await store.save(edited(), id: nil)
-        try Data("{not json".utf8).write(to: directory.appending(path: "\(bad.id.uuidString)/document.json"))
+        let folder = directory.appending(path: bad.id.uuidString)
+        try Data(#"{"edit":{"future":true}}"#.utf8).write(to: folder.appending(path: "document.json"))
 
-        #expect(await store.list() == [good])
-        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: bad.id.uuidString).path))
+        #expect(await store.list() == [good], "An unreadable edit is not listed")
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "document.json").path))
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "source.png").path))
+    }
+
+    @Test func aDocumentWithoutItsScreenshotIsRemoved() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = try await store.save(edited(), id: nil)
+        let folder = directory.appending(path: saved.id.uuidString)
+        try FileManager.default.removeItem(at: folder.appending(path: "source.png"))
+
+        #expect(await store.list().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    /// Copy burns the shot in for the export, and the thumbnail of the save needs the same burn.
+    @Test func aSaveReusesTheBurnedInShot() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = RenderCache()
+        let doc = edited()
+        let saved = try await store.save(doc, id: nil, cache: cache)
+        #expect(cache.burns == 1, "The save burned through the cache")
+
+        _ = try Renderer.render(doc, cache: cache)
+        try await store.save(doc, id: saved.id, cache: cache)
+        #expect(cache.burns == 1, "An export and a second save reuse the same burn")
     }
 }
