@@ -37,9 +37,9 @@ jobs:
         run: pip install --quiet pyjwt cryptography
       - name: Metadata
         working-directory: scripts
-        # STEPS is split into separate step names on purpose.
-        # shellcheck disable=SC2086
-        run: python asc_metadata.py $STEPS
+        run: |
+          read -r -a steps <<< "$STEPS"
+          python asc_metadata.py "${steps[@]}"
       - name: Screenshots and art
         if: ${{ inputs.assets }}
         working-directory: scripts

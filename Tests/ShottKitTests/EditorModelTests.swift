@@ -295,7 +295,8 @@ struct EditorModelTests {
 
     /// The email is hidden as one undo step with the current style, and a second pass adds nothing over it.
     @Test func privateDetailsAreHiddenAsOneUndoStepAndNotTwice() async throws {
-        let image = Fixtures.text(["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         #expect(await model.hidePrivateDetails() == 1)
         let box = try #require(model.document.redactions.first)

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import Shott
 
@@ -229,7 +230,8 @@ struct RedactTests {
             let decoded = try JSONDecoder().decode(Redaction.self, from: JSONEncoder().encode(redaction))
             #expect(decoded == redaction)
         }
-        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","rect":{"x":0,"y":0,"width":4,"height":4},"#
+        let old =
+            #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","rect":{"x":0,"y":0,"width":4,"height":4},"#
             + #""style":"pixelate","target":{"area":{}}}"#
         let decoded = try JSONDecoder().decode(Redaction.self, from: Data(old.utf8))
         #expect(decoded.strength == 1, "An old pixelate keeps its original block size")

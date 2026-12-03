@@ -65,7 +65,8 @@ struct RedactScopeToggle: View {
                     .foregroundStyle(isSelected ? Theme.page : Theme.ink)
                     .padding(.horizontal, compact ? 0 : 12)
                     .frame(
-                        minWidth: compact ? 36 : nil, maxWidth: stretches ? .infinity : nil, minHeight: 36)
+                        minWidth: compact ? 36 : nil, maxWidth: stretches ? .infinity : nil, minHeight: 36
+                    )
                     .background {
                         if isSelected { Capsule().fill(Theme.ink) }
                     }
