@@ -2,10 +2,43 @@ import CoreGraphics
 
 /// Maps a drag on the displayed image to source pixels and back. Kept free of views so it can be tested directly.
 /// The image on screen is the crop, drawn at `displaySize`, so a point scales by crop over display and shifts by
-/// the crop origin. Zoom never enters: the drag is measured in the image's own space, before any scale.
+/// the crop origin. Zoom never enters the mapping: the drag is measured in the image's own space, before any scale.
+/// Only the touch slop and the reach of a handle are screen distances, so they take the zoom.
 enum SelectionGeometry {
     /// Drags smaller than this many source pixels on a side count as a tap.
     static let minimumSide = 6
+
+    /// A press that moved less than this many screen points is a tap, at any zoom and any image size.
+    static let tapSlop: CGFloat = 10
+
+    /// `translation` is in the overlay's own unscaled space, so it is multiplied by the zoom to get screen points.
+    static func isTap(_ translation: CGSize, zoom: CGFloat) -> Bool {
+        hypot(translation.width, translation.height) * zoom < tapSlop
+    }
+
+    private static let barGap: CGFloat = 12
+    private static let barEdge: CGFloat = 8
+    /// The bar's grab handle sits across its top edge, so the bar keeps this much room above it.
+    private static let barHandleRoom: CGFloat = 12
+
+    /// Where the picked box's bar is centered: just above the box, or just below when there is no room above, or on
+    /// the side with more room when it fits neither. `offset` is where the user dragged it. The whole bar stays inside
+    /// `area`, and one that is larger than `area` is centered.
+    static func barCenter(box: CGRect, bar: CGSize, area: CGSize, offset: CGSize = .zero) -> CGPoint {
+        let half = CGSize(width: bar.width / 2, height: bar.height / 2)
+        let top = barEdge + barHandleRoom
+        let roomAbove = box.minY - barGap - top
+        let roomBelow = area.height - barEdge - (box.maxY + barGap)
+        let above = roomAbove >= bar.height || (roomBelow < bar.height && roomAbove >= roomBelow)
+        let y = above ? box.minY - barGap - half.height : box.maxY + barGap + half.height
+        return CGPoint(
+            x: fit(box.midX + offset.width, low: half.width + barEdge, high: area.width - half.width - barEdge),
+            y: fit(y + offset.height, low: half.height + top, high: area.height - half.height - barEdge))
+    }
+
+    private static func fit(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
+        low > high ? (low + high) / 2 : min(max(value, low), high)
+    }
 
     static func pixelPoint(_ point: CGPoint, displaySize: CGSize, crop: PixelRect) -> CGPoint {
         guard displaySize.width > 0, displaySize.height > 0 else { return .zero }
@@ -42,12 +75,7 @@ enum SelectionGeometry {
 
     /// The corner of `frame` within `reach` points of `point`, if any.
     static func corner(near point: CGPoint, of frame: CGRect, reach: CGFloat) -> CropHandle? {
-        let corners: [(CropHandle, CGPoint)] = [
-            (.topLeading, CGPoint(x: frame.minX, y: frame.minY)),
-            (.topTrailing, CGPoint(x: frame.maxX, y: frame.minY)),
-            (.bottomLeading, CGPoint(x: frame.minX, y: frame.maxY)),
-            (.bottomTrailing, CGPoint(x: frame.maxX, y: frame.maxY)),
-        ]
+        let corners = CropHandle.corners.map { ($0, $0.point(in: frame)) }
         let near = corners.filter { abs($0.1.x - point.x) <= reach && abs($0.1.y - point.y) <= reach }
         func distance(_ corner: CGPoint) -> CGFloat {
             (corner.x - point.x) * (corner.x - point.x) + (corner.y - point.y) * (corner.y - point.y)

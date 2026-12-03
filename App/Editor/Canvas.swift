@@ -36,6 +36,8 @@ struct EditorCanvas: View {
     @State private var panAtGestureStart: CGSize?
     @State private var isTwoFingerPanning = false
     @State private var barSize = CGSize(width: 340, height: 50)
+    @State private var barOffset: CGSize = .zero
+    @State private var barOffsetAtDragStart: CGSize?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,10 +68,9 @@ struct EditorCanvas: View {
                             @unknown default: break
                             }
                         }
-                        .accessibilityAction(named: "Pan left") { panStep(CGSize(width: 1, height: 0), area: area) }
-                        .accessibilityAction(named: "Pan right") { panStep(CGSize(width: -1, height: 0), area: area) }
-                        .accessibilityAction(named: "Pan up") { panStep(CGSize(width: 0, height: 1), area: area) }
-                        .accessibilityAction(named: "Pan down") { panStep(CGSize(width: 0, height: -1), area: area) }
+                        .accessibilityDirectionActions("Pan") { step in
+                            panStep(CGSize(width: -step.width, height: -step.height), area: area)
+                        }
                         .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
@@ -88,18 +89,6 @@ struct EditorCanvas: View {
                         }
                         .scaleEffect(zoom)
                         .offset(pan)
-                    if model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
-                        RedactionBar(model: model)
-                            .onGeometryChange(for: CGSize.self) {
-                                $0.size
-                            } action: {
-                                barSize = $0
-                            }
-                            .position(
-                                barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area)
-                            )
-                            .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
-                    }
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -121,9 +110,11 @@ struct EditorCanvas: View {
                     isTwoFingerPanning = false
                 }
             )
+            .overlay { redactionBar(area: area) }
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
+            .onChange(of: model.selectedRedactionID) { barOffset = .zero }
         }
         .onChange(of: model.isCropping || model.isSelecting) {
             withAnimation(reduceMotion ? nil : .snappy) {
@@ -171,15 +162,55 @@ struct EditorCanvas: View {
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
 
-    /// The picked box's bar sits just above it, or just below when there is no room above, inside the canvas.
-    private func barCenter(for box: CGRect, area: CGSize) -> CGPoint {
-        let gap: CGFloat = 12, edge: CGFloat = 8
-        let half = CGSize(width: barSize.width / 2, height: barSize.height / 2)
-        var y = box.minY - gap - half.height
-        if y - half.height < edge { y = box.maxY + gap + half.height }
-        y = min(max(y, half.height + edge), area.height - half.height - edge)
-        let x = min(max(box.midX, half.width + edge), max(area.width - half.width - edge, half.width + edge))
-        return CGPoint(x: x, y: y)
+    /// The picked box's bar, outside the zoomed and panned view so a pinch, a pan or a double tap on it never moves the
+    /// picture. It sits next to the box, and its handle drags it out of the way.
+    @ViewBuilder
+    private func redactionBar(area: CGSize) -> some View {
+        if let preview = model.preview, model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
+            let box = boxFrame(selected.rect, fitted: fittedSize(of: preview, in: area), area: area)
+            let center = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: barOffset)
+            ZStack {
+                RedactionBar(model: model)
+                    .onGeometryChange(for: CGSize.self) {
+                        $0.size
+                    } action: {
+                        barSize = $0
+                    }
+                    .position(center)
+                barHandle(box: box, area: area)
+                    .position(x: center.x, y: center.y - barSize.height / 2)
+            }
+            .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
+        }
+    }
+
+    /// The grip across the bar's top edge. The offset is stored as the clamped distance from where the bar would sit,
+    /// so dragging past an edge and back does not feel dead.
+    private func barHandle(box: CGRect, area: CGSize) -> some View {
+        Capsule()
+            .fill(Theme.ink.opacity(0.35))
+            .frame(width: 36, height: 5)
+            .frame(width: 44, height: 24)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { value in
+                        let start = barOffsetAtDragStart ?? barOffset
+                        barOffsetAtDragStart = start
+                        let wanted = CGSize(
+                            width: start.width + value.translation.width,
+                            height: start.height + value.translation.height)
+                        let home = SelectionGeometry.barCenter(box: box, bar: barSize, area: area)
+                        let moved = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: wanted)
+                        barOffset = CGSize(width: moved.x - home.x, height: moved.y - home.y)
+                    }
+                    .onEnded { _ in barOffsetAtDragStart = nil }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Move controls")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Reset position") { barOffset = .zero }
+            .accessibilityIdentifier("redact.bar.handle")
     }
 
     /// Where the screenshot sits in the displayed render. With no panel open the render carries the backdrop.
@@ -252,6 +283,16 @@ struct EditorCanvas: View {
     }
 }
 
+extension View {
+    /// The four VoiceOver actions "<verb> left", "right", "up" and "down". `step` gets a unit vector, y down.
+    func accessibilityDirectionActions(_ verb: String = "Move", step: @escaping (CGSize) -> Void) -> some View {
+        accessibilityAction(named: "\(verb) left") { step(CGSize(width: -1, height: 0)) }
+            .accessibilityAction(named: "\(verb) right") { step(CGSize(width: 1, height: 0)) }
+            .accessibilityAction(named: "\(verb) up") { step(CGSize(width: 0, height: -1)) }
+            .accessibilityAction(named: "\(verb) down") { step(CGSize(width: 0, height: 1)) }
+    }
+}
+
 /// SwiftUI's drag cannot ask for two touches. Reports how far the fingers moved since the last call.
 private struct TwoFingerPan: UIGestureRecognizerRepresentable {
     let onPan: (CGSize) -> Void
@@ -309,10 +350,7 @@ struct BackdropMoveOverlay: View {
             .accessibilityLabel("Screenshot position")
             .accessibilityValue(isCentered ? "Centered" : "Moved off center")
             .accessibilityHint("Use the actions to move it. Recenter puts it back.")
-            .accessibilityAction(named: "Move left") { slide(dx: -1, dy: 0) }
-            .accessibilityAction(named: "Move right") { slide(dx: 1, dy: 0) }
-            .accessibilityAction(named: "Move up") { slide(dx: 0, dy: -1) }
-            .accessibilityAction(named: "Move down") { slide(dx: 0, dy: 1) }
+            .accessibilityDirectionActions { step in slide(dx: step.width, dy: step.height) }
             .position(x: frame.midX, y: frame.midY)
             .gesture(
                 DragGesture(minimumDistance: 4)
@@ -404,30 +442,18 @@ struct CropOverlay: View {
                     @unknown default: break
                     }
                 }
-                .accessibilityAction(named: "Move left") { nudgeCrop(.move, dx: -1, dy: 0) }
-                .accessibilityAction(named: "Move right") { nudgeCrop(.move, dx: 1, dy: 0) }
-                .accessibilityAction(named: "Move up") { nudgeCrop(.move, dx: 0, dy: -1) }
-                .accessibilityAction(named: "Move down") { nudgeCrop(.move, dx: 0, dy: 1) }
+                .accessibilityDirectionActions { step in nudgeCrop(.move, dx: step.width, dy: step.height) }
 
-            ForEach([CropHandle.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]) { handle in
+            ForEach(CropHandle.corners) { handle in
                 CornerHandle(handle: handle)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
-                    .position(point(of: handle, in: rect))
+                    .position(handle.point(in: rect))
                     .gesture(drag(handle))
             }
         }
         .frame(width: displaySize.width, height: displaySize.height, alignment: .topLeading)
         .sensoryFeedback(.impact(weight: .light), trigger: dragStart == nil)
-    }
-
-    private func point(of handle: CropHandle, in rect: CGRect) -> CGPoint {
-        switch handle {
-        case .topLeading: CGPoint(x: rect.minX, y: rect.minY)
-        case .topTrailing: CGPoint(x: rect.maxX, y: rect.minY)
-        case .bottomLeading: CGPoint(x: rect.minX, y: rect.maxY)
-        case .bottomTrailing, .move: CGPoint(x: rect.maxX, y: rect.maxY)
-        }
     }
 
     /// Moves or resizes the crop by a twentieth of the picture's long side, for VoiceOver. One call is one undo step.

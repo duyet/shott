@@ -161,6 +161,70 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertEqual(canvas.value as? String, "Zoomed 2 times", "Drawing keeps the zoom")
     }
 
+    /// The two-finger pan must not take the pinch from the zoom, and a box still draws after it.
+    func testAPinchZoomsAndADragStillDrawsABox() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        let image = try imageFrame(app)
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        canvas.pinch(withScale: 2.5, velocity: 2)
+        let zoomed = expectation(for: NSPredicate(format: "value BEGINSWITH %@", "Zoomed"), evaluatedWith: canvas)
+        wait(for: [zoomed], timeout: 5)
+
+        drag(app, in: image, from: CGVector(dx: 0.25, dy: 0.42), to: CGVector(dx: 0.75, dy: 0.58))
+        let barShown = app.buttons["redact.scope"].waitForExistence(timeout: 10)
+        attachScreenshot("Box drawn after a pinch", app)
+        XCTAssertTrue(barShown, "A drag after a pinch should add a picked box")
+    }
+
+    /// The bar is not part of the zoomable picture: two quick taps on it must not zoom.
+    func testDoubleTapOnTheBarDoesNotZoom() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        let image = try imageFrame(app)
+        drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
+        XCTAssertTrue(app.buttons["redact.scope"].waitForExistence(timeout: 10))
+
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        let zoomed = expectation(for: NSPredicate(format: "value BEGINSWITH %@", "Zoomed"), evaluatedWith: canvas)
+        zoomed.isInverted = true
+        app.buttons["redact.style.blur"].doubleTap()
+        wait(for: [zoomed], timeout: 2)
+        attachScreenshot("Bar double tap", app)
+        XCTAssertTrue(app.buttons["redact.scope"].exists, "The box stays picked")
+    }
+
+    /// Issue #20: the bar can be dragged by its handle, so it does not cover what the box is checking.
+    func testTheBarMovesOutOfTheWay() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        let image = try imageFrame(app)
+        drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
+        let scope = app.buttons["redact.scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 10))
+        let handle = app.descendants(matching: .any)["redact.bar.handle"].firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), "The bar has a handle")
+        attachScreenshot("Bar before", app)
+
+        let before = scope.frame.minY
+        let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 120)))
+        let deadline = Date().addingTimeInterval(5)
+        while scope.frame.minY < before + 60, Date() < deadline { usleep(100_000) }
+        attachScreenshot("Bar moved", app)
+        XCTAssertGreaterThanOrEqual(scope.frame.minY, before + 60, "Dragging the handle moves the bar")
+        XCTAssertTrue(scope.exists, "The box stays picked while its bar moves")
+    }
+
     /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.
     func testPrivateDetailsAreHiddenWhenAScreenshotOpens() throws {
         let app = XCUIApplication()
