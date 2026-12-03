@@ -106,6 +106,23 @@ struct RecentStoreTests {
         await #expect(throws: (any Error).self) { try await store.load(saved.id) }
     }
 
+    /// The app lists Recent while the share extension is still writing an edit. The folder has its screenshot and no
+    /// document yet. Listing deleted it, and the extension's edit was lost.
+    @Test func aSaveInFlightSurvivesAListAndALeftoverIsCleared() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let folder = directory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data([1]).write(to: folder.appending(path: "source.png"))
+
+        #expect(await store.list().isEmpty, "An edit with no document is not listed")
+        #expect(FileManager.default.fileExists(atPath: folder.path))
+
+        let later = RecentStore(directory: directory, abandonedAfter: 0)
+        #expect(await later.list().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.path), "What a cut-short save left is cleared")
+    }
+
     @Test func corruptDocumentIsSkippedAndDeleted() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }

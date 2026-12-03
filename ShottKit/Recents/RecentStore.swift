@@ -32,12 +32,17 @@ actor RecentStore {
     private let directory: URL
     private let photos: PhotoBackdropStore
     private let now: @Sendable () -> Date
+    /// A folder with no document yet is a save in flight, here or in the other process: the app lists Recent while
+    /// the share extension saves. It is left alone for this long. After that it is what a save cut short left.
+    private let abandonedAfter: TimeInterval
 
     init(
-        directory: URL, photos: PhotoBackdropStore = .shared, now: @escaping @Sendable () -> Date = { Date() }
+        directory: URL, photos: PhotoBackdropStore = .shared, abandonedAfter: TimeInterval = 600,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.directory = directory
         self.photos = photos
+        self.abandonedAfter = abandonedAfter
         self.now = now
     }
 
@@ -128,7 +133,8 @@ actor RecentStore {
         return try? JSONDecoder().decode(StoredDocument.self, from: data)
     }
 
-    /// Newest first. A folder whose document or source is unreadable is deleted rather than listed.
+    /// Newest first. A folder whose document or source is unreadable is deleted rather than listed, unless it is a
+    /// save still in flight.
     private func scan() -> [RecentEdit] {
         let manager = FileManager.default
         guard let folders = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
@@ -141,11 +147,19 @@ actor RecentStore {
                 manager.fileExists(atPath: folder.appending(path: "source.png").path)
             {
                 edits.append(stored.edit)
-            } else {
+            } else if !isSaving(folder) {
                 try? manager.removeItem(at: folder)
             }
         }
         return edits.sorted { ($0.updatedAt, $0.id.uuidString) > ($1.updatedAt, $1.id.uuidString) }
+    }
+
+    /// The document is written last, so a folder without one that changed a moment ago is being saved right now.
+    private func isSaving(_ folder: URL) -> Bool {
+        let document = folder.appending(path: "document.json")
+        guard !FileManager.default.fileExists(atPath: document.path) else { return false }
+        let changed = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        return changed.map { Date().timeIntervalSince($0) < abandonedAfter } ?? false
     }
 
     /// JPEG has no alpha, so the render is flattened onto white first.

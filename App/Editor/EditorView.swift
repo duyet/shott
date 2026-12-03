@@ -67,7 +67,7 @@ struct EditorView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 // iOS may end the app while it waits in the background.
-                if phase == .background { Task { await model.keepEdits() } }
+                if phase == .background { model.keepEditsBeforeSuspension() }
             }
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {

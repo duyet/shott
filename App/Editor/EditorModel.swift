@@ -674,6 +674,24 @@ final class EditorModel {
         return await saveToRecents()
     }
 
+    /// Keeps the edit when the app goes to the background, and asks iOS to wait for it. A process is suspended
+    /// seconds after it leaves the screen, and a save cut short there leaves a Recent with no document.
+    func keepEditsBeforeSuspension() {
+        guard canUndo else { return }
+        let save = Task { await keepEdits() }
+        // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.
+        let wait: @Sendable (Bool) -> Void = { expired in
+            guard !expired else { return }
+            let done = DispatchSemaphore(value: 0)
+            Task {
+                _ = await save.value
+                done.signal()
+            }
+            done.wait()
+        }
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Keep the edit in Recent", using: wait)
+    }
+
     /// Recent edits other than this one, newest first, for the stack button. Empty until `reloadRecentEdits` runs.
     private(set) var recentEdits: [RecentEdit] = []
 
