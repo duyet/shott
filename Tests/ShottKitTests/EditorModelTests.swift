@@ -484,7 +484,7 @@ struct EditorModelTests {
         _ = model.trackClosed()
 
         let exports = analytics.queue.filter { $0.name == "exported" }.map { $0.properties["taps"] }
-        #expect(exports == ["4", "1"], "Two opens, a change and a box, then a second export with nothing between")
+        #expect(exports == ["5", "1"], "Two opens, a change, a box and the export, then an export with nothing between")
         #expect(analytics.queue.last?.properties["taps"] == "0")
     }
 
