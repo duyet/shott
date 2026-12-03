@@ -27,5 +27,21 @@ report "No Liquid Glass, glass or bordered buttons" \
 report "One accent: use Theme.accent, not Color.accentColor" \
   "$(git grep -n "Color.accentColor" -- App ShottAction || true)"
 
+report "Only SharedContainer opens the App Group defaults" \
+  "$(git grep -n "UserDefaults(suiteName" -- App ShottAction ShottKit \
+    | grep -v "ShottKit/Shared/SharedContainer.swift" || true)"
+
+report "Shott never asks for Photos read access" \
+  "$(git grep -nw "NSPhotoLibraryUsageDescription" -- project.yml App ShottAction || true)"
+
+report "PastelSegmented, not system segmented pickers" \
+  "$(git grep -nE "pickerStyle\(\.segmented" -- App ShottAction || true)"
+
+report "No system toolbar buttons" \
+  "$(git grep -nE "\.toolbar \{|ToolbarItem" -- App ShottAction || true)"
+
+report "No Photos read APIs" \
+  "$(git grep -nE "PHAsset\.fetch|requestAuthorization\(for: \.readWrite" -- App ShottAction ShottKit || true)"
+
 if [ "$fail" -ne 0 ]; then exit 1; fi
 echo "rules ok"
