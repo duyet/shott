@@ -171,6 +171,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 .github/scripts/export-ui-screenshots.py TestResults-ui.xcresult ui-screenshots
 
+      # Not a gate: AccessibilityAuditTests prints what Xcode's audit finds, for the review rounds to read.
+      - name: Accessibility audit report
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          {
+            echo "## Accessibility audit"
+            echo '```'
+            grep -E "^a11y " test-ui.log | sort | uniq -c | cut -c1-400 | head -200 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Test failures
         if: failure()
         run: |
