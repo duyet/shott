@@ -54,11 +54,11 @@ class Slide:
 
 # The crop panel is not a slide: its "Free" chip reads as a price word in a store screenshot.
 SLIDES = [
-    Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Add a backdrop, hide what is private, then copy.",
+    Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Blur private info, add a backdrop, then copy.",
           ("*6-ready-to-copy*",), "lavender"),
-    Slide("backdrop", ("Pick a", "*backdrop*"), "Colors, gradients, shadow and rounded corners.",
+    Slide("backdrop", ("Pick a", "*backdrop*"), "Gradients, wallpapers or your photo, with shadow.",
           ("*3-backdrop-panel*",), "mustard"),
-    Slide("redact", ("Drag to hide what", "is *private*"), "Private details blur on open. Blur, pixelate, redact or erase.",
+    Slide("redact", ("Blur and redact", "*private info*"), "Emails and keys hide on open. Pixelate or erase too.",
           ("*2-box-drawn*",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.

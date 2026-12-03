@@ -43,10 +43,10 @@ Count: 25/30
 ### Subtitle (limit 30)
 
 ```text
-Backdrops, blur and redaction
+Blur, Redact, Beautify
 ```
 
-Count: 29/30
+Count: 22/30
 
 ## Promotional text
 
@@ -55,17 +55,17 @@ You can change this at any time without a new build.
 ### Promotional text (limit 170)
 
 ```text
-New: Shott hides emails, phone and card numbers, codes and keys as soon as a screenshot opens. Add a backdrop, check the result, and copy. Images stay on your iPhone.
+Open a screenshot and Shott hides emails, phone and card numbers, codes and keys for you. Blur or redact the rest, add a backdrop, then copy. Images stay on your iPhone.
 ```
 
-Count: 166/170
+Count: 169/170
 
 ## Description
 
 ### Description (limit 4000)
 
 ```text
-Shott turns a raw iPhone screenshot into one you are happy to share. Open it, hide what is private, add a backdrop, and copy. Everything happens on your iPhone.
+Shott is an iPhone screenshot editor that hides what is private and makes the rest look good. Open a screenshot, check what Shott hid, blur or redact anything else, add a backdrop, and copy. Everything happens on your iPhone.
 
 HIDE WHAT IS PRIVATE
 • When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap the wand to look again, or turn it off in Settings.
@@ -105,19 +105,19 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2342/4000
+Count: 2407/4000
 
 ## Keywords
 
-No words from the name or subtitle. Commas, no spaces.
+No word from the name, the subtitle or the category (Graphics & Design, Photo & Video), no plural of one, and no word of two letters or fewer. Commas, no spaces. `scripts/launch_copy_check.py` enforces this. The reasons are in [`aso-2026-12.md`](aso-2026-12.md).
 
 ### Keywords (limit 100)
 
 ```text
-redact,pixelate,censor,hide,private,ocr,qr,crop,rotate,gradient,wallpaper,border,shadow,beautify
+pixelate,censor,hide,private,sensitive,image,text,copy,ocr,backdrop,background,wallpaper,gradient
 ```
 
-Count: 96/100
+Count: 97/100
 
 ## What's New
 
