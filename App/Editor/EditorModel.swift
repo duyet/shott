@@ -790,7 +790,6 @@ final class EditorModel {
     }
 
     private func writeToRecents() async -> Bool {
-        guard canUndo || recentID != nil else { return true }
         let document = document
         if recentID != nil, document == keptDocument { return true }
         guard let edit = try? await recents.save(document, id: recentID, cache: renderCache) else { return false }
@@ -805,6 +804,10 @@ final class EditorModel {
     @discardableResult
     func keepEdits() async -> Bool {
         guard canUndo || isPlacing else { return true }
+        if !canUndo {
+            await settle()
+            guard canUndo else { return true }
+        }
         return await saveToRecents()
     }
 
@@ -838,7 +841,7 @@ final class EditorModel {
     /// A new editor for another Recent edit. This edit is kept in Recent first when it has changes. Returns nil when the
     /// chosen edit can no longer be loaded, so the caller stays where it is.
     func switched(to id: UUID) async -> EditorModel? {
-        if canUndo || isPlacing { await saveToRecents() }
+        if canUndo || isPlacing { await keepEdits() }
         let keeping = Self.defaultPhotoIDs(in: defaults)
         // The share extension is ended by iOS at about 120 MB, so it opens another Recent at its own budget.
         let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount

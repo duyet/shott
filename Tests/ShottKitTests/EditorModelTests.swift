@@ -451,6 +451,15 @@ struct EditorModelTests {
         #expect(try await recents.load(id).redactions.count == 1)
     }
 
+    /// Copy and Save keep the edit even before a change: the core loop on a new screenshot is open, then Copy.
+    @Test func copyingAnUntouchedScreenshotKeepsItInRecent() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        #expect(await model.saveToRecents())
+        #expect(await recents.list().count == 1)
+        #expect(model.recentID != nil)
+    }
+
     /// Waiting for a box must not make an untouched screenshot leave a Recent behind when the work adds nothing.
     @Test func leavingAfterWorkThatAddedNothingKeepsNothing() async throws {
         let recents = makeRecents()
