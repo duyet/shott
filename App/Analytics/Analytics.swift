@@ -256,8 +256,13 @@ final class Analytics {
         }
     }
 
-    /// Home asks once, on the first launch. Tests never see the question.
-    var needsConsent: Bool { isActive && !hasAnswered }
+    /// UI tests launch with `-show-consent` to capture the card. Nothing is sent: `track` still needs `isActive`.
+    nonisolated static var showsConsentForCapture: Bool {
+        ProcessInfo.processInfo.arguments.contains("-show-consent")
+    }
+
+    /// Home asks once, on the first launch. Tests never see the question, unless they ask for the card.
+    var needsConsent: Bool { (isActive || Self.showsConsentForCapture) && !hasAnswered }
 
     func track(_ event: AnalyticsEvent) {
         if SharedContainer.isExtension { reloadAnswer() }

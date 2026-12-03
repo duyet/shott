@@ -22,6 +22,24 @@ final class VisualTourTests: XCTestCase {
         }
     }
 
+    /// The first screen a new user sees: Home with the usage question, in light, dark and the first accessibility size.
+    /// `-show-consent` shows the card without turning analytics on, so nothing is sent.
+    func testConsentCardOnHomeInLightDarkAndLargeText() {
+        let app = XCUIApplication()
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        let variants: [(String, [String])] = [
+            ("light", ["-appearance", "light"]), ("dark", ["-appearance", "dark"]), ("large text", large),
+        ]
+        for (name, extra) in variants {
+            app.launchArguments = ["-uitest", "-show-consent"] + extra
+            app.launch()
+            XCTAssertTrue(app.buttons["consent.allow"].waitForExistence(timeout: 10), "Consent card in \(name)")
+            XCTAssertTrue(app.buttons["consent.decline"].exists, "No thanks in \(name)")
+            attachScreenshot("Home consent \(name)", app)
+            app.terminate()
+        }
+    }
+
     /// A copied edit lands in Recent, reopens with its backdrop, and a long press deletes it.
     func testCopiedEditReopensFromRecentAndDeletes() throws {
         let app = XCUIApplication()
@@ -79,7 +97,7 @@ final class VisualTourTests: XCTestCase {
             XCTAssertTrue(app.buttons["recent.1"].waitForExistence(timeout: 15) || app.buttons["recent.0"].exists)
             app.terminate()
         }
-        app.launchArguments = ["-uitest"]
+        app.launchArguments = ["-uitest", "-appearance", "dark"]
         app.launch()
         let newest = app.buttons["recent.0"]
         XCTAssertTrue(newest.waitForExistence(timeout: 15))
@@ -91,7 +109,7 @@ final class VisualTourTests: XCTestCase {
         stack.tap()
         let other = app.buttons["stack.1"]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
-        attachScreenshot("Recent stack", app)
+        attachScreenshot("Recent stack dark", app)
         other.tap()
 
         XCTAssertTrue(app.staticTexts["editor.size"].waitForExistence(timeout: 10), "The other edit opens in place")
@@ -113,6 +131,23 @@ final class VisualTourTests: XCTestCase {
         backdrop.tap()
         XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
         attachScreenshot("Backdrop dark", app)
+        app.buttons["panel.done"].tap()
+
+        // A box and its bar, then the Hide panel, then Copy, all in dark.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.36))
+        from.press(forDuration: 0.2, thenDragTo: to)
+        if app.buttons["redact.scope"].waitForExistence(timeout: 10) { attachScreenshot("Box bar dark", app) }
+        let redact = app.buttons["tool.redact"]
+        XCTAssertTrue(redact.waitForExistence(timeout: 5))
+        redact.tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        attachScreenshot("Hide panel dark", app)
+        app.buttons["panel.done"].tap()
+        let copy = app.buttons["export.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+        attachScreenshot("Copied dark", app)
     }
 
     /// Settings in dark, for the screenshot artifact.
