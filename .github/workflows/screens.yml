@@ -2,7 +2,7 @@ name: Screens
 
 # Keeps every picture of the app current: after CI passes on main, the UI test captures become the
 # App Store screenshots (docs/launch/appstore), the README captures and the website's phone screens.
-# A change is committed back to main and the site is redeployed.
+# A change is committed back to main and the site is redeployed. Runs from pull requests and forks are ignored.
 on:
   workflow_run:
     workflows: [CI]
@@ -24,7 +24,11 @@ concurrency:
 
 jobs:
   screens:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -47,12 +51,16 @@ jobs:
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
       - name: Download the UI captures
-        run: gh run download "${{ steps.run.outputs.id }}" -n ui-screenshots -D "$RUNNER_TEMP/ui-shots"
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        run: gh run download "$RUN_ID" -n ui-screenshots -D "$RUNNER_TEMP/ui-shots"
 
       - name: Fetch Inter
         run: |
           mkdir -p "$RUNNER_TEMP/fonts"
           curl -fsSL -o "$RUNNER_TEMP/inter.zip" https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+          # Inter 4.1
+          echo "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e  $RUNNER_TEMP/inter.zip" | sha256sum -c -
           unzip -j -o "$RUNNER_TEMP/inter.zip" InterVariable.ttf -d "$RUNNER_TEMP/fonts"
 
       - uses: astral-sh/setup-uv@v7
@@ -60,9 +68,11 @@ jobs:
       - name: Compose the screens
         env:
           SHOTT_FONT_DIR: ${{ runner.temp }}/fonts
-        run: uv run --with pillow --with cairosvg python scripts/appstore_screens.py "$RUNNER_TEMP/ui-shots"
+        run: uv run --with 'pillow==13.0.0' --with 'cairosvg==2.9.1' python scripts/appstore_screens.py "$RUNNER_TEMP/ui-shots"
 
       - name: Commit and redeploy the site
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
         run: |
           if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard docs/launch site/public/screens)" ]; then
             echo "Screens already match the app." >> "$GITHUB_STEP_SUMMARY"
@@ -71,7 +81,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/launch site/public/screens
-          git commit -m "docs(screens): refresh captures from CI run ${{ steps.run.outputs.id }}"
+          git commit -m "docs(screens): refresh captures from CI run $RUN_ID"
           git pull --rebase origin main
           git push origin HEAD:main
           # A push made with the workflow token starts no workflow, so start the site deploy here.

@@ -22,8 +22,9 @@ case "$PHASE" in
   *) echo "Unknown phase: $PHASE" >&2; exit 1 ;;
 esac
 
-number=$(gh issue list --state all --limit 100 --json number,title,state \
-  --jq "[.[] | select(.title == \"$title\")] | sort_by(.state) | reverse | .[0].number // empty")
+number=$(gh issue list --state all --search "in:title \"$title\"" \
+  --limit 20 --json number,title,state,author \
+  --jq "[.[] | select(.title == \"$title\" and (.author.login == \"$owner\" or .author.login == \"github-actions\"))] | sort_by(.state) | reverse | .[0].number // empty")
 
 if [ -z "$number" ]; then
   gh label create release --color 0e8a16 --description "Release and TestFlight" 2>/dev/null || true
