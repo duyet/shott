@@ -159,7 +159,8 @@ struct BackdropPanel: View {
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, minHeight: Theme.target)
                 .accessibilityLabel(
-                    Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)")
+                    Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)"
+                )
                 .accessibilityAddTraits(currentSolid == color ? .isSelected : [])
                 .accessibilityIdentifier("solid.\(index)")
             }

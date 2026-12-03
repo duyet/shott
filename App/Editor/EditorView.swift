@@ -109,7 +109,8 @@ struct EditorView: View {
                     .foregroundStyle(Theme.ink)
                     .presentationDetents([.height(tool.panelHeight(scale: textScale))])
                     .presentationBackgroundInteraction(
-                        .enabled(upThrough: .height(tool.panelHeight(scale: textScale))))
+                        .enabled(upThrough: .height(tool.panelHeight(scale: textScale)))
+                    )
                     .presentationBackground(Theme.page)
                     .presentationDragIndicator(.visible)
                     .tint(Theme.ink)
