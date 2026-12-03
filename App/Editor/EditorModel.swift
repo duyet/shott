@@ -126,8 +126,10 @@ final class EditorModel {
         didSet {
             guard panel != oldValue else { return }
             endGesture()
-            // A box picked on the image stays picked when the Redact panel opens over it.
-            if !(oldValue == nil && panel == .redact) { selectedRedactionID = nil }
+            // A box stays picked while Hide is open and when it closes, so its bar is there again.
+            // Another tool clears the pick.
+            let stayingWithHide = panel == .redact || (oldValue == .redact && panel == nil)
+            if !stayingWithHide { selectedRedactionID = nil }
             if panel != .text { recognized = nil }
             scheduleRender()
         }

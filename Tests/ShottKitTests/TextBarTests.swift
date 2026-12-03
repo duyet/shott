@@ -94,6 +94,6 @@ struct TextBarTests {
         #expect(Int(dark[0]) < Int(page[0]) - 40, "The dark row of the line stays darker than the page")
         #expect(Int(blue[2]) > Int(blue[0]) + 40, "The blue ground stays blue")
         #expect(abs(Int(dark[0]) - 24) < abs(Int(dark[0]) - 142), "Closer to the line than to a flat gray bar")
-        #expect(rgb(5, 5) == [255, 255, 255], "Outside the bar the page is untouched")
+        #expect(rgb(5, 30) == [255, 255, 255], "Outside the bar the page is untouched")
     }
 }

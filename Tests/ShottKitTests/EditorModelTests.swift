@@ -214,14 +214,16 @@ struct EditorModelTests {
         #expect(model.document.redactions.first?.rect == start)
     }
 
-    @Test func aBoxPickedOnTheImageStaysPickedWhenRedactOpens() async throws {
+    @Test func aBoxStaysPickedWhileHideOpensAndAfterItCloses() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(model.drawsOnImage)
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
         model.panel = .redact
         #expect(model.selectedRedaction != nil)
         model.panel = nil
-        #expect(model.selectedRedaction == nil)
+        #expect(model.selectedRedaction != nil, "Done leaves the box picked so its bar comes back")
+        model.panel = .crop
+        #expect(model.selectedRedaction == nil, "Another tool clears the pick")
     }
 
     /// The share extension and the app are two processes over one Recent folder. An edit kept in the extension must be
