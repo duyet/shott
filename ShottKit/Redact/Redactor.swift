@@ -16,14 +16,17 @@ enum Redactor {
             case .area:
                 cover(redaction, rect: redaction.rect, in: &buffer)
             case .text(let boxes) where redaction.style == .blur:
-                // One bar per line, smeared sideways only. Each row keeps its color, so the line and the ground
-                // behind it stay visible, and a light wash shifts that toward the picked color.
+                // One soft band per line. A wide blur along the line dissolves the letters, and a short one across
+                // it blends the rows, so no streak is left and the ground behind the line keeps its color. A light
+                // wash with rounded corners shifts the band toward the picked color and marks it as hidden.
                 let scale = amount(redaction.strength)
                 for bar in lineBars(boxes.map(padded)) {
                     let radius = Int((Double(max(bar.height, 8)) * scale).rounded())
                     guard radius > 0 else { continue }
-                    buffer.smearHorizontally(bar, radius: radius)
-                    buffer.wash(bar, rgb: redaction.tint.rgb, opacity: barWash)
+                    let corner = Double(bar.height) / 3
+                    buffer.blur(bar, radiusX: radius, radiusY: max(2, bar.height / 6))
+                    buffer.roundCorners(bar, cornerRadius: corner)
+                    buffer.wash(bar, rgb: redaction.tint.rgb, opacity: barWash, cornerRadius: corner)
                 }
             case .text(let boxes) where redaction.style == .solid:
                 // One flat bar per line, the height of the line.

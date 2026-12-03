@@ -3,8 +3,9 @@ import Foundation
 
 extension PixelBuffer {
     /// Three box passes, which approach a Gaussian. Only pixels inside the rect are read or written, so nothing
-    /// outside changes. `radiusX` and `radiusY` are box radii; 0 leaves that axis sharp. A text line passes a
-    /// horizontal radius only, so each row keeps its color. The scratch copy is the size of the rect.
+    /// outside changes. `radiusX` and `radiusY` are box radii; 0 leaves that axis sharp. A text line passes a wide
+    /// horizontal radius and a short vertical one, so it stays a band on its own ground. The scratch copy is the size
+    /// of the rect.
     mutating func blur(_ rect: PixelRect, radiusX: Int, radiusY: Int) {
         guard let r = clamped(rect), r.width > 1, r.height > 1 else { return }
         let kernelX = oddKernel(radiusX, limit: r.width)
@@ -37,11 +38,6 @@ extension PixelBuffer {
         guard let r = clamped(rect) else { return }
         let radius = max(6, min(r.width, r.height) / 3)
         blur(rect, radiusX: radius, radiusY: radius)
-    }
-
-    /// Spreads each row sideways and leaves the row's color in place. `radius` 0 changes nothing.
-    mutating func smearHorizontally(_ rect: PixelRect, radius: Int) {
-        blur(rect, radiusX: radius, radiusY: 0)
     }
 
     /// vImage wants an odd kernel, and a kernel wider than the rect reads past it.

@@ -73,27 +73,40 @@ struct TextBarTests {
         #expect(old.rect == saved.rect)
     }
 
-    /// The smear runs along the line only, so a dark row stays dark and a blue row stays blue. A flat bar would not.
-    @Test func blurredTextKeepsTheLineAndTheGroundBehindIt() throws {
-        let image = Fixtures.image(width: 200, height: 40) { _, y in
-            if (12..<20).contains(y) { return (40, 90, 220) }
-            if (4..<12).contains(y) { return (24, 24, 28) }
-            return (255, 255, 255)
-        }
-        let word = PixelRect(x: 20, y: 4, width: 160, height: 16)
+    /// Blurred text is one tidy band per line: the letters dissolve along the line, the rows blend into each other so
+    /// no streak is left, the ground keeps its color, and the wash has rounded corners.
+    @Test func blurredTextIsOneSmoothBandOnItsOwnGround() throws {
+        let image = Fixtures.text(["Hello Shott"], width: 600, height: 160, fontSize: 72, background: (40, 90, 220))
+        let word = PixelRect(x: 36, y: 44, width: 400, height: 64)
         let out = Fixtures.pixels(
-            try Redactor.apply(
-                [Redaction(rect: word, style: .blur, target: .text(boxes: [word]), tint: .gray)], to: image))
-        func rgb(_ x: Int, _ y: Int) -> [UInt8] {
-            let i = (y * 200 + x) * 4
-            return Array(out[i..<(i + 3)])
+            try Redactor.apply([Redaction(rect: word, style: .blur, target: .text(boxes: [word]))], to: image))
+        let bar = Redactor.padded(word)
+        func rgb(_ x: Int, _ y: Int) -> [Int] {
+            let i = (y * 600 + x) * 4
+            return out[i..<(i + 3)].map { Int($0) }
         }
-        let dark = rgb(100, 8)
-        let blue = rgb(100, 16)
-        let page = rgb(100, 2)
-        #expect(Int(dark[0]) < Int(page[0]) - 40, "The dark row of the line stays darker than the page")
-        #expect(Int(blue[2]) > Int(blue[0]) + 40, "The blue ground stays blue")
-        #expect(abs(Int(dark[0]) - 24) < abs(Int(dark[0]) - 142), "Closer to the line than to a flat gray bar")
-        #expect(rgb(5, 30) == [255, 255, 255], "Outside the bar the page is untouched")
+        func step(_ a: [Int], _ b: [Int]) -> Int { zip(a, b).map { abs($0 - $1) }.max() ?? 0 }
+        let middle = bar.y + bar.height / 2
+        // Clear of the rounded ends, where the wash thins out on purpose.
+        let columns = (bar.x + 40)..<(bar.x + bar.width - 40)
+
+        var streak = 0
+        for x in stride(from: columns.lowerBound, to: columns.upperBound, by: 7) {
+            for y in (bar.y + 1)..<(bar.y + bar.height - 2) { streak = max(streak, step(rgb(x, y), rgb(x, y + 1))) }
+        }
+        #expect(streak <= 6, "Rows inside the band jump by \(streak): that is a streak")
+
+        var letter = 0
+        for x in columns.dropLast() { letter = max(letter, step(rgb(x, middle), rgb(x + 1, middle))) }
+        #expect(letter <= 6, "The band changes by \(letter) along the line: a letter edge is left")
+
+        let center = rgb(bar.x + 150, middle)
+        #expect(center[2] > center[0] + 30, "The blue ground stays blue")
+        #expect(rgb(bar.x + 150, bar.y + 2)[2] > center[2] + 10, "The line still reads as a darker band")
+
+        #expect(rgb(bar.x, bar.y) == [40, 90, 220], "Outside the rounded corner the ground is back")
+        #expect(rgb(bar.x + 60, bar.y)[0] > 65, "The straight edge carries the wash")
+        #expect(rgb(bar.x - 3, middle) == [40, 90, 220], "Outside the band the ground is untouched")
+        #expect(rgb(300, bar.y - 2) == [40, 90, 220])
     }
 }
