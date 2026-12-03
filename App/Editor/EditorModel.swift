@@ -389,12 +389,15 @@ final class EditorModel {
         Analytics.shared.track(.exported(method, document: document, after: openedAt.duration(to: .now)))
     }
 
-    /// Reports how this edit ended, once. An edit that closes with no export is where the user dropped off.
-    func trackClosed() {
-        guard !didTrackClose else { return }
+    /// Reports how this edit ended, once. An edit that closes with no export is where the user dropped off. False
+    /// when it was already reported, so the editor also closes once.
+    @discardableResult
+    func trackClosed() -> Bool {
+        guard !didTrackClose else { return false }
         didTrackClose = true
         Analytics.shared.track(
             .editorClosed(exports: exportCount, edited: canUndo, after: openedAt.duration(to: .now)))
+        return true
     }
 
     func exportPNG() async throws -> Data {

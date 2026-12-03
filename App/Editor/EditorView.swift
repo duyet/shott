@@ -205,7 +205,9 @@ struct EditorView: View {
 
     /// Every way out of the editor ends here, so each edit reports how it ended.
     private func finish() {
-        model.trackClosed()
+        // Copy leaves by itself a second later. A Back tap in that second must not close the editor twice: in the
+        // share extension that completes the request twice.
+        guard model.trackClosed() else { return }
         onClose()
     }
 

@@ -496,6 +496,14 @@ struct EditorModelTests {
         #expect(model.recognized != nil, "The Text tool keeps its result until it closes")
     }
 
+    /// Copy closes the editor a second later, and Back can be tapped in that second. Both end in the same close,
+    /// which must run once.
+    @Test func anEditClosesOnce() throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        #expect(model.trackClosed())
+        #expect(!model.trackClosed())
+    }
+
     @Test func aSolidBoxTakesThePickedColor() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.chooseRedactStyle(.solid)
