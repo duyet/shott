@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.1.14](https://github.com/duyet/shott/compare/v0.1.13...v0.1.14) (2026-12-03)
+
+
+### Features
+
+* **backdrop:** add removeAll to delete every picked photo ([18afd17](https://github.com/duyet/shott/commit/18afd176b92b1799d00d319b1e63f8d422d5b59a))
+
+
+### Bug Fixes
+
+* **a11y:** give the tool buttons VoiceOver actions, fit panel labels, fail new audit types ([ecfaa47](https://github.com/duyet/shott/commit/ecfaa47e56036899830e1bd08e1fe67080019fae))
+* **analytics:** read the opt-out again when it matters and keep a failed batch ([73cf456](https://github.com/duyet/shott/commit/73cf456fb09477c537c025b9b691e82e33c748f6))
+* **autohide:** catch accented emails, quoted key names and an address ending a sentence ([1a6f7e4](https://github.com/duyet/shott/commit/1a6f7e4156ddaf91025dae60547eadfe26034dad))
+* **ci:** make tester text inert, fail a broken feedback pull, never cancel the screens push ([1477217](https://github.com/duyet/shott/commit/14772179b7b9b9736108bd4725ef9bfc8f930dfa))
+* **editor:** a tap never edits a box, the bar leaves the zoomed view and can be moved ([085b4d0](https://github.com/duyet/shott/commit/085b4d0b530f26006244632688bcfc6c2f1b425f))
+* **editor:** Area hides the box the user drew, not the shrunken outline ([f14f833](https://github.com/duyet/shott/commit/f14f833131dd4f392a8f59e006f129044e1bc205))
+* **editor:** Copy and Save still keep an untouched screenshot; only leaving waits for a box first ([1238f83](https://github.com/duyet/shott/commit/1238f832378ef0b5cf52cafc94f2756531a61f9b))
+* **editor:** draw boxes while zoomed in ([4eb16e5](https://github.com/duyet/shott/commit/4eb16e57513f5d7c24bf6e506b7d47fe8e51cfd1))
+* **editor:** keep a box still being placed, longer notices, shared burn for the Text tool, bar at large text ([a384442](https://github.com/duyet/shott/commit/a38444257263957c1e70aec33a9686de04624eb2))
+* **home:** give the share sheet the page background ([03e1304](https://github.com/duyet/shott/commit/03e130454b4ca9d074c1bc1ac1d9746a2b78e77b))
+* **privacy:** declare the file timestamp read in both manifests ([be6d284](https://github.com/duyet/shott/commit/be6d284f1e22822e538ba33dc38cb54fe646ab68))
+* **render:** hold renders in the share extension to 12 megapixels ([ddf8479](https://github.com/duyet/shott/commit/ddf84793303c5d69881f781109dfdb2d14b94ad6))
+* **settings:** Clear also removes the photos picked as backdrops ([673c4ea](https://github.com/duyet/shott/commit/673c4ea6291f6f70677492dec64af50fbcbb6a96))
+
+
+### Performance
+
+* **backdrop:** blur a wallpaper at most 1024 pixels wide, not canvas size ([3cfa0fe](https://github.com/duyet/shott/commit/3cfa0feca7912f29278b7b76fbe1f8a780fcc79d))
+
+
+### Refactoring
+
+* **action:** use EditorView directly and size the capsules to the touch target ([19a490a](https://github.com/duyet/shott/commit/19a490aa95191620e515a0645820bc780a11b53c))
+* **design:** add CropHandle.corners, point(in:) and Theme.softFill ([8a28757](https://github.com/duyet/shott/commit/8a28757cff8478c531c4a759b76827603ba36ac7))
+* **design:** drop unused cases, wrappers and restating comments ([6290ce4](https://github.com/duyet/shott/commit/6290ce488afc54998f0ec99377ae2f09ee82c3a1))
+* **editor:** read setting names from SettingKey, one active redact choice, drop dead code and restating comments ([d1b3651](https://github.com/duyet/shott/commit/d1b3651821792bf4654c4563424d82337551ebd8))
+* **home:** drop comments that restate the code ([7a2748b](https://github.com/duyet/shott/commit/7a2748bbca78a528cbf30d926c1471d5b7a7d24b))
+* **kit:** encode JPEG in Exporter, share the header size read, drop the unused loader cap ([8bfbbe8](https://github.com/duyet/shott/commit/8bfbbe8bafe0ddc02a1589fab179d5d6efdf8150))
+* **recents:** drop a comment that restates the function ([7975525](https://github.com/duyet/shott/commit/7975525d9816d60368c692e89a0519405d1df28a))
+* **settings:** read the setting names from SettingKey ([2f479d7](https://github.com/duyet/shott/commit/2f479d7a58eb36033ab638423a8a708007a14342))
+* **shared:** add SettingKey for the stored setting names ([409d50d](https://github.com/duyet/shott/commit/409d50d418cd6ab344d29174d04154128962f6f6))
+
 ## [0.1.13](https://github.com/duyet/shott/compare/v0.1.12...v0.1.13) (2026-12-03)
 
 
