@@ -157,7 +157,11 @@ enum SensitiveText {
         while length > 0 {
             let candidate = NSRange(location: range.location, length: length)
             let text = ns.substring(with: candidate)
-            if let last = text.last, !last.isWhitespace, last != "-", accepts(text, pattern: pattern) {
+            // Cut only where a group ends, so a long number that fails its check is not shortened into one that passes.
+            let next = ns.substring(with: NSRange(location: NSMaxRange(candidate), length: 1))
+            if let last = text.last, !last.isWhitespace, last != "-", next == " " || next == "-",
+                accepts(text, pattern: pattern)
+            {
                 return candidate
             }
             length -= 1

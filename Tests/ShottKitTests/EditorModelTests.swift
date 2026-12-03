@@ -630,8 +630,9 @@ struct EditorModelTests {
         let png = try await model.exportPNG()
         await placing.value
         #expect(model.document.redactions.count == 1)
-        let items = try await TextFinder.recognize(in: try ImageLoader.decode(png), rect: whole)
-        #expect(!(RecognizedCopy(items)?.text ?? "").contains("Shott"), "The export has the box burned in")
+        // The export is the finished document, box and all, not the picture from before the box landed.
+        let finished = try Exporter.pngData(Renderer.render(model.document))
+        #expect(png == finished, "The export has the box burned in")
     }
 
     /// Leaving the editor while Vision looks for private details kept the edit without the boxes it was about to add,

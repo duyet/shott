@@ -123,7 +123,10 @@ final class EditorFlowTests: XCTestCase {
         for id in ["settings.copySaves", "settings.copyStays"] {
             let toggle = app.switches[id]
             XCTAssertTrue(toggle.waitForExistence(timeout: 5), id)
-            if toggle.value as? String != "1" { toggle.tap() }
+            // The row's center is its label; tap the switch at its trailing edge.
+            if toggle.value as? String != "1" {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+            }
             XCTAssertEqual(toggle.value as? String, "1", "\(id) turns on")
         }
         attachScreenshot("Settings switches on", app)
