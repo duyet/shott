@@ -1,5 +1,73 @@
 # Changelog
 
+## [0.1.13](https://github.com/duyet/shott/compare/v0.1.12...v0.1.13) (2026-12-03)
+
+
+### Features
+
+* **analytics:** count the steps in each editing loop ([f78ad93](https://github.com/duyet/shott/commit/f78ad939d4aa8459307e5e823c9ffa4dfb0b1fcb))
+* **analytics:** send an event when an image or a Recent edit fails to open ([d8365a2](https://github.com/duyet/shott/commit/d8365a2dcf1a8d958b5df5321d6c7466330ef3e6))
+* **backdrop:** add color-field, holographic and pixel-art wallpapers ([2dba2ad](https://github.com/duyet/shott/commit/2dba2ad1cc5ebdb6fd4d621cb95183a786371819))
+* **backdrop:** remember the last backdrop for new screenshots ([ac4bbe3](https://github.com/duyet/shott/commit/ac4bbe360329a04b61c2fb031073b08012ffa29b))
+* **backdrop:** replace the wallpapers with soft film-grain art ([728d515](https://github.com/duyet/shott/commit/728d5156e9e21884983d2148b9fc3b6a7b92991b))
+* **home:** make the top card Paste or Edit latest, and drop the floating button ([265776b](https://github.com/duyet/shott/commit/265776b208e6df18a32f8d33bce59ba182b74b22))
+* **home:** remove Edit latest ([d8ecf87](https://github.com/duyet/shott/commit/d8ecf872e0a2e6e56f4e4aade84ab80a37230d43))
+* **redact:** auto-hide short passwords, bearer tokens, UUID and hex keys, OTP seeds and named phone and card numbers ([62dc8fe](https://github.com/duyet/shott/commit/62dc8fe9fb9deb92bb98e0b864053888974c60f5))
+* **redact:** show the box's styles inline, with no options toggle ([cd8c558](https://github.com/duyet/shott/commit/cd8c55812da7db56a40be6130533cacc9c149cd1))
+* **settings:** clear recent edits, and keep them out of backups ([767b2d7](https://github.com/duyet/shott/commit/767b2d775f8087bfec8ac3a379f1ea96994deaa9))
+
+
+### Bug Fixes
+
+* **a11y:** fuller labels for Recent tiles and the export menu ([340824e](https://github.com/duyet/shott/commit/340824edbeb1d90f073ff02b7ab7b97be3e8703e))
+* **a11y:** hold the tool demo still with Reduce Motion ([8b607e9](https://github.com/duyet/shott/commit/8b607e9f5ef05fbf297b520befa4753bfa141b98))
+* **a11y:** respect Reduce Motion, fix secondary text contrast and the consent card wording ([d4c86a1](https://github.com/duyet/shott/commit/d4c86a167ece654082215ee79ac0ab02e494174d))
+* **a11y:** VoiceOver actions for boxes, crop, backdrop and zoom; 44pt targets; panels scroll at large text; slimmer Hide panel with Copy ([d3e01ab](https://github.com/duyet/shott/commit/d3e01ab77ef144ffc6a5d28b5557ffb4590d7189))
+* **backdrop:** build the swatch row before the scroll reader ([b8dd678](https://github.com/duyet/shott/commit/b8dd6784a34f5a0a97f5a94710250643d1818d0c))
+* **backdrop:** keep the default backdrop's photo when a Recent is reopened ([2691251](https://github.com/duyet/shott/commit/26912515247cac039ef14dce33bfd9539995756c))
+* **backdrop:** lock the photo folder across the app and the share extension ([c5ad1b0](https://github.com/duyet/shott/commit/c5ad1b0f25454941d70c717ea4a3a5fbca4ad759))
+* **crop:** free the crop when Undo takes its aspect away ([1322654](https://github.com/duyet/shott/commit/1322654066218eb28a1114c498c3783ec04e0732))
+* **design:** use Theme.accent for the backdrop rings; wait for the extension to close in its UI test ([d369d7a](https://github.com/duyet/shott/commit/d369d7a582d96f8c7b1a17abe953331c0bfcbbfa))
+* **editor:** close once when Back is tapped right after Copy ([833786f](https://github.com/duyet/shott/commit/833786f6f6a41c9feb078bf408cc95b870465655))
+* **editor:** give the image more room above the Hide panel ([6216a79](https://github.com/duyet/shott/commit/6216a79eaa3de98626b08ed8ce62837f02145059))
+* **editor:** keep the first-run hint off the tools ([f91edad](https://github.com/duyet/shott/commit/f91edade4b1642b83e8deab7a2eb06c4680aa1f4))
+* **editor:** let a resize end through finishReshape, not a hold ([959322a](https://github.com/duyet/shott/commit/959322a532cbcc410805da5e7100dfa28b725a63))
+* **editor:** read the turned picture through the render cache and handle a failed turn ([5871a23](https://github.com/duyet/shott/commit/5871a23ca860f6f5c400a990da58f548e36a7098))
+* **editor:** split the VoiceOver box element so it type-checks ([d21bcc4](https://github.com/duyet/shott/commit/d21bcc42ddd556102a20e539234cf6b0fcacd915))
+* **editor:** wait for a box that is still being placed before Copy, Save, Share or Recent ([6e64ea0](https://github.com/duyet/shott/commit/6e64ea017800f6306a3dd007032c8717f3c01ae0))
+* **export:** throw when a bitmap or the PNG encoder fails instead of crashing ([6af757e](https://github.com/duyet/shott/commit/6af757e32dbd5bcbe985019cea3f4b3ad6dfada4))
+* **extension:** cap a shared image by pixel count, not by its long side ([edbbbc6](https://github.com/duyet/shott/commit/edbbbc6d50600f76b9d1972219874bba7826b24d))
+* **extension:** leave out buttons that cannot work in the share sheet ([0589e94](https://github.com/duyet/shott/commit/0589e946a07d15c2c616199edebf37d6cad88818))
+* **extension:** show a spinner with Cancel while the shared image loads, and end the request once ([83cfb7a](https://github.com/duyet/shott/commit/83cfb7a832b13aaa67cab7eee8917d4ca9188025))
+* **home:** share from a folder of its own and remove it when the sheet closes ([0d8a0b2](https://github.com/duyet/shott/commit/0d8a0b264333428d83466c764110e2f9dc950224))
+* **import:** hold a UIImage to the pixel caps, try every way an image is offered, and decode the shortcut image off the main thread ([e9515eb](https://github.com/duyet/shott/commit/e9515ebdba05b816947091ca70c3fa788199e078))
+* **import:** keep the provider loaders on the main actor ([7aca342](https://github.com/duyet/shott/commit/7aca342590202604a30d15d1650557343fbbccdd))
+* **recent:** do not lose an edit that is still being saved ([8fd1494](https://github.com/duyet/shott/commit/8fd14944e180336d41943d0be17010a9b174031d))
+* **recent:** keep an edit this version cannot read instead of deleting it, and reuse the burned-in shot for its thumbnail ([e76c8d0](https://github.com/duyet/shott/commit/e76c8d0d44d9cff9695b3288d4add947d3b6bbf9))
+* **recent:** keep boxes on the right pixels when a Recent is decoded smaller, and open Recents at the extension budget ([01abe6e](https://github.com/duyet/shott/commit/01abe6e98392c39ee3962eeb74db2d0325226f7a))
+* **recent:** keep one Recent when two saves of a new edit overlap ([7523516](https://github.com/duyet/shott/commit/7523516490c6b5ac7325ff79b83da4b257cbc06a))
+* **recent:** stop Recent at a total size, dropping the oldest edits first ([0025422](https://github.com/duyet/shott/commit/002542208c03304d3c5d5b5c6b039c54666461bf))
+* **redact:** auto-hide secrets whose name is joined with an underscore ([796af18](https://github.com/duyet/shott/commit/796af1876fd162cf6b0a64dc1a16c3faa24fcb91))
+* **redact:** detect the language of text so a text box covers non-English lines ([9a06d7a](https://github.com/duyet/shott/commit/9a06d7a5ec309b664623c2aac94c50aa67e84bcf))
+* **redact:** hide a private detail that only sits inside a text box's outline ([332d692](https://github.com/duyet/shott/commit/332d69209e7527a0045bb7b6243140d8a4f269df))
+* **redact:** keep the box's bar while its strength slider is dragged ([9082e3f](https://github.com/duyet/shott/commit/9082e3f176c60660161772e66894ec3ecdfc11f8))
+* **redact:** keep the soft end of the blur strong enough to hide ([b05d4d0](https://github.com/duyet/shott/commit/b05d4d0fc403a7c48a0fa025cac79a96a5633a4b))
+* **redact:** keep what auto-hide found when the picture is turned meanwhile ([fe6d8d1](https://github.com/duyet/shott/commit/fe6d8d17fb6d60ef176c58922872cb8b2bc9ccf7))
+* **redact:** make pixelate blocks too big to read a line through ([bf44322](https://github.com/duyet/shott/commit/bf44322ab70935fcfa45e9e86e1e951134e5cc1f))
+* **redact:** never shorten a failing card number into one that passes Luhn ([f5d0efa](https://github.com/duyet/shott/commit/f5d0efa7d7d843bff8078a70ad49248eb24186dc))
+* **redact:** say so when a text box found far less than the box that was drawn ([fd6352c](https://github.com/duyet/shott/commit/fd6352ca257e205561adea562c583c7e934e31cb))
+* **redact:** skip a private detail only when a burned-in word covers all of it ([793bf61](https://github.com/duyet/shott/commit/793bf6160a1fef73a015061fd6b09761453e0d51))
+* **render:** throw when a turn or crop cannot be made, and pad words before the crop ([4b868eb](https://github.com/duyet/shott/commit/4b868ebd0c3d295ead227c98a27b1bbbd1170c39))
+* **settings:** show a switch that is on in dark mode ([972edb5](https://github.com/duyet/shott/commit/972edb5992da0a51fbe1a3bf82469f65643c2df1))
+* **text:** clear the Copied bar after a hold-copy with no tool open ([0170577](https://github.com/duyet/shott/commit/0170577d7a0fc463dc6967bbc3b411f72d7028fe))
+* **text:** copy only the text a box does not hide ([b2a38fa](https://github.com/duyet/shott/commit/b2a38fa88b8e8cc405a5ead1ac8a679a00399581))
+
+
+### Performance
+
+* **redact:** burn in only the part of the image the boxes reach ([de89dfa](https://github.com/duyet/shott/commit/de89dfa46cf97a7e56bd1bb8cf0d77d52157f05c))
+* **render:** keep a long capture in the render cache and turn the source once ([cf2c394](https://github.com/duyet/shott/commit/cf2c394dd9e63e027fa74bac747fd18876efa132))
+
 ## [0.1.12](https://github.com/duyet/shott/compare/v0.1.11...v0.1.12) (2026-12-03)
 
 
