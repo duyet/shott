@@ -88,7 +88,7 @@ export function Home() {
               href={TESTFLIGHT_URL}
               className="inline-flex h-12 items-center rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lg shadow-black/15 transition-transform active:scale-95"
             >
-              Join the TestFlight beta
+              Try the beta
             </a>
             <a
               href="#features"

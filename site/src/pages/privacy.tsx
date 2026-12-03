@@ -36,7 +36,7 @@ export function Privacy() {
         <p>Shott never sends your images, the text in them, file names, or anything you type. Events travel over HTTPS to PostHog's US servers. Like any web request, they arrive from your network's IP address; Shott asks PostHog not to look up a location from it. Shott does not use this data to track you across other apps or sites.</p>
       </DocSection>
       <DocSection title="What Shott does not do">
-        <p>Shott has no account, no advertising, no tracking, and no third-party code. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
+        <p>Shott has no account, no advertising, no tracking across apps, and no third-party code. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
       </DocSection>
       <DocSection title="Retention and deletion">
         <p>Shott holds no account or personal data on any server. The anonymous events are not linked to you, so they cannot be looked up or deleted by person. Events are kept for at most 12 months, then deleted. Turn sharing off to stop them, and delete the app to remove its preferences and random identifier from your iPhone.</p>
