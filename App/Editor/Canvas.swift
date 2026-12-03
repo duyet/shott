@@ -95,6 +95,9 @@ struct EditorCanvas: View {
                 }
             }
             .frame(width: area.width, height: area.height)
+            // The zoomed picture stays inside the canvas, off the top bar and the status bar. The box's bar is an
+            // overlay below, so it is not clipped.
+            .clipped()
             .contentShape(Rectangle())
             // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes.
             .simultaneousGesture(
