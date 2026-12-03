@@ -70,7 +70,9 @@ enum Redactor {
         }
     }
 
-    static func amount(_ strength: Double) -> Double { min(max(strength, 0), 1) }
+    /// How much of the full blur a strength gives. The soft end keeps a light blur: a box that hides nothing would
+    /// look like a bug, and would let through what the user meant to cover.
+    static func amount(_ strength: Double) -> Double { 0.15 + 0.85 * min(max(strength, 0), 1) }
 
     /// Light enough that a white page stays lighter than the tint, and a dark line stays darker than the page.
     static let barWash = 0.4

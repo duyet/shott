@@ -190,6 +190,22 @@ struct RedactTests {
         #expect(try colors(0.1) > colors(1))
     }
 
+    /// The soft end of the strength slider is still a blur. At 0 the box used to be skipped, so a box drawn to hide
+    /// something left every pixel as it was.
+    @Test(arguments: [RedactTarget.area, .text(boxes: [PixelRect(x: 20, y: 20, width: 120, height: 40)])])
+    func theSoftestBlurStillChangesWhatItCovers(target: RedactTarget) throws {
+        let image = Fixtures.noise(width: 200, height: 100)
+        let rect = PixelRect(x: 20, y: 20, width: 120, height: 40)
+        let before = Fixtures.pixels(image)
+        let out = Fixtures.pixels(
+            try Redactor.apply([Redaction(rect: rect, style: .blur, target: target, strength: 0)], to: image))
+        var changed = 0
+        for y in 25..<55 {
+            for x in 30..<130 where out[(y * 200 + x) * 4] != before[(y * 200 + x) * 4] { changed += 1 }
+        }
+        #expect(changed > 2000, "Only \(changed) of 3000 covered pixels changed")
+    }
+
     /// Redact is a flat bar in the picked color: nothing of the covered pixels is left, and nothing outside changes.
     @Test func solidFillsTheBoxWithTheTintAndTouchesNothingOutside() throws {
         let image = Fixtures.noise(width: 100, height: 80)
