@@ -64,7 +64,7 @@ struct RedactScopeToggle: View {
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(isSelected ? Theme.page : Theme.ink)
                     .padding(.horizontal, 12)
-                    .frame(maxWidth: stretches ? .infinity : nil, minHeight: 36)
+                    .frame(maxWidth: stretches ? .infinity : nil, minHeight: Theme.target)
                     .background {
                         if isSelected { Capsule().fill(Theme.ink) }
                     }
@@ -79,7 +79,7 @@ struct RedactScopeToggle: View {
         }
         .padding(3)
         .background(Theme.Pastel.blush.color, in: .capsule)
-        .animation(.snappy(duration: 0.2), value: current)
+        .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 }
@@ -121,7 +121,7 @@ struct RedactStylePicker: View {
                 .accessibilityIdentifier("redact.style.\(style.rawValue)")
             }
         }
-        .animation(.snappy(duration: 0.2), value: current)
+        .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 }
@@ -141,7 +141,7 @@ extension RedactTint {
     var color: Color { Color(hex: rgb) }
 }
 
-/// One color as a dot, with a ring when it is the picked one. The dot sits in a 36 point target.
+/// One color as a dot, with a ring when it is the picked one. The dot sits in a 44 point target.
 struct RedactColorDot: View {
     let color: Color
     let isSelected: Bool
@@ -154,7 +154,7 @@ struct RedactColorDot: View {
             .padding(isSelected ? 4 : 0)
             .overlay { if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: 2) } }
             .frame(width: size, height: size)
-            .frame(minWidth: 36, minHeight: 36)
+            .frame(minWidth: Theme.target, minHeight: Theme.target)
             .contentShape(.circle)
     }
 }
@@ -191,7 +191,7 @@ struct RedactTintSwatches: View {
                         .foregroundStyle(Theme.ink)
                         .frame(width: size, height: size)
                         .background(Theme.ink.opacity(0.07), in: .circle)
-                        .frame(minWidth: 36, minHeight: 36)
+                        .frame(minWidth: Theme.target, minHeight: Theme.target)
                         .contentShape(.circle)
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -199,7 +199,7 @@ struct RedactTintSwatches: View {
                 .accessibilityIdentifier("redact.tint.more")
             }
         }
-        .animation(.snappy(duration: 0.2), value: current)
+        .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 
@@ -209,19 +209,32 @@ struct RedactTintSwatches: View {
     }
 }
 
-/// The colors with their label, for the Redact panel.
+/// The colors with their label, for the Redact panel. With `onMore`, a hold on a color or the last dot opens the
+/// fuller set of colors.
 struct RedactTintPicker: View {
     let model: EditorModel
     let current: RedactTint
+    var onMore: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("Color")
-                .font(.subheadline)
-                .opacity(0.6)
-            Spacer(minLength: 0)
-            RedactTintSwatches(model: model, current: current)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                label
+                Spacer(minLength: 0)
+                RedactTintSwatches(model: model, current: current, onMore: onMore)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                label
+                RedactTintSwatches(model: model, current: current, onMore: onMore)
+            }
         }
+    }
+
+    private var label: some View {
+        Text("Color")
+            .font(.subheadline)
+            .opacity(Theme.mutedOpacity)
+            .fixedSize()
     }
 }
 
@@ -237,8 +250,8 @@ struct RedactionBar: View {
         case options, colors
     }
 
-    /// As wide as the fuller set of colors: eight 36 point targets.
-    private static let optionsWidth: CGFloat = 288
+    /// As wide as the fuller set of colors: eight 44 point targets.
+    private static let optionsWidth: CGFloat = 8 * Theme.target
 
     var body: some View {
         let style = model.selectedRedaction?.style ?? model.redactStyle
@@ -255,8 +268,8 @@ struct RedactionBar: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                        .frame(width: 36, height: 36)
+                        .foregroundStyle(Theme.danger)
+                        .frame(width: Theme.target, height: Theme.target)
                         .background(Theme.ink.opacity(0.07), in: .circle)
                         .contentShape(.circle)
                 }
@@ -268,7 +281,7 @@ struct RedactionBar: View {
             if expansion == .colors, style.takesTint {
                 RedactColorGrid(model: model, current: tint)
                     .padding(.bottom, 4)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .motionTransition(.opacity.combined(with: .move(edge: .top)))
             } else if expansion != nil {
                 VStack(spacing: 6) {
                     RedactStylePicker(model: model, current: style, compact: true)
@@ -282,13 +295,13 @@ struct RedactionBar: View {
                 }
                 .frame(width: Self.optionsWidth)
                 .padding(.bottom, 4)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .motionTransition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(4)
         .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .animation(.snappy(duration: 0.2), value: style)
-        .animation(.snappy(duration: 0.2), value: expansion)
+        .motion(.snappy(duration: 0.2), value: style)
+        .motion(.snappy(duration: 0.2), value: expansion)
         .sensoryFeedback(.selection, trigger: style)
     }
 
@@ -311,7 +324,7 @@ struct RedactionBar: View {
                 .rotationEffect(.degrees(isOpen ? 180 : 0))
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: 36)
+        .frame(minHeight: Theme.target)
         .background(style.pastel.color, in: .capsule)
         .contentShape(.capsule)
         .gesture(
@@ -373,7 +386,7 @@ struct RedactStrengthSlider: View {
                         Text(ends.high)
                     }
                     .font(.caption.weight(.semibold))
-                    .opacity(0.6)
+                    .opacity(Theme.mutedOpacity)
                     slider
                 }
             }

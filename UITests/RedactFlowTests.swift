@@ -19,6 +19,10 @@ final class RedactFlowTests: XCTestCase {
         let image = try imageFrame(app)
 
         // The first bubble of the fixture, "Did the build go out?", spans about y 16-21% and x 5-55% of the image.
+        // The Hide panel keeps the style behind one row, so it does not repeat the box's bar.
+        XCTAssertFalse(app.buttons["redact.style.erase"].exists, "The styles start closed in the Hide panel")
+        XCTAssertTrue(app.buttons["redact.copy"].exists, "Copy stays reachable while the Hide panel is open")
+        app.buttons["redact.panelOptions"].tap()
         let erase = app.buttons["redact.style.erase"]
         XCTAssertTrue(erase.waitForExistence(timeout: 5))
         erase.tap()
@@ -111,13 +115,17 @@ final class RedactFlowTests: XCTestCase {
 
         app.buttons["tool.redact"].tap()
         XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected, "The Hide panel shows the picked box's style")
+        let panelOptions = app.buttons["redact.panelOptions"]
+        XCTAssertEqual(panelOptions.value as? String, "Pixelate", "The Hide panel shows the picked box's style")
+        panelOptions.tap()
+        XCTAssertTrue(app.buttons["redact.style.pixelate"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["redact.style.pixelate"].isSelected)
         attachScreenshot("4 Redact panel", app)
         app.buttons["redact.delete"].tap()
         XCTAssertTrue(app.buttons["editor.addBox"].waitForExistence(timeout: 5), "The Hide panel adds a box")
         app.buttons["editor.addBox"].tap()
         XCTAssertTrue(
-            app.buttons["redact.style.blur"].waitForExistence(timeout: 10), "Add a box makes a picked box")
+            app.buttons["redact.delete"].waitForExistence(timeout: 10), "Add a box makes a picked box")
         attachScreenshot("5 Box added from the panel", app)
         app.buttons["panel.done"].tap()
         XCTAssertTrue(app.buttons["redact.delete"].waitForExistence(timeout: 5))

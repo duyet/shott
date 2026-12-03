@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -96,6 +97,70 @@ final class EditorFlowTests: XCTestCase {
             size.label.replacingOccurrences(of: ",", with: "").split(separator: " ").compactMap { Int($0) }.first,
             "No width in \(size.label)")
         XCTAssertGreaterThan(width, 1179, "The copied image should include the backdrop padding")
+    }
+
+    /// Settings: the Copy switches on, then Copy. The editor stays open, and a save to Photos that cannot happen is
+    /// reported and never ends the editor early.
+    func testCopyWithTheSettingsSwitchesOn() throws {
+        let size = CGSize(width: 300, height: 600)
+        UIPasteboard.general.image = UIGraphicsImageRenderer(size: size).image { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 300, height: 600))
+        }
+        addUIInterruptionMonitor(withDescription: "Photos permission") { alert in
+            for title in ["Allow Full Access", "Allow", "OK"] where alert.buttons[title].exists {
+                alert.buttons[title].tap()
+                return true
+            }
+            return false
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["home.settings"].waitForExistence(timeout: 10))
+        app.buttons["home.settings"].tap()
+        for id in ["settings.copySaves", "settings.copyStays"] {
+            let toggle = app.switches[id]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), id)
+            if toggle.value as? String != "1" { toggle.tap() }
+            XCTAssertEqual(toggle.value as? String, "1", "\(id) turns on")
+        }
+        attachScreenshot("Settings switches on", app)
+        app.buttons["panel.done"].tap()
+
+        let paste = app.buttons["home.paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 10))
+        paste.tap()
+        let copy = app.buttons["export.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 15))
+        copy.tap()
+        app.tap()  // lets the interruption monitor answer a permission prompt
+        XCTAssertTrue(
+            app.buttons["tool.redact"].waitForExistence(timeout: 10), "Keep editing leaves the editor open")
+        XCTAssertFalse(app.buttons["home.photos"].exists, "The editor stayed open after Copy")
+        attachScreenshot("Copied with the switches on", app)
+    }
+
+    /// VoiceOver can find a box and the crop area, each with its own element, so the actions can reach them.
+    func testAccessibilityActionsMoveABoxAndTheCrop() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        app.buttons["tool.redact"].tap()
+        let add = app.buttons["editor.addBox"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let box = app.descendants(matching: .any)["editor.box.0"]
+        XCTAssertTrue(box.waitForExistence(timeout: 15), "A box has its own accessibility element")
+        XCTAssertTrue(box.label.hasPrefix("Hidden area 1 of 1"), "The box is named: \(box.label)")
+        app.buttons["panel.done"].tap()
+
+        app.buttons["tool.crop"].tap()
+        let crop = app.descendants(matching: .any)["Crop area"].firstMatch
+        XCTAssertTrue(crop.waitForExistence(timeout: 5))
+        XCTAssertTrue((crop.value as? String ?? "").hasSuffix("pixels"), "The crop reads out its size")
     }
 
     private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication) {

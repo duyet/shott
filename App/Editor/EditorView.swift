@@ -20,6 +20,12 @@ struct EditorView: View {
     @State private var didFailToKeep = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The text size as a multiplier, so the sheets and the bar keep up with Dynamic Type.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 56
+    @ScaledMetric(relativeTo: .body) private var stackSheetHeight: CGFloat = 236
     @AppStorage(EditorModel.drawHintKey, store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
@@ -59,6 +65,16 @@ struct EditorView: View {
                 // A toast written for the bare editor, such as the first-run hint, is wrong over a tool.
                 if panel != nil { toast = nil }
             }
+            .onChange(of: isPhotosAccessDenied) { _, denied in
+                // An alert cannot show while a tool's sheet is up. Close it, then ask again.
+                guard denied, model.panel != nil else { return }
+                model.panel = nil
+                isPhotosAccessDenied = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    isPhotosAccessDenied = true
+                }
+            }
             .onChange(of: model.recognized) { _, copy in
                 guard let copy else { return }
                 UIPasteboard.general.string = copy.text
@@ -85,14 +101,15 @@ struct EditorView: View {
                 guard !Task.isCancelled else { return }
                 showDrawHintOnce()
             }
-            .animation(.snappy, value: model.panel)
-            .animation(.snappy, value: coach)
-            .animation(.snappy, value: model.selectedRedactionID)
+            .motion(.snappy, value: model.panel)
+            .motion(.snappy, value: coach)
+            .motion(.snappy, value: model.selectedRedactionID)
             .sheet(item: $model.panel) { tool in
                 panel(for: tool)
                     .foregroundStyle(Theme.ink)
-                    .presentationDetents([.height(tool.panelHeight)])
-                    .presentationBackgroundInteraction(.enabled(upThrough: .height(tool.panelHeight)))
+                    .presentationDetents([.height(tool.panelHeight(scale: textScale))])
+                    .presentationBackgroundInteraction(
+                        .enabled(upThrough: .height(tool.panelHeight(scale: textScale))))
                     .presentationBackground(Theme.page)
                     .presentationDragIndicator(.visible)
                     .tint(Theme.ink)
@@ -103,7 +120,7 @@ struct EditorView: View {
                     onDone: { showsStack = false }
                 )
                 .foregroundStyle(Theme.ink)
-                .presentationDetents([.height(236)])
+                .presentationDetents([.height(min(stackSheetHeight, 360))])
                 .presentationBackground(Theme.page)
                 .presentationDragIndicator(.visible)
                 .tint(Theme.ink)
@@ -191,7 +208,7 @@ struct EditorView: View {
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.secondary)
             .contentTransition(.numericText())
-            .animation(.snappy, value: size)
+            .motion(.snappy, value: size)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .accessibilityLabel(Text(verbatim: "Output size \(size.width) by \(size.height) pixels"))
@@ -288,14 +305,12 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    private static let barHeight: CGFloat = 56
-
     /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
     /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
             Color.clear
-                .frame(height: panel.panelHeight)
+                .frame(height: panel.panelHeight(scale: textScale))
         } else {
             HStack(spacing: 8) {
                 EditorTools(model: model, coach: $coach)
@@ -303,11 +318,11 @@ struct EditorView: View {
                 copyButton
             }
             .padding(.horizontal, 6)
-            .frame(height: Self.barHeight)
+            .frame(minHeight: barHeight)
             .floatingCard(Capsule())
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -324,17 +339,19 @@ struct EditorView: View {
                     Image(systemName: didCopy ? "checkmark" : "doc.on.doc.fill")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Text(didCopy ? "Copied" : "Copy")
+                // Where the text is huge the bar has no room for the word, so the symbol stands for it.
+                if !dynamicTypeSize.isAccessibilitySize { Text(didCopy ? "Copied" : "Copy") }
             }
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.page)
             .padding(.horizontal, 14)
-            .frame(height: 44)
+            .frame(minWidth: Theme.target, minHeight: Theme.target)
             .background(Theme.ink, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isCopying)
+        .accessibilityLabel(didCopy ? "Copied" : "Copy")
         .accessibilityIdentifier("export.copy")
     }
 
@@ -345,7 +362,7 @@ struct EditorView: View {
         case .crop:
             CropPanel(model: model)
         case .redact:
-            RedactPanel(model: model)
+            RedactPanel(model: model, onCopy: copy)
         case .text:
             TextPanel(model: model)
         }
@@ -356,7 +373,7 @@ struct EditorView: View {
     @ViewBuilder private var copiedHUD: some View {
         if didCopy {
             CopiedHUD()
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
         }
     }
 
@@ -390,7 +407,7 @@ struct EditorView: View {
             .padding(.vertical, 8)
             .floatingCard(Capsule())
             .padding(.top, 60)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
@@ -407,7 +424,7 @@ struct EditorView: View {
             .padding(.vertical, 12)
             .floatingCard(Capsule())
             .padding(.top, 60)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("toast")
         }
     }
@@ -421,13 +438,13 @@ struct EditorView: View {
     }
 
     private func show(_ next: Toast, for duration: Duration = .seconds(1.8)) {
-        withAnimation(.snappy) { toast = next }
+        withAnimation(reduceMotion ? nil : .snappy) { toast = next }
         // A toast is gone in two seconds and VoiceOver's focus is elsewhere, so it is read out.
         AccessibilityNotification.Announcement(next.message).post()
         Task {
             try? await Task.sleep(for: duration)
             if toast == next {
-                withAnimation(.snappy) { toast = nil }
+                withAnimation(reduceMotion ? nil : .snappy) { toast = nil }
             }
         }
     }

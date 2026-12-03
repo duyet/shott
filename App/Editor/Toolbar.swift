@@ -35,7 +35,7 @@ struct EditorTools: View {
                 Image(systemName: tool.symbol)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 40, height: 44)
+                    .frame(width: Theme.target, height: Theme.target)
                     .contentShape(.rect)
                     .gesture(hold(tool).exclusively(before: tap(tool)))
                     .accessibilityAddTraits(.isButton)
@@ -75,7 +75,7 @@ struct AutoHideButton: View {
                 }
             }
             .foregroundStyle(Theme.ink)
-            .frame(width: 40, height: 44)
+            .frame(width: Theme.target, height: Theme.target)
             .contentShape(.rect)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -90,17 +90,33 @@ struct AutoHideButton: View {
 struct PanelHeader<Trailing: View>: View {
     let title: Text
     @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
-            title
-                .font(.system(.title3, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            trailing
+        // At the accessibility sizes the buttons would squeeze the title, so they move under it.
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                heading
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    trailing
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                heading
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                trailing
+            }
         }
+    }
+
+    private var heading: some View {
+        title
+            .font(.system(.title3, design: .rounded))
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -114,7 +130,7 @@ struct PanelDoneButton: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(Theme.page)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 36)
+                .frame(minHeight: Theme.target)
                 .background(Theme.ink, in: .capsule)
                 .contentShape(.capsule)
         }
@@ -133,9 +149,9 @@ struct PanelPillButton: View {
         Button(role: role, action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(role == .destructive ? Color.red : Theme.ink)
+                .foregroundStyle(role == .destructive ? Theme.danger : Theme.ink)
                 .padding(.horizontal, 14)
-                .frame(minHeight: 36)
+                .frame(minHeight: Theme.target)
                 .background(Theme.ink.opacity(0.07), in: .capsule)
                 .contentShape(.capsule)
         }
@@ -161,7 +177,7 @@ struct PastelSegmented<Value: Hashable>: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .frame(maxWidth: .infinity, minHeight: Theme.target)
                         .background {
                             if isSelected { Capsule().fill(Theme.ink) }
                         }
@@ -173,7 +189,7 @@ struct PastelSegmented<Value: Hashable>: View {
         }
         .padding(3)
         .background(Theme.ink.opacity(0.07), in: .capsule)
-        .animation(.snappy(duration: 0.2), value: selection)
+        .motion(.snappy(duration: 0.2), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

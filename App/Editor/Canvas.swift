@@ -34,6 +34,7 @@ struct EditorCanvas: View {
     @State private var panAtGestureStart: CGSize?
     @State private var barSize = CGSize(width: 340, height: 50)
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
     private static let margin: CGFloat = 24
@@ -47,12 +48,25 @@ struct EditorCanvas: View {
             ZStack {
                 if let preview = model.preview {
                     let fitted = fittedSize(of: preview, in: area)
-                    Image(preview, scale: 1, label: Text("Edited screenshot"))
+                    Image(preview, scale: 1, label: Text(canvasLabel))
                         .resizable()
                         .interpolation(zoom > 4 ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
                         // On the image only: an identifier on a container replaces its children's, and the box bar
                         // and handles need their own.
+                        .accessibilityValue(zoom > 1 ? "Zoomed \(Int(zoom.rounded())) times" : "")
+                        .accessibilityHint("Swipe up or down to zoom")
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: step(zoomBy: 1.5, area: area)
+                            case .decrement: step(zoomBy: 1 / 1.5, area: area)
+                            @unknown default: break
+                            }
+                        }
+                        .accessibilityAction(named: "Pan left") { panStep(CGSize(width: 1, height: 0), area: area) }
+                        .accessibilityAction(named: "Pan right") { panStep(CGSize(width: -1, height: 0), area: area) }
+                        .accessibilityAction(named: "Pan up") { panStep(CGSize(width: 0, height: 1), area: area) }
+                        .accessibilityAction(named: "Pan down") { panStep(CGSize(width: 0, height: -1), area: area) }
                         .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
@@ -83,7 +97,7 @@ struct EditorCanvas: View {
                             .position(
                                 barCenter(for: boxFrame(selected.rect, fitted: fitted, area: area), area: area)
                             )
-                            .transition(.scale(scale: 0.9).combined(with: .opacity))
+                            .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
                     }
                 } else {
                     ProgressView()
@@ -101,11 +115,33 @@ struct EditorCanvas: View {
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
         }
         .onChange(of: model.isCropping || model.isSelecting) {
-            withAnimation(.snappy) {
+            withAnimation(reduceMotion ? nil : .snappy) {
                 zoom = 1
                 pan = .zero
             }
         }
+    }
+
+    /// What VoiceOver reads for the picture: the size it will export at and how many areas are hidden.
+    private var canvasLabel: String {
+        let size = model.outputSize
+        let hidden = model.document.redactions.count
+        let areas = hidden == 0 ? "no hidden areas" : hidden == 1 ? "1 hidden area" : "\(hidden) hidden areas"
+        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)"
+    }
+
+    /// Zoom without a pinch, for VoiceOver.
+    private func step(zoomBy factor: CGFloat, area: CGSize) {
+        zoom = min(max(zoom * factor, 1), Self.maxZoom)
+        pan = clampedPan(pan, area: area)
+    }
+
+    /// Pan without a drag, for VoiceOver: a quarter of the view per step, and only while zoomed in.
+    private func panStep(_ direction: CGSize, area: CGSize) {
+        let moved = CGSize(
+            width: pan.width + direction.width * area.width / 4,
+            height: pan.height + direction.height * area.height / 4)
+        pan = clampedPan(moved, area: area)
     }
 
     /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
@@ -192,7 +228,7 @@ struct EditorCanvas: View {
             }
         let doubleTap = TapGesture(count: 2)
             .onEnded {
-                withAnimation(.snappy) {
+                withAnimation(reduceMotion ? nil : .snappy) {
                     if zoom > 1 {
                         zoom = 1
                         pan = .zero
@@ -221,6 +257,14 @@ struct BackdropMoveOverlay: View {
         Color.clear
             .contentShape(Rectangle())
             .frame(width: frame.width, height: frame.height)
+            .accessibilityElement()
+            .accessibilityLabel("Screenshot position")
+            .accessibilityValue(isCentered ? "Centered" : "Moved off center")
+            .accessibilityHint("Use the actions to move it. Recenter puts it back.")
+            .accessibilityAction(named: "Move left") { slide(dx: -1, dy: 0) }
+            .accessibilityAction(named: "Move right") { slide(dx: 1, dy: 0) }
+            .accessibilityAction(named: "Move up") { slide(dx: 0, dy: -1) }
+            .accessibilityAction(named: "Move down") { slide(dx: 0, dy: 1) }
             .position(x: frame.midX, y: frame.midY)
             .gesture(
                 DragGesture(minimumDistance: 4)
@@ -247,7 +291,23 @@ struct BackdropMoveOverlay: View {
             )
             .frame(width: displaySize.width, height: displaySize.height)
             .sensoryFeedback(.selection, trigger: isCentered) { _, centered in centered && start != nil }
-            .accessibilityHidden(true)
+    }
+
+    /// Slides the screenshot a tenth of the free space on the backdrop, for VoiceOver. One call is one undo step.
+    private func slide(dx: Double, dy: Double) {
+        let layout = Layout.canvas(for: model.document)
+        let image = layout.imageRect
+        guard let backdrop = model.document.backdrop else { return }
+        let freeX = Double(layout.size.width) - image.width
+        let freeY = Double(layout.size.height) - image.height
+        let x = Layout.movedOffset(from: backdrop.offsetX, by: dx * freeX / 10, free: freeX)
+        let y = Layout.movedOffset(from: backdrop.offsetY, by: dy * freeY / 10, free: freeY)
+        model.beginGesture()
+        model.apply {
+            $0.backdrop?.offsetX = x
+            $0.backdrop?.offsetY = y
+        }
+        model.endGesture()
     }
 }
 
@@ -285,7 +345,21 @@ struct CropOverlay: View {
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX, y: rect.midY)
                 .gesture(drag(.move))
+                .accessibilityElement()
                 .accessibilityLabel("Crop area")
+                .accessibilityValue("\(Int(crop.width)) by \(Int(crop.height)) pixels")
+                .accessibilityHint("Swipe up or down to make it bigger or smaller")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: nudgeCrop(.bottomTrailing, dx: 1, dy: 1)
+                    case .decrement: nudgeCrop(.bottomTrailing, dx: -1, dy: -1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityAction(named: "Move left") { nudgeCrop(.move, dx: -1, dy: 0) }
+                .accessibilityAction(named: "Move right") { nudgeCrop(.move, dx: 1, dy: 0) }
+                .accessibilityAction(named: "Move up") { nudgeCrop(.move, dx: 0, dy: -1) }
+                .accessibilityAction(named: "Move down") { nudgeCrop(.move, dx: 0, dy: 1) }
 
             ForEach([CropHandle.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]) { handle in
                 CornerHandle(handle: handle)
@@ -306,6 +380,19 @@ struct CropOverlay: View {
         case .bottomLeading: CGPoint(x: rect.minX, y: rect.maxY)
         case .bottomTrailing, .move: CGPoint(x: rect.maxX, y: rect.maxY)
         }
+    }
+
+    /// Moves or resizes the crop by a twentieth of the picture's long side, for VoiceOver. One call is one undo step.
+    private func nudgeCrop(_ handle: CropHandle, dx: CGFloat, dy: CGFloat) {
+        let size = pixelSize
+        let step = CGFloat(max(size.width, size.height)) / 20
+        let rect = CropGeometry.adjust(
+            model.document.crop.cgRect, handle: handle, by: CGSize(width: dx * step, height: dy * step),
+            ratio: model.cropAspect.ratio(for: size),
+            bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        model.beginGesture()
+        model.apply { $0.crop = CropGeometry.pixelRect(rect) }
+        model.endGesture()
     }
 
     private func drag(_ handle: CropHandle) -> some Gesture {

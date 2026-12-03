@@ -52,7 +52,7 @@ struct RedactColorGrid: View {
                         Button {
                             model.chooseRedactTint(tint)
                         } label: {
-                            RedactColorDot(color: tint.color, isSelected: isSelected, size: 26)
+                            RedactColorDot(color: tint.color, isSelected: isSelected, size: 30)
                         }
                         .buttonStyle(PressScaleButtonStyle())
                         .accessibilityLabel(swatch.name)
@@ -62,7 +62,7 @@ struct RedactColorGrid: View {
                 }
             }
         }
-        .animation(.snappy(duration: 0.2), value: current)
+        .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
     }
 }

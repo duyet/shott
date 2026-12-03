@@ -34,14 +34,18 @@ enum EditorTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The sheet's resting height; the canvas shrinks by this much so the image stays visible above it.
-    var panelHeight: CGFloat {
-        switch self {
-        case .backdrop: 396
-        case .crop: 150
-        case .redact: 408
-        case .text: 184
-        }
+    /// The sheet's resting height; the canvas shrinks by this much so the image stays visible above it. `scale` is
+    /// the Dynamic Type scale (1 at the default size). The height grows with it up to a cap, and a panel taller than
+    /// that scrolls.
+    func panelHeight(scale: CGFloat) -> CGFloat {
+        let base: CGFloat =
+            switch self {
+            case .backdrop: 396
+            case .crop: 150
+            case .redact: 340
+            case .text: 184
+            }
+        return base * min(max(scale, 1), 1.3)
     }
 }
 

@@ -48,6 +48,7 @@ struct SelectionOverlay: View {
                 )
                 .accessibilityIdentifier("editor.selection")
 
+            if !isReading { accessibleBoxes }
             if !isReading {
                 ForEach(model.document.redactions) { redaction in
                     let isSelected = redaction.id == model.selectedRedactionID
@@ -77,6 +78,73 @@ struct SelectionOverlay: View {
                 if case .draw? = action { action = .cancelled }
             }
         }
+    }
+
+    // MARK: VoiceOver
+
+    /// One element per box, so VoiceOver can pick, move, resize and delete it without a drag. A swipe up or down
+    /// grows or shrinks the box, and the actions move it.
+    private var accessibleBoxes: some View {
+        let redactions = model.document.redactions
+        return ForEach(Array(redactions.enumerated()), id: \.element.id) { index, redaction in
+            let frame = displayFrame(of: redaction.rect)
+            let isSelected = redaction.id == model.selectedRedactionID
+            Color.clear
+                .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+                .accessibilityElement()
+                .accessibilityLabel("Hidden area \(index + 1) of \(redactions.count)")
+                .accessibilityValue(
+                    "\(redaction.style.title), \(redaction.rect.width) by \(redaction.rect.height) pixels"
+                )
+                .accessibilityHint("Swipe up or down to make it bigger or smaller")
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { select(redaction) }
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: nudge(redaction, handle: .bottomTrailing, sign: 1)
+                    case .decrement: nudge(redaction, handle: .bottomTrailing, sign: -1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityAction(named: "Move left") { nudge(redaction, handle: .move, dx: -1) }
+                .accessibilityAction(named: "Move right") { nudge(redaction, handle: .move, dx: 1) }
+                .accessibilityAction(named: "Move up") { nudge(redaction, handle: .move, dy: -1) }
+                .accessibilityAction(named: "Move down") { nudge(redaction, handle: .move, dy: 1) }
+                .accessibilityAction(named: "Delete") {
+                    guard select(redaction) else { return }
+                    model.deleteSelectedRedaction()
+                    AccessibilityNotification.Announcement("Hidden area deleted").post()
+                }
+                .accessibilityIdentifier("editor.box.\(index)")
+                .position(x: frame.midX, y: frame.midY)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Picks the box. A box under another one cannot be picked from its center, and then nothing moves.
+    @discardableResult
+    private func select(_ redaction: Redaction) -> Bool {
+        let rect = redaction.rect.cgRect
+        model.selectRedaction(at: CGPoint(x: rect.midX, y: rect.midY))
+        return model.selectedRedactionID == redaction.id
+    }
+
+    /// Moves a box one step (1/20 of the picture's long side), or with a corner handle grows or shrinks it. One call
+    /// is one undo step.
+    private func nudge(
+        _ redaction: Redaction, handle: CropHandle, dx: CGFloat = 0, dy: CGFloat = 0, sign: CGFloat = 0
+    ) {
+        guard select(redaction) else { return }
+        let step = max(CGFloat(max(crop.width, crop.height)) / 20, 4)
+        let translation =
+            handle == .move
+            ? CGSize(width: dx * step, height: dy * step) : CGSize(width: sign * step, height: sign * step)
+        let rect = CropGeometry.adjust(
+            redaction.rect.cgRect, handle: handle, by: translation, ratio: nil, bounds: crop.cgRect,
+            minSide: CGFloat(2 * SelectionGeometry.minimumSide))
+        model.beginReshape()
+        model.reshapeSelectedRedaction(CropGeometry.pixelRect(rect))
+        Task { await model.finishReshape() }
     }
 
     /// A still press copies the words under the finger. Moving past a few points is a drag, so the two never both run.

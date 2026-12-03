@@ -93,8 +93,9 @@ struct BackdropPanel: View {
                 Image(systemName: "ellipsis")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 36, height: 36)
+                    .frame(width: Theme.target, height: Theme.target)
                     .background(Theme.ink.opacity(0.07), in: .circle)
+                    .contentShape(.circle)
             }
             .accessibilityLabel("More")
             .accessibilityIdentifier("backdrop.more")
@@ -133,6 +134,11 @@ struct BackdropPanel: View {
         if case .solid(let color) = backdrop.fill { color } else { nil }
     }
 
+    /// What each of `BackdropPresets.solids` is called, in order, so VoiceOver reads a color and not a number.
+    private static let solidNames = [
+        "White", "Light gray", "Charcoal", "Black", "Coral", "Blue", "Green", "Yellow",
+    ]
+
     private var solids: some View {
         HStack(spacing: 0) {
             ForEach(Array(BackdropPresets.solids.enumerated()), id: \.offset) { index, color in
@@ -151,8 +157,9 @@ struct BackdropPanel: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("Color \(index + 1)")
+                .frame(maxWidth: .infinity, minHeight: Theme.target)
+                .accessibilityLabel(
+                    Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)")
                 .accessibilityAddTraits(currentSolid == color ? .isSelected : [])
                 .accessibilityIdentifier("solid.\(index)")
             }
@@ -445,7 +452,7 @@ struct BackdropPanel: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .frame(maxWidth: .infinity, minHeight: Theme.target)
                     .background(EditorTool.backdrop.pastel.color, in: .capsule)
                     .contentShape(.capsule)
                 }
@@ -470,7 +477,7 @@ struct BackdropPanel: View {
         HStack(spacing: 8) {
             Label("Drag the screenshot to move it", systemImage: "hand.draw")
                 .font(.footnote)
-                .opacity(0.6)
+                .opacity(Theme.mutedOpacity)
             Spacer(minLength: 0)
             PanelPillButton(title: "Recenter") {
                 model.apply {
@@ -487,7 +494,7 @@ struct BackdropPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Aspect")
                 .font(.subheadline)
-                .opacity(0.6)
+                .opacity(Theme.mutedOpacity)
             PastelSegmented(
                 options: Aspect.allCases.map { (value: $0, title: $0.displayName) },
                 selection: Binding(
@@ -533,7 +540,7 @@ private struct RoundIcon: View {
         Image(systemName: symbol)
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.ink)
-            .frame(width: 36, height: 36)
+            .frame(width: Theme.target, height: Theme.target)
             .background(Theme.ink.opacity(0.07), in: .circle)
             .contentShape(.circle)
     }

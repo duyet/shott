@@ -4,6 +4,13 @@ struct CropPanel: View {
     let model: EditorModel
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             PanelHeader(title: Theme.headline("Trim the ", bold: "edges")) {
                 Button {
@@ -12,7 +19,7 @@ struct CropPanel: View {
                     Image(systemName: "rotate.right")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.ink)
-                        .frame(width: 36, height: 36)
+                        .frame(width: Theme.target, height: Theme.target)
                         .background(Theme.ink.opacity(0.07), in: .circle)
                         .contentShape(.circle)
                 }
@@ -44,6 +51,7 @@ struct CropPanel: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)
+        .padding(.bottom, 16)
     }
 }
 
@@ -61,9 +69,10 @@ private struct AspectChip: View {
                     .font(.subheadline.weight(.semibold))
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 9)
+            .frame(minHeight: Theme.target)
             .foregroundStyle(isSelected ? Theme.page : Theme.ink)
             .background(isSelected ? Theme.ink : EditorTool.crop.pastel.color, in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

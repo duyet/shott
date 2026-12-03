@@ -4,6 +4,13 @@ struct TextPanel: View {
     let model: EditorModel
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             PanelHeader(title: Theme.headline("Copy ", bold: "text")) {
                 PanelDoneButton { model.panel = nil }
@@ -11,7 +18,7 @@ struct TextPanel: View {
 
             Text("Drag over text or a QR code, or hold a word, to copy it.")
                 .font(.footnote)
-                .opacity(0.6)
+                .opacity(Theme.mutedOpacity)
 
             Button {
                 Task { await model.recognizeAll() }
@@ -36,6 +43,6 @@ struct TextPanel: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.bottom, 16)
     }
 }
