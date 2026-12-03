@@ -34,7 +34,7 @@ struct SettingsView: View {
                             "When a screenshot opens, Shott hides common details it finds, such as emails, phone and "
                                 + "card numbers, codes and keys. Check before you share. It all happens on your iPhone."
                         )
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
                     Section {
                         Toggle("Save to Photos on Copy", isOn: $copySaves)
@@ -50,7 +50,7 @@ struct SettingsView: View {
                             "Copy puts the image on the clipboard and goes back to Home. Shott can also save it to "
                                 + "Photos each time, or stay in the editor so you can copy it again with another look."
                         )
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
                     Section {
                         Toggle(
@@ -60,8 +60,11 @@ struct SettingsView: View {
                         .tint(Theme.switchOn)
                         .accessibilityIdentifier("settings.analytics")
                     } footer: {
-                        Text("Counts which tools you use and crash reports. Never your screenshots, text or files.")
-                            .foregroundStyle(Theme.ink.opacity(0.6))
+                        Text(
+                            "Counts which tools you use, the hide style and the backdrop kind, with rough time bands, "
+                                + "and crash reports. Never your screenshots, text or files."
+                        )
+                        .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
                     Section {
                         Button(resetCount == 0 ? "Reset editor choices" : "Editor choices reset") {
@@ -74,7 +77,7 @@ struct SettingsView: View {
                             "Clears the default backdrop and the hide style, color and strength Shott remembers, and "
                                 + "puts the Hide and Copy switches back to how they started. Your recent edits stay."
                         )
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
                     Section {
                         Button(clearedCount == 0 ? "Clear recent edits" : "Recent edits cleared") {
@@ -86,13 +89,13 @@ struct SettingsView: View {
                             "Recent keeps each screenshot as it was before you hid anything, so you can change an "
                                 + "edit later. They stay on this iPhone, out of backups, until you clear them."
                         )
-                        .foregroundStyle(Theme.ink.opacity(0.6))
+                        .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
                     Section {
-                        Link("Support", destination: AppLinks.support)
-                        Link("Privacy Policy", destination: AppLinks.privacy)
-                        Link("Terms of Use", destination: AppLinks.terms)
-                        Link("Apple Standard EULA", destination: AppLinks.eula)
+                        SettingsLink(title: "Support", destination: AppLinks.support)
+                        SettingsLink(title: "Privacy Policy", destination: AppLinks.privacy)
+                        SettingsLink(title: "Terms of Use", destination: AppLinks.terms)
+                        SettingsLink(title: "Apple Standard EULA", destination: AppLinks.eula)
                         LabeledContent("Version", value: Self.versionString)
                     } header: {
                         header("About")
@@ -123,7 +126,7 @@ struct SettingsView: View {
 
     private func header(_ title: String) -> some View {
         Text(title)
-            .foregroundStyle(Theme.ink.opacity(0.6))
+            .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
     }
 
     private static var versionString: String {
@@ -131,6 +134,26 @@ struct SettingsView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// A link row with the arrow that says it leaves the app.
+private struct SettingsLink: View {
+    let title: String
+    let destination: URL
+
+    var body: some View {
+        Link(destination: destination) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote.weight(.semibold))
+                    .opacity(Theme.mutedOpacity)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Theme.target - 24)
+        }
     }
 }
 

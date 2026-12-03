@@ -267,8 +267,8 @@ struct HomeView: View {
         .accessibilityHidden(model.opened != nil)
         .overlay { editor }
         .animation(reduceMotion ? nil : Animation.snappy(duration: 0.28), value: model.opened?.id)
-        .animation(.snappy, value: latest.issue)
-        .animation(.snappy, value: model.recents)
+        .motion(.snappy, value: latest.issue)
+        .motion(.snappy, value: model.recents)
     }
 
     /// The editor covers Home inside the same window, not as a modal cover. A cover presented while the photo
@@ -411,36 +411,46 @@ struct HomeView: View {
 
 /// Asked once, on the first launch: nothing is collected until the user says yes (Guideline 5.1.1(ii)).
 private struct UsageConsentCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Theme.headline("Help make Shott ", bold: "better")
                 .font(.system(.title3, design: .rounded))
             Text(
-                "Share anonymous counts of the tools you use and crash reports. Never your screenshots, text or "
-                    + "files. You can change this in Settings."
+                "Share anonymous counts of the tools you use, how you hide (the style) and the backdrop kind, with "
+                    + "rough time bands, and crash reports. Never your screenshots, text or files. You can change "
+                    + "this in Settings."
             )
             .font(.subheadline)
-            .opacity(0.7)
+            .opacity(Theme.mutedOpacity + 0.1)
             .fixedSize(horizontal: false, vertical: true)
+            Link(destination: AppLinks.privacy) {
+                Label("Read the privacy policy", systemImage: "arrow.up.right")
+                    .font(.subheadline.weight(.semibold))
+                    .underline()
+                    .frame(minHeight: Theme.target, alignment: .leading)
+            }
+            .accessibilityIdentifier("consent.privacy")
             HStack(spacing: 8) {
                 Button {
-                    withAnimation(.snappy) { Analytics.shared.setEnabled(true) }
+                    withAnimation(reduceMotion ? nil : .snappy) { Analytics.shared.setEnabled(true) }
                 } label: {
                     Text("Share")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.page)
                         .padding(.horizontal, 20)
-                        .frame(height: 40)
+                        .frame(height: Theme.target)
                         .background(Theme.ink, in: .capsule)
                 }
                 .accessibilityIdentifier("consent.allow")
                 Button {
-                    withAnimation(.snappy) { Analytics.shared.setEnabled(false) }
+                    withAnimation(reduceMotion ? nil : .snappy) { Analytics.shared.setEnabled(false) }
                 } label: {
                     Text("No thanks")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
-                        .frame(height: 40)
+                        .frame(height: Theme.target)
                         .background(Theme.ink.opacity(0.08), in: .capsule)
                 }
                 .accessibilityIdentifier("consent.decline")
@@ -465,7 +475,7 @@ private struct Eyebrow: View {
     var body: some View {
         Text(title)
             .font(.footnote.weight(.medium))
-            .opacity(0.5)
+            .opacity(Theme.mutedOpacity)
     }
 }
 
@@ -487,7 +497,7 @@ private struct EntryTile<Chip: View>: View {
             if let detail {
                 Text(detail)
                     .font(.footnote)
-                    .opacity(0.6)
+                    .opacity(Theme.mutedOpacity)
             }
         }
         .foregroundStyle(Theme.ink)

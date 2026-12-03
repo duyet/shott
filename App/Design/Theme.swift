@@ -16,6 +16,12 @@ enum Theme {
     static let switchOn = accent
     /// Text and symbols on the accent.
     static let onAccent = Color(hex: 0x141416)
+    /// Delete and other destructive text. System red is about 2.6:1 on the soft pill ground; this reads above 4.5:1.
+    static let danger = Color(light: 0xB3261E, dark: 0xFF8A80)
+    /// Secondary text is the ink at this opacity: above 4.5:1 on the page and on the pastel cards.
+    static let mutedOpacity: Double = 0.7
+    /// The smallest touch target, in points.
+    static let target: CGFloat = 44
 
     /// Card grounds. Each has a light value and a deep, saturated one for dark mode, so the cards still read as
     /// colors at night rather than browns. The ink reads on both.
@@ -78,7 +84,38 @@ extension Color {
     }
 }
 
+/// An animation that holds still when Reduce Motion is on.
+private struct MotionModifier<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let animation: Animation
+    let value: Value
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : animation, value: value)
+    }
+}
+
+/// A move or scale transition that is a plain fade when Reduce Motion is on.
+private struct MotionTransitionModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let transition: AnyTransition
+
+    func body(content: Content) -> some View {
+        content.transition(reduceMotion ? .opacity : transition)
+    }
+}
+
 extension View {
+    /// `transition(_:)` that fades instead of moving or scaling with Reduce Motion.
+    func motionTransition(_ transition: AnyTransition) -> some View {
+        modifier(MotionTransitionModifier(transition: transition))
+    }
+
+    /// `animation(_:value:)` that does nothing with Reduce Motion. Use it for every state-driven animation.
+    func motion<Value: Equatable>(_ animation: Animation = .snappy, value: Value) -> some View {
+        modifier(MotionModifier(animation: animation, value: value))
+    }
+
     /// Floating bars and buttons: a solid card on the page with a soft shadow, the way Home's cards sit. Shott draws
     /// its own controls instead of Liquid Glass, so every control shares the pastel look.
     func floatingCard<S: Shape>(_ shape: S) -> some View {
