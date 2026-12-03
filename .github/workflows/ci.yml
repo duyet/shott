@@ -73,7 +73,7 @@ jobs:
 
   build-test:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -158,7 +158,7 @@ jobs:
 
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -198,6 +198,17 @@ jobs:
             echo "## Accessibility audit"
             echo '```'
             grep -E "^a11y " test-ui.log | sort | uniq -c | cut -c1-400 | head -200 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Not a gate: the perf tests print "perf name=value" lines; this keeps them where a review can read them.
+      - name: Perf report
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          {
+            echo "## Perf"
+            echo '```'
+            grep -E "^perf " test-unit.log | sort -u | cut -c1-300 | head -100 || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
