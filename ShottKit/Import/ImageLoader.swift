@@ -103,6 +103,7 @@ enum ImageLoader {
         return nil
     }
 
+    @MainActor
     private static func loadData(
         from provider: NSItemProvider, typeID: String, maxPixel: Int?, pixelBudget: Int
     ) async throws -> CGImage {
@@ -117,6 +118,7 @@ enum ImageLoader {
         }
     }
 
+    @MainActor
     private static func loadFile(
         from provider: NSItemProvider, maxPixel: Int?, pixelBudget: Int
     ) async throws -> CGImage {
@@ -133,6 +135,7 @@ enum ImageLoader {
         }
     }
 
+    @MainActor
     private static func loadObject(
         from provider: NSItemProvider, maxPixel: Int?, pixelBudget: Int
     ) async throws -> CGImage {
