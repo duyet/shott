@@ -88,6 +88,89 @@ struct SensitiveTextTests {
         #expect(found("\(name)hunter2-horse") == ["hunter2-horse"])
     }
 
+    /// A short password is still a password. The 8 character minimum of an assigned key missed these.
+    @Test(arguments: [
+        ("Password: hunter2", "hunter2"), ("password=ab12", "ab12"), ("PIN: 7x9q", "7x9q"), ("Passcode: 2580", "2580"),
+    ])
+    func findsAShortSecretAfterItsName(line: String, value: String) {
+        #expect(found(line) == [value])
+    }
+
+    @Test func findsABearerToken() {
+        #expect(found("Authorization: Bearer abc.def-ghi_jkl012345") == ["abc.def-ghi_jkl012345"])
+    }
+
+    /// A password word with no value, and ordinary words that start like a header, must not open boxes.
+    @Test(arguments: [
+        "Forgot password?", "Password reset", "Pin to top", "Bearer of good news", "Bearer authentication-based-scheme",
+    ])
+    func leavesAPasswordWordWithNoValueAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    @Test func findsATokenInUUIDForm() {
+        #expect(found("token 3f2b8c1e-9d4a-4b7e-8a61-5c0d2e7f9a14") == ["3f2b8c1e-9d4a-4b7e-8a61-5c0d2e7f9a14"])
+        #expect(found("Session 3F2B8C1E-9D4A-4B7E-8A61-5C0D2E7F9A14").count == 1)
+    }
+
+    /// Dates, versions and file names have dashes too, and must not look like a UUID.
+    @Test(arguments: ["Build 2026-12-03-beta", "Release 1.4.0-beta-2026", "Id 3f2b8c1e-9d4a-9b7e-8a61-5c0d2e7f9a14"])
+    func leavesDashedNumbersAloneNextToAUUIDRule(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    @Test func findsALowercaseHexKey() {
+        #expect(found("key a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4") == ["a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4"])
+    }
+
+    /// A git commit hash (40 characters) and a digest named as one are public, and shown in every log.
+    @Test(arguments: [
+        "commit 3b18e512dba79e4c8300dd08aeb37f8e728b8dad", "3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
+        "sha256 9f86d081884c7d659a2feaa0c55ad0159f86d081884c7d659a2feaa0c55ad015",
+        "md5: a3f9c1e7b2d84f60a5b2c9d1e8f7a3b4", "deadbeefdeadbeefdeadbeefdeadbeef",
+    ])
+    func leavesHashesAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    @Test(arguments: ["Setup key JBSWY3DPEHPK3PXP", "Setup key JBSW Y3DP EHPK 3PXP"])
+    func findsABase32OneTimePasswordSeed(line: String) {
+        #expect(found(line).count == 1)
+        #expect(found(line).first?.hasPrefix("JBSW") == true)
+    }
+
+    /// A long upper-case word, or a heading of four-letter words, has no digit: it is text, not a seed.
+    @Test(arguments: ["INTERNATIONALIZATIONS", "ORDER NOTE ITEM LIST", "SEE THE FULL NOTE HERE"])
+    func leavesUpperCaseWordsAloneNextToASeedRule(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    @Test(arguments: [
+        ("Call me at 555-0132", "555-0132"), ("Tel: 5550132", "5550132"), ("Mobile 1234 5678", "1234 5678"),
+    ])
+    func findsAShortPhoneNumberAfterAPhoneWord(line: String, number: String) {
+        #expect(found(line) == [number])
+    }
+
+    /// Without a phone word, a run of seven or eight digits is an order, an id or a year pair.
+    @Test(arguments: [
+        "Call 911", "Phone 4 pro 2026 1203", "Order 1234 5678 shipped", "Hotel 5550132", "Invoice 5550132",
+    ])
+    func leavesShortNumbersWithoutAPhoneWordAlone(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
+
+    /// Vision can misread one digit, so the Luhn check fails. A card word before the number keeps it hidden.
+    @Test func findsACardNumberAfterACardWordEvenWhenLuhnFails() {
+        #expect(found("Card number 4242 4242 4242 4241") == ["4242 4242 4242 4241"])
+        #expect(found("Amex 3782 822463 10006") == ["3782 822463 10006"])
+    }
+
+    @Test func stillSkipsALongNumberWithNoCardWordWhenLuhnFails() {
+        #expect(found("Order 4242 4242 4242 4241 shipped").isEmpty)
+        #expect(found("Card ending 4242 exp 09/29").isEmpty)
+    }
+
     @Test func leavesAWordThatOnlyStartsLikeAKeyNameAlone() {
         #expect(found("Secretary: Katherine").isEmpty)
         #expect(found("Tokenizer: wordpiece").isEmpty)

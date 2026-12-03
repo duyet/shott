@@ -1,7 +1,7 @@
 import Foundation
 
 /// Finds private details in one line of recognized text: email addresses, phone numbers, card numbers, IBANs, IP
-/// addresses, one-time codes and API keys. Pure string work, so it is tested without Vision.
+/// addresses, one-time codes, passwords and API keys. Pure string work, so it is tested without Vision.
 enum SensitiveText {
     /// The ranges to hide, in order, with overlaps merged.
     static func ranges(in line: String) -> [Range<String.Index>] {
@@ -13,6 +13,7 @@ enum SensitiveText {
             for match in pattern.matches(in: line, range: whole) {
                 let range = match.range(at: group)
                 guard range.location != NSNotFound else { continue }
+                if pattern === hexKey, followsDigestLabel(in: ns, before: range.location) { continue }
                 if accepts(ns.substring(with: range), pattern: pattern) {
                     found.append(range)
                 } else if pattern === card || pattern === iban,
@@ -56,11 +57,38 @@ enum SensitiveText {
     /// A code given before its name: "482913 is your verification code".
     nonisolated(unsafe) private static let codeFirst = regex(
         #"\b(\d{4,8})\b(?=\s+is\s+your\b[^.\n]{0,24}\b(?:code|otp|pin|passcode))"#)
+    /// A password, passcode or PIN given a value, however short: "Password: hunter2", "PIN=7x9q". Only the value is
+    /// hidden. A name with no value after it ("Forgot password?", "Pin to top") is left alone.
+    nonisolated(unsafe) private static let named = regex(
+        #"(?<![A-Z0-9])(?:password|passwd|passcode|pin)\s*[:=]\s*["']?([^\s"']{4,})"#)
+    /// A bearer token in an authorization header: "Authorization: Bearer abc.def...". Only the token is hidden.
+    nonisolated(unsafe) private static let bearer = regex(#"\bbearer\s+([A-Za-z0-9._~+/=-]{16,})"#)
     /// A value assigned to a key, token, secret or password: "api_key=...", "Token: ...". The name may be part of a
     /// longer one joined with `_` or `-`, as in "client_secret=..." and "AWS_SECRET_ACCESS_KEY=...".
     nonisolated(unsafe) private static let assigned = regex(
         #"(?<![A-Z0-9])(?:api[_-]?key|token|secret|password|passwd)"#
             + #"(?:[_-](?:access|key|id|token|secret|value|hash)){0,3}\s*[:=]\s*["']?([^\s"']{8,})"#)
+    /// A token in UUID form (version 1-8, as generators write it): "3f2b8c1e-9d4a-4b7e-8a61-5c0d2e7f9a14".
+    nonisolated(unsafe) private static let uuid = regex(
+        #"(?<![0-9A-Z_-])[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![0-9A-Z_-])"#)
+    /// A lowercase hex key of 32 characters or more: "9f86d081884c7d659a2feaa0c55ad015". Git hashes and labelled
+    /// digests are left alone (see `isHexKey` and `followsDigestLabel`).
+    nonisolated(unsafe) private static let hexKey = regex(
+        #"(?<![0-9A-Za-z_-])[0-9a-f]{32,}(?![0-9A-Za-z_-])"#, caseInsensitive: false)
+    /// A base32 one-time-password seed, as one run or in groups of four: "JBSWY3DPEHPK3PXP", "JBSW Y3DP EHPK 3PXP".
+    nonisolated(unsafe) private static let base32 = regex(
+        #"(?<![A-Za-z0-9_-])(?:[A-Z2-7]{16,32}|(?:[A-Z2-7]{4}[ -]){3,7}[A-Z2-7]{4})(?![A-Za-z0-9_-])"#,
+        caseInsensitive: false)
+    /// A 7 or 8 digit local phone number that a phone word names: "Call me at 555-0132", "Tel: 5550132". Longer
+    /// numbers are found by the phone detector. With no word before it, a short run of digits is too often an id.
+    nonisolated(unsafe) private static let phoneNamed = regex(
+        #"\b(?:phone|tel|mobile|cell|fax|whatsapp|call)\b(?:\s+(?:me|us|number|no|at|on|is))*[\s:#.-]{0,3}"#
+            + #"(\d(?:[ .-]?\d){6,7})(?![ .-]?\d)"#)
+    /// A card number that a card word names, even when it fails the Luhn check because Vision misread a digit:
+    /// "Card number 4242 4242 4242 4241". With no card word, such a number is left to the Luhn check.
+    nonisolated(unsafe) private static let cardNamed = regex(
+        #"\b(?:card|visa|mastercard|amex|debit|credit)\b[^\d\n]{0,24}?"#
+            + #"(\d{4}(?:[ -]?\d{4}){3}|\d{4}[ -]?\d{6}[ -]?\d{5})(?![\d-])"#)
     /// Keys with a known prefix, JSON web tokens, and long runs that mix letters and digits.
     nonisolated(unsafe) private static let secret = regex(
         [
@@ -74,7 +102,8 @@ enum SensitiveText {
         ].joined(separator: "|"), caseInsensitive: false)
 
     nonisolated(unsafe) private static let patterns: [(NSRegularExpression, Int)] = [
-        (email, 0), (card, 0), (iban, 0), (ipv4, 0), (code, 1), (codeFirst, 1), (assigned, 1), (secret, 0),
+        (email, 0), (card, 0), (iban, 0), (ipv4, 0), (code, 1), (codeFirst, 1), (named, 1), (bearer, 1),
+        (assigned, 1), (secret, 0), (uuid, 0), (hexKey, 0), (base32, 0), (phoneNamed, 1), (cardNamed, 1),
     ]
 
     nonisolated(unsafe) private static let phoneDetector = try? NSDataDetector(
@@ -89,7 +118,35 @@ enum SensitiveText {
         if pattern === card { return passesLuhn(text.filter(\.isNumber)) }
         if pattern === iban { return isIBAN(text.filter { !$0.isWhitespace }) }
         if pattern === secret { return looksLikeKey(text) }
+        if pattern === bearer { return isBearerToken(text) }
+        if pattern === hexKey { return isHexKey(text) }
+        if pattern === base32 { return isBase32Seed(text) }
         return true
+    }
+
+    /// A bearer token has a digit, or mixes upper and lower case. A hyphenated word such as "bearer
+    /// authentication-based" has neither.
+    private static func isBearerToken(_ text: String) -> Bool {
+        text.contains(where: \.isNumber)
+            || (text.contains(where: \.isUppercase) && text.contains(where: \.isLowercase))
+    }
+
+    /// A hex key mixes digits and letters. Exactly 40 characters is a git commit hash, shown in every log.
+    private static func isHexKey(_ text: String) -> Bool {
+        text.count != 40 && text.contains(where: \.isNumber) && text.contains(where: \.isLetter)
+    }
+
+    /// A word named for its hash, as in "commit 3b18...", "sha256 9f86...", "md5: ...", is a public checksum.
+    private static func followsDigestLabel(in ns: NSString, before location: Int) -> Bool {
+        let start = max(0, location - 14)
+        let context = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
+        return ["sha", "md5", "commit", "checksum", "digest", "hash"].contains { context.contains($0) }
+    }
+
+    /// A seed has digits (2-7) and mostly letters. A long upper-case word has no digit, and a spaced number has no
+    /// letter.
+    private static func isBase32Seed(_ text: String) -> Bool {
+        text.contains(where: \.isNumber) && text.filter(\.isLetter).count >= 6
     }
 
     /// The longest start of `range` that the pattern's check accepts, ending on a character, not a separator.
