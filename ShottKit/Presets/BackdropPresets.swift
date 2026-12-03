@@ -32,7 +32,9 @@ enum BackdropPresets {
     ]
 
     /// Asset names in the Wallpapers/ folder of the asset catalog.
-    static let wallpaperIDs = ["dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora"]
+    static let wallpaperIDs = [
+        "meadow", "sorbet", "launch", "holo", "dune", "lagoon", "bloom", "pixel-sky", "mist", "mint", "canyon", "aurora",
+    ]
 
     private static func c(_ hex: UInt32) -> RGBA {
         RGBA(Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255)

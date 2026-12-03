@@ -12,7 +12,7 @@ Every sentence in the listing traces to a row here.
 | --- | --- |
 | Auto-hide on open: emails, phone and card numbers, IBANs, IP addresses, codes, keys; wand runs it again; Settings turns it off | `ShottKit/Recognize/SensitiveText.swift`, `TextFinder.sensitiveBoxes`, `EditorModel.hidePrivateDetails`, `SettingsView.swift` |
 | Blur, Pixelate, Redact, Erase; text or area; color and strength | `RedactStyle` in `Models.swift`, `Redactor.swift`, `RedactControls.swift` |
-| Backdrop: solid colors, 18 gradients with Linear or Mesh, 8 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
+| Backdrop: solid colors, 18 gradients with Linear or Mesh, 12 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
 | Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
 | Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
 | Copy text, read QR codes | `TextFinder.recognize`, `TextPanel.swift` |
@@ -75,7 +75,7 @@ HIDE WHAT IS PRIVATE
 • Move a box by dragging it, and resize it from its corners.
 
 BEAUTIFY
-• Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 8 wallpapers, or your own photo, with blur.
+• Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 12 wallpapers, or your own photo, with blur.
 • Set padding, shadow, inset and corner radius. Drag the screenshot to place it.
 • Choose the shape: auto, square, 4:5, 9:16 or 16:9.
 • Crop freely or lock an aspect, and rotate.
@@ -105,7 +105,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2358/4000
+Count: 2359/4000
 
 ## Keywords
 

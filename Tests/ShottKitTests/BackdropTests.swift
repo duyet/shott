@@ -27,7 +27,8 @@ struct BackdropTests {
         #expect(BackdropPresets.solids.count == 8)
         #expect(
             BackdropPresets.wallpaperIDs == [
-                "dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora",
+                "meadow", "sorbet", "launch", "holo", "dune", "lagoon", "bloom", "pixel-sky", "mist", "mint", "canyon",
+                "aurora",
             ])
     }
 

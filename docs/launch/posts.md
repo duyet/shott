@@ -43,10 +43,10 @@ Count: 210/280
 ### X post 3 (limit 280, x)
 
 ```text
-The backdrop panel has 18 gradients (linear or mesh), 8 wallpapers, solid colors, shadow, inset, corner radius, and five aspect ratios. Crop, undo, and pinch to zoom up to 16x are in too.
+The backdrop panel has 18 gradients (linear or mesh), 12 wallpapers, solid colors, shadow, inset, corner radius, and five aspect ratios. Crop, undo, and pinch to zoom up to 16x are in too.
 ```
 
-Count: 187/280
+Count: 188/280
 
 ### X post 4 (limit 280, x)
 
@@ -135,7 +135,7 @@ I wanted a quick, private screenshot editor on my iPhone, so I built Shott for m
 
 What works today:
 • Paste an image, or pick one from Photos or Files.
-• Backdrops: solid colors, 18 gradients (linear or mesh), 8 wallpapers with blur.
+• Backdrops: solid colors, 18 gradients (linear or mesh), 12 wallpapers with blur.
 • Sliders for padding, shadow, inset, and corner radius. Five aspect ratios.
 • Crop, zoom to 16x, undo and redo.
 • Copy a full-resolution PNG, save to Photos, or share.
@@ -154,7 +154,7 @@ TestFlight: https://testflight.apple.com/join/6Abrt6K6
 What would make you use this over the share sheet and Markup? I read every reply.
 ```
 
-Count: 1182/6000
+Count: 1183/6000
 
 ### r/apple title (limit 300)
 

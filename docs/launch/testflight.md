@@ -17,7 +17,7 @@ I built Shott for myself because I wanted a quick, private screenshot editor on 
 
 What works in this beta
 • Paste an image, or pick one from Photos or Files.
-• Add a backdrop: solid colors, 18 gradients (linear or mesh), 8 wallpapers, or your own photo.
+• Add a backdrop: solid colors, 18 gradients (linear or mesh), 12 wallpapers, or your own photo.
 • Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.
 • Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
 • Drag on the image to hide something: Blur, Pixelate, Redact or Erase, just the words or the whole area, in the color and strength you pick.
@@ -32,7 +32,7 @@ Your images never leave your iPhone. There is no account and no tracking across 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1260/4000
+Count: 1261/4000
 
 ## What to Test
 

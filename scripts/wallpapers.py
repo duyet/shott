@@ -11,11 +11,16 @@ documents and Recents (ShottKit/Presets/BackdropPresets.swift), so keep them whe
 from pathlib import Path
 import json
 import sys
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "App/Resources/Assets.xcassets"
-IDS = ["dune", "bloom", "launch", "meadow", "pixel-sky", "canyon", "mist", "aurora"]
+IDS = ["meadow", "sorbet", "launch", "holo", "dune", "lagoon", "bloom", "pixel-sky", "mist", "mint", "canyon", "aurora"]
+# Smooth color fields turned into coarse halftone pixels by an ordered dither, like a riso print.
+DITHERED = {"sorbet", "lagoon", "mint", "canyon"}
+# Pixel art snapped to a clean grid of square pixels.
+PIXELATED = {"pixel-sky"}
 N = 2048
 THUMB = 160
 INFO = {"info": {"author": "xcode", "version": 1}}
@@ -39,10 +44,34 @@ def square(img):
     return img.convert("RGB").crop((left, top, left + side, top + side))
 
 
+BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26],
+                  [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22],
+                  [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
+                  [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], np.float32) / 64 + 1 / 128
+
+
+def dither(img, cell=4, levels=5):
+    """An ordered dither at cell-pixel blocks with a few levels per channel."""
+    side = N // cell
+    a = np.asarray(img.resize((side, side), Image.LANCZOS), np.float32) / 255
+    threshold = np.tile(BAYER, (side // 8, side // 8))[..., None]
+    q = np.floor(a * (levels - 1) + threshold) / (levels - 1)
+    out = Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8))
+    return out.resize((N, N), Image.NEAREST)
+
+
+def pixelate(img, grid=128):
+    return img.resize((grid, grid), Image.BOX).resize((N, N), Image.NEAREST)
+
+
 def build_wallpapers(source):
     write_json(ASSETS / "Wallpapers/Contents.json", {**INFO, "properties": {"provides-namespace": False}})
     for name in IDS:
-        img = square(Image.open(source / f"{name}.png"))
+        img = square(Image.open(source / f"{name}.png")).resize((N, N), Image.LANCZOS)
+        if name in DITHERED:
+            img = dither(img)
+        elif name in PIXELATED:
+            img = pixelate(img)
         write_image(img, name, N)
         # A small copy for the panel's tiles. Eight full 2048 px decodes would not fit the share extension's memory.
         write_image(img, f"{name}-thumb", THUMB)
