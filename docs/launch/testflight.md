@@ -6,66 +6,66 @@ The public link is `https://testflight.apple.com/join/6Abrt6K6`. It goes live af
 
 ## Beta App Description
 
-Set once per app, under Test Information.
+Set once per app, under Test Information. `scripts/asc_metadata.json` (`testFlight.localization.description`) holds the same text and `appstore.yml` pushes it.
 
 ### Beta App Description (limit 4000)
 
 ```text
-Shott turns a raw iPhone screenshot into something you are happy to share. Open your latest screenshot, add a backdrop, and copy it.
+Shott turns a raw iPhone screenshot into something you are happy to share. Open your latest screenshot, add a backdrop, hide what is private, and copy it.
 
 I built Shott for myself because I wanted a quick, private screenshot editor on my iPhone. I would like your help making it good for you too.
 
 What works in this beta
-• Open your latest screenshot, paste an image, or pick one from Photos.
-• Add a backdrop: solid colors, 18 gradients (linear or mesh), and 8 wallpapers with blur.
+• Open your latest screenshot, paste an image, or pick one from Photos or Files.
+• Add a backdrop: solid colors, 18 gradients (linear or mesh), 8 wallpapers, or your own photo.
 • Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.
+• Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
+• Drag on the image to hide something: Blur, Pixelate, Redact or Erase, just the words or the whole area, in the color and strength you pick.
+• Copy text and read QR codes.
 • Crop, zoom up to 16x, undo, and redo.
 • Copy a full-resolution PNG, save to Photos, or share it.
-• Edit in Shott in the share sheet (preview and copy) and as a Shortcuts action.
-
-What is not ready yet
-• Redact and Text show a SOON label. They are next: pixelate, erase, hide text, copy text, and read QR codes.
-• Editing inside the share sheet.
+• Edit in Shott from the share sheet, with the full editor.
 
 Privacy
-Everything happens on your iPhone. There is no account and no tracking. Shott asks before it sends anonymous usage stats and crash reports, and Settings changes the answer. Shott asks for access to your photos only when you tap Edit latest screenshot. Saving uses add-only access.
+Your images never leave your iPhone. There is no account and no tracking. Shott asks before it sends anonymous usage counts and crash reports, and Settings changes the answer.
 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1265/4000
+Count: 1287/4000
 
 ## What to Test
 
-For build 0.1.3. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
+For build 0.1.12 or later. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
 
 ### What to Test (limit 4000)
 
 ```text
 Thanks for testing Shott. Please try these, in this order.
 
-1. Open Shott and tap Edit latest screenshot. Allow Photos access when asked. Your newest screenshot should open in the editor.
-2. Tap Backdrop. Try a gradient, a solid color, and a wallpaper. Move the Backdrop, Shadow, and Radius sliders.
-3. Try Mesh and Linear on a gradient. Try the Aspect options.
-4. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size.
-5. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
-6. Tap Save and check the image in Photos. Try Share too.
-7. In Photos, share an image and choose Edit in Shott. You should see a preview and a Copy button.
-8. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
-9. Back on the home screen, try Paste and Photos.
-
-Not ready yet, so no need to report them: the Redact and Text tools (labelled SOON), and editing in the share sheet.
+1. Open Shott and tap Edit latest. Allow Photos access when asked. Your newest screenshot should open in the editor.
+2. If the screenshot shows an email, a phone or card number, a code or a key, it should already be blurred. Tap the wand to look again.
+3. Drag over something on the image to hide it. On the bar next to the box, switch Text or Area. Tap the button beside the switch for Blur, Pixelate, Redact or Erase, a color and the strength. Hold a color for more colors.
+4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
+5. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size, and that what you hid is hidden.
+6. Tap Text and drag over a line to copy its text. Try a QR code.
+7. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
+8. Use the export button at the top right to save to Photos and to share.
+9. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
+10. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
+11. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
 
 What I most want to know
 • Is anything slow, or does a slider stutter?
 • Where did you get stuck or guess what a control does?
+• Did Shott hide something it should not, or miss something private?
 • Which backdrop did you use most, and what is missing?
 • Did the latest screenshot ever fail to open?
 
 Include your iPhone model and iOS version if something breaks.
 ```
 
-Count: 1261/4000
+Count: 1667/4000
 
 ## How testers send feedback
 
@@ -101,10 +101,10 @@ Apple reviews the first build that goes to external testers. Fill these before y
 ### Review notes (limit 4000)
 
 ```text
-No account or sign-in is needed. Open the app, tap Edit latest screenshot, and allow Photos access. Tap Backdrop, then Done, then Copy. Photos access is requested only at that tap. Saving uses add-only access. If the device has no screenshot, use Photos or Paste instead. The Redact and Text tools show a SOON label and do nothing yet.
+No account or sign-in is needed. Open the app, tap Edit latest, and allow Photos access. Photos access is requested only at that tap. Saving uses add-only access. If the device has no screenshot, use Paste, Photos or Files instead. A screenshot opens with common private details (emails, phone and card numbers, codes, keys) already blurred. This is intended, and Settings turns it off. Tap Backdrop, then Done, then Copy.
 ```
 
-Count: 335/4000
+Count: 422/4000
 
 ## Public link settings
 
