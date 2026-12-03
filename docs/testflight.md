@@ -1,6 +1,6 @@
 # Ship Shott to TestFlight
 
-CI uploads TestFlight builds. The archive is unsigned. The export step signs it for the App Store through an App Store Connect API key, and Xcode creates the App ID and profile itself, so no signing files go in the repo. An earlier signed archive step made a new development certificate on every run until the account reached Apple's limit.
+CI uploads TestFlight builds. The archive is unsigned. A Signing step (`.github/scripts/ci-signing.mjs`) imports the team's Apple Distribution certificate from two repository secrets into a temporary keychain and fetches the App Store profiles through an App Store Connect API key. The export step then signs with them, and the keychain and key are deleted at the end. No signing files go in the repo. An earlier signed archive step made a new development certificate on every run until the account reached Apple's limit.
 
 ## One-time steps (you)
 
@@ -8,7 +8,7 @@ CI uploads TestFlight builds. The archive is unsigned. The export step signs it 
 
 The share sheet extension "Edit in Shott" has its own App ID, `oneni.shott.app.action`. Do not register it by hand: Xcode signing creates the App ID and its profile on the first archive, through the API key. Both targets carry the App Group `group.oneni.shott.app`; the same signing step registers it for both App IDs.
 2. In the app's TestFlight tab, create an **Internal Testing** group and add yourself.
-3. The four repository secrets are already set: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`. Check with `gh secret list`.
+3. The six repository secrets are already set: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`, `IOS_DIST_P12` and `IOS_DIST_P12_PASSWORD` (the distribution certificate and its password). Check with `gh secret list`.
 
 ## Shipping a build
 
@@ -34,6 +34,6 @@ Then install the TestFlight app on the iPhone, sign in with the same Apple ID, a
 
 ## Tester feedback
 
-- `.github/workflows/feedback.yml` runs every three hours. It opens one issue labelled `testflight-feedback` per new TestFlight screenshot or crash submission. Emails and phone numbers in the comment are masked; the tester's email and the screenshots stay in App Store Connect.
+- `.github/workflows/feedback.yml` runs only when started (`workflow_dispatch`), by the Herdr desk or by hand. It opens one issue labelled `testflight-feedback` per new TestFlight screenshot or crash submission. Emails and phone numbers in the comment are masked; the tester's email and the screenshots stay in App Store Connect.
 - The Herdr desk (`.herdr-desk.json`) works the issues. `desk:github-issues` runs hourly and fixes one issue per run in a child worktree (`docs/herdr-desk/issue-fix.md`, which follows `.claude/skills/shott-health/SKILL.md`). `local:ship` runs every two hours: it lands or closes open PRs, merges the release PR when fixes are waiting and main is green, then checks TestFlight, the App Store listing and the site (`docs/herdr-desk/ship.md`). `local:improve` runs nightly: it reads crash events and recent `Lesson:` lines and adds a check (`docs/herdr-desk/improve.md`). Unclear requests get `needs-owner` and wait for you. Run state is in the git-ignored `.herdr-desk/`.
 - To read the full feedback with screenshots locally: `uv run -q --with pyjwt --with cryptography python scripts/asc_feedback.py` with the `ASC_*` variables set. It writes the git-ignored `feedback/` folder.

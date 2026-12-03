@@ -13,10 +13,11 @@ Shott sends a few anonymous events to PostHog after the user agrees (`App/Analyt
 | `redaction_added` | `style`, `scope` | How people hide things by hand |
 | `backdrop_chosen` | `kind` | Which backdrops are used |
 | `text_copied` | `lines` | Is the Text tool used |
-| `exported` | `method`, `backdrop` (yes, no), `redactions`, `seconds` | Does the core loop end, with what, and how fast |
+| `exported` | `method`, `backdrop` (yes, no), `redactions`, `seconds`, `taps` | Does the core loop end, with what, and how fast |
+| `open_failed` | `source` | Where opening an image fails |
 | `export_failed` | `method`, `reason` (redaction, photos_denied, save_failed) | Where exports break |
 | `preview_failed` | | Renders that fail (once per edit) |
-| `editor_closed` | `exports` (0, 1, 2+), `edited` (yes, no), `seconds` | Drop-off: an edit closed with no export |
+| `editor_closed` | `exports` (0, 1, 2+), `edited` (yes, no), `seconds`, `taps` | Drop-off: an edit closed with no export |
 | `crash_reported` | `exception_type`, `signal`, `termination_reason`, `top_binary`, `crashed_app_version` | Crashes, from MetricKit |
 
 Every event also carries `product`, `app_version`, `build`, `os_version` and `device`.
