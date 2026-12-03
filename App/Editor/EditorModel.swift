@@ -39,7 +39,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: 396
         case .crop: 150
-        case .redact: 440
+        case .redact: 408
         case .text: 184
         }
     }
