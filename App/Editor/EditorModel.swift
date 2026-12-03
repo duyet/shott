@@ -177,6 +177,8 @@ final class EditorModel {
     @ObservationIgnored private var didTrackPreviewFailure = false
     /// The document as Recent last got it, so keeping an unchanged edit again writes nothing.
     @ObservationIgnored private var keptDocument: ShotDocument?
+    /// The save to Recent in flight. The next one waits for it.
+    @ObservationIgnored private var saving: Task<Bool, Never>?
 
     init(
         source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
@@ -639,10 +641,22 @@ final class EditorModel {
         recognized = nil
     }
 
-    /// Keeps the edit in Recent. The first save makes the entry and later saves update it.
+    /// Keeps the edit in Recent. The first save makes the entry and later saves update it. Saves run one after the
+    /// other: Copy saves while Back or the app going to the background saves too, and two first saves at once each
+    /// made their own entry.
     @discardableResult
     func saveToRecents() async -> Bool {
         endGesture()
+        let earlier = saving
+        let task = Task<Bool, Never> {
+            _ = await earlier?.value
+            return await writeToRecents()
+        }
+        saving = task
+        return await task.value
+    }
+
+    private func writeToRecents() async -> Bool {
         let document = document
         if recentID != nil, document == keptDocument { return true }
         guard let edit = try? await recents.save(document, id: recentID) else { return false }

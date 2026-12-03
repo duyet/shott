@@ -454,6 +454,19 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
+    /// Copy keeps the edit while Back, or the app going to the background, keeps it too. Two saves of an edit that
+    /// had no Recent yet each made one, with a second copy of the screenshot.
+    @Test func twoSavesAtOnceKeepOneRecent() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        model.apply { $0.backdrop = Backdrop() }
+        async let first = model.saveToRecents()
+        async let second = model.saveToRecents()
+        let saved = await [first, second]
+        #expect(saved == [true, true])
+        #expect(await recents.list().count == 1)
+    }
+
     @Test func aSolidBoxTakesThePickedColor() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.chooseRedactStyle(.solid)
