@@ -132,7 +132,6 @@ actor RecentStore {
         return ShotDocument(source: SourceImage(source), state: state)
     }
 
-    /// The pixel size in an image file's header, without decoding the pixels.
     private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
             let size = ImageLoader.pixelSize(of: source)
