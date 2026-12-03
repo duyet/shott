@@ -161,8 +161,9 @@ struct SelectionOverlay: View {
     }
 
     /// A still press copies the words under the finger. Moving past a few points is a drag, so the two never both run.
+    /// Never while a second finger is down, or after one cancelled the gesture: a still finger of a pinch is no hold.
     private func armHold(at start: CGPoint) {
-        guard hold.task == nil, !hold.moved, !hold.didHold else { return }
+        guard hold.task == nil, !hold.moved, !hold.didHold, !hasSecondFinger, action != Action.cancelled else { return }
         let point = SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop)
         // A press on a handle resizes; finishReshape re-reads the words when it ends, so no hold copies here.
         if case .reshape? = action { return }

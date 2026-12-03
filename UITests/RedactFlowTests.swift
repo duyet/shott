@@ -180,6 +180,22 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(barShown, "A drag after a pinch should add a picked box")
     }
 
+    /// X23: a pinch copies no words. The first finger of a pinch must not arm the hold that copies the text under it.
+    func testAPinchCopiesNoText() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        canvas.pinch(withScale: 2, velocity: 0.5)
+        let zoomed = expectation(for: NSPredicate(format: "value BEGINSWITH %@", "Zoomed"), evaluatedWith: canvas)
+        wait(for: [zoomed], timeout: 5)
+        // The hold waits half a second, so look for a little longer than that after the fingers lift.
+        let copied = app.descendants(matching: .any)["text.result"]
+        XCTAssertFalse(copied.waitForExistence(timeout: 2), "A pinch must not copy the words under a finger")
+    }
+
     /// The bar is not part of the zoomable picture: two quick taps on it must not zoom.
     func testDoubleTapOnTheBarDoesNotZoom() throws {
         let app = XCUIApplication()
