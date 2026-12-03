@@ -33,7 +33,6 @@ struct RecentRow: View {
     }
 }
 
-/// The system share sheet, for a file that already exists.
 struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
 

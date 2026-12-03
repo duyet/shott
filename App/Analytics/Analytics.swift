@@ -197,8 +197,9 @@ struct PostHogSender: AnalyticsSender {
 /// any time in Settings.
 ///
 /// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
-/// the app goes to the background. A failed send goes back in the queue for the next flush. Turning the switch off clears the queue and stops
-/// everything. It does nothing in UI tests and unit tests. The share extension reads the same opt-out and id from the App Group.
+/// the app goes to the background. A failed send goes back in the queue for the next flush. Turning the switch off
+/// clears the queue and stops everything. It does nothing in UI tests and unit tests. The share extension reads the same
+/// opt-out and id from the App Group.
 @Observable @MainActor
 final class Analytics {
     static let optOutKey = "analyticsEnabled"

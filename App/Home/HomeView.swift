@@ -434,7 +434,6 @@ private struct UsageConsentCard: View {
     }
 }
 
-/// The small gray label above a heading or a section.
 private struct Eyebrow: View {
     let title: String
 
@@ -488,7 +487,6 @@ private struct EntryTile<Chip: View>: View {
     }
 }
 
-/// The round arrow every tappable card carries.
 struct ArrowChip: View {
     var body: some View {
         Image(systemName: "arrow.up.right")
