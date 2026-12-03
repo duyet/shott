@@ -18,6 +18,7 @@ enum Orientation {
     static func rotateCW(_ redaction: Redaction, in size: PixelSize) -> Redaction {
         var turned = redaction
         turned.rect = rotateCW(redaction.rect, in: size)
+        turned.drawn = redaction.drawn.map { rotateCW($0, in: size) }
         if case .text(let boxes) = redaction.target {
             turned.target = .text(boxes: boxes.map { rotateCW($0, in: size) })
         }

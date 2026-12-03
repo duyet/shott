@@ -189,9 +189,12 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     /// How strong the hiding is, 0...1: how far a blur spreads, and how big pixelate's blocks are. 1 is the heavy
     /// default. Solid and erase ignore it.
     var strength: Double
+    /// The area the user drew or last shaped, kept for a text box so Area can hide all of it. Nil for a box Shott
+    /// placed itself and for an area box.
+    var drawn: PixelRect?
     init(
         id: UUID = UUID(), rect: PixelRect, style: RedactStyle, target: RedactTarget = .area,
-        tint: RedactTint = .gray, strength: Double = 1
+        tint: RedactTint = .gray, strength: Double = 1, drawn: PixelRect? = nil
     ) {
         self.id = id
         self.rect = rect
@@ -199,9 +202,10 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.target = target
         self.tint = tint
         self.strength = min(max(strength, 0), 1)
+        self.drawn = drawn
     }
 
-    private enum CodingKeys: String, CodingKey { case id, rect, style, target, tint, strength }
+    private enum CodingKeys: String, CodingKey { case id, rect, style, target, tint, strength, drawn }
 
     /// Edits saved before tints or a blur strength existed open with a gray bar at full strength.
     init(from decoder: any Decoder) throws {
@@ -212,6 +216,7 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
         target = try c.decode(RedactTarget.self, forKey: .target)
         tint = try c.decodeIfPresent(RedactTint.self, forKey: .tint) ?? .gray
         strength = min(max(try c.decodeIfPresent(Double.self, forKey: .strength) ?? 1, 0), 1)
+        drawn = try c.decodeIfPresent(PixelRect.self, forKey: .drawn)
     }
 }
 

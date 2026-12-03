@@ -581,10 +581,37 @@ struct EditorModelTests {
         await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 300))
         let found = try #require(model.selectedRedaction).rect
         #expect(model.notice?.message.contains("Area") == true, "The box shrank to the words and said so")
+        await model.chooseRedactScope(.area)
+        let whole = PixelRect(x: 0, y: 0, width: 900, height: 300)
+        let box = try #require(model.selectedRedaction)
+        #expect(!EditorModel.isSparse(box.rect, in: whole), "The advice works: Area now hides the whole drawn box")
 
         let tight = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         await tight.redact(found)
         #expect(tight.notice == nil, "A box drawn on the words it found has nothing to warn about")
+    }
+
+    /// The warning says to choose Area, so Area has to hide what was drawn, not the outline the box shrank to.
+    @Test func areaHidesTheBoxTheUserDrewNotTheShrunkenOutline() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let drawn = PixelRect(x: 0, y: 0, width: 900, height: 300)
+        await model.redact(drawn)
+        let text = try #require(model.selectedRedaction)
+        guard case .text = text.target else { Issue.record("Expected a text box"); return }
+        #expect(text.rect != drawn)
+        #expect(text.drawn == drawn)
+
+        await model.chooseRedactScope(.area)
+        let area = try #require(model.selectedRedaction)
+        #expect(area.rect == drawn)
+        #expect(area.target == .area)
+        #expect(area.drawn == nil)
+
+        await model.chooseRedactScope(.text)
+        #expect(model.selectedRedaction?.rect == text.rect, "Back to Text finds the same words in the same area")
+        await model.chooseRedactScope(.area)
+        #expect(model.selectedRedaction?.rect == drawn, "Text and Area back and forth never shrink the box")
     }
 
     @Test func sparseCoverageIsMeasuredByArea() {

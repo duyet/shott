@@ -491,7 +491,7 @@ final class EditorModel {
             warnIfSparse(fit, in: rect)
             let redaction = Redaction(
                 rect: fit, style: redactStyle, target: target, tint: redactTint,
-                strength: redactStrength)
+                strength: redactStrength, drawn: Self.drawnArea(rect, for: target))
             apply { $0.redactions.append(redaction) }
             selectedRedactionID = redaction.id
             analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
@@ -541,12 +541,14 @@ final class EditorModel {
         defaults.set(scope.rawValue, forKey: Self.redactScopeKey)
         await placing { [self] in
             guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
-            let target = await target(for: scope, over: selected.rect)
-            let rect = fitted(selected.rect, to: target)
-            warnIfSparse(rect, in: selected.rect)
+            let whole = selected.drawn ?? selected.rect
+            let target = await target(for: scope, over: whole)
+            let rect = fitted(whole, to: target)
+            warnIfSparse(rect, in: whole)
             update(selected.id) {
                 $0.target = target
                 $0.rect = rect
+                $0.drawn = Self.drawnArea(whole, for: target)
             }
         }
     }
@@ -577,11 +579,13 @@ final class EditorModel {
         let id = selected.id
         await placing { [self] in
             if let current = document.redactions.first(where: { $0.id == id }) {
-                let target = await target(for: .text, over: current.rect)
-                let rect = fitted(current.rect, to: target)
+                let shaped = current.rect
+                let target = await target(for: .text, over: shaped)
+                let rect = fitted(shaped, to: target)
                 update(id) {
                     $0.target = target
                     $0.rect = rect
+                    $0.drawn = Self.drawnArea(shaped, for: target)
                 }
             }
             endGesture()
@@ -606,6 +610,12 @@ final class EditorModel {
             return .area
         }
         return .text(boxes: boxes)
+    }
+
+    /// What a box remembers as drawn: the area for a text box, so Area can hide all of it, and nothing for an area box.
+    private static func drawnArea(_ area: PixelRect, for target: RedactTarget) -> PixelRect? {
+        guard case .text = target else { return nil }
+        return area
     }
 
     /// A text box's outline hugs the words it found, so a box drawn loosely around a line fits that line. An area box

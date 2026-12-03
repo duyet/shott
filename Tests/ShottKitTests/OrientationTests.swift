@@ -43,6 +43,26 @@ struct OrientationTests {
         #expect(Array(pixels[red..<(red + 3)]) == [255, 0, 0])
     }
 
+    /// The area a text box was drawn over turns with the box, or Area after a turn would hide the wrong place.
+    @Test func theDrawnAreaTurnsWithTheBox() {
+        let word = PixelRect(x: 3, y: 2, width: 5, height: 2)
+        let box = Redaction(
+            rect: PixelRect(x: 2, y: 1, width: 7, height: 4), style: .blur, target: .text(boxes: [word]),
+            drawn: PixelRect(x: 1, y: 0, width: 9, height: 6))
+        var size = PixelSize(width: 12, height: 8)
+        var turned = box
+        for _ in 0..<4 {
+            turned = Orientation.rotateCW(turned, in: size)
+            size = PixelSize(width: size.height, height: size.width)
+        }
+        #expect(turned == box)
+
+        let start = PixelSize(width: 12, height: 8)
+        let once = Orientation.rotateCW(box, in: start)
+        #expect(once.drawn == Orientation.rotateCW(PixelRect(x: 1, y: 0, width: 9, height: 6), in: start))
+        #expect(once.drawn != box.drawn)
+    }
+
     @Test func anEditSavedBeforeRotationStaysUpright() throws {
         let state = DocumentState(
             crop: PixelRect(x: 0, y: 0, width: 4, height: 2), backdrop: nil, redactions: [])
