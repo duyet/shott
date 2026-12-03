@@ -298,6 +298,49 @@ struct EditorModelTests {
         #expect(await model.switched(to: ownID) == nil)
     }
 
+    // MARK: Settings
+
+    /// Copy is the core loop's last tap. Out of the box it only copies and goes back to Home. Saving to Photos and
+    /// staying in the editor are choices the user makes in Settings.
+    @Test func copyOnlyCopiesAndGoesHomeUntilSettingsSayOtherwise() throws {
+        let defaults = try makeDefaults()
+        #expect(!EditorModel.copySavesToPhotos(in: defaults))
+        #expect(!EditorModel.copyKeepsEditing(in: defaults))
+        defaults.set(true, forKey: EditorModel.copySavesKey)
+        defaults.set(true, forKey: EditorModel.copyStaysKey)
+        #expect(EditorModel.copySavesToPhotos(in: defaults))
+        #expect(EditorModel.copyKeepsEditing(in: defaults))
+    }
+
+    /// Reset is the way out of choices that pile up: the next screenshot opens like on a new install.
+    @Test func resetStartsTheNextEditorLikeANewInstall() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        model.apply { $0.backdrop = Backdrop() }
+        #expect(model.setBackdropAsDefault())
+        model.chooseRedactStyle(.erase)
+        await model.chooseRedactScope(.area)
+        model.chooseRedactTint(.custom(rgb: 0x902CF5))
+        model.chooseRedactStrength(0.4)
+        for key in [EditorModel.copySavesKey, EditorModel.copyStaysKey, EditorModel.drawHintKey] {
+            defaults.set(true, forKey: key)
+        }
+        defaults.set(false, forKey: EditorModel.autoHideKey)
+
+        EditorModel.resetChoices(in: defaults)
+
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(next.document.backdrop == nil, "No default backdrop")
+        #expect(next.redactStyle == .blur)
+        #expect(next.redactScope == .text)
+        #expect(next.redactTint == .gray)
+        #expect(next.redactStrength == 1)
+        #expect(EditorModel.autoHides(in: defaults))
+        #expect(!EditorModel.copySavesToPhotos(in: defaults))
+        #expect(!EditorModel.copyKeepsEditing(in: defaults))
+        #expect(!defaults.bool(forKey: EditorModel.drawHintKey), "The first-run hint shows again")
+    }
+
     // MARK: Auto-hide and fitted boxes
 
     @Test func autoHideIsOnUntilTurnedOff() throws {

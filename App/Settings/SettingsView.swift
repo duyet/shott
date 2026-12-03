@@ -4,6 +4,9 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     private let analytics = Analytics.shared
     @AppStorage(EditorModel.autoHideKey, store: SharedContainer.defaults) private var autoHides = true
+    @AppStorage(EditorModel.copySavesKey, store: SharedContainer.defaults) private var copySaves = false
+    @AppStorage(EditorModel.copyStaysKey, store: SharedContainer.defaults) private var copyStays = false
+    @State private var resetCount = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +34,20 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     Section {
+                        Toggle("Save to Photos on Copy", isOn: $copySaves)
+                            .accessibilityIdentifier("settings.copySaves")
+                        Toggle("Keep editing after Copy", isOn: $copyStays)
+                            .accessibilityIdentifier("settings.copyStays")
+                    } header: {
+                        header("Copy")
+                    } footer: {
+                        Text(
+                            "Copy puts the image on the clipboard and goes back to Home. Shott can also save it to "
+                                + "Photos each time, or stay in the editor so you can copy it again with another look."
+                        )
+                        .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                    Section {
                         Toggle(
                             "Share anonymous usage",
                             isOn: Binding(get: { analytics.isEnabled }, set: { analytics.setEnabled($0) })
@@ -39,6 +56,19 @@ struct SettingsView: View {
                     } footer: {
                         Text("Counts which tools you use and crash reports. Never your screenshots, text or files.")
                             .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                    Section {
+                        Button(resetCount == 0 ? "Reset editor choices" : "Editor choices reset") {
+                            EditorModel.resetChoices(in: SharedContainer.defaults)
+                            resetCount += 1
+                        }
+                        .accessibilityIdentifier("settings.reset")
+                    } footer: {
+                        Text(
+                            "Clears the default backdrop and the hide style, color and strength Shott remembers, and "
+                                + "puts the Hide and Copy switches back to how they started. Your recent edits stay."
+                        )
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     Section {
                         Link("Support", destination: AppLinks.support)
@@ -58,6 +88,7 @@ struct SettingsView: View {
         .background { Theme.page.ignoresSafeArea() }
         .presentationBackground(Theme.page)
         .tint(Theme.ink)
+        .sensoryFeedback(.success, trigger: resetCount)
     }
 
     private func header(_ title: String) -> some View {

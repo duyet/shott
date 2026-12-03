@@ -121,6 +121,9 @@ final class EditorModel {
     static let redactTintKey = "redactTint"
     static let redactStrengthKey = "redactStrength"
     static let autoHideKey = "autoHidePrivateDetails"
+    static let copySavesKey = "copySavesToPhotos"
+    static let copyStaysKey = "copyKeepsEditing"
+    static let drawHintKey = "didShowDrawHint"
 
     private(set) var history: History { didSet { scheduleRender() } }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -305,6 +308,27 @@ final class EditorModel {
     /// Whether a newly opened screenshot gets its private details hidden. On until turned off in Settings.
     static func autoHides(in defaults: UserDefaults) -> Bool {
         defaults.object(forKey: autoHideKey) as? Bool ?? true
+    }
+
+    /// Whether Copy also saves the image to Photos. Off until turned on in Settings.
+    static func copySavesToPhotos(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: copySavesKey)
+    }
+
+    /// Whether Copy leaves the editor open, for another copy with a different look. Off: Copy goes back to Home.
+    static func copyKeepsEditing(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: copyStaysKey)
+    }
+
+    /// Puts the editor's choices back to how a new install has them: no default backdrop, new boxes blur text under
+    /// a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the first-run hint
+    /// shows again. Recent edits and the usage choice are not touched.
+    static func resetChoices(in defaults: UserDefaults) {
+        let keys = [
+            defaultBackdropKey, redactStyleKey, redactScopeKey, redactTintKey, redactStrengthKey, autoHideKey,
+            copySavesKey, copyStaysKey, drawHintKey,
+        ]
+        for key in keys { defaults.removeObject(forKey: key) }
     }
 
     static func storedDefault(in defaults: UserDefaults) -> Backdrop? {

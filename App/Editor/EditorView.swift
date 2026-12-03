@@ -17,7 +17,7 @@ struct EditorView: View {
     @State private var failureCount = 0
     @State private var coach: EditorTool?
     @Environment(\.openURL) private var openURL
-    @AppStorage("didShowDrawHint", store: SharedContainer.defaults) private var didShowDrawHint = false
+    @AppStorage(EditorModel.drawHintKey, store: SharedContainer.defaults) private var didShowDrawHint = false
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
@@ -403,9 +403,33 @@ struct EditorView: View {
             withAnimation(.snappy) { didCopy = true }
             let shown = ContinuousClock.now
             await model.saveToRecents()
+            let defaults = SharedContainer.defaults
+            var staysOpen = EditorModel.copyKeepsEditing(in: defaults)
+            if EditorModel.copySavesToPhotos(in: defaults) {
+                // A save that did not happen must be seen, so the editor stays open under its message.
+                switch await PhotoLibrary.add(png) {
+                case .saved:
+                    break
+                case .photosDenied:
+                    staysOpen = true
+                    failureCount += 1
+                    isPhotosAccessDenied = true
+                case .saveFailed:
+                    staysOpen = true
+                    failureCount += 1
+                    show(
+                        Toast(
+                            message: "Copied, but couldn't save to Photos.",
+                            symbol: "exclamationmark.triangle.fill"))
+                }
+            }
             let remaining = Duration.milliseconds(1000) - shown.duration(to: .now)
             if remaining > .zero { try? await Task.sleep(for: remaining) }
-            onClose()
+            if staysOpen {
+                withAnimation(.snappy) { didCopy = false }
+            } else {
+                onClose()
+            }
         }
     }
 
