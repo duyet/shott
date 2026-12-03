@@ -4,9 +4,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Nothing here is built into the app, so a push of only these needs no macOS run. `screens.yml` commits
+    # `site/public/screens` after each green run, and that commit must not start the next one.
     paths-ignore:
       - "**/*.md"
       - "docs/**"
+      - "site/**"
+      - "design/**"
+      - ".claude/**"
+      - ".herdr-desk.json"
       - "LICENSE"
   pull_request:
     paths-ignore:
