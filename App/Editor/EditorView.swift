@@ -174,7 +174,7 @@ struct EditorView: View {
             Spacer(minLength: 0)
 
             exportMenu
-                .accessibilityLabel("Share")
+                .accessibilityLabel("Share, save or copy")
                 .accessibilityIdentifier("export.share")
         }
         .padding(.horizontal, 16)

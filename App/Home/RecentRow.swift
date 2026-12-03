@@ -23,8 +23,10 @@ struct RecentRow: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { model.delete(recent) }
                 }
                 .accessibilityLabel(
-                    "Recent edit, \(recent.updatedAt.formatted(.relative(presentation: .named)))"
+                    "Recent edit \(index + 1) of \(model.recents.count), "
+                        + recent.updatedAt.formatted(.relative(presentation: .named))
                 )
+                .accessibilityHint("Opens it with every setting. Actions: duplicate, share, delete.")
                 .accessibilityIdentifier("recent.\(index)")
             }
         }
