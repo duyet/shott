@@ -57,6 +57,7 @@ struct EditorView: View {
                 UIPasteboard.general.string = copy.text
                 successCount += 1
             }
+            .onDisappear { model.trackClosed() }
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
                 if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
@@ -177,11 +178,17 @@ struct EditorView: View {
     /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. This holds in the share
     /// extension too, where Recent is the app's.
     private func close() {
-        guard model.canUndo else { return onClose() }
+        guard model.canUndo else { return finish() }
         Task {
             await model.saveToRecents()
-            onClose()
+            finish()
         }
+    }
+
+    /// Every way out of the editor ends here, so each edit reports how it ended.
+    private func finish() {
+        model.trackClosed()
+        onClose()
     }
 
     /// Keeps this edit in Recent when it has changes, then opens the chosen one in place. Loading runs in the store, off
@@ -193,6 +200,8 @@ struct EditorView: View {
         Task {
             defer { isSwitching = false }
             if let next = await model.switched(to: edit.id) {
+                model.trackClosed()
+                Analytics.shared.track(.editorOpened(.recent))
                 model = next
             } else {
                 failureCount += 1
@@ -221,7 +230,8 @@ struct EditorView: View {
         Menu {
             // Share renders the document it was given. While the look for private details runs, that document does
             // not have them hidden yet, so Share waits. Copy and Save wait inside `exportPNG`.
-            ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
+            let shot = ShotPNG(document: model.document) { [model] in model.trackExport(.share) }
+            ShareLink(item: shot, preview: sharePreview) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
             .disabled(model.isScanning)
@@ -396,13 +406,13 @@ struct EditorView: View {
         Task {
             guard let png = try? await model.exportPNG() else {
                 isCopying = false
-                exportFailed()
+                exportFailed(.copy)
                 return
             }
             UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
             isCopying = false
             successCount += 1
-            Analytics.shared.track(.exported(.copy))
+            model.trackExport(.copy)
             withAnimation(.snappy) { didCopy = true }
             let shown = ContinuousClock.now
             await model.saveToRecents()
@@ -417,9 +427,11 @@ struct EditorView: View {
                     staysOpen = true
                     failureCount += 1
                     isPhotosAccessDenied = true
+                    Analytics.shared.track(.exportFailed(.save, reason: .photosDenied))
                 case .saveFailed:
                     staysOpen = true
                     failureCount += 1
+                    Analytics.shared.track(.exportFailed(.save, reason: .saveFailed))
                     show(
                         Toast(
                             message: "Copied, but couldn't save to Photos.",
@@ -431,7 +443,7 @@ struct EditorView: View {
             if staysOpen {
                 withAnimation(.snappy) { didCopy = false }
             } else {
-                onClose()
+                finish()
             }
         }
     }
@@ -442,7 +454,7 @@ struct EditorView: View {
         Task {
             guard let png = try? await model.exportPNG() else {
                 isSaving = false
-                exportFailed()
+                exportFailed(.save)
                 return
             }
             let result = await PhotoLibrary.add(png)
@@ -451,21 +463,24 @@ struct EditorView: View {
             switch result {
             case .saved:
                 successCount += 1
-                Analytics.shared.track(.exported(.save))
+                model.trackExport(.save)
                 show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
             case .photosDenied:
                 failureCount += 1
                 isPhotosAccessDenied = true
+                Analytics.shared.track(.exportFailed(.save, reason: .photosDenied))
             case .saveFailed:
                 failureCount += 1
+                Analytics.shared.track(.exportFailed(.save, reason: .saveFailed))
                 show(Toast(message: "Couldn't save. Try again.", symbol: "exclamationmark.triangle.fill"))
             }
         }
     }
 
     /// A redaction that cannot be burned in blocks the export. Hidden pixels never leave the app.
-    private func exportFailed() {
+    private func exportFailed(_ method: ExportMethod) {
         failureCount += 1
+        Analytics.shared.track(.exportFailed(method, reason: .redaction))
         show(
             Toast(
                 message: "Couldn't hide the redacted areas, so nothing was exported.",

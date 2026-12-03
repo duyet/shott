@@ -170,6 +170,11 @@ final class EditorModel {
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
     @ObservationIgnored private var scan: Task<Int, Never>?
+    /// For the usage events: when this edit opened, how often it was exported, and what was already reported.
+    @ObservationIgnored private let openedAt = ContinuousClock.now
+    @ObservationIgnored private var exportCount = 0
+    @ObservationIgnored private var didTrackClose = false
+    @ObservationIgnored private var didTrackPreviewFailure = false
 
     init(
         source: SourceImage, defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
@@ -358,6 +363,20 @@ final class EditorModel {
         }
     }
 
+    /// Reports one export, with what the picture had and a band for how long the edit took.
+    func trackExport(_ method: ExportMethod) {
+        exportCount += 1
+        Analytics.shared.track(.exported(method, document: document, after: openedAt.duration(to: .now)))
+    }
+
+    /// Reports how this edit ended, once. An edit that closes with no export is where the user dropped off.
+    func trackClosed() {
+        guard !didTrackClose else { return }
+        didTrackClose = true
+        Analytics.shared.track(
+            .editorClosed(exports: exportCount, edited: canUndo, after: openedAt.duration(to: .now)))
+    }
+
     func exportPNG() async throws -> Data {
         if let scan { _ = await scan.value }
         endGesture()
@@ -508,12 +527,20 @@ final class EditorModel {
     private func scanForPrivateDetails(reportsNone: Bool) async -> Int {
         isScanning = true
         defer { isScanning = false }
+        let started = ContinuousClock.now
+        func track(_ outcome: ScanOutcome, count: Int = 0) {
+            Analytics.shared.track(
+                .privateScan(
+                    trigger: reportsNone ? .wand : .open, outcome: outcome, count: count,
+                    took: started.duration(to: .now)))
+        }
         let quarters = document.quarters
         let boxes: [PixelRect]
         do {
             boxes = try await TextFinder.sensitiveBoxes(in: document.orientedImage)
         } catch {
             notice = EditorNotice(message: "Couldn't look for private details. Tap the wand to try again.")
+            track(.failed)
             return 0
         }
         guard document.quarters == quarters else { return 0 }
@@ -528,12 +555,13 @@ final class EditorModel {
         }
         guard !added.isEmpty else {
             if reportsNone { notice = EditorNotice(message: "No private details found.") }
+            track(.none)
             return 0
         }
         apply { $0.redactions.append(contentsOf: added) }
         notice = EditorNotice(
             message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")
-        Analytics.shared.track(.privateDetailsHidden(count: added.count))
+        track(.hidden, count: added.count)
         return added.count
     }
 
@@ -657,7 +685,12 @@ final class EditorModel {
             }.value
             lastRender = (input, maxPixel)
             // A failed render keeps the last good preview. Export fails with its own error.
-            if let image { preview = image }
+            if let image {
+                preview = image
+            } else if !didTrackPreviewFailure {
+                didTrackPreviewFailure = true
+                Analytics.shared.track(.previewFailed())
+            }
         }
         renderTask = nil
     }

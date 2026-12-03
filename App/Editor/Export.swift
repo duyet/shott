@@ -26,11 +26,13 @@ enum PhotoLibrary {
 /// Renders only when the share sheet asks for the data, at full resolution.
 struct ShotPNG: Transferable {
     let document: ShotDocument
+    /// Runs after the share sheet took the PNG.
+    let onExport: @MainActor @Sendable () -> Void
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { shot in
             let png = try Exporter.pngData(Renderer.render(shot.document))
-            await MainActor.run { Analytics.shared.track(.exported(.share)) }
+            await shot.onExport()
             return png
         }
         .suggestedFileName("Shott.png")

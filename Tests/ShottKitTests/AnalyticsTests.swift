@@ -38,7 +38,7 @@ struct AnalyticsTests {
         let sender = FakeSender()
         let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
         analytics.track(.appOpened())
-        analytics.track(.exported(.copy))
+        analytics.track(.toolOpened(.crop))
         #expect(analytics.queue.count == 2)
 
         analytics.setEnabled(false)
@@ -162,6 +162,62 @@ struct AnalyticsTests {
         #expect(AnalyticsEvent.textCopied(lineCount: 4).properties == ["lines": "2-5"])
         #expect(AnalyticsEvent.textCopied(lineCount: 12).properties == ["lines": "6-20"])
         #expect(AnalyticsEvent.textCopied(lineCount: 300).properties == ["lines": "21+"])
+    }
+
+    /// An export answers "did the core loop work": did the picture leave with a backdrop or hidden boxes, and how
+    /// long did the edit take. Only bands leave the device, never the exact count or time.
+    @Test func anExportReportsWhatThePictureHadAsBandsOnly() {
+        var document = RenderFixture.document(width: 40, height: 80, backdrop: Backdrop(), stripes: false)
+        document.redactions = (0..<3).map { index in
+            Redaction(rect: PixelRect(x: index * 10, y: 0, width: 8, height: 8), style: .blur)
+        }
+        #expect(
+            AnalyticsEvent.exported(.copy, document: document, after: .seconds(22)).properties == [
+                "method": "copy", "backdrop": "yes", "redactions": "2-5", "seconds": "15-30s",
+            ])
+        document.backdrop = nil
+        document.redactions = []
+        #expect(
+            AnalyticsEvent.exported(.share, document: document, after: nil).properties == [
+                "method": "share", "backdrop": "no", "redactions": "0",
+            ])
+    }
+
+    /// An edit that closes with no export is the drop-off the funnel looks for.
+    @Test func aClosedEditSaysWhetherItWasExported() {
+        #expect(
+            AnalyticsEvent.editorClosed(exports: 0, edited: true, after: .seconds(70)).properties == [
+                "exports": "0", "edited": "yes", "seconds": "1-5m",
+            ])
+        let once = AnalyticsEvent.editorClosed(exports: 1, edited: false, after: .seconds(2))
+        #expect(once.properties["exports"] == "1")
+        let often = AnalyticsEvent.editorClosed(exports: 7, edited: true, after: .seconds(2))
+        #expect(often.properties["exports"] == "2+")
+    }
+
+    @Test func aLookForPrivateDetailsReportsItsOutcomeAndBands() {
+        #expect(
+            AnalyticsEvent.privateScan(trigger: .open, outcome: .hidden, count: 3, took: .milliseconds(1400))
+                .properties == ["trigger": "open", "outcome": "hidden", "count": "2-5", "duration": "1-2s"])
+        #expect(
+            AnalyticsEvent.privateScan(trigger: .wand, outcome: .none, count: 0, took: .milliseconds(300))
+                .properties == ["trigger": "wand", "outcome": "none", "count": "0", "duration": "<1s"])
+        #expect(
+            AnalyticsEvent.privateScan(trigger: .open, outcome: .failed, count: 0, took: .seconds(12))
+                .properties["duration"] == "10s+")
+    }
+
+    @Test(arguments: [(0, "<5s"), (5, "5-15s"), (15, "15-30s"), (30, "30-60s"), (60, "1-5m"), (300, "5m+")])
+    func editTimeFallsIntoSixBands(seconds: Int, band: String) {
+        #expect(AnalyticsEvent.secondsBucket(.seconds(seconds)) == band)
+    }
+
+    @Test func aFailedExportNamesItsCause() {
+        #expect(
+            AnalyticsEvent.exportFailed(.save, reason: .photosDenied).properties == [
+                "method": "save", "reason": "photos_denied",
+            ])
+        #expect(AnalyticsEvent.exportFailed(.copy, reason: .redaction).properties["reason"] == "redaction")
     }
 
     @Test func aCrashReportKeepsOnlyTheInnermostBinaryName() {

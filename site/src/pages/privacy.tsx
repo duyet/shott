@@ -4,7 +4,7 @@ export function Privacy() {
   return (
     <DocPage
       title="Privacy policy"
-      meta="Last updated 2 December 2026"
+      meta="Last updated 3 December 2026"
       intro="Shott edits screenshots on your iPhone. It never uploads your images. If you agree, it sends anonymous usage counts and crash reports, and you can change that in Settings at any time."
     >
       <DocSection title="What Shott can access">
@@ -24,7 +24,7 @@ export function Privacy() {
         <p>Shott sends a few anonymous events to PostHog, a product analytics service, so the developer can see how the app is used and whether it crashes. Shott asks first, on the first launch, and sends nothing until you tap Share. Change your answer in Settings with Share anonymous usage. Turning it off stops sending and discards anything waiting to be sent. The share extension, Edit in Shott, follows the same answer.</p>
         <ul>
           <li>
-            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste, Recent, the share sheet or Shortcuts), which tool you opened, the style and kind of a redaction, a rough count of private details hidden automatically, the kind of backdrop you picked, how you exported (copy, save or share), and a rough size band for text you copied.
+            <strong>Usage events.</strong> The app opened, where an edit started (latest screenshot, Photos, Files, Paste, Recent, the share sheet or Shortcuts), which tool you opened, the style and kind of a redaction, the kind of backdrop you picked, and a rough size band for text you copied. For the automatic look for private details: what started it, whether it found any, a rough count and a rough time band. For an export: how (copy, save or share), whether the picture had a backdrop, a rough count of hidden areas and a rough time band since the edit opened. Also when an export or a preview fails, and whether an edit ended with an export.
           </li>
           <li>
             <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.

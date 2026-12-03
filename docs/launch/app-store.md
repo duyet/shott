@@ -147,9 +147,10 @@ Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: 
 | --- | --- | --- | --- |
 | Usage Data, Product Interaction | Analytics | No | No |
 | Diagnostics, Crash Data | App Functionality, Analytics | No | No |
+| Diagnostics, Performance Data (a time band for the look for private details) | Analytics | No | No |
 | Identifiers, Device ID (a random id made by the app, replaced on opt-out) | Analytics | No | No |
 
-These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data). Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
+These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data, performance data). `docs/analytics.md` lists every event. Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
 
 ## Other fields
 

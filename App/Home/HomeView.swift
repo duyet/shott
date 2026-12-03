@@ -124,7 +124,7 @@ final class HomeModel {
             }.value
             if written {
                 sharedFile = SharedFile(url: url)
-                Analytics.shared.track(.exported(.share))
+                Analytics.shared.track(.exported(.share, document: document, after: nil))
             } else {
                 loadError = "This edit couldn't be shared."
             }

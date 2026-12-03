@@ -15,6 +15,23 @@ enum ExportMethod: String, Sendable {
     case copy, save, share
 }
 
+/// Why an export did not happen.
+enum ExportFailure: String, Sendable {
+    /// A redaction could not be burned in, so nothing left the app.
+    case redaction
+    case photosDenied = "photos_denied"
+    case saveFailed = "save_failed"
+}
+
+/// What started a look for private details: opening a new screenshot, or the wand.
+enum ScanTrigger: String, Sendable {
+    case open, wand
+}
+
+enum ScanOutcome: String, Sendable {
+    case hidden, none, failed
+}
+
 /// One anonymous event. Every property is a short label chosen in code. Nothing typed, recognized or read from an
 /// image goes in here.
 struct AnalyticsEvent: Equatable, Sendable {
@@ -34,13 +51,43 @@ struct AnalyticsEvent: Equatable, Sendable {
     static func redactionAdded(style: RedactStyle, scope: RedactScope) -> Self {
         Self("redaction_added", ["style": style.rawValue, "scope": scope.rawValue])
     }
-    /// Only a coarse bucket of how many details were hidden, never what they were.
-    static func privateDetailsHidden(count: Int) -> Self {
-        Self("private_details_hidden", ["count": lineBucket(count)])
+    /// One look for private details: what started it, how it ended, a coarse bucket of how many details were hidden
+    /// (never what they were) and a band for how long Vision took.
+    static func privateScan(trigger: ScanTrigger, outcome: ScanOutcome, count: Int, took: Duration) -> Self {
+        Self(
+            "private_scan",
+            [
+                "trigger": trigger.rawValue, "outcome": outcome.rawValue, "count": countBucket(count),
+                "duration": scanBucket(took),
+            ])
     }
     /// `kind` is solid, gradient or wallpaper.
     static func backdropChosen(kind: String) -> Self { Self("backdrop_chosen", ["kind": kind]) }
-    static func exported(_ method: ExportMethod) -> Self { Self("exported", ["method": method.rawValue]) }
+    /// The end of the core loop. It says whether the picture left with a backdrop, a bucket for its hidden boxes and
+    /// a band for the time since the editor opened (none for a share from Home, where no editor was open). Nothing
+    /// of the picture itself.
+    static func exported(_ method: ExportMethod, document: ShotDocument, after elapsed: Duration?) -> Self {
+        var properties = [
+            "method": method.rawValue, "backdrop": document.backdrop == nil ? "no" : "yes",
+            "redactions": countBucket(document.redactions.count),
+        ]
+        if let elapsed { properties["seconds"] = secondsBucket(elapsed) }
+        return Self("exported", properties)
+    }
+    static func exportFailed(_ method: ExportMethod, reason: ExportFailure) -> Self {
+        Self("export_failed", ["method": method.rawValue, "reason": reason.rawValue])
+    }
+    /// The preview could not be rendered. Sent at most once per edit.
+    static func previewFailed() -> Self { Self("preview_failed") }
+    /// How an edit ended. One with no export is where the user dropped off.
+    static func editorClosed(exports: Int, edited: Bool, after elapsed: Duration) -> Self {
+        Self(
+            "editor_closed",
+            [
+                "exports": exports > 1 ? "2+" : String(max(exports, 0)), "edited": edited ? "yes" : "no",
+                "seconds": secondsBucket(elapsed),
+            ])
+    }
     /// Only a coarse bucket of the line count, never the text.
     static func textCopied(lineCount: Int) -> Self { Self("text_copied", ["lines": lineBucket(lineCount)]) }
 
@@ -50,6 +97,33 @@ struct AnalyticsEvent: Equatable, Sendable {
         case 2...5: "2-5"
         case 6...20: "6-20"
         default: "21+"
+        }
+    }
+
+    static func countBucket(_ count: Int) -> String {
+        count <= 0 ? "0" : lineBucket(count)
+    }
+
+    /// How long an edit took, as a band.
+    static func secondsBucket(_ elapsed: Duration) -> String {
+        switch elapsed.components.seconds {
+        case ..<5: "<5s"
+        case 5..<15: "5-15s"
+        case 15..<30: "15-30s"
+        case 30..<60: "30-60s"
+        case 60..<300: "1-5m"
+        default: "5m+"
+        }
+    }
+
+    /// How long a look for private details took, as a band.
+    static func scanBucket(_ elapsed: Duration) -> String {
+        switch elapsed.components.seconds {
+        case ..<1: "<1s"
+        case 1..<2: "1-2s"
+        case 2..<5: "2-5s"
+        case 5..<10: "5-10s"
+        default: "10s+"
         }
     }
 }
