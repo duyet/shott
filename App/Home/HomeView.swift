@@ -24,7 +24,13 @@ final class HomeModel {
     var isLoading = false
     var loadError: String?
     var isFileImporterPresented = false
-    var sharedFile: SharedFile?
+    /// The PNG the share sheet is showing. Its folder is removed when the sheet closes.
+    var sharedFile: SharedFile? {
+        didSet {
+            guard let old = oldValue, old.id != sharedFile?.id else { return }
+            try? FileManager.default.removeItem(at: old.url.deletingLastPathComponent())
+        }
+    }
     private(set) var recents: [RecentEdit] = []
     var pickerItem: PhotosPickerItem? {
         didSet {
@@ -116,21 +122,26 @@ final class HomeModel {
         }
     }
 
-    /// Renders the edit at full size into a temporary PNG and hands it to the share sheet.
+    /// Renders the edit at full size into a temporary PNG, in a folder of its own, and hands it to the share sheet.
     func share(_ recent: RecentEdit) {
         Task {
             guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
                 loadError = "This edit couldn't be opened."
                 return
             }
-            let url = FileManager.default.temporaryDirectory.appending(path: "Shott.png")
+            let folder = FileManager.default.temporaryDirectory.appending(
+                path: "shott-share-\(UUID().uuidString)", directoryHint: .isDirectory)
+            let url = folder.appending(path: "Shott.png")
             let written = await Task.detached(priority: .userInitiated) {
-                (try? Exporter.pngData(Renderer.render(document)).write(to: url, options: .atomic)) != nil
+                guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil
+                else { return false }
+                return (try? Exporter.pngData(Renderer.render(document)).write(to: url, options: .atomic)) != nil
             }.value
             if written {
                 sharedFile = SharedFile(url: url)
                 Analytics.shared.track(.exported(.share, document: document, after: nil))
             } else {
+                try? FileManager.default.removeItem(at: folder)
                 loadError = "This edit couldn't be shared."
             }
         }
