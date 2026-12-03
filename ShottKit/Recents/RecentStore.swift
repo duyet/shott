@@ -168,6 +168,7 @@ actor RecentStore {
         result.redactions = state.redactions.map { redaction in
             var scaled = redaction
             scaled.rect = outward(redaction.rect)
+            scaled.drawn = redaction.drawn.map(outward)
             if case .text(let boxes) = redaction.target { scaled.target = .text(boxes: boxes.map(outward)) }
             return scaled
         }

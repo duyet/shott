@@ -233,6 +233,33 @@ struct RecentStoreTests {
         #expect(scaled.crop.x + scaled.crop.width <= 33 && scaled.crop.y + scaled.crop.height <= 33)
     }
 
+    /// Area on a text box hides what it remembers as drawn, so it must scale with the picture, not stay put.
+    @Test func scaledGrowsWhatATextBoxRemembersAsDrawn() {
+        let state = DocumentState(
+            crop: PixelRect(x: 0, y: 0, width: 200, height: 200),
+            backdrop: nil,
+            redactions: [
+                Redaction(
+                    rect: PixelRect(x: 40, y: 40, width: 60, height: 20), style: .blur,
+                    target: .text(boxes: [PixelRect(x: 40, y: 40, width: 60, height: 20)]),
+                    drawn: PixelRect(x: 30, y: 31, width: 81, height: 41))
+            ])
+        let scaled = RecentStore.scaled(
+            state, from: PixelSize(width: 200, height: 200), to: PixelSize(width: 100, height: 100))
+        // 15 to 55.5 grows to 15 to 56, and 15.5 to 36 grows to 15 to 36.
+        #expect(scaled.redactions[0].drawn == PixelRect(x: 15, y: 15, width: 41, height: 21))
+    }
+
+    @Test func scaledLeavesAnAreaBoxWithoutDrawnAlone() {
+        let state = DocumentState(
+            crop: PixelRect(x: 0, y: 0, width: 100, height: 100),
+            backdrop: nil,
+            redactions: [Redaction(rect: PixelRect(x: 10, y: 10, width: 20, height: 20), style: .blur)])
+        let scaled = RecentStore.scaled(
+            state, from: PixelSize(width: 100, height: 100), to: PixelSize(width: 50, height: 50))
+        #expect(scaled.redactions[0].drawn == nil)
+    }
+
     /// Every box, divided back, still holds the box it was.
     private static func expectBoxesFollow(
         _ before: DocumentState, _ after: DocumentState, from saved: PixelSize, to decoded: PixelSize
