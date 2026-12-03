@@ -57,11 +57,15 @@ struct EditorView: View {
                 UIPasteboard.general.string = copy.text
                 successCount += 1
             }
-            .onAppear(perform: showDrawHintOnce)
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
-                guard hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) else { return }
-                await model.hidePrivateDetails()
+                if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
+                    let hidden = await model.hidePrivateDetails()
+                    // "Hid 1 private detail" gets its time before the first-run hint takes its place.
+                    if hidden > 0 { try? await Task.sleep(for: .seconds(2)) }
+                }
+                guard !Task.isCancelled else { return }
+                showDrawHintOnce()
             }
             .animation(.snappy, value: model.panel)
             .animation(.snappy, value: coach)
