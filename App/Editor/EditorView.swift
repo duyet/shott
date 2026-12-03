@@ -219,9 +219,12 @@ struct EditorView: View {
     /// Share, Save and Copy in one menu, so the bottom bar keeps only the fastest one.
     private var exportMenu: some View {
         Menu {
+            // Share renders the document it was given. While the look for private details runs, that document does
+            // not have them hidden yet, so Share waits. Copy and Save wait inside `exportPNG`.
             ShareLink(item: ShotPNG(document: model.document), preview: sharePreview) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
+            .disabled(model.isScanning)
             Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
                 .accessibilityIdentifier("export.save")
             Button("Copy", systemImage: "doc.on.doc") { copy() }
