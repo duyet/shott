@@ -3,9 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     private let analytics = Analytics.shared
-    @AppStorage(EditorModel.autoHideKey, store: SharedContainer.defaults) private var autoHides = true
-    @AppStorage(EditorModel.copySavesKey, store: SharedContainer.defaults) private var copySaves = false
-    @AppStorage(EditorModel.copyStaysKey, store: SharedContainer.defaults) private var copyStays = false
+    @AppStorage(SettingKey.autoHide, store: SharedContainer.defaults) private var autoHides = true
+    @AppStorage(SettingKey.copySaves, store: SharedContainer.defaults) private var copySaves = false
+    @AppStorage(SettingKey.copyStays, store: SharedContainer.defaults) private var copyStays = false
     @State private var resetCount = 0
     @State private var isClearingRecents = false
     @State private var clearedCount = 0
