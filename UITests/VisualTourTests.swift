@@ -13,7 +13,7 @@ final class VisualTourTests: XCTestCase {
         for appearance in ["light", "dark"] {
             app.launchArguments = ["-uitest", "-appearance", appearance]
             app.launch()
-            XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10), appearance)
+            XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), appearance)
             deleteAllRecents(app)
             for identifier in ["home.photos", "home.openFile"] {
                 XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) in \(appearance)")

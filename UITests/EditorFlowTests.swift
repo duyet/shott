@@ -31,7 +31,7 @@ final class EditorFlowTests: XCTestCase {
 
         app.buttons["panel.done"].tap()
         app.buttons["editor.done"].tap()
-        XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10), "Back goes Home")
+        XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), "Back goes Home")
     }
 
     /// The v0.1 core loop: open a screenshot, add a gradient backdrop with a shadow, copy, and get a padded PNG.
@@ -79,7 +79,7 @@ final class EditorFlowTests: XCTestCase {
             add(attachment)
             Thread.sleep(forTimeInterval: 0.15)
         }
-        XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10))
         attachScreenshot("8 Back home", app)
 
         // Read the pasteboard back through the app's own Paste button: a read from the test runner would raise the system paste prompt.

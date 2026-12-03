@@ -252,7 +252,6 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .foregroundStyle(Theme.ink)
         .background { Theme.page.ignoresSafeArea() }
         .accessibilityHidden(model.opened != nil)
@@ -324,27 +323,14 @@ struct HomeView: View {
         .padding(.top, 4)
     }
 
-    /// The ways in, quickest first: Paste fills the top row while an image is on the clipboard, then Photos and
-    /// Files. Paste carries the system paste button, which needs no permission prompt. The latest screenshot is the
-    /// floating action below.
+    /// The ways in, quickest first. The wide top card is Paste while an image is on the clipboard, and Edit latest
+    /// otherwise, with a piece of the newest screenshot peeking from its corner. Photos and Files share the row below.
     private var entryTiles: some View {
         VStack(spacing: Theme.Space.gap) {
-            if hasClipboardImage {
-                EntryTile(
-                    title: "Paste", detail: "Your copied image",
-                    doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom
-                ) {
-                    PasteButton(supportedContentTypes: [.image]) { providers in
-                        model.paste(providers)
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
-                    .tint(Theme.ink)
-                    .accessibilityIdentifier("home.paste")
-                }
-                .transition(.opacity)
+            Group {
+                if hasClipboardImage { pasteTile } else { latestTile }
             }
+            .transition(.opacity)
             HStack(spacing: Theme.Space.gap) {
                 PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
                     EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }
@@ -366,56 +352,43 @@ struct HomeView: View {
         .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
     }
 
-    // MARK: Bottom bar
-
-    /// The floating primary action: one ink capsule that opens the latest screenshot from anywhere on Home. It shows
-    /// a small preview of that screenshot when Photos access was already granted, and the camera otherwise.
-    private var bottomBar: some View {
-        Button(action: openLatest) {
-            HStack(spacing: 10) {
-                ZStack {
-                    if isBusy {
-                        ProgressView()
-                            .tint(Theme.page)
-                    } else if let preview = latest.thumbnail {
-                        Image(uiImage: preview)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 26, height: 38, alignment: .top)
-                            .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(Theme.page, lineWidth: 1.5)
-                            }
-                            .rotationEffect(.degrees(-6))
-                    } else {
-                        Doodle(.cameraBold, size: 28)
-                    }
-                }
-                .frame(width: 30, height: 40)
-                Text("Edit latest")
-                    .font(Theme.title(.headline, weight: .bold))
+    /// Carries the system paste button, which needs no permission prompt. iOS asks before an app reads the clipboard's
+    /// pixels, so the card shows line art, not the copied image, until the user taps Paste.
+    private var pasteTile: some View {
+        EntryTile(
+            title: "Paste", detail: "Your copied image",
+            doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom
+        ) {
+            PasteButton(supportedContentTypes: [.image]) { providers in
+                model.paste(providers)
             }
-            .foregroundStyle(Theme.page)
-            .padding(.leading, 18)
-            .padding(.trailing, 24)
-            .frame(height: 56)
-            .background(Theme.ink, in: .capsule)
-            .overlay(alignment: .topTrailing) {
-                if latest.hasNewScreenshot {
-                    Circle()
-                        .fill(Theme.accent)
-                        .overlay { Circle().strokeBorder(Theme.page, lineWidth: 2) }
-                        .frame(width: 14, height: 14)
-                        .offset(x: -2, y: 2)
-                }
-            }
-            .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
-            .contentShape(.capsule)
+            .labelStyle(.titleAndIcon)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(Theme.ink)
+            .accessibilityIdentifier("home.paste")
         }
-        .buttonStyle(PressScaleButtonStyle())
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+    }
+
+    /// Opens the newest screenshot. Asks for Photos read access on the first tap only; once access is granted, a piece
+    /// of that screenshot peeks from the corner and a dot marks one taken since the last open.
+    private var latestTile: some View {
+        Button(action: openLatest) {
+            EntryTile(
+                title: "Edit latest",
+                detail: latest.hasNewScreenshot ? "New screenshot" : "Your newest screenshot",
+                doodle: .cameraBold, pastel: .blush, minHeight: 124,
+                doodleAlignment: latest.thumbnail == nil ? .bottom : .bottomLeading
+            ) {
+                if isBusy {
+                    ArrowChip(isBusy: true)
+                } else if let preview = latest.thumbnail {
+                    LatestPeek(image: preview, isNew: latest.hasNewScreenshot)
+                } else {
+                    ArrowChip()
+                }
+            }
+        }
         .disabled(isBusy)
         .sensoryFeedback(.impact(weight: .light), trigger: latest.isLoading)
         .accessibilityLabel("Edit latest screenshot")
@@ -522,6 +495,37 @@ private struct EntryTile<Chip: View>: View {
         .background(pastel.color)
         .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+}
+
+/// A piece of the newest screenshot, tilted and cut off by the card's bottom edge.
+private struct LatestPeek: View {
+    let image: UIImage
+    let isNew: Bool
+
+    var body: some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 72, height: 112, alignment: .top)
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Theme.surface, lineWidth: 3)
+            }
+            .overlay(alignment: .topTrailing) {
+                if isNew {
+                    Circle()
+                        .fill(Theme.accent)
+                        .overlay { Circle().strokeBorder(Theme.surface, lineWidth: 2) }
+                        .frame(width: 14, height: 14)
+                        .offset(x: 5, y: -5)
+                }
+            }
+            .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+            .rotationEffect(.degrees(-8))
+            .offset(x: 4, y: 44)
+            .accessibilityHidden(true)
     }
 }
 

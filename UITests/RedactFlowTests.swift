@@ -31,7 +31,7 @@ final class RedactFlowTests: XCTestCase {
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
-        XCTAssertTrue(app.buttons["home.editLatest"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 15))
 
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))

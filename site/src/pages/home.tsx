@@ -5,7 +5,7 @@ import { Headline } from "@/components/layout";
 import { TESTFLIGHT_URL } from "@/routes";
 
 const phones = [
-  { src: "/screens/home.jpg", alt: "Shott Home with pastel tiles for Photos and Files, and an Edit latest button" },
+  { src: "/screens/home.jpg", alt: "Shott Home with an Edit latest card showing the newest screenshot, and tiles for Photos and Files" },
   { src: "/screens/editor.jpg", alt: "A screenshot on a pink and yellow gradient in the Shott editor" },
   { src: "/screens/backdrop.jpg", alt: "The Backdrop panel with gradients and wallpapers" },
 ];

@@ -171,7 +171,7 @@ These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device 
 No account or sign-in is needed. Every feature is included in the paid download; there is no in-app purchase.
 
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
-2. Tap "Edit latest" and allow Photos access (asked only at that tap, to find the newest screenshot). If the device has no screenshot, use Paste, Photos or Files instead; those need no permission.
+2. Tap "Edit latest", the wide top card on Home, and allow Photos access (asked only at that tap, to find the newest screenshot). While an image is on the clipboard that card is Paste instead. If the device has no screenshot, use Paste, Photos or Files instead; those need no permission.
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
 4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), Text, the wand, then Copy.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
