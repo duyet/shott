@@ -21,7 +21,7 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 - A photo backdrop is `Fill.photo(photoID:blur:)`: the document holds an id, never pixels, so undo snapshots stay cheap. `ShottKit/Presets/PhotoBackdropStore.swift` saves a picked photo once (long side at most 2048 px, plus a 160 px tile copy) in the shared App Group folder, keeps the last 6 (the remembered backdrop's photo, the last one picked, is never evicted) and caches at most 2 decoded images. A Recent keeps its own `backdrop-<id>.jpg` and restores it on open. A missing photo renders the first gradient, like a missing wallpaper, and never throws. The share extension uses the same store. Every feature is in the paid download; there is no in-app purchase.
 - Redactions burn in only at render time. A text-hide redaction stores its OCR word boxes, so rendering never runs Vision.
 - `ShottKit/` holds pure engine code with no SwiftUI state. `App/` holds the UI.
-- Zero third-party dependencies. Scripts in `scripts/` generate the wallpapers and the icon. Ship no third-party or Shottr assets.
+- Zero third-party dependencies. The wallpapers are generated art the owner chose (prompts in `design/wallpapers/prompts.md`, imported by `scripts/wallpapers.py`); `scripts/icon.py` draws the icon. Ship no third-party or Shottr assets, and never ship a reference photo itself.
 
 ## UI rules
 
