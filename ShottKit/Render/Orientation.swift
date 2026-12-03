@@ -48,5 +48,7 @@ enum Orientation {
 extension ShotDocument {
     var orientedSize: PixelSize { Orientation.size(source.pixelSize, quarters: quarters) }
 
-    var orientedImage: CGImage { Orientation.image(source.cgImage, quarters: quarters) ?? source.cgImage }
+    /// The source turned `quarters` times. Nil when the pixels cannot be read: a caller must not fall back to the
+    /// unturned source, whose pixels do not match the boxes.
+    var orientedImage: CGImage? { Orientation.image(source.cgImage, quarters: quarters) }
 }

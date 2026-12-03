@@ -164,4 +164,39 @@ struct RenderTests {
         #expect(local[1].rect == PixelRect(x: 10, y: 10, width: 20, height: 10))
         #expect(local[1].target == .text(boxes: [PixelRect(x: 12, y: 11, width: 4, height: 4)]))
     }
+
+    @Test func aWordCutByTheCropKeepsItsWholeMargin() {
+        let crop = PixelRect(x: 5, y: 40, width: 100, height: 60)
+        let word = PixelRect(x: 20, y: 10, width: 40, height: 40)
+        let text = Redaction(
+            rect: PixelRect(x: 0, y: 0, width: 100, height: 60), style: .solid, target: .text(boxes: [word]))
+        let local = Renderer.cropLocalRedactions([text], crop: crop)
+        #expect(local.first?.target == .text(boxes: [PixelRect(x: 15, y: -30, width: 40, height: 40)]))
+    }
+
+    @Test func aWordJustOutsideTheCropStillCoversItsMargin() {
+        let crop = PixelRect(x: 0, y: 40, width: 100, height: 60)
+        let near = PixelRect(x: 20, y: -5, width: 40, height: 40)
+        let far = PixelRect(x: 20, y: -30, width: 40, height: 40)
+        let text = Redaction(
+            rect: PixelRect(x: 0, y: 0, width: 100, height: 60), style: .solid, target: .text(boxes: [near, far]))
+        let local = Renderer.cropLocalRedactions([text], crop: crop)
+        #expect(local.first?.target == .text(boxes: [PixelRect(x: 20, y: -45, width: 40, height: 40)]))
+    }
+
+    @Test func aCroppedTextBoxHidesWhatTheUncroppedOneHides() throws {
+        let source = SourceImage(Fixtures.noise(width: 120, height: 120))
+        var document = ShotDocument(source: source)
+        document.redactions = [
+            Redaction(
+                rect: PixelRect(x: 20, y: 10, width: 60, height: 40), style: .solid,
+                target: .text(boxes: [PixelRect(x: 20, y: 10, width: 60, height: 40)]), tint: .ink)
+        ]
+        let uncropped = Fixtures.pixels(try Renderer.render(document))
+        document.crop = PixelRect(x: 0, y: 40, width: 120, height: 80)
+        let cropped = Fixtures.pixels(try Renderer.render(document))
+        let rowBytes = 120 * 4
+        // Uncropped rows 40..<80 are cropped rows 0..<40.
+        #expect(Array(uncropped[(40 * rowBytes)..<(80 * rowBytes)]) == Array(cropped[0..<(40 * rowBytes)]))
+    }
 }

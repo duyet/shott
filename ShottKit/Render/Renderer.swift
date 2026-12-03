@@ -10,9 +10,15 @@ enum Renderer {
     ) throws -> CGImage {
         let crop = Layout.effectiveCrop(doc)
         func burn() throws -> CGImage {
-            let turned = doc.orientedImage
+            guard let turned = doc.orientedImage else { throw RedactorError.unreadablePixels }
             let full = PixelRect(doc.orientedSize)
-            let cropped = crop == full ? turned : (turned.cropping(to: crop.cgRect) ?? turned)
+            let cropped: CGImage
+            if crop == full {
+                cropped = turned
+            } else {
+                guard let part = turned.cropping(to: crop.cgRect) else { throw RedactorError.unreadablePixels }
+                cropped = part
+            }
             return try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
         }
         let redacted = try cache?.image(for: doc, crop: crop, burn: burn) ?? burn()
@@ -55,13 +61,20 @@ enum Renderer {
     }
 
     /// Redaction rects are in the turned frame. The redactor sees the cropped image, so clip to the crop and shift.
+    /// A word box is shifted whole, not clipped: the redactor pads it by a quarter of the word's height, and that
+    /// margin must come from the whole word, so a cropped shot hides the same pixels an uncropped one does. A word
+    /// is kept when its padded box reaches into the crop.
     static func cropLocalRedactions(_ redactions: [Redaction], crop: PixelRect) -> [Redaction] {
         redactions.compactMap { redaction in
             guard let rect = local(redaction.rect, crop: crop) else { return nil }
             var result = redaction
             result.rect = rect
             if case .text(let boxes) = redaction.target {
-                result.target = .text(boxes: boxes.compactMap { local($0, crop: crop) })
+                result.target = .text(
+                    boxes: boxes.compactMap { box in
+                        guard local(Redactor.padded(box), crop: crop) != nil else { return nil }
+                        return PixelRect(x: box.x - crop.x, y: box.y - crop.y, width: box.width, height: box.height)
+                    })
             }
             return result
         }
