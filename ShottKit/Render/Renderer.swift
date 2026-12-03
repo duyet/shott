@@ -18,17 +18,7 @@ enum Renderer {
         let redacted = try cache?.image(for: doc, crop: crop, burn: burn) ?? burn()
 
         let layout = Layout.canvas(for: doc)
-        let longest = max(layout.size.width, layout.size.height)
-        let scale: Double
-        if let maxPixel, maxPixel > 0, maxPixel < longest {
-            scale = Double(maxPixel) / Double(longest)
-        } else {
-            scale = 1
-        }
-        let outSize = PixelSize(
-            width: max(1, Int((Double(layout.size.width) * scale).rounded())),
-            height: max(1, Int((Double(layout.size.height) * scale).rounded()))
-        )
+        let outSize = outputSize(canvas: layout.size, maxPixel: maxPixel)
 
         guard let backdrop = doc.backdrop else {
             return Raster.scaled(redacted, to: outSize)
@@ -41,6 +31,27 @@ enum Renderer {
         )
         return BackdropRenderer.render(
             image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
+    }
+
+    /// The most pixels one render makes, about 190 MB of bitmap. A full-size screenshot (at most 36 MP) fits with
+    /// room for a backdrop. A long scrolling capture under a square backdrop would ask for hundreds of megapixels,
+    /// and that allocation took the app down.
+    static let maxOutputPixels = 48_000_000
+
+    /// The size a render of this canvas comes out at: scaled down so the long side fits `maxPixel`, and so the area
+    /// fits `maxOutputPixels`. The shape is kept.
+    static func outputSize(canvas: PixelSize, maxPixel: Int? = nil) -> PixelSize {
+        let longest = max(canvas.width, canvas.height)
+        var scale = 1.0
+        if let maxPixel, maxPixel > 0, maxPixel < longest { scale = Double(maxPixel) / Double(longest) }
+        let pixels = Double(canvas.width) * Double(canvas.height) * scale * scale
+        let isOverBudget = pixels > Double(maxOutputPixels)
+        if isOverBudget { scale *= (Double(maxOutputPixels) / pixels).squareRoot() }
+        func side(_ length: Int) -> Int {
+            let scaled = Double(length) * scale
+            return max(1, Int(isOverBudget ? scaled.rounded(.down) : scaled.rounded()))
+        }
+        return PixelSize(width: side(canvas.width), height: side(canvas.height))
     }
 
     /// Redaction rects are in the turned frame. The redactor sees the cropped image, so clip to the crop and shift.

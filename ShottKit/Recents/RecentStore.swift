@@ -62,7 +62,7 @@ actor RecentStore {
             id: id,
             createdAt: readDocument(in: folder)?.edit.createdAt ?? date,
             updatedAt: date,
-            pixelSize: Layout.canvas(for: doc).size
+            pixelSize: Renderer.outputSize(canvas: Layout.canvas(for: doc).size)
         )
         let encoded = try JSONEncoder().encode(StoredDocument(edit: edit, state: doc.state))
         try encoded.write(to: folder.appending(path: "document.json"), options: .atomic)
