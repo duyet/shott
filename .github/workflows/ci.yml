@@ -213,6 +213,10 @@ jobs:
             -resultBundlePath TestResults-ipad.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-ipad.log | tail -n 120
+          # A class that skipped everything passes too, so check that the iPad tests ran.
+          if ! grep -qE "Test Case '-\[ShottUITests.IPadTests [^]]+\]' passed" test-ipad.log; then
+            echo "::error::IPadTests did not run on the iPad"; exit 1
+          fi
 
       # Not a gate: names the UI tests that failed once and passed on the retry, so a flake is not hidden.
       - name: UI tests that needed a retry

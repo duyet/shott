@@ -128,6 +128,8 @@ targets:
         PRODUCT_NAME: ShottUITests
         PRODUCT_BUNDLE_IDENTIFIER: oneni.shott.app.uitests
         TEST_TARGET_NAME: Shott
+        # An iPhone-only runner runs scaled on iPad and reports the phone idiom, so IPadTests would skip there.
+        TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
   Shott:
     build:
