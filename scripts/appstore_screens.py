@@ -64,8 +64,8 @@ SLIDES = [
     # the run's timing, so look at the frames before you render from a new artifact.
     Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
           ("*7-copied-frame-3*",), "blush"),
-    Slide("text", ("*Copy text*", "out of a capture"), "Recognized on your iPhone. QR codes too.",
-          ("*2-text-copied*",), "lavender"),
+    Slide("arrow", ("Point at", "*what matters*"), "Draw an arrow, then bend it, color it or make it bold.",
+          ("*2-arrow-drawn.*",), "lavender"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), "sky"),
     Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
