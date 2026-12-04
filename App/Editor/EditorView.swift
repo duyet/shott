@@ -460,9 +460,12 @@ struct EditorView: View {
         // The stack button can swap `model` while this waits. The copy stays with the edit it started with.
         let model = model
         Task {
-            guard let png = try? await model.exportPNG() else {
+            let png: Data
+            do {
+                png = try await model.exportPNG()
+            } catch {
                 isCopying = false
-                exportFailed(.copy)
+                exportFailed(.copy, error)
                 return
             }
             UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
@@ -497,9 +500,12 @@ struct EditorView: View {
         isSaving = true
         let model = model
         Task {
-            guard let png = try? await model.exportPNG() else {
+            let png: Data
+            do {
+                png = try await model.exportPNG()
+            } catch {
                 isSaving = false
-                exportFailed(.save)
+                exportFailed(.save, error)
                 return
             }
             let result = await PhotoLibrary.add(png)
@@ -530,14 +536,12 @@ struct EditorView: View {
         return false
     }
 
-    /// A redaction that cannot be burned in blocks the export. Hidden pixels never leave the app.
-    private func exportFailed(_ method: ExportMethod) {
+    /// Nothing is exported when the render throws, so hidden pixels never leave the app. The message names the cause.
+    private func exportFailed(_ method: ExportMethod, _ error: Error) {
+        let cause = error as? ExportError ?? ExportError(error)
         failureCount += 1
-        Analytics.shared.track(.exportFailed(method, reason: .redaction))
-        show(
-            Toast(
-                message: "Couldn't hide the redacted areas, so nothing was exported.",
-                symbol: "exclamationmark.triangle.fill"))
+        Analytics.shared.track(.exportFailed(method, reason: cause == .redactionFailed ? .redaction : .render))
+        show(Toast(message: cause.message, symbol: "exclamationmark.triangle.fill"))
     }
 }
 

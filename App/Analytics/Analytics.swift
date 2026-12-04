@@ -19,6 +19,8 @@ enum ExportMethod: String, Sendable {
 enum ExportFailure: String, Sendable {
     /// A redaction could not be burned in, so nothing left the app.
     case redaction
+    /// The picture could not be made for another reason, such as a failed PNG encode.
+    case render
     case photosDenied = "photos_denied"
     case saveFailed = "save_failed"
 }
