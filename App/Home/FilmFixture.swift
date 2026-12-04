@@ -242,7 +242,7 @@ private struct FixtureCanvas {
         // them together, as SensitiveText needs.
         let lines: [(isPrompt: Bool, text: String)] = [
             (true, "ssh deploy@192.168.1.20"), (false, "Welcome back, deploy."), (false, ""),
-            (true, "cat .env"), (false, "APP_ENV=production"), (false, "API_KEY=3f9a2b7c1d8e4f60a5b2"),
+            (true, "cat .env"), (false, "APP_ENV=production"), (false, "API_TOKEN=3f9a2b7c1d8e4f60a5b2"),
             (false, "DB_PASSWORD=hunter2-horse"), (false, ""),
             (true, "curl -v api.example.com/status"), (false, "> GET /status HTTP/2"),
             (false, "> Authorization: Bearer abc.def-ghi_jkl012345"), (false, #"{"status":"ok"}"#),
