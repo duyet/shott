@@ -14,7 +14,7 @@ The share sheet extension "Edit in Shott" has its own App ID, `oneni.shott.app.a
 
 release-please reads semantic commits on `main` and opens one pull request, `chore(main): release 0.1.x`. `feat` and `fix` each move the patch number, so the line stays `0.1.x`.
 
-Merging that pull request is a manual step: CI never does it. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A person can also push a tag by hand (`git tag v0.1.5 && git push origin v0.1.5`). Any `vX.Y.Z` tag uploads. Other refs are refused.
+Merging that pull request is a manual step: CI never does it. The merge creates the tag `v0.1.x`, and the release-please job starts the TestFlight workflow for it. A person can also push a tag by hand (`git tag v0.1.5 && git push origin v0.1.5`). Any `vX.Y.Z` tag uploads. Other refs are refused. The `gate` job also waits (up to 60 minutes) for the `ci.yml` run on the newest commit at or before the tag (20 at most) and refuses the upload unless that run succeeded.
 
 The workflow archives with automatic signing, uploads to App Store Connect, waits until Apple marks the build valid, writes What to Test from the changelog, and adds the build to the internal group. When an external group (the public beta) exists, it adds the build there too and submits it for Beta App Review. The build number is the workflow run number. dSYMs are kept as an artifact for 30 days. XcodeGen is a pinned download, not `brew install`. The archive has no cache: GitHub scopes caches to a ref, so a new tag would never hit one.
 

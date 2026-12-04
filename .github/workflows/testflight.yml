@@ -16,11 +16,12 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 75
     steps:
       - name: Accept only a version tag
         run: |
@@ -35,6 +36,47 @@ jobs:
               exit 1
               ;;
           esac
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 25
+
+      # CI skips pushes with no Swift change, so the tagged commit may have no run. Use the newest commit
+      # at or before it (20 at most) that has one, wait for it, and upload only when it succeeded.
+      - name: Require a green CI run on this code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_sha=""
+          for sha in $(git rev-list --max-count=20 "$GITHUB_SHA"); do
+            n=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json databaseId --jq 'length')
+            if [ "$n" -gt 0 ]; then run_sha="$sha"; break; fi
+          done
+          if [ -z "$run_sha" ]; then
+            echo "::error::No ci.yml run on the 20 commits up to $GITHUB_SHA"
+            exit 1
+          fi
+          echo "Checking CI on $run_sha"
+          deadline=$((SECONDS + 3600))
+          while true; do
+            row=$(gh run list --workflow ci.yml --commit "$run_sha" --limit 1 --json status,conclusion,url \
+              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')
+            status=${row%% *}
+            if [ "$status" = "completed" ]; then break; fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::CI on $run_sha was still $status after 60 minutes"
+              exit 1
+            fi
+            sleep 60
+          done
+          conclusion=$(echo "$row" | cut -d' ' -f2)
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI on $run_sha ended $conclusion: $row"
+            exit 1
+          fi
+          echo "CI passed on $run_sha"
 
   testflight:
     needs: gate
