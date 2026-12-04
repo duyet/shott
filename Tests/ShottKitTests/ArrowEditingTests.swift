@@ -139,6 +139,67 @@ struct ArrowEditingTests {
         #expect(model.selectedArrow == nil)
     }
 
+    /// An arrow added exactly over another hides it, so the user would see one arrow where there are two. Each add
+    /// steps down and to the right by the same visible amount, and stays inside the picture.
+    @Test func eachAddedArrowSitsOffsetFromThePreviousOne() throws {
+        let model = try makeModel()
+        model.addArrow()
+        model.addArrow()
+        model.addArrow()
+        let arrows = model.document.arrows
+        #expect(arrows.count == 3)
+        #expect(Set(arrows.map { [$0.start, $0.control, $0.end] }).count == 3, "No two arrows share their points")
+
+        let step = 0.04 * 200  // 4% of the picture's short side
+        for (previous, next) in zip(arrows, arrows.dropFirst()) {
+            let pairs = [(previous.start, next.start), (previous.control, next.control), (previous.end, next.end)]
+            for (before, after) in pairs {
+                #expect(abs(after.x - before.x - step) < 0.001, "Down and to the right by one step")
+                #expect(abs(after.y - before.y - step) < 0.001)
+            }
+        }
+        let crop = Layout.effectiveCrop(model.document).cgRect
+        for arrow in arrows {
+            #expect(crop.contains(arrow.start.cgPoint) && crop.contains(arrow.end.cgPoint))
+        }
+    }
+
+    /// The offset exists to tell arrows apart, so it applies only to an arrow that would cover another exactly.
+    @Test func anArrowThatCoversNothingKeepsTheDefaultPlace() throws {
+        let model = try makeModel()
+        model.addArrow()
+        let first = try #require(model.selectedArrow)
+        model.undo()
+        draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
+        model.addArrow()
+        let added = try #require(model.selectedArrow)
+        #expect(added.start == first.start && added.end == first.end)
+        #expect(model.document.arrows.count == 2)
+    }
+
+    /// Once another step would leave the picture the arrows stop moving, so every arrow stays whole inside it and
+    /// adding never fails, however many are added.
+    @Test func addedArrowsNeverLeaveThePicture() throws {
+        let model = try makeModel()
+        for _ in 0..<40 { model.addArrow() }
+        #expect(model.document.arrows.count == 40)
+        let crop = Layout.effectiveCrop(model.document).cgRect
+        for arrow in model.document.arrows {
+            #expect(crop.contains(arrow.start.cgPoint) && crop.contains(arrow.end.cgPoint))
+        }
+    }
+
+    /// Offsetting an added arrow is part of the add, so Undo takes back the arrow and nothing else.
+    @Test func addingAnOffsetArrowIsOneUndoStep() throws {
+        let model = try makeModel()
+        model.addArrow()
+        let first = model.document.arrows
+        model.addArrow()
+        #expect(model.document.arrows.count == 2)
+        model.undo()
+        #expect(model.document.arrows == first)
+    }
+
     @Test func deletingThePickedArrowIsOneUndoStep() throws {
         let model = try makeModel()
         model.addArrow()
