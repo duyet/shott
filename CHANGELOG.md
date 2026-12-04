@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.21](https://github.com/duyet/shott/compare/v0.1.20...v0.1.21) (2026-12-04)
+
+
+### Features
+
+* **asc:** take China mainland off sale and attach the build to the version ([4992eff](https://github.com/duyet/shott/commit/4992effcbc3c45e111f442b75361c5843f3c84f0))
+* **layout:** rotate on iPhone and run on iPad ([7e92b95](https://github.com/duyet/shott/commit/7e92b95f9532e086d29672d0e14dae7eccdd9cb8))
+
 ## [0.1.20](https://github.com/duyet/shott/compare/v0.1.19...v0.1.20) (2026-12-04)
 
 
