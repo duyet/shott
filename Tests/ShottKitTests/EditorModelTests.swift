@@ -397,6 +397,41 @@ struct EditorModelTests {
         #expect(model.document.redactions.isEmpty)
     }
 
+    /// A box added exactly over another hides it, so the user would see one box where there are two. Each add steps
+    /// down and to the right by the same visible amount, and stays inside the image.
+    @Test func eachAddedBoxSitsOffsetFromThePreviousOne() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        await model.addRedactionBox()
+        await model.addRedactionBox()
+        await model.addRedactionBox()
+        let rects = model.document.redactions.map(\.rect)
+        #expect(rects.count == 3)
+        #expect(Set(rects).count == 3, "No two boxes cover the same pixels")
+
+        let step = 2  // 4% of the image's short side (40 px), rounded to whole pixels
+        for (previous, next) in zip(rects, rects.dropFirst()) {
+            #expect(next.x - previous.x == step && next.y - previous.y == step)
+            #expect(next.width == previous.width && next.height == previous.height)
+        }
+        let crop = model.document.crop
+        for rect in rects {
+            #expect(rect.x >= crop.x && rect.y >= crop.y)
+            #expect(rect.x + rect.width <= crop.x + crop.width && rect.y + rect.height <= crop.y + crop.height)
+        }
+        #expect(model.document.redactions.count == 3)
+    }
+
+    /// A text box shrinks to its words, so what matters is the area it was added over, not the outline it ended with.
+    @Test func aTextBoxAddedOverAnotherTextBoxIsOffsetToo() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        await model.chooseRedactScope(.text)
+        await model.addRedactionBox()
+        await model.addRedactionBox()
+        let drawn = model.document.redactions.map { $0.drawn ?? $0.rect }
+        #expect(drawn.count == 2 && drawn[0] != drawn[1])
+    }
+
     /// A quarter turn keeps the box on the same pixels of the picture, in the new frame. Four turns is the original.
     @Test func aQuarterTurnMovesTheBoxWithThePicture() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
