@@ -218,8 +218,8 @@ final class EditorModel {
         recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
         self.init(
-            history: History(ShotDocument(source: source, backdrop: Self.lastBackdrop(in: defaults))), recentID: nil,
-            defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents, analytics: analytics)
+            history: History(ShotDocument(source: source, backdrop: Self.newShotBackdrop(in: defaults))),
+            recentID: nil, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents, analytics: analytics)
     }
 
     /// Reopens a Recent edit exactly as it was left. The remembered backdrop is not applied to it.
@@ -309,20 +309,23 @@ final class EditorModel {
         analytics.track(.toolOpened(tool))
     }
 
+    /// Removes the backdrop and remembers that choice, so the next new screenshot opens without one.
     func removeBackdrop() {
         endGesture()
         apply { $0.backdrop = nil }
+        defaults.set(true, forKey: SettingKey.noBackdrop)
         panel = nil
     }
 
-    /// Remembers the backdrop the user just picked, so the next new screenshot opens with it. Removing the backdrop
-    /// remembers nothing, and the drag position stays with this edit.
+    /// Remembers the backdrop the user just picked, so the next new screenshot opens with it. That also ends a
+    /// remembered Remove. The drag position stays with this edit.
     private func rememberBackdrop() {
         guard var backdrop = history.current.backdrop else { return }
         backdrop.offsetX = 0
         backdrop.offsetY = 0
         guard let data = try? JSONEncoder().encode(backdrop) else { return }
         defaults.set(data, forKey: SettingKey.lastBackdrop)
+        defaults.removeObject(forKey: SettingKey.noBackdrop)
     }
 
     /// Saves a picked photo in the store and leaves the backdrop as it is. Throws when the data is not an image.
@@ -396,16 +399,21 @@ final class EditorModel {
         defaults.bool(forKey: SettingKey.copyStays)
     }
 
-    /// Puts the editor's choices back to how a new install has them: no remembered backdrop, new boxes blur text under
-    /// a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the first-run hint
-    /// shows again. Recent edits and the usage choice are not touched.
+    /// Puts the editor's choices back to how a new install has them: no remembered backdrop or Remove, new boxes
+    /// blur text under a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the
+    /// first-run hint shows again. Recent edits and the usage choice are not touched.
     static func resetChoices(in defaults: UserDefaults) {
         let keys = [
-            SettingKey.lastBackdrop, SettingKey.redactStyle, SettingKey.redactScope, SettingKey.redactTint,
-            SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves, SettingKey.copyStays,
-            SettingKey.drawHint,
+            SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
+            SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
+            SettingKey.copyStays, SettingKey.drawHint,
         ]
         for key in keys { defaults.removeObject(forKey: key) }
+    }
+
+    /// The backdrop a new screenshot opens with: none after the user removed it, else the last one picked.
+    static func newShotBackdrop(in defaults: UserDefaults) -> Backdrop? {
+        defaults.bool(forKey: SettingKey.noBackdrop) ? nil : lastBackdrop(in: defaults)
     }
 
     static func lastBackdrop(in defaults: UserDefaults) -> Backdrop? {

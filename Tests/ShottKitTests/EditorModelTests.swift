@@ -89,7 +89,7 @@ struct EditorModelTests {
         #expect(EditorModel.lastBackdrop(in: defaults)?.shadow == 0.9)
     }
 
-    @Test func removingTheBackdropAndTheDragPositionAreNotRemembered() throws {
+    @Test func theDragPositionIsNotRemembered() throws {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults)
         model.open(.backdrop)
@@ -101,9 +101,40 @@ struct EditorModelTests {
         let remembered = try #require(EditorModel.lastBackdrop(in: defaults))
         #expect(remembered.fill == .solid(RGBA(0, 1, 0)))
         #expect(remembered.offsetX == 0 && remembered.offsetY == 0, "A moved screenshot stays with its own edit")
+    }
+
+    /// Remove is a choice too: new screenshots open bare until a backdrop is picked again.
+    @Test func removingTheBackdropIsRememberedUntilOneIsPickedAgain() throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply { $0.backdrop?.fill = .solid(RGBA(0, 1, 0)) }
+        #expect(EditorModel(source: try makeSource(), defaults: defaults).document.backdrop != nil)
 
         model.removeBackdrop()
-        #expect(EditorModel.lastBackdrop(in: defaults) == remembered, "Removing it from one edit forgets nothing")
+        let bare = EditorModel(source: try makeSource(), defaults: defaults)
+        #expect(bare.document.backdrop == nil, "A new screenshot opens with no backdrop after Remove")
+
+        bare.open(.backdrop)
+        #expect(bare.document.backdrop != nil, "The panel still applies a backdrop when it opens")
+        #expect(
+            EditorModel(source: try makeSource(), defaults: defaults).document.backdrop == nil,
+            "Opening the panel alone picks nothing")
+
+        bare.apply { $0.backdrop?.fill = .solid(RGBA(1, 0, 0)) }
+        let again = EditorModel(source: try makeSource(), defaults: defaults)
+        #expect(again.document.backdrop?.fill == .solid(RGBA(1, 0, 0)), "Picking one again is remembered")
+    }
+
+    @Test func undoingRemoveRemembersTheBackdropAgain() throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply { $0.backdrop?.fill = .solid(RGBA(0, 1, 0)) }
+        model.removeBackdrop()
+        model.undo()
+        let next = EditorModel(source: try makeSource(), defaults: defaults)
+        #expect(next.document.backdrop?.fill == .solid(RGBA(0, 1, 0)))
     }
 
     @Test func aRecentKeepsItsOwnBackdrop() throws {
@@ -558,6 +589,8 @@ struct EditorModelTests {
         let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         model.apply { $0.backdrop = Backdrop() }
         #expect(EditorModel.lastBackdrop(in: defaults) != nil)
+        model.removeBackdrop()
+        #expect(EditorModel(source: try makeSource(), defaults: defaults).document.backdrop == nil)
         model.chooseRedactStyle(.erase)
         await model.chooseRedactScope(.area)
         model.chooseRedactTint(.custom(rgb: 0x902CF5))
@@ -572,6 +605,9 @@ struct EditorModelTests {
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         #expect(next.document.backdrop == nil, "No remembered backdrop")
         #expect(EditorModel.lastBackdrop(in: defaults) == nil)
+        #expect(!defaults.bool(forKey: SettingKey.noBackdrop), "Reset clears a remembered Remove")
+        next.open(.backdrop)
+        #expect(next.document.backdrop == Backdrop(), "The panel opens with the shipped backdrop again")
         #expect(next.redactStyle == .blur)
         #expect(next.redactScope == .text)
         #expect(next.redactTint == .gray)

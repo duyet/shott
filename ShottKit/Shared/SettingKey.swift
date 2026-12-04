@@ -5,6 +5,8 @@ import Foundation
 enum SettingKey {
     /// The last backdrop picked in any editor. New screenshots open with it.
     static let lastBackdrop = "lastBackdrop"
+    /// Set when the user removes the backdrop. New screenshots then open without one until a backdrop is picked.
+    static let noBackdrop = "noBackdrop"
     static let redactStyle = "redactStyle"
     static let redactScope = "redactScope"
     static let redactTint = "redactTint"
