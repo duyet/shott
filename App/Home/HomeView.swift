@@ -224,7 +224,8 @@ struct HomeView: View {
                 await model.reloadRecents()
             }
             .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-                refreshClipboard()
+                // Posted inside the write, before Copy records its own change count, so look one turn later.
+                Task { @MainActor in refreshClipboard() }
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
