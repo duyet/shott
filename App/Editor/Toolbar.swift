@@ -12,8 +12,8 @@ extension EditorTool {
     }
 }
 
-/// The four tools and auto-hide, as plain ink symbols on the bar. A tap opens the tool. A hold shows its name and a
-/// short demo.
+/// The four tools and auto-hide, as ink symbols on the bar. A tool the edit already uses sits on a dot of its pastel.
+/// A tap opens the tool. A hold shows its name and a short demo.
 struct EditorTools: View {
     let model: EditorModel
     @Binding var coach: EditorTool?
@@ -21,14 +21,20 @@ struct EditorTools: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(EditorTool.allCases) { tool in
+                let isInUse = model.isInUse(tool)
                 Image(systemName: tool.symbol)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(Theme.ink)
                     .frame(width: Theme.target, height: Theme.target)
+                    .background {
+                        if isInUse { Circle().fill(tool.pastel.color).padding(3) }
+                    }
+                    .motion(value: isInUse)
                     .contentShape(.rect)
                     .gesture(hold(tool).exclusively(before: tap(tool)))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(tool.title)
+                    .accessibilityValue(isInUse ? "In use" : "")
                     .accessibilityHint("Opens \(tool.title)")
                     .accessibilityAction { model.open(tool) }
                     .accessibilityAction(named: "How it works") { coach = tool }

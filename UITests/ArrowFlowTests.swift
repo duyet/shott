@@ -7,7 +7,8 @@ final class ArrowFlowTests: XCTestCase {
     }
 
     /// The Arrow tool draws an arrow with one drag. The panel restyles it, and when the panel closes the arrow keeps
-    /// its bar next to it, where it can be bent, restyled and deleted. Captured in light and in dark.
+    /// its bar next to it, where it can be bent, restyled and deleted. The tool bar marks Arrow as in use while the
+    /// edit has an arrow (issue #27). Captured in light and in dark.
     func testDrawingAnArrowPickingAStyleAndBendingIt() throws {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -17,6 +18,7 @@ final class ArrowFlowTests: XCTestCase {
 
             let tool = app.buttons["tool.arrow"]
             XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has an Arrow tool")
+            XCTAssertNotEqual(tool.value as? String, "In use", "A new edit has no arrow")
             tool.tap()
             let done = app.buttons["panel.done"]
             XCTAssertTrue(done.waitForExistence(timeout: 5))
@@ -49,6 +51,7 @@ final class ArrowFlowTests: XCTestCase {
             let delete = app.buttons["arrow.delete"]
             XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked arrow keeps a bar next to it")
             XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
+            XCTAssertEqual(tool.value as? String, "In use", "The bar marks the tool the edit uses")
 
             // The middle handle sits on the middle of a straight arrow. A drag on it bends the arrow.
             let middle = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
