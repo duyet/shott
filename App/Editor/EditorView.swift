@@ -565,6 +565,7 @@ private struct RecentStackSheet: View {
                             onPick(edit)
                         } label: {
                             RecentTile(recent: edit, isCurrent: edit.id == currentID)
+                                .frame(width: 92)
                         }
                         .buttonStyle(PressScaleButtonStyle())
                         .accessibilityLabel(

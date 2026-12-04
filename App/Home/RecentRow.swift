@@ -1,19 +1,26 @@
 import SwiftUI
 import UIKit
 
-/// Recent edits, newest first, as a grid of thumbnails under the ways in. A tap reopens the edit with every setting.
-/// A long press duplicates, shares or deletes it.
+/// Recent edits, newest first, as a grid of thumbnails under the ways in, each with how long ago it was edited.
+/// A tap reopens the edit with every setting. A long press duplicates, shares or deletes it.
 struct RecentRow: View {
     let model: HomeModel
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: Theme.Space.gap)], spacing: Theme.Space.gap) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 16) {
             ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, recent in
                 Button {
                     model.open(recent)
                 } label: {
-                    RecentTile(recent: recent)
-                        .overlay { loadingVeil(for: recent) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        RecentTile(recent: recent)
+                            .overlay { loadingVeil(for: recent) }
+                        Text(recent.updatedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
+                            .lineLimit(1)
+                            .padding(.leading, 4)
+                    }
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .contextMenu {
