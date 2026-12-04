@@ -10,6 +10,7 @@ struct BackdropPanel: View {
     @State private var showsMore = false
     @State private var pickedItems: [PhotosPickerItem] = []
     @State private var photoIDs: [String]
+    @State private var isSavingPhotos = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -321,6 +322,7 @@ struct BackdropPanel: View {
                     matching: .images
                 ) { yourPhotoTile }
                 .buttonStyle(.plain)
+                .disabled(isSavingPhotos)
                 .accessibilityLabel("Your photo")
                 .accessibilityIdentifier("backdrop.photo.pick")
                 ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
@@ -346,6 +348,8 @@ struct BackdropPanel: View {
     /// Saves every picked photo, one at a time to keep one decoded photo in memory, and makes the first one picked the
     /// backdrop. The last one is saved first, so the first is the newest and leads the row.
     private func usePhotos(_ items: [PhotosPickerItem]) async {
+        isSavingPhotos = true
+        defer { isSavingPhotos = false }
         var failed = false
         for (index, item) in items.enumerated().reversed() {
             do {
@@ -393,7 +397,13 @@ struct BackdropPanel: View {
     private var yourPhotoTile: some View {
         imageTile(isSelected: false) {
             Theme.softFill
-                .overlay { Image(systemName: "photo.badge.plus").foregroundStyle(Theme.ink) }
+                .overlay {
+                    if isSavingPhotos {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "photo.badge.plus").foregroundStyle(Theme.ink)
+                    }
+                }
         }
     }
 
