@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.18](https://github.com/duyet/shott/compare/v0.1.17...v0.1.18) (2026-12-04)
+
+
+### Bug Fixes
+
+* **backdrop:** show progress while picked photos are saved ([6a18f35](https://github.com/duyet/shott/commit/6a18f351cba25de96ab80f2a9cc179886f20793a))
+* **export:** name the real cause when an export fails ([b1add1a](https://github.com/duyet/shott/commit/b1add1a0dbb07b576dbf33f6e87514a5f5199270))
+* **export:** show the real cause when Copy or Save fails ([b83561d](https://github.com/duyet/shott/commit/b83561d5fb4d1b3c797f518a4a7aaa96f160f668))
+* **home:** open a recent edit once, and show that it is loading ([bdcc96c](https://github.com/duyet/shott/commit/bdcc96ce9e7563666663bf4c07aad023ada39ee7))
+* **site:** match the browser theme color to the page ([edd2ad5](https://github.com/duyet/shott/commit/edd2ad54ee56eb78042b40afd5c8609bce660e01))
+
 ## [0.1.17](https://github.com/duyet/shott/compare/v0.1.16...v0.1.17) (2026-12-04)
 
 
