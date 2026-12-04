@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.15](https://github.com/duyet/shott/compare/v0.1.14...v0.1.15) (2026-12-04)
+
+
+### Features
+
+* **backdrop:** hold a picked photo to delete it ([169dd3d](https://github.com/duyet/shott/commit/169dd3d80eabbed478d701a526bb611e05281718))
+* **backdrop:** pick several photos at once and keep 12 ([d92c7df](https://github.com/duyet/shott/commit/d92c7dfbc18ecaaf9e43e83c8a888e5f9c391d6e))
+* **launch:** color the launch screen like the page (U13) ([fb8d72b](https://github.com/duyet/shott/commit/fb8d72b3ee1aec332104732778e0d86a9f413486))
+
+
+### Bug Fixes
+
+* **a11y:** stack Hide buttons at large text, space the crop chip, shorten the hint ([aeacf5d](https://github.com/duyet/shott/commit/aeacf5d989c959af7a07e260968ef0e08a0fd377))
+* **editor:** a pinch no longer arms the hold that copies words ([7991248](https://github.com/duyet/shott/commit/799124898f2e4128614c7f36821bbafc250d4960))
+* **editor:** clip the zoomed picture to the canvas ([ac86de9](https://github.com/duyet/shott/commit/ac86de9c9aaf48d028e09460aef0435993edbdd5))
+* **home:** keep the Paste button dark in dark mode (U11) ([9112617](https://github.com/duyet/shott/commit/9112617d01a27382202115b366ccb69fb0364283))
+* **recents:** scale what a text box remembers as drawn with the picture ([d200f4a](https://github.com/duyet/shott/commit/d200f4a2367512b564485f03e0ab876af80730b3))
+* **screens:** use a pastel the theme has, and lint the slide pastels ([4466802](https://github.com/duyet/shott/commit/44668024a23c85dee7044066d26e6fd8103e2d62))
+* **settings:** say Recent edits cleared only when the photos are gone (X25) ([5c572eb](https://github.com/duyet/shott/commit/5c572eb193d91bf2712394854295ec66bf3dea4d))
+
 ## [0.1.14](https://github.com/duyet/shott/compare/v0.1.13...v0.1.14) (2026-12-03)
 
 
