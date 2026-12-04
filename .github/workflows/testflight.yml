@@ -16,7 +16,7 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read
+  actions: write
 
 jobs:
   gate:
@@ -60,10 +60,19 @@ jobs:
           fi
           echo "Checking CI on $run_sha"
           deadline=$((SECONDS + 3600))
+          reran=""
           while true; do
-            row=$(gh run list --workflow ci.yml --commit "$run_sha" --limit 1 --json status,conclusion,url \
-              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')
+            row=$(gh run list --workflow ci.yml --commit "$run_sha" --limit 1 --json status,conclusion,url,databaseId \
+              --jq '.[0] | "\(.status) \(.conclusion) \(.url) \(.databaseId)"')
             status=${row%% *}
+            # A newer push cancels the run on main. Run it again once, so the tagged code itself is checked.
+            conclusion=$(echo "$row" | cut -d' ' -f2)
+            if [ "$status" = "completed" ] && [ "$conclusion" = "cancelled" ] && [ -z "$reran" ]; then
+              gh run rerun "$(echo "$row" | cut -d' ' -f4)"
+              reran=1
+              sleep 30
+              continue
+            fi
             if [ "$status" = "completed" ]; then break; fi
             if [ "$SECONDS" -ge "$deadline" ]; then
               echo "::error::CI on $run_sha was still $status after 60 minutes"
