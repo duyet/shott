@@ -54,7 +54,8 @@ final class LandscapeTests: XCTestCase {
     }
 
     private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        // The screen, not the app: an app screenshot on its side comes out turned and cut to the upright frame.
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
