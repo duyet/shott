@@ -1,0 +1,62 @@
+{
+  "home": {
+    "w": 640,
+    "h": 807,
+    "gif": false
+  },
+  "editor": {
+    "w": 640,
+    "h": 1141,
+    "gif": true
+  },
+  "backdrop": {
+    "w": 640,
+    "h": 807,
+    "gif": true
+  },
+  "redact": {
+    "w": 640,
+    "h": 585,
+    "gif": true
+  },
+  "hidden": {
+    "w": 640,
+    "h": 626,
+    "gif": false
+  },
+  "arrow": {
+    "w": 640,
+    "h": 640,
+    "gif": false
+  },
+  "crop": {
+    "w": 640,
+    "h": 1155,
+    "gif": false
+  },
+  "text": {
+    "w": 640,
+    "h": 584,
+    "gif": false
+  },
+  "recent": {
+    "w": 640,
+    "h": 515,
+    "gif": false
+  },
+  "stack": {
+    "w": 640,
+    "h": 348,
+    "gif": false
+  },
+  "dark": {
+    "w": 640,
+    "h": 1141,
+    "gif": false
+  },
+  "share": {
+    "w": 640,
+    "h": 1225,
+    "gif": false
+  }
+}

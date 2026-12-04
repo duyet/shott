@@ -2,42 +2,80 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { Doodle, type DoodleName } from "@/components/doodles";
 import { Headline } from "@/components/layout";
+import screens from "@/screens.json";
 import { TESTFLIGHT_URL } from "@/routes";
 
-const phones = [
-  { src: "/screens/home.jpg", alt: "Shott Home with tiles for Photos and Files" },
-  { src: "/screens/editor.jpg", alt: "A screenshot on a pink and yellow gradient in the Shott editor" },
-  { src: "/screens/backdrop.jpg", alt: "The Backdrop panel with gradients and wallpapers" },
-];
+// Each demo is a crop of a UI test capture (scripts/appstore_screens.py). screens.json holds its size and whether it also has a GIF.
+const hero = [
+  { name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred" },
+  { name: "editor", alt: "A screenshot on a pink and yellow gradient in the Shott editor, with the Copy button" },
+  { name: "backdrop", alt: "The Backdrop panel with a blue gradient behind a screenshot" },
+] as const;
 
-type Feature = { light: string; bold: string; text: string; ground: string; doodle: DoodleName; more?: string; shot?: { src: string; alt: string } };
+type Shot = { name: keyof typeof screens; alt: string };
+type Feature = { light: string; bold: string; text: string; ground: string; doodle: DoodleName; more?: string; shots?: Shot[] };
 
+// Every shot is a /screens capture that CI regenerates from the UI tests (scripts/appstore_screens.py).
 const features: Feature[] = [
   {
     light: "Open a ", bold: "screenshot", doodle: "camera", more: "open", ground: "bg-sky",
     text: "Pick one from Photos, open a file, or paste an image.",
+    shots: [{ name: "home", alt: "Shott Home with Photos and Files tiles" }],
   },
   {
     light: "Pick a ", bold: "backdrop", doodle: "palette", more: "backdrop", ground: "bg-mustard",
-    text: "Colors, linear and mesh gradients, wallpapers, or your own photo. Shott remembers your photos and your default look.",
+    text: "Colors, linear and mesh gradients, wallpapers, or your own photo with a blur slider. Shott remembers your photos and your default look.",
+    shots: [
+      { name: "backdrop", alt: "The Backdrop panel with a blue gradient behind a screenshot" },
+    ],
+  },
+  {
+    light: "Hidden ", bold: "on open", doodle: "shield", more: "redact", ground: "bg-blush",
+    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Undo takes it back, and the wand looks again.",
+    shots: [{ name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred and a toast saying it hid 1 private detail" }],
   },
   {
     light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
-    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Drag over anything else: blur just the words, pixelate, black it out or erase it, in the color you pick.",
-    shot: { src: "/screens/redact.jpg", alt: "A screenshot in Shott with an email address and a card number hidden under blur and black boxes" },
+    text: "Drag over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
+    shots: [{ name: "redact", alt: "A redaction box on a screenshot with Text and Area, four styles, colors and a strength slider" }],
   },
   {
     light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
     text: "Drag to draw an arrow at what matters. Bend it, and pick from four styles, any color and any width.",
+    shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles, colors and width slider" }],
+  },
+  {
+    light: "Crop and ", bold: "turn", doodle: "sparkle", more: "crop", ground: "bg-sage",
+    text: "Drag the corners or lock an aspect, then turn the screenshot a quarter. Pinch to zoom in close.",
+    shots: [{ name: "crop", alt: "The Crop panel with corner handles on a screenshot and aspect choices" }],
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
     text: "Hold a word in a screenshot to copy the text around it. QR codes and links are read too, all on your iPhone.",
-    shot: { src: "/screens/text.jpg", alt: "Shott showing the text found in a screenshot, ready to copy" },
+    shots: [{ name: "text", alt: "Shott after a hold on a message, with a toast saying Copied 2 lines" }],
   },
   {
-    light: "From the ", bold: "share sheet", doodle: "share", more: "shortcuts", ground: "bg-lavender",
-    text: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens right there, with backdrops and redaction.",
+    light: "Copy in ", bold: "one tap", doodle: "check", ground: "bg-coral-card", more: "export",
+    text: "Copy puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
+    shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the Copy button on the bar" }],
+  },
+  {
+    light: "Back to your ", bold: "recent edits", doodle: "plantFrame", more: "open", ground: "bg-sky",
+    text: "Every edit stays in Recent on Home. In the editor, the stack button swaps to another edit without leaving.",
+    shots: [
+      { name: "recent", alt: "Shott Home with a grid of recent edits" },
+      { name: "stack", alt: "The Recent edits sheet in the editor, in dark mode" },
+    ],
+  },
+  {
+    light: "Light or ", bold: "dark", doodle: "sparkle", ground: "bg-lavender",
+    text: "The editor follows your system appearance.",
+    shots: [{ name: "dark", alt: "The Shott editor in dark mode" }],
+  },
+  {
+    light: "From the ", bold: "share sheet", doodle: "share", more: "shortcuts", ground: "bg-mustard",
+    text: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens right there, with backdrops and hiding.",
+    shots: [{ name: "share", alt: "The iOS share sheet with Edit in Shott in the list of actions" }],
   },
   {
     light: "Private by ", bold: "design", doodle: "shield", more: "data", ground: "bg-sage",
@@ -63,10 +101,23 @@ function More({ id }: { id: string }) {
   );
 }
 
-function Phone({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+function Demo({ name, alt, animate = true, className = "" }: { name: keyof typeof screens; alt: string; animate?: boolean; className?: string }) {
+  const { w, h } = screens[name];
+  const still = `/screens/${name}.jpg`;
+  const frame = `overflow-hidden rounded-[1.4rem] bg-card shadow-xl shadow-black/15 ${className}`;
+  const img = (src: string) => (
+    <img src={src} width={w} height={h} alt={alt} loading={animate ? "lazy" : undefined} decoding="async" className="block h-auto w-full" />
+  );
   return (
-    <div className={`rounded-[1.6rem] bg-[#141416] p-[4px] shadow-xl shadow-black/20 sm:rounded-[2.2rem] sm:p-[6px] ${className}`}>
-      <img src={src} width="640" height="1391" alt={alt} className="block h-auto w-full rounded-[1.3rem] sm:rounded-[1.9rem]" />
+    <div className={frame}>
+      {animate && screens[name].gif ? (
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
+          {img(`/screens/${name}.gif`)}
+        </picture>
+      ) : (
+        img(still)
+      )}
     </div>
   );
 }
@@ -109,9 +160,9 @@ export function Home() {
           <Float name="sparkle" className="top-4 left-4 size-12 [--r:-10deg] sm:size-16" />
           <Float name="palette" className="top-6 right-4 size-12 [--r:8deg] sm:size-16" />
           <div className="relative mx-auto grid max-w-md grid-cols-3 items-start gap-3 sm:gap-5">
-            <Phone {...phones[0]} className="mt-6 sm:mt-8" />
-            <Phone {...phones[1]} />
-            <Phone {...phones[2]} className="mt-6 sm:mt-8" />
+            <Demo {...hero[0]} animate={false} className="mt-6 sm:mt-8" />
+            <Demo {...hero[1]} animate={false} />
+            <Demo {...hero[2]} animate={false} className="mt-6 sm:mt-8" />
           </div>
         </div>
       </section>
@@ -141,13 +192,19 @@ export function Home() {
         <p className="mt-3 max-w-xl text-lg text-muted-foreground">Open, beautify or hide, then copy. Five taps or fewer.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f) => (
-            <article key={f.bold} className={`flex flex-col gap-3 rounded-[2rem] p-7 ${f.ground} ${f.more ? "" : "sm:col-span-2 lg:col-span-3"}`}>
+            <article key={f.bold} className={`flex flex-col gap-3 rounded-[2rem] p-7 ${f.ground} ${f.shots ? "" : "sm:col-span-2 lg:col-span-3"}`}>
               <Doodle name={f.doodle} className="size-24 text-foreground" />
               <h3 className="mt-2 text-2xl tracking-tight">
                 <Headline light={f.light} bold={f.bold} />
               </h3>
               <p className="text-base opacity-85">{f.text}</p>
-              {f.shot ? <Phone {...f.shot} className="mx-auto mt-2 w-full max-w-[220px]" /> : null}
+              {f.shots ? (
+                <div className="mt-2 flex flex-col gap-3">
+                  {f.shots.map((s) => (
+                    <Demo key={s.name} {...s} />
+                  ))}
+                </div>
+              ) : null}
               {f.more ? (
                 <div className="mt-auto pt-2">
                   <More id={f.more} />

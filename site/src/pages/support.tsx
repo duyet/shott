@@ -15,7 +15,7 @@ const faqs: { id: string; q: string; a: ReactNode }[] = [
   { id: "crop", q: "How does crop work?", a: "Open Crop, then drag the corners or lock an aspect. Pinch to zoom up to 16x. Undo and redo are at the top of the editor." },
   { id: "export", q: "How do I get the result out?", a: "Tap Copy for a full-resolution PNG on the pasteboard. The export button at the top right saves to Photos or opens the share sheet. Saving asks for add-only access to Photos." },
   { id: "settings", q: "Can Copy also save to Photos?", a: "Yes. Tap the gear on the home screen and turn on Save to Photos on Copy. Keep editing after Copy leaves the editor open, so you can copy the same screenshot again with another look. Reset editor choices clears the remembered backdrop and the hide style, color and strength Shott remembers." },
-  { id: "shortcuts", q: "How do I use the share sheet, Shortcuts, or Back Tap?", a: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens in the share sheet, with backdrops, redaction and text. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut." },
+  { id: "shortcuts", q: "How do I use the share sheet, Shortcuts, or Back Tap?", a: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens in the share sheet, with backdrops and hiding. In the Shortcuts app, add the Edit in Shott action and run it with an image. To start it from Back Tap, go to Settings, Accessibility, Touch, Back Tap, and pick your shortcut." },
   {
     id: "refund",
     q: "How do I get a refund?",
