@@ -3,7 +3,7 @@ import CoreGraphics
 /// The shape of an arrow, in whatever space its points are in. Kept free of drawing so it can be tested directly.
 enum ArrowGeometry {
     /// The thinnest and the thickest line, as shares of the picture's short side.
-    static let widthRange: ClosedRange<Double> = 0.006...0.03
+    static let widthRange: ClosedRange<Double> = 0.008...0.045
     /// An arrow shorter than this many image pixels is a slip of the finger.
     static let minimumLength: Double = 16
 

@@ -171,8 +171,10 @@ struct ArrowGeometryTests {
     }
 
     @Test func theWidthMapsToAShareOfTheShortSide() {
-        #expect(abs(ArrowGeometry.lineWidth(0, shortSide: 1000) - 6) < 0.001)
-        #expect(abs(ArrowGeometry.lineWidth(1, shortSide: 1000) - 30) < 0.001)
+        #expect(abs(ArrowGeometry.lineWidth(0, shortSide: 1000) - 8) < 0.001)
+        #expect(abs(ArrowGeometry.lineWidth(1, shortSide: 1000) - 45) < 0.001)
+        let small = ArrowGeometry.lineWidth(0.5, shortSide: 1000)
+        #expect(abs(ArrowGeometry.lineWidth(0.5, shortSide: 2000) - 2 * small) < 0.001, "It scales with the picture")
         #expect(ArrowGeometry.lineWidth(0, shortSide: 20) == 1, "Never thinner than a pixel")
     }
 
@@ -196,7 +198,7 @@ struct ArrowRenderTests {
             && abs(pixel.b - Int(orange.b)) <= 2
     }
 
-    /// A 200 by 200 shot with one thick blue line arrow along y = 60, from x = 20 to x = 180. Its line is 6 pixels
+    /// A 200 by 200 shot with one thick blue line arrow along y = 60, from x = 20 to x = 180. Its line is 9 pixels
     /// thick, so the row at y = 60 is inside it.
     private func makeDocument(backdrop: Backdrop? = nil) -> ShotDocument {
         var document = RenderFixture.document(width: 200, height: 200, backdrop: backdrop)

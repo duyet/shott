@@ -255,7 +255,7 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     var width: Double
     var tint: RedactTint
 
-    static let defaultWidth = 0.35
+    static let defaultWidth = 0.4
 
     init(
         id: UUID = UUID(), start: PixelPoint, control: PixelPoint? = nil, end: PixelPoint, style: ArrowStyle = .bold,

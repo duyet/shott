@@ -39,7 +39,7 @@ An arrow points at one thing in a screenshot. It is drawn over the redacted pict
 - Outline: the bold shape with a light fill and a colored edge, for busy pictures.
 - Line: an even stroke with an open V head and round caps. Two heads: the line with a V at both ends.
 - The head follows the width (about 3.4 widths long), and an arrow too short for its width gets thinner. The width
-  is 0...1 and maps to 0.6% to 3% of the picture's short side, so arrows scale with the image.
+  is 0...1 and maps to 0.8% to 4.5% of the picture's short side, so arrows scale with the image.
 - Under the color goes a thin edge (white, or ink under a light color) and a soft shadow, for light and dark shots.
 
 ## Data and render

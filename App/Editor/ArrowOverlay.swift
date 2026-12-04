@@ -212,7 +212,8 @@ struct ArrowOverlay: View {
         var line = Path()
         line.addLines(displayCurve(of: arrow).samples(24))
         let shortSide = Double(min(model.document.orientedSize.width, model.document.orientedSize.height))
-        let head = CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide)) * scale
+        let head =
+            CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide)) * scale
             * 2 * ArrowGeometry.headHalfWidth
         let band = max(head, 2 * Self.shaftReach / zoom)
         return line.strokedPath(StrokeStyle(lineWidth: band, lineCap: .round, lineJoin: .round))
