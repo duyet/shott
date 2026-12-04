@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.17](https://github.com/duyet/shott/compare/v0.1.16...v0.1.17) (2026-12-04)
+
+
+### Features
+
+* **site:** show hiding and copying text on the home page ([12829c2](https://github.com/duyet/shott/commit/12829c268da8d31b6ae6d62c51a0b767b46ec6ca))
+
+
+### Bug Fixes
+
+* **home:** check the clipboard after Copy records its own change count ([adcd703](https://github.com/duyet/shott/commit/adcd703d68ad647456991a218730d580005448f0))
+* **home:** don't offer to paste the image Shott just copied ([a8d5605](https://github.com/duyet/shott/commit/a8d5605eb294814b5a3abbec3b6ffd0e458f8e6e))
+* **redact:** keep the Hide panel whole when the strength slider shows ([e40b570](https://github.com/duyet/shott/commit/e40b570d7a5ea531ab63dc845e0c7b9188b49ca9))
+
+
+### Performance
+
+* **render:** blur a photo backdrop once and reuse it across slider steps ([05ff44b](https://github.com/duyet/shott/commit/05ff44b8c5a7be899b743d67b7eac827c98e08da))
+* **share:** close the share sheet at once and send its events from the app ([076a37c](https://github.com/duyet/shott/commit/076a37c7ad4f3c8c380984a56543243b57d4e33d))
+
 ## [0.1.16](https://github.com/duyet/shott/compare/v0.1.15...v0.1.16) (2026-12-04)
 
 
