@@ -37,12 +37,12 @@ enum RedactPalette {
     }
 }
 
-/// The fuller set of colors as a grid of dots. One tap recolors the picked box, and new boxes after it, then calls
-/// `onPick`.
+/// The fuller set of colors as a grid of dots, for a box or an arrow. One tap hands the color to `pick`. `prefix`
+/// starts each dot's identifier.
 struct RedactColorGrid: View {
-    let model: EditorModel
     let current: RedactTint
-    var onPick: (() -> Void)?
+    var prefix = "redact"
+    let pick: (RedactTint) -> Void
 
     var body: some View {
         Grid(horizontalSpacing: 0, verticalSpacing: 0) {
@@ -52,15 +52,14 @@ struct RedactColorGrid: View {
                         let tint = RedactTint.custom(rgb: swatch.rgb)
                         let isSelected = tint == current
                         Button {
-                            model.chooseRedactTint(tint)
-                            onPick?()
+                            pick(tint)
                         } label: {
                             RedactColorDot(color: tint.color, isSelected: isSelected, size: 30)
                         }
                         .buttonStyle(PressScaleButtonStyle())
                         .accessibilityLabel(swatch.name)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityIdentifier("redact.color.\(tint.storage)")
+                        .accessibilityIdentifier("\(prefix).color.\(tint.storage)")
                     }
                 }
             }

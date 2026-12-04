@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, crop, redact
+    case backdrop, crop, redact, arrow
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Backdrop"
         case .crop: "Crop"
         case .redact: "Hide"
+        case .arrow: "Arrow"
         }
     }
 
@@ -20,6 +21,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
         case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
+        case .arrow: "Drag on the image to draw an arrow. Drag its middle to bend it."
         }
     }
 
@@ -28,6 +30,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "rectangle.center.inset.filled"
         case .crop: "crop"
         case .redact: "eye.slash"
+        case .arrow: "arrow.up.right"
         }
     }
 
@@ -40,6 +43,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
             case .backdrop: 448
             case .crop: 150
             case .redact: 340
+            case .arrow: 312
             }
         return base * min(max(scale, 1), 1.3)
     }
@@ -147,6 +151,8 @@ final class EditorModel {
             // Another tool clears the pick.
             let stayingWithHide = panel == .redact || (oldValue == .redact && panel == nil)
             if !stayingWithHide { selectedRedactionID = nil }
+            let stayingWithArrow = panel == .arrow || (oldValue == .arrow && panel == nil)
+            if !stayingWithArrow { selectedArrowID = nil }
             recognized = nil
             scheduleRender()
         }
@@ -164,7 +170,17 @@ final class EditorModel {
     private(set) var redactTint: RedactTint
     /// How far a new blur spreads, 0...1. Remembered with the other redact choices.
     private(set) var redactStrength: Double
-    private(set) var selectedRedactionID: UUID?
+    /// One thing is picked at a time: picking a box lets go of an arrow, and picking an arrow lets go of a box.
+    private(set) var selectedRedactionID: UUID? {
+        didSet { if selectedRedactionID != nil { selectedArrowID = nil } }
+    }
+    /// How new arrows look. The last choices are remembered.
+    private(set) var arrowStyle: ArrowStyle
+    private(set) var arrowTint: RedactTint
+    private(set) var arrowWidth: Double
+    private(set) var selectedArrowID: UUID? {
+        didSet { if selectedArrowID != nil { selectedRedactionID = nil } }
+    }
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
@@ -217,6 +233,10 @@ final class EditorModel {
         self.redactScope = defaults.string(forKey: SettingKey.redactScope).flatMap(RedactScope.init(rawValue:)) ?? .text
         self.redactTint = defaults.string(forKey: SettingKey.redactTint).flatMap(RedactTint.init(storage:)) ?? .gray
         self.redactStrength = Self.storedStrength(in: defaults)
+        self.arrowStyle = defaults.string(forKey: SettingKey.arrowStyle).flatMap(ArrowStyle.init(rawValue:)) ?? .bold
+        self.arrowTint = defaults.string(forKey: SettingKey.arrowTint).flatMap(RedactTint.init(storage:)) ?? .coral
+        self.arrowWidth = Self.unitRange(
+            defaults.object(forKey: SettingKey.arrowWidth) as? Double ?? Arrow.defaultWidth)
         self.recentID = recentID
         self.history = history
         self.previewMaxPixel = previewMaxPixel
@@ -247,12 +267,12 @@ final class EditorModel {
     var canRedo: Bool { history.canRedo }
     var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.canvas(for: document).size) }
     var isCropping: Bool { panel == .crop }
-    /// The Hide tool takes drags on the image.
-    var isSelecting: Bool { panel == .redact }
+    /// The Hide and Arrow tools take drags on the image.
+    var isSelecting: Bool { panel == .redact || panel == .arrow }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
-    /// A box is being moved or resized. Its bar hides until the drag ends. The bar's own strength slider also edits in
-    /// a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
+    /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
+    /// edits in a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
     private(set) var isReshaping = false
     var isCropped: Bool { document.crop != PixelRect(document.orientedSize) }
 
@@ -416,7 +436,8 @@ final class EditorModel {
         let keys = [
             SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
             SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
-            SettingKey.copyStays, SettingKey.drawHint,
+            SettingKey.copyStays, SettingKey.drawHint, SettingKey.arrowStyle, SettingKey.arrowTint,
+            SettingKey.arrowWidth,
         ]
         for key in keys { defaults.removeObject(forKey: key) }
     }
@@ -645,6 +666,7 @@ final class EditorModel {
 
     /// Selects the topmost redaction under a source-pixel point, or clears the selection.
     func selectRedaction(at point: CGPoint) {
+        selectedArrowID = nil
         selectedRedactionID = document.redactions.last { $0.rect.cgRect.contains(point) }?.id
     }
 
@@ -767,6 +789,120 @@ final class EditorModel {
         guard let id = selectedRedactionID else { return }
         apply { $0.redactions.removeAll { $0.id == id } }
         selectedRedactionID = nil
+    }
+
+    // MARK: Arrow
+
+    var selectedArrow: Arrow? {
+        guard let id = selectedArrowID else { return nil }
+        return document.arrows.first { $0.id == id }
+    }
+
+    /// How the picked arrow looks, or how the next arrow will look when none is picked.
+    var activeArrow: (style: ArrowStyle, tint: RedactTint, width: Double) {
+        guard let arrow = selectedArrow else { return (arrowStyle, arrowTint, arrowWidth) }
+        return (arrow.style, arrow.tint, arrow.width)
+    }
+
+    /// Picks an arrow, or lets go of the picked one.
+    func selectArrow(_ id: UUID?) {
+        selectedArrowID = id
+    }
+
+    /// Starts drawing an arrow at `point`, in image pixels, with the current look. `setArrow` follows as the finger
+    /// moves, then `finishArrowGesture`. The whole drag is one undo step.
+    @discardableResult
+    func beginArrow(at point: PixelPoint) -> Arrow {
+        beginGesture()
+        let arrow = Arrow(start: point, end: point, style: arrowStyle, width: arrowWidth, tint: arrowTint)
+        apply { $0.arrows.append(arrow) }
+        selectedArrowID = arrow.id
+        isReshaping = true
+        return arrow
+    }
+
+    /// Picks an arrow and starts moving or bending it. Returns it as it is now, or nil when it is gone.
+    @discardableResult
+    func beginArrowReshape(_ id: UUID) -> Arrow? {
+        guard let arrow = document.arrows.first(where: { $0.id == id }) else { return nil }
+        beginGesture()
+        selectedArrowID = id
+        isReshaping = true
+        return arrow
+    }
+
+    /// Puts `arrow` in place of the one with its id. Inside a drag it is part of that drag's undo step, and outside
+    /// one it is a step of its own.
+    func setArrow(_ arrow: Arrow) {
+        updateArrow(arrow.id) { $0 = arrow }
+    }
+
+    /// Ends a draw, a move or a bend as one undo step. An arrow left too short to see is removed.
+    func finishArrowGesture() {
+        if let arrow = selectedArrow, arrow.length < ArrowGeometry.minimumLength {
+            apply { $0.arrows.removeAll { $0.id == arrow.id } }
+            selectedArrowID = nil
+        }
+        endGesture()
+    }
+
+    /// Drops the arrow being drawn, when a second finger turns the drag into a pinch or a pan.
+    func cancelArrowDrawing() {
+        if let id = selectedArrowID {
+            apply { $0.arrows.removeAll { $0.id == id } }
+            selectedArrowID = nil
+        }
+        endGesture()
+    }
+
+    /// For people who don't know a drag draws an arrow: adds one across the middle of the image and picks it, so it
+    /// can be moved and bent.
+    func addArrow() {
+        let crop = Layout.effectiveCrop(document).cgRect
+        let arrow = Arrow(
+            start: PixelPoint(x: crop.minX + crop.width * 0.3, y: crop.minY + crop.height * 0.6),
+            end: PixelPoint(x: crop.minX + crop.width * 0.7, y: crop.minY + crop.height * 0.4),
+            style: arrowStyle, width: arrowWidth, tint: arrowTint)
+        apply { $0.arrows.append(arrow) }
+        selectedArrowID = arrow.id
+    }
+
+    /// Sets the style for new arrows. When an arrow is picked, it switches that arrow too, as one undo step.
+    func chooseArrowStyle(_ style: ArrowStyle) {
+        arrowStyle = style
+        defaults.set(style.rawValue, forKey: SettingKey.arrowStyle)
+        guard let selected = selectedArrow, selected.style != style else { return }
+        updateArrow(selected.id) { $0.style = style }
+    }
+
+    /// Sets the color for new arrows. When an arrow is picked, it recolors that arrow too, as one undo step.
+    func chooseArrowTint(_ tint: RedactTint) {
+        arrowTint = tint
+        defaults.set(tint.storage, forKey: SettingKey.arrowTint)
+        guard let selected = selectedArrow, selected.tint != tint else { return }
+        updateArrow(selected.id) { $0.tint = tint }
+    }
+
+    /// Sets how thick new arrows are, 0...1. When an arrow is picked, it changes that arrow too.
+    func chooseArrowWidth(_ width: Double) {
+        let clamped = Self.unitRange(width)
+        arrowWidth = clamped
+        defaults.set(clamped, forKey: SettingKey.arrowWidth)
+        guard let selected = selectedArrow, selected.width != clamped else { return }
+        updateArrow(selected.id) { $0.width = clamped }
+    }
+
+    func deleteSelectedArrow() {
+        guard let id = selectedArrowID else { return }
+        apply { $0.arrows.removeAll { $0.id == id } }
+        selectedArrowID = nil
+    }
+
+    private func updateArrow(_ id: UUID, _ change: (inout Arrow) -> Void) {
+        apply { document in
+            guard let index = document.arrows.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.arrows[index])
+        }
     }
 
     // MARK: Text

@@ -52,7 +52,7 @@ final class ShareExtensionTests: XCTestCase {
         // The extension's UI is hosted by Photos.
         let redact = photos.descendants(matching: .any)["tool.redact"].firstMatch
         XCTAssertTrue(redact.waitForExistence(timeout: 20), "Edit in Shott did not open the editor")
-        for tool in ["tool.backdrop", "tool.crop", "export.copy", "editor.done"] {
+        for tool in ["tool.backdrop", "tool.crop", "tool.arrow", "export.copy", "editor.done"] {
             XCTAssertTrue(photos.descendants(matching: .any)[tool].firstMatch.exists, "\(tool) is missing")
         }
         attach("4 Editor in the share sheet", photos)

@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the tools and Copy. A drag on the image hides an area. Hold a word to copy it.
+/// with the four tools and Copy. A drag on the image hides an area. Hold a word to copy it.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -104,6 +104,7 @@ struct EditorView: View {
             .motion(.snappy, value: model.panel)
             .motion(.snappy, value: coach)
             .motion(.snappy, value: model.selectedRedactionID)
+            .motion(.snappy, value: model.selectedArrowID)
             .sheet(item: $model.panel) { tool in
                 panel(for: tool)
                     .foregroundStyle(Theme.ink)
@@ -304,7 +305,7 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    /// One compact card: the tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
+    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
     /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
@@ -362,6 +363,8 @@ struct EditorView: View {
             CropPanel(model: model)
         case .redact:
             RedactPanel(model: model, onCopy: copy)
+        case .arrow:
+            ArrowPanel(model: model)
         }
     }
 

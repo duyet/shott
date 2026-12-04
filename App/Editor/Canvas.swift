@@ -25,7 +25,7 @@ struct Checkerboard: View {
 }
 
 /// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom. Where one finger draws
-/// boxes, two fingers pan.
+/// boxes or arrows, two fingers pan.
 struct EditorCanvas: View {
     let model: EditorModel
 
@@ -81,10 +81,7 @@ struct EditorCanvas: View {
                                 BackdropMoveOverlay(model: model, displaySize: fitted)
                                     .allowsHitTesting(zoom <= 1)
                             } else if model.drawsOnImage {
-                                SelectionOverlay(
-                                    model: model, displaySize: fitted, imageFrame: imageFrame(in: fitted),
-                                    zoom: zoom, hasSecondFinger: zoomAtGestureStart != nil || isTwoFingerPanning
-                                )
+                                drawingOverlays(fitted: fitted)
                             }
                         }
                         .scaleEffect(zoom)
@@ -118,6 +115,7 @@ struct EditorCanvas: View {
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
             .onChange(of: model.selectedRedactionID) { barOffset = .zero }
+            .onChange(of: model.selectedArrowID) { barOffset = .zero }
         }
         .onChange(of: model.isCropping || model.isSelecting) {
             withAnimation(reduceMotion ? nil : .snappy) {
@@ -127,12 +125,35 @@ struct EditorCanvas: View {
         }
     }
 
-    /// What VoiceOver reads for the picture: the size it will export at and how many areas are hidden.
+    /// Boxes and arrows on the image. Hide draws and picks boxes, the Arrow tool draws and picks arrows, and with no
+    /// panel open a drag draws a box while a touch on an arrow picks or moves that arrow.
+    @ViewBuilder
+    private func drawingOverlays(fitted: CGSize) -> some View {
+        let frame = imageFrame(in: fitted)
+        let hasSecondFinger = zoomAtGestureStart != nil || isTwoFingerPanning
+        ZStack {
+            if model.panel != .arrow {
+                SelectionOverlay(
+                    model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
+                    hasSecondFinger: hasSecondFinger)
+            }
+            if model.panel != .redact {
+                ArrowOverlay(
+                    model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
+                    hasSecondFinger: hasSecondFinger)
+            }
+        }
+    }
+
+    /// What VoiceOver reads for the picture: the size it will export at, how many areas are hidden and how many
+    /// arrows it has.
     private var canvasLabel: String {
         let size = model.outputSize
         let hidden = model.document.redactions.count
         let areas = hidden == 0 ? "no hidden areas" : hidden == 1 ? "1 hidden area" : "\(hidden) hidden areas"
-        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)"
+        let drawn = model.document.arrows.count
+        let arrows = drawn == 0 ? "" : drawn == 1 ? ", 1 arrow" : ", \(drawn) arrows"
+        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(arrows)"
     }
 
     /// Zoom without a pinch, for VoiceOver.
@@ -165,31 +186,51 @@ struct EditorCanvas: View {
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
 
-    /// The picked box's bar, outside the zoomed and panned view so a pinch, a pan or a double tap on it never moves the
-    /// picture. It sits next to the box, and its handle drags it out of the way.
+    /// The picked box's bar, or the picked arrow's, outside the zoomed and panned view so a pinch, a pan or a double
+    /// tap on it never moves the picture. It sits next to what is picked, and its handle drags it out of the way.
     @ViewBuilder
     private func redactionBar(area: CGSize) -> some View {
-        if let preview = model.preview, model.panel == nil, !model.isReshaping, let selected = model.selectedRedaction {
-            let box = boxFrame(selected.rect, fitted: fittedSize(of: preview, in: area), area: area)
-            let center = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: barOffset)
-            ZStack {
-                RedactionBar(model: model)
-                    .onGeometryChange(for: CGSize.self) {
-                        $0.size
-                    } action: {
-                        barSize = $0
-                    }
-                    .position(center)
-                barHandle(box: box, area: area)
-                    .position(x: center.x, y: center.y - barSize.height / 2)
+        if let preview = model.preview, model.panel == nil, !model.isReshaping {
+            let fitted = fittedSize(of: preview, in: area)
+            if let selected = model.selectedRedaction {
+                let box = boxFrame(selected.rect, fitted: fitted, area: area)
+                floatingBar(RedactionBar(model: model), box: box, area: area, handleID: "redact.bar.handle")
+            } else if let arrow = model.selectedArrow {
+                let box = boxFrame(pixelBounds(of: arrow), fitted: fitted, area: area)
+                floatingBar(ArrowBar(model: model), box: box, area: area, handleID: "arrow.bar.handle")
             }
-            .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
         }
+    }
+
+    /// The whole pixels an arrow's curve spans, for placing its bar.
+    private func pixelBounds(of arrow: Arrow) -> PixelRect {
+        let bounds = arrow.bounds
+        let x = Int(bounds.minX.rounded(.down))
+        let y = Int(bounds.minY.rounded(.down))
+        return PixelRect(
+            x: x, y: y, width: max(Int(bounds.maxX.rounded(.up)) - x, 1),
+            height: max(Int(bounds.maxY.rounded(.up)) - y, 1))
+    }
+
+    private func floatingBar(_ bar: some View, box: CGRect, area: CGSize, handleID: String) -> some View {
+        let center = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: barOffset)
+        return ZStack {
+            bar
+                .onGeometryChange(for: CGSize.self) {
+                    $0.size
+                } action: {
+                    barSize = $0
+                }
+                .position(center)
+            barHandle(box: box, area: area, identifier: handleID)
+                .position(x: center.x, y: center.y - barSize.height / 2)
+        }
+        .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
     /// The grip across the bar's top edge. The offset is stored as the clamped distance from where the bar would sit,
     /// so dragging past an edge and back does not feel dead.
-    private func barHandle(box: CGRect, area: CGSize) -> some View {
+    private func barHandle(box: CGRect, area: CGSize, identifier: String) -> some View {
         Capsule()
             .fill(Theme.ink.opacity(0.35))
             .frame(width: 36, height: 5)
@@ -213,7 +254,7 @@ struct EditorCanvas: View {
             .accessibilityLabel("Move controls")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: "Reset position") { barOffset = .zero }
-            .accessibilityIdentifier("redact.bar.handle")
+            .accessibilityIdentifier(identifier)
     }
 
     /// Where the screenshot sits in the displayed render. With no panel open the render carries the backdrop.

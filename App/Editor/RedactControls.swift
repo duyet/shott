@@ -158,25 +158,28 @@ struct RedactColorDot: View {
     }
 }
 
-/// The colors as one row of dots. A tap picks a color, for the picked box and for new boxes. A custom color shows as
-/// one more dot while it is the picked one. A hold on any dot opens the fuller set of colors through `onMore`.
+/// The colors as one row of dots, for a box or an arrow. A tap picks a color through `pick`. A custom color shows
+/// as one more dot while it is the picked one. A hold on any dot opens the fuller set of colors through `onMore`.
+/// `prefix` starts each dot's identifier.
 struct RedactTintSwatches: View {
-    let model: EditorModel
+    let swatches: [RedactTint]
     let current: RedactTint
+    var prefix = "redact"
+    let pick: (RedactTint) -> Void
     var onMore: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(current.swatches, id: \.self) { tint in
+            ForEach(swatches, id: \.self) { tint in
                 let isSelected = tint == current
                 RedactColorDot(color: tint.color, isSelected: isSelected, size: 28)
                     .frame(maxWidth: .infinity)
-                    .gesture(hold.exclusively(before: TapGesture().onEnded { model.chooseRedactTint(tint) }))
+                    .gesture(hold.exclusively(before: TapGesture().onEnded { pick(tint) }))
                     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                     .accessibilityLabel(tint.title)
-                    .accessibilityAction { model.chooseRedactTint(tint) }
+                    .accessibilityAction { pick(tint) }
                     .accessibilityAction(named: "More colors") { onMore?() }
-                    .accessibilityIdentifier("redact.tint.\(tint.storage)")
+                    .accessibilityIdentifier("\(prefix).tint.\(tint.storage)")
             }
         }
         .motion(.snappy(duration: 0.2), value: current)
@@ -200,13 +203,18 @@ struct RedactStyleOptions: View {
     var body: some View {
         VStack(spacing: 2) {
             if showsColors, style.takesTint {
-                RedactColorGrid(model: model, current: tint) { showsColors = false }
+                RedactColorGrid(current: tint) { picked in
+                    model.chooseRedactTint(picked)
+                    showsColors = false
+                }
                 PanelPillButton(title: "Fewer colors") { showsColors = false }
                     .accessibilityIdentifier("redact.fewerColors")
             } else {
                 RedactStyleRow(model: model, current: style)
                 if style.takesTint {
-                    RedactTintSwatches(model: model, current: tint) { showsColors = true }
+                    RedactTintSwatches(
+                        swatches: tint.swatches, current: tint, pick: { model.chooseRedactTint($0) },
+                        onMore: { showsColors = true })
                 }
                 if style.takesStrength {
                     RedactStrengthSlider(model: model, style: style)
@@ -236,7 +244,7 @@ struct RedactionBar: View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 RedactScopeToggle(model: model, current: scope)
-                deleteButton
+                BarDeleteButton(identifier: "redact.delete") { model.deleteSelectedRedaction() }
             }
             RedactStyleOptions(model: model, style: style, tint: tint, showsColors: $showsColors)
         }
@@ -244,22 +252,6 @@ struct RedactionBar: View {
         .padding(4)
         .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .motion(.snappy(duration: 0.2), value: columns)
-    }
-
-    private var deleteButton: some View {
-        Button {
-            model.deleteSelectedRedaction()
-        } label: {
-            Image(systemName: "trash")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.danger)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: .circle)
-                .contentShape(.circle)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("Delete")
-        .accessibilityIdentifier("redact.delete")
     }
 }
 

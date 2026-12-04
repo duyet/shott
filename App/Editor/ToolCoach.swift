@@ -88,6 +88,10 @@ private struct CoachDemo: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 .frame(width: 120 * CGFloat(min(phase / 0.4, 1)), height: 36)
+        case .arrow:
+            ArrowGlyph(
+                style: .bold, color: Theme.accent, canvas: CGSize(width: 120, height: 76),
+                progress: CGFloat(ease(phase / 0.6)))
         }
     }
 
