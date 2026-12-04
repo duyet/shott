@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.16](https://github.com/duyet/shott/compare/v0.1.15...v0.1.16) (2026-12-04)
+
+
+### Features
+
+* **backdrop:** remember Remove, so new screenshots open with no backdrop ([ce8d907](https://github.com/duyet/shott/commit/ce8d9078f82663ffd24ba1e5f2b19f1258109e00))
+* **store:** show auto-hide, wallpapers and the dark editor in the slides ([b766f7b](https://github.com/duyet/shott/commit/b766f7b4c58728c9628ff797a990529390608bfd))
+
+
+### Bug Fixes
+
+* **editor:** replace a toast whole, so its message never slides in apart from its card ([c1b2bac](https://github.com/duyet/shott/commit/c1b2bac2629098d03c89e14cfcc5d05709301697))
+
 ## [0.1.15](https://github.com/duyet/shott/compare/v0.1.14...v0.1.15) (2026-12-04)
 
 
