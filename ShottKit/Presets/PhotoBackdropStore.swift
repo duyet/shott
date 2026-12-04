@@ -35,6 +35,10 @@ final class PhotoBackdropStore: Sendable {
             if entries.count > PhotoBackdropStore.cacheLimit { entries.removeFirst() }
         }
 
+        mutating func forget(_ id: String) {
+            entries.removeAll { $0.id == id }
+        }
+
         mutating func forget(except ids: Set<String>) {
             entries.removeAll { !ids.contains($0.id) }
         }
@@ -92,6 +96,26 @@ final class PhotoBackdropStore: Sendable {
             try withFolderLock {
                 for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
                     try FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+    }
+
+    /// Deletes one picked photo, its tile copy and its index entry, under the same folder lock as an add. An id the
+    /// store does not hold changes nothing. A document that names it draws the default gradient, like a missing photo.
+    func remove(id: String) throws {
+        guard Self.isValid(id) else { return }
+        try cache.withLock { entries in
+            entries.forget(id)
+            guard FileManager.default.fileExists(atPath: directory.path) else { return }
+            try withFolderLock {
+                let manager = FileManager.default
+                let ids = readIndex()
+                if ids.contains(id) {
+                    try JSONEncoder().encode(ids.filter { $0 != id }).write(to: indexURL, options: .atomic)
+                }
+                for url in [fileURL(id), thumbnailURL(id)] where manager.fileExists(atPath: url.path) {
+                    try manager.removeItem(at: url)
                 }
             }
         }

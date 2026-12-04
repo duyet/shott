@@ -336,6 +336,30 @@ final class EditorModel {
         apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
     }
 
+    /// Deletes a remembered photo from `store`. The open edit's backdrop falls back to the default fill as one undo
+    /// step when it used the photo, and the remembered backdrop does the same, so no new screenshot opens on a photo
+    /// that is gone. Recent edits keep their own copy of the photo and are not touched. Throws when the files cannot
+    /// be deleted, and then nothing changes.
+    func deleteBackdropPhoto(_ id: String, from store: PhotoBackdropStore = .shared) throws {
+        try store.remove(id: id)
+        if case .photo(let photoID, _)? = document.backdrop?.fill, photoID == id {
+            apply { $0.backdrop?.fill = Backdrop().fill }
+        }
+        Self.forgetBackdropPhoto(id, in: defaults)
+    }
+
+    /// Swaps the remembered backdrop's fill for the default one when it named photo `id`, and keeps its sliders.
+    static func forgetBackdropPhoto(_ id: String, in defaults: UserDefaults) {
+        guard var backdrop = lastBackdrop(in: defaults), case .photo(let photoID, _) = backdrop.fill, photoID == id
+        else { return }
+        backdrop.fill = Backdrop().fill
+        if let data = try? JSONEncoder().encode(backdrop) {
+            defaults.set(data, forKey: SettingKey.lastBackdrop)
+        } else {
+            defaults.removeObject(forKey: SettingKey.lastBackdrop)
+        }
+    }
+
     /// The remembered backdrop's photo must outlive the six-photo limit, or the next new screenshot would quietly lose
     /// its image. Every call that adds a photo to the store names it to keep.
     static func defaultPhotoIDs(in defaults: UserDefaults) -> Set<String> {

@@ -153,6 +153,71 @@ struct EditorModelTests {
         #expect(store.list().count == PhotoBackdropStore.limit)
     }
 
+    private func tinyJPEG() throws -> Data {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = CGContext(
+            data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return try Exporter.jpegData(#require(context?.makeImage()))
+    }
+
+    /// Deleting the photo the remembered backdrop names must not leave the next new screenshot on a missing image.
+    @Test func deletingTheRememberedPhotoForgetsItButKeepsTheSliders() throws {
+        let defaults = try makeDefaults()
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-delete-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = PhotoBackdropStore(directory: root)
+        let doomed = try store.add(tinyJPEG())
+        let other = try store.add(tinyJPEG())
+
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply {
+            $0.backdrop?.shadow = 0.9
+            $0.backdrop?.fill = .photo(photoID: doomed, blur: 0.2)
+        }
+        #expect(EditorModel.defaultPhotoIDs(in: defaults) == [doomed])
+
+        // A second edit, whose backdrop is another photo, is not changed by the delete.
+        let second = EditorModel(source: try makeSource(), defaults: defaults)
+        second.open(.backdrop)
+        second.apply { $0.backdrop?.fill = .photo(photoID: other, blur: 0) }
+        #expect(EditorModel.defaultPhotoIDs(in: defaults) == [other])
+        try second.deleteBackdropPhoto(doomed, from: store)
+        #expect(second.document.backdrop?.fill == .photo(photoID: other, blur: 0))
+        #expect(EditorModel.defaultPhotoIDs(in: defaults) == [other], "a photo the remembered backdrop does not name")
+
+        model.apply { $0.backdrop?.fill = .photo(photoID: doomed, blur: 0.2) }
+        #expect(EditorModel.defaultPhotoIDs(in: defaults) == [doomed])
+        try model.deleteBackdropPhoto(doomed, from: store)
+
+        #expect(!store.hasPhoto(doomed) && store.hasPhoto(other))
+        #expect(EditorModel.defaultPhotoIDs(in: defaults).isEmpty)
+        let remembered = try #require(EditorModel.lastBackdrop(in: defaults))
+        #expect(remembered.fill == Backdrop().fill)
+        #expect(remembered.shadow == 0.9)
+    }
+
+    @Test func deletingThePhotoOfTheOpenEditAppliesTheDefaultFillAsOneUndoStep() throws {
+        let defaults = try makeDefaults()
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-delete-open-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = PhotoBackdropStore(directory: root)
+        let id = try store.add(tinyJPEG())
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply { $0.backdrop?.fill = .photo(photoID: id, blur: 0.4) }
+
+        try model.deleteBackdropPhoto(id, from: store)
+
+        #expect(model.document.backdrop?.fill == Backdrop().fill)
+        model.undo()
+        #expect(model.document.backdrop?.fill == .photo(photoID: id, blur: 0.4))
+        #expect(!store.hasPhoto(id))
+    }
+
     @Test func removingTheBackdropShrinksOutputAndCanBeUndone() throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults())
         model.open(.backdrop)

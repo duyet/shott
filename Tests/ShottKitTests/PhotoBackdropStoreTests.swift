@@ -255,6 +255,38 @@ struct PhotoBackdropStoreTests {
         #expect(store.list().isEmpty)
     }
 
+    @Test func removingAPhotoDeletesItsFilesAndIndexEntryOnly() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let doomed = try store.add(photo(color: (200, 40, 40)))
+        let other = try store.add(photo(color: (40, 200, 40)))
+        #expect(store.image(id: doomed) != nil, "the decoded copy is cached before the removal")
+
+        try store.remove(id: doomed)
+
+        #expect(store.list() == [other])
+        #expect(store.image(id: doomed) == nil, "the cache forgot it too")
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL(doomed).path))
+        #expect(!FileManager.default.fileExists(atPath: store.thumbnailURL(doomed).path))
+        #expect(store.image(id: other) != nil)
+        #expect(PhotoBackdropStore(directory: directory).list() == [other], "the index on disk lost it")
+    }
+
+    @Test func removingAnUnknownPhotoChangesNothing() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try store.remove(id: UUID().uuidString)
+        #expect(!FileManager.default.fileExists(atPath: directory.path), "no folder is made for nothing")
+
+        let kept = try store.add(photo(width: 20, height: 20))
+        let before = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+        try store.remove(id: UUID().uuidString)
+        try store.remove(id: "../index")
+
+        #expect(store.list() == [kept])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() == before)
+    }
+
     @Test func removeAllWithNoFolderDoesNothing() throws {
         let (store, _) = makeStore()
         try store.removeAll()

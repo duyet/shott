@@ -348,6 +348,15 @@ struct BackdropPanel: View {
         }
     }
 
+    private func deletePhoto(_ id: String) {
+        do {
+            try model.deleteBackdropPhoto(id)
+            photoIDs = PhotoBackdropStore.shared.list()
+        } catch {
+            onToast("Couldn't delete that photo", "exclamationmark.triangle")
+        }
+    }
+
     /// The square every image choice sits in, with the selection ring and mark.
     private func imageTile<Content: View>(isSelected: Bool, @ViewBuilder content: () -> Content) -> some View {
         Color.clear
@@ -382,8 +391,12 @@ struct BackdropPanel: View {
             imageTile(isSelected: isSelected) { PhotoThumbnail(id: id) }
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("Delete Photo", systemImage: "trash", role: .destructive) { deletePhoto(id) }
+        }
         .accessibilityLabel("Your photo \(index + 1)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Delete Photo") { deletePhoto(id) }
         .accessibilityIdentifier("backdrop.photo.\(index)")
     }
 
