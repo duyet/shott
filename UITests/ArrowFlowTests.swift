@@ -103,20 +103,23 @@ final class ArrowFlowTests: XCTestCase {
         app.buttons["tool.arrow"].tap()
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
-        XCTAssertEqual(shape(of: surface), shapeWithBackdrop, accuracy: 0.01, "The Arrow tool dropped the backdrop")
+        let arrowToolShape = settledShape(of: surface, at: shapeWithBackdrop)
+        XCTAssertEqual(arrowToolShape, shapeWithBackdrop, accuracy: 0.01, "The Arrow tool dropped the backdrop")
         drag(app, in: surface.frame, from: CGVector(dx: 0.3, dy: 0.45), to: CGVector(dx: 0.7, dy: 0.35))
         XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.0"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(shape(of: surface), shapeWithBackdrop, accuracy: 0.01, "Drawing an arrow dropped the backdrop")
         attachScreenshot("Arrow drawn over the backdrop", app)
         done.tap()
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
-        XCTAssertEqual(shape(of: canvas), shapeWithBackdrop, accuracy: 0.01, "Done dropped the backdrop")
+        let closedShape = settledShape(of: canvas, at: shapeWithBackdrop)
+        XCTAssertEqual(closedShape, shapeWithBackdrop, accuracy: 0.01, "Done dropped the backdrop")
         attachScreenshot("Arrow tool closed over the backdrop", app)
 
         app.buttons["tool.redact"].tap()
         let selection = app.descendants(matching: .any)["editor.selection"].firstMatch
         XCTAssertTrue(selection.waitForExistence(timeout: 5))
-        XCTAssertEqual(shape(of: selection), shapeWithBackdrop, accuracy: 0.01, "The Hide tool dropped the backdrop")
+        let hideToolShape = settledShape(of: selection, at: shapeWithBackdrop)
+        XCTAssertEqual(hideToolShape, shapeWithBackdrop, accuracy: 0.01, "The Hide tool dropped the backdrop")
         attachScreenshot("Hide tool over the backdrop", app)
     }
 
@@ -127,6 +130,19 @@ final class ArrowFlowTests: XCTestCase {
         let numbers = size.label.replacingOccurrences(of: ",", with: "").split(separator: " ").compactMap { Double($0) }
         XCTAssertEqual(numbers.count, 2, "No size in \(size.label)")
         return CGFloat(numbers[0] / numbers[1])
+    }
+
+    /// The canvas resizes while a panel opens or closes, so a shape read at once can be mid-resize (CI read 0.447,
+    /// narrower than even the bare shot). Waits up to 5 seconds for the shape to reach `expected`, and returns the last
+    /// one read: a canvas that really lost its backdrop settles on the bare shot's shape and still fails.
+    private func settledShape(of element: XCUIElement, at expected: CGFloat) -> CGFloat {
+        let deadline = Date().addingTimeInterval(5)
+        var current = shape(of: element)
+        while abs(current - expected) > 0.01, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            current = shape(of: element)
+        }
+        return current
     }
 
     private func shape(of element: XCUIElement) -> CGFloat {
