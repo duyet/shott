@@ -23,7 +23,7 @@ final class LandscapeTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["home.openFile"].isHittable, "Files is in reach on its side")
-        attachScreenshot("Landscape Home", app)
+        attachScreenshot("Landscape Home")
         app.terminate()
 
         app.launchArguments = ["-fixture", "-uitest"]
@@ -38,13 +38,13 @@ final class LandscapeTests: XCTestCase {
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(
             canvas.frame.height, min(window.width, window.height) * 0.7, "The image keeps the height: \(canvas.frame)")
-        attachScreenshot("Landscape Canvas", app)
+        attachScreenshot("Landscape Canvas")
 
         app.buttons["tool.backdrop"].tap()
         let done = app.buttons["panel.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(canvas.isHittable, "The Backdrop panel opens beside the image, not over it")
-        attachScreenshot("Landscape Backdrop", app)
+        attachScreenshot("Landscape Backdrop")
         done.tap()
 
         let copy = app.buttons["export.copy"]
@@ -53,9 +53,19 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy goes back to Home")
     }
 
-    private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
-        // The screen, not the app: an app screenshot on its side comes out turned and cut to the upright frame.
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    /// The screen, not the app: an app screenshot on its side comes out cut to the upright frame. The screen comes out
+    /// upright too, so a capture on its side is turned back to how it looks.
+    private func attachScreenshot(_ name: String) {
+        var image = XCUIScreen.main.screenshot().image
+        if XCUIDevice.shared.orientation.isLandscape, image.size.height > image.size.width, let pixels = image.cgImage {
+            let turned = UIImage(cgImage: pixels, scale: image.scale, orientation: .left)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = image.scale
+            image = UIGraphicsImageRenderer(size: turned.size, format: format).image { _ in
+                turned.draw(at: .zero)
+            }
+        }
+        let attachment = XCTAttachment(image: image)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
