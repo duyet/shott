@@ -42,7 +42,8 @@ struct RedactPanel: View {
 
     /// Side by side at normal sizes, stacked at accessibility sizes so neither label touches its capsule edge.
     private var actions: some View {
-        let layout: AnyLayout = typeSize.isAccessibilitySize
+        let layout: AnyLayout =
+            typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 8))
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
