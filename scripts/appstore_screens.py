@@ -56,8 +56,8 @@ class Slide:
 SLIDES = [
     Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Blur private info, add a backdrop, then copy.",
           ("*6-ready-to-copy*",), "lavender"),
-    Slide("backdrop", ("Pick a", "*backdrop*"), "Gradients, wallpapers or your photo, with shadow.",
-          ("*3-backdrop-panel*",), "mustard"),
+    Slide("backdrop", ("Pick a", "*backdrop*"), "Gradients, wallpapers or your own photo.",
+          ("*image-backdrops*",), "mustard"),
     Slide("redact", ("Blur and redact", "*private info*"), "Emails and keys hide on open. Pixelate or erase too.",
           ("*2-box-drawn*",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
@@ -66,12 +66,12 @@ SLIDES = [
           ("*7-copied-frame-3*",), "blush"),
     Slide("text", ("*Copy text*", "out of a capture"), "Recognized on your iPhone. QR codes too.",
           ("*2-text-copied*",), "lavender"),
-    Slide("recent", ("Reopen any", "*recent edit*"), "Every copied edit stays on Home.",
-          ("*home-recent*",), "mustard"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), "sky"),
-    Slide("dark", ("Easy on the eyes", "*after dark*"), "Shott follows your system appearance.",
-          ("*home-empty-dark*",), "mint"),
+    Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
+          ("*2-auto-hidden*",), "blush"),
+    Slide("dark", ("Easy on the eyes", "*after dark*"), "The editor follows your system appearance.",
+          ("*editor-dark*",), "mint"),
 ]
 
 
