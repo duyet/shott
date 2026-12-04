@@ -62,17 +62,40 @@ final class RedactFlowTests: XCTestCase {
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()
-        let text = app.buttons["tool.text"]
-        XCTAssertTrue(text.waitForExistence(timeout: 15), "Pasting the copied image did not open the editor")
-        text.tap()
-        let copyAll = app.buttons["text.copyAll"]
-        XCTAssertTrue(copyAll.waitForExistence(timeout: 5))
-        copyAll.tap()
+        let hide = app.buttons["tool.redact"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 15), "Pasting the copied image did not open the editor")
+        let pasted = try imageFrame(app)
 
-        let recognized = try recognizedText(app)
-        attachScreenshot("3 Copied image read back", app)
-        XCTAssertTrue(recognized.contains("live now"), "OCR should still read the other lines: \(recognized)")
-        XCTAssertFalse(recognized.contains("build go out"), "The erased line is still readable: \(recognized)")
+        // A hold reads the words around the finger. On the erased bubble it reads what is left around it, or says
+        // it found nothing.
+        hold(app, in: pasted, at: CGVector(dx: 0.28, dy: 0.185))
+        let result = app.descendants(matching: .any)["text.result"]
+        let nothing = app.staticTexts["No text or QR code found there."]
+        var foundNothing = false
+        var read: String?
+        let deadline = Date().addingTimeInterval(40)
+        while read == nil, !foundNothing, Date() < deadline {
+            if nothing.exists {
+                foundNothing = true
+            } else if result.exists {
+                read = (result.value as? String)?.lowercased()
+            } else {
+                usleep(100_000)
+            }
+        }
+        attachScreenshot("3 Erased bubble read back", app)
+        XCTAssertTrue(foundNothing || read != nil, "The hold on the erased bubble never finished")
+        XCTAssertFalse(read?.contains("build go") ?? false, "The erased line is still readable: \(read ?? "")")
+
+        // The second bubble is still there to read, so the read-back does work on this picture.
+        hold(app, in: pasted, at: CGVector(dx: 0.78, dy: 0.24))
+        var kept = ""
+        let keptDeadline = Date().addingTimeInterval(40)
+        while !kept.contains("live now"), Date() < keptDeadline {
+            if result.exists { kept = (result.value as? String)?.lowercased() ?? "" }
+            usleep(200_000)
+        }
+        XCTAssertTrue(kept.contains("live now"), "OCR should still read the other lines: \(kept)")
     }
 
     /// With no panel open, a drag on the image hides that area. The picked box gets a bar next to it with everything
@@ -292,24 +315,22 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "The wand hides the email again")
     }
 
-    /// The Text tool reads the dragged area and puts the text on the clipboard.
-    func testDraggingOverABubbleCopiesItsText() throws {
+    /// A hold on the image reads the words under the finger and puts them on the clipboard. No tool is open.
+    func testHoldingABubbleCopiesItsText() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let text = app.buttons["tool.text"]
-        XCTAssertTrue(text.waitForExistence(timeout: 15))
-        text.tap()
-        attachScreenshot("1 Text panel", app)
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["tool.text"].exists, "The bar has no Text tool")
         let image = try imageFrame(app)
 
-        // The second bubble, "Yes, it's live now.", spans about y 22-26% and x 34-95% of the image.
-        drag(app, in: image, from: CGVector(dx: 0.30, dy: 0.212), to: CGVector(dx: 0.98, dy: 0.268))
+        // The second bubble, "Yes, it's live now.", spans about y 22-26% and x 53-95% of the image.
+        hold(app, in: image, at: CGVector(dx: 0.78, dy: 0.24))
         let recognized = try recognizedText(app)
         attachScreenshot("2 Text copied", app)
-        XCTAssertTrue(recognized.contains("live now"), "The dragged bubble should be read: \(recognized)")
-        XCTAssertFalse(recognized.contains("ship it"), "Only the dragged area should be read: \(recognized)")
+        XCTAssertTrue(recognized.contains("live now"), "The held bubble should be read: \(recognized)")
+        XCTAssertFalse(recognized.contains("ship it"), "Only the words near the finger should be read: \(recognized)")
     }
 
     /// The frame of the displayed image, in screen points. The accessibility element on the canvas can be the image
@@ -339,10 +360,16 @@ final class RedactFlowTests: XCTestCase {
         point(start).press(forDuration: 0.2, thenDragTo: point(end))
     }
 
+    /// Holds a finger still on the image. The point is a fraction of the image, from its top-left corner.
+    private func hold(_ app: XCUIApplication, in image: CGRect, at fraction: CGVector) {
+        let offset = CGVector(dx: image.minX + fraction.dx * image.width, dy: image.minY + fraction.dy * image.height)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(offset).press(forDuration: 1.2)
+    }
+
     /// Vision takes a few seconds on a CI simulator, so the result bar gets a long wait.
     private func recognizedText(_ app: XCUIApplication) throws -> String {
         let result = app.descendants(matching: .any)["text.result"]
-        XCTAssertTrue(result.waitForExistence(timeout: 40), "The Text tool showed no result")
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "The hold copied no text")
         return try XCTUnwrap(result.value as? String).lowercased()
     }
 

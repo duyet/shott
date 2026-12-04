@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Text tool puts on the clipboard for a set of recognized items, and the link it can offer to open.
+/// What a hold on the image puts on the clipboard for a set of recognized items, and the link it can offer to open.
 struct RecognizedCopy: Equatable, Sendable {
     let text: String
     let link: URL?

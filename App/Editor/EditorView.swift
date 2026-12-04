@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the four tools and Copy. A drag on the image hides an area. Hold a word to copy it.
+/// with the tools and Copy. A drag on the image hides an area. Hold a word to copy it.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -304,7 +304,7 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
+    /// One compact card: the tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
     /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
@@ -362,8 +362,6 @@ struct EditorView: View {
             CropPanel(model: model)
         case .redact:
             RedactPanel(model: model, onCopy: copy)
-        case .text:
-            TextPanel(model: model)
         }
     }
 
@@ -376,7 +374,7 @@ struct EditorView: View {
         }
     }
 
-    /// The Text tool's result. The text is already on the clipboard. The bar offers what can be done with it next.
+    /// What a hold on the image read. The text is already on the clipboard. The bar offers what to do with it next.
     @ViewBuilder private var textResultBar: some View {
         if let copy = model.recognized {
             HStack(spacing: 10) {

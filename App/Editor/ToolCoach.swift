@@ -88,20 +88,6 @@ private struct CoachDemo: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 .frame(width: 120 * CGFloat(min(phase / 0.4, 1)), height: 36)
-        case .text:
-            Text(verbatim: "Aa")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .opacity(phase < 0.55 ? 1 : 0.35)
-            if phase >= 0.45 {
-                Text("Copied")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Theme.page)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Theme.ink, in: .capsule)
-                    .offset(y: 36)
-                    .opacity(min((phase - 0.45) / 0.2, 1))
-            }
         }
     }
 

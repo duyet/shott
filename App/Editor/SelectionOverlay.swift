@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Sits on the image with no panel open, and in Redact and Text. A drag draws a box: it hides that area, or in Text
-/// reads it. A tap picks a box. The picked box moves with a drag from inside and resizes from its corners.
+/// Sits on the image with no panel open, and in Hide. A drag draws a box that hides that area. A hold copies the
+/// words under the finger. A tap picks a box. The picked box moves with a drag from inside and resizes from its
+/// corners.
 struct SelectionOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -34,7 +35,6 @@ struct SelectionOverlay: View {
     private static let cornerReach: CGFloat = 22
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document) }
-    private var isReading: Bool { model.panel == .text }
     /// With no panel open, only the picked box shows an outline. The render already shows what each box hides.
     private var showsAllOutlines: Bool { model.panel == .redact }
 
@@ -43,20 +43,14 @@ struct SelectionOverlay: View {
             Color.clear
                 .contentShape(Rectangle())
                 .accessibilityElement()
-                .accessibilityLabel(
-                    isReading
-                        ? "Drag to read an area"
-                        : "Drag to hide an area, or hold a word to copy it"
-                )
+                .accessibilityLabel("Drag to hide an area, or hold a word to copy it")
                 .accessibilityIdentifier("editor.selection")
 
-            if !isReading { accessibleBoxes }
-            if !isReading {
-                ForEach(model.document.redactions) { redaction in
-                    let isSelected = redaction.id == model.selectedRedactionID
-                    if isSelected || showsAllOutlines {
-                        outline(displayFrame(of: redaction.rect), isSelected: isSelected)
-                    }
+            accessibleBoxes
+            ForEach(model.document.redactions) { redaction in
+                let isSelected = redaction.id == model.selectedRedactionID
+                if isSelected || showsAllOutlines {
+                    outline(displayFrame(of: redaction.rect), isSelected: isSelected)
                 }
             }
             if case .draw(let start, let end)? = action {
@@ -240,7 +234,7 @@ struct SelectionOverlay: View {
 
     /// A press on the picked box moves it, a press on one of its corners resizes it, and anything else draws.
     private func begin(at point: CGPoint) -> Action {
-        if !isReading, let selected = model.selectedRedaction {
+        if let selected = model.selectedRedaction {
             let frame = displayFrame(of: selected.rect)
             let handle: CropHandle? =
                 SelectionGeometry.corner(near: point, of: frame, reach: Self.cornerReach / zoom)
@@ -305,20 +299,12 @@ struct SelectionOverlay: View {
                         : SelectionGeometry.pixelRect(
                             from: local(start), to: local(value.location), displaySize: imageFrame.size, crop: crop)
                     guard let rect else {
-                        if !isReading {
-                            let point = SelectionGeometry.pixelPoint(
-                                local(value.location), displaySize: imageFrame.size, crop: crop)
-                            model.selectRedaction(at: point)
-                        }
+                        let point = SelectionGeometry.pixelPoint(
+                            local(value.location), displaySize: imageFrame.size, crop: crop)
+                        model.selectRedaction(at: point)
                         return
                     }
-                    Task {
-                        if isReading {
-                            await model.recognize(rect)
-                        } else {
-                            await model.redact(rect)
-                        }
-                    }
+                    Task { await model.redact(rect) }
                 case .cancelled:
                     break
                 }

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, crop, redact, text
+    case backdrop, crop, redact
 
     var id: String { rawValue }
 
@@ -12,7 +12,6 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Backdrop"
         case .crop: "Crop"
         case .redact: "Hide"
-        case .text: "Text"
         }
     }
 
@@ -20,8 +19,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
-        case .redact: "Drag a box over anything you want to hide."
-        case .text: "Hold a word, or drag across it, to copy it."
+        case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
         }
     }
 
@@ -30,7 +28,6 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "rectangle.center.inset.filled"
         case .crop: "crop"
         case .redact: "eye.slash"
-        case .text: "text.viewfinder"
         }
     }
 
@@ -43,7 +40,6 @@ enum EditorTool: String, CaseIterable, Identifiable {
             case .backdrop: 448
             case .crop: 150
             case .redact: 340
-            case .text: 184
             }
         return base * min(max(scale, 1), 1.3)
     }
@@ -151,7 +147,7 @@ final class EditorModel {
             // Another tool clears the pick.
             let stayingWithHide = panel == .redact || (oldValue == .redact && panel == nil)
             if !stayingWithHide { selectedRedactionID = nil }
-            if panel != .text { recognized = nil }
+            recognized = nil
             scheduleRender()
         }
     }
@@ -172,8 +168,7 @@ final class EditorModel {
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
-    /// How long the "Copied" bar stays after a hold on the image with no tool open. The Text tool keeps its result
-    /// until it closes.
+    /// How long the "Copied" bar stays after a hold on the image.
     @ObservationIgnored var recognizedLifetime: Duration = .seconds(6)
     @ObservationIgnored private var recognizedExpiry: Task<Void, Never>?
     private(set) var notice: EditorNotice?
@@ -252,8 +247,8 @@ final class EditorModel {
     var canRedo: Bool { history.canRedo }
     var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.canvas(for: document).size) }
     var isCropping: Bool { panel == .crop }
-    /// The Redact and Text tools take drags on the image.
-    var isSelecting: Bool { panel == .redact || panel == .text }
+    /// The Hide tool takes drags on the image.
+    var isSelecting: Bool { panel == .redact }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box is being moved or resized. Its bar hides until the drag ends. The bar's own strength slider also edits in
@@ -801,17 +796,12 @@ final class EditorModel {
         analytics.track(.textCopied(lineCount: copy.lineCount))
         recognizedExpiry?.cancel()
         recognizedExpiry = nil
-        guard panel != .text else { return }
-        // Outside the Text tool nothing else takes the bar away, and it would sit over the image for good.
+        // Nothing else takes the bar away, and it would sit over the image for good.
         recognizedExpiry = Task { [weak self, recognizedLifetime] in
             try? await Task.sleep(for: recognizedLifetime)
-            guard !Task.isCancelled, let self, self.panel != .text else { return }
-            self.recognized = nil
+            guard !Task.isCancelled else { return }
+            self?.recognized = nil
         }
-    }
-
-    func recognizeAll() async {
-        await recognize(document.crop)
     }
 
     /// Reads a small patch around a point in the oriented image. A long press on the picture uses this.

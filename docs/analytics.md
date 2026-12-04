@@ -12,7 +12,7 @@ Shott sends a few anonymous events to PostHog after the user agrees (`App/Analyt
 | `tool_opened` | `tool` | Which tools are used |
 | `redaction_added` | `style`, `scope` | How people hide things by hand |
 | `backdrop_chosen` | `kind` | Which backdrops are used |
-| `text_copied` | `lines` | Is the Text tool used |
+| `text_copied` | `lines` | Is hold-to-copy used |
 | `exported` | `method`, `backdrop` (yes, no), `redactions`, `seconds`, `taps` | Does the core loop end, with what, and how fast |
 | `open_failed` | `source` | Where opening an image fails |
 | `export_failed` | `method`, `reason` (redaction, photos_denied, save_failed) | Where exports break |

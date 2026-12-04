@@ -762,8 +762,8 @@ struct EditorModelTests {
         #expect(!EditorModel.isSparse(PixelRect(x: 0, y: 0, width: 100, height: 40), in: drawn))
     }
 
-    /// The Text tool copies what the picture shows. It read the original pixels, so "Copy all text" put the emails and
-    /// numbers that auto-hide had just hidden on the clipboard, where Universal Clipboard can carry them on.
+    /// Copying text copies what the picture shows. It read the original pixels, so a copy put the emails and numbers
+    /// that auto-hide had just hidden on the clipboard, where Universal Clipboard can carry them on.
     @Test func copyingTextLeavesOutWhatABoxHides() async throws {
         let image = Fixtures.text(
             ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
@@ -844,7 +844,7 @@ struct EditorModelTests {
 
     /// A hold on the image copies the words under the finger with no tool open. Nothing took the "Copied" bar away
     /// then, so it stayed over the image until a tool was opened and closed.
-    @Test func theCopiedBarLeavesByItselfOutsideTheTextTool() async throws {
+    @Test func theCopiedBarLeavesByItself() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         model.recognizedLifetime = .milliseconds(50)
@@ -852,11 +852,6 @@ struct EditorModelTests {
         #expect(model.recognized != nil)
         try await Task.sleep(for: .milliseconds(500))
         #expect(model.recognized == nil)
-
-        model.open(.text)
-        await model.recognizeAll()
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(model.recognized != nil, "The Text tool keeps its result until it closes")
     }
 
     /// Copy closes the editor a second later, and Back can be tapped in that second. Both end in the same close,
