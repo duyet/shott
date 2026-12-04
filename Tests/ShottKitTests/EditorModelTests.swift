@@ -947,4 +947,43 @@ struct EditorModelTests {
         let png = try await model.exportPNG()
         #expect(!png.isEmpty)
     }
+
+    /// Bug: drawing an arrow discarded the backdrop. The Arrow and Hide panels rendered the bare screenshot so a drag
+    /// mapped straight to source pixels, so the backdrop vanished the moment either tool opened. Only Crop shows the
+    /// whole bare source.
+    @Test(arguments: [EditorTool.arrow, .redact, .backdrop])
+    func theBackdropStaysWhileAToolIsOpen(tool: EditorTool) async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        model.open(.backdrop)
+        model.panel = nil
+        let canvas = Layout.canvas(for: model.document).size
+        let withBackdrop = Double(canvas.width) / Double(canvas.height)
+        #expect(abs(withBackdrop - 0.5) > 0.05, "The backdrop must change the shape, or this test proves nothing")
+
+        model.open(tool)
+        if tool == .arrow { model.addArrow() }
+        #expect(await previewAspect(of: model, matches: withBackdrop), "The \(tool) panel dropped the backdrop")
+        model.panel = nil
+        #expect(await previewAspect(of: model, matches: withBackdrop), "Done dropped the backdrop")
+    }
+
+    @Test func cropShowsTheWholeBareSource() async throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
+        model.open(.backdrop)
+        model.open(.crop)
+        #expect(await previewAspect(of: model, matches: 0.5), "The crop handles need the bare source")
+    }
+
+    /// Waits for the preview to settle on a shape. False when it never takes it. The first wait lets a render that the
+    /// last change started finish, so a preview left over from before it cannot pass for the new one.
+    private func previewAspect(of model: EditorModel, matches aspect: Double) async -> Bool {
+        try? await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<200 {
+            if let preview = model.preview, abs(Double(preview.width) / Double(preview.height) - aspect) < 0.01 {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return false
+    }
 }

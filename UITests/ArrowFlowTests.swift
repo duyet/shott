@@ -84,6 +84,55 @@ final class ArrowFlowTests: XCTestCase {
         app.terminate()
     }
 
+    /// Bug: opening the Arrow or the Hide tool dropped the backdrop from the canvas, so drawing an arrow lost it. The
+    /// canvas has the shape of the output, which includes the backdrop, with a tool's panel open and after Done.
+    func testTheBackdropStaysWhileTheArrowAndHideToolsAreOpen() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let backdrop = app.buttons["tool.backdrop"]
+        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+        backdrop.tap()
+        let done = app.buttons["panel.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        let shapeWithBackdrop = try outputShape(app)
+        XCTAssertGreaterThan(shapeWithBackdrop, 0.47, "The output is wider than the bare screenshot: it has a backdrop")
+
+        app.buttons["tool.arrow"].tap()
+        let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        XCTAssertEqual(shape(of: surface), shapeWithBackdrop, accuracy: 0.01, "The Arrow tool dropped the backdrop")
+        drag(app, in: surface.frame, from: CGVector(dx: 0.3, dy: 0.45), to: CGVector(dx: 0.7, dy: 0.35))
+        XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.0"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(shape(of: surface), shapeWithBackdrop, accuracy: 0.01, "Drawing an arrow dropped the backdrop")
+        attachScreenshot("Arrow drawn over the backdrop", app)
+        done.tap()
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        XCTAssertEqual(shape(of: canvas), shapeWithBackdrop, accuracy: 0.01, "Done dropped the backdrop")
+        attachScreenshot("Arrow tool closed over the backdrop", app)
+
+        app.buttons["tool.redact"].tap()
+        let selection = app.descendants(matching: .any)["editor.selection"].firstMatch
+        XCTAssertTrue(selection.waitForExistence(timeout: 5))
+        XCTAssertEqual(shape(of: selection), shapeWithBackdrop, accuracy: 0.01, "The Hide tool dropped the backdrop")
+        attachScreenshot("Hide tool over the backdrop", app)
+    }
+
+    /// Width over height of what the canvas shows. The size label is the output's, backdrop included.
+    private func outputShape(_ app: XCUIApplication) throws -> CGFloat {
+        let size = app.staticTexts["editor.size"]
+        XCTAssertTrue(size.waitForExistence(timeout: 5))
+        let numbers = size.label.replacingOccurrences(of: ",", with: "").split(separator: " ").compactMap { Double($0) }
+        XCTAssertEqual(numbers.count, 2, "No size in \(size.label)")
+        return CGFloat(numbers[0] / numbers[1])
+    }
+
+    private func shape(of element: XCUIElement) -> CGFloat {
+        element.frame.width / element.frame.height
+    }
+
     /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
