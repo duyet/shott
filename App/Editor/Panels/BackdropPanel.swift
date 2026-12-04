@@ -456,7 +456,7 @@ struct BackdropPanel: View {
             set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
-    /// Size, Shadow and Corners cover most backdrops. The rest waits behind More.
+    /// Size, Inset, Shadow and Corners cover most backdrops. The rest waits behind More.
     private var sliders: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -465,12 +465,15 @@ struct BackdropPanel: View {
         return layout {
             GridRow {
                 SliderCell(title: "Size", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
-                SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
+                SliderCell(title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model)
             }
             GridRow {
+                SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
                 SliderCell(
                     title: "Corners", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
                     model: model)
+            }
+            GridRow {
                 Button {
                     withAnimation(reduceMotion ? nil : .snappy) { showsMore.toggle() }
                 } label: {
@@ -489,10 +492,7 @@ struct BackdropPanel: View {
                 .gridCellAnchor(.bottom)
                 .accessibilityValue(showsMore ? "Expanded" : "Collapsed")
                 .accessibilityIdentifier("backdrop.advanced")
-            }
-            if showsMore {
-                GridRow {
-                    SliderCell(title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model)
+                if showsMore {
                     SliderCell(
                         title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
                         model: model)

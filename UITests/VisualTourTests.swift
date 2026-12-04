@@ -215,7 +215,7 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Image backdrops", app)
     }
 
-    /// The advanced backdrop sliders stay out of the way until More is tapped.
+    /// Inset is a main slider. Outer corners stay out of the way until More is tapped.
     func testMoreRevealsTheAdvancedBackdropSliders() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -226,9 +226,10 @@ final class VisualTourTests: XCTestCase {
         backdrop.tap()
         let more = app.buttons["backdrop.advanced"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.sliders["backdrop.slider.inset"].exists, "Inset should wait behind More")
+        XCTAssertTrue(app.sliders["backdrop.slider.inset"].exists, "Inset is a main slider")
+        XCTAssertFalse(app.sliders["backdrop.slider.outerRadius"].exists, "Outer corners should wait behind More")
         more.tap()
-        XCTAssertTrue(app.sliders["backdrop.slider.inset"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.sliders["backdrop.slider.outerRadius"].waitForExistence(timeout: 5))
         attachScreenshot("Backdrop more", app)
     }
 

@@ -80,17 +80,6 @@ struct RenderTests {
         #expect(heavy.below + 8 < heavy.above)
     }
 
-    @Test func insetDrawsAFrostedFrameAroundTheImage() throws {
-        let plain = PixelGrid(
-            try render(Backdrop(padding: 1, shadow: 0, inset: 0, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
-        let framed = PixelGrid(
-            try render(Backdrop(padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 0, 0, 1)))))
-        // 4px left of the image edge (x = 30), inside the 10px frame.
-        #expect(plain.pixel(26, 130).r == 0)
-        #expect(framed.pixel(26, 130).r > 40)
-        #expect(framed.pixel(5, 130).r == 0)
-    }
-
     @Test func linearGradientRunsFirstToLastStopAndSwapReversesIt() throws {
         func edges(
             swapped: Bool

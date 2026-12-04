@@ -343,8 +343,8 @@ struct BackdropMoveOverlay: View {
     var body: some View {
         let layout = Layout.canvas(for: model.document)
         let k = displaySize.width / CGFloat(max(layout.size.width, 1))
-        let image = layout.imageRect
-        let frame = CGRect(x: image.minX * k, y: image.minY * k, width: image.width * k, height: image.height * k)
+        let card = layout.cardRect
+        let frame = CGRect(x: card.minX * k, y: card.minY * k, width: card.width * k, height: card.height * k)
         let isCentered = model.document.backdrop.map { $0.offsetX == 0 && $0.offsetY == 0 } ?? true
         Color.clear
             .contentShape(Rectangle())
@@ -364,8 +364,8 @@ struct BackdropMoveOverlay: View {
                             start = origin
                             model.beginGesture()
                         }
-                        let freeX = Double(layout.size.width) - image.width
-                        let freeY = Double(layout.size.height) - image.height
+                        let freeX = Double(layout.size.width) - card.width
+                        let freeY = Double(layout.size.height) - card.height
                         let x = Layout.movedOffset(from: origin.x, by: value.translation.width / k, free: freeX)
                         let y = Layout.movedOffset(from: origin.y, by: value.translation.height / k, free: freeY)
                         model.apply {
@@ -385,10 +385,10 @@ struct BackdropMoveOverlay: View {
     /// Slides the screenshot a tenth of the free space on the backdrop, for VoiceOver. One call is one undo step.
     private func slide(dx: Double, dy: Double) {
         let layout = Layout.canvas(for: model.document)
-        let image = layout.imageRect
+        let card = layout.cardRect
         guard let backdrop = model.document.backdrop else { return }
-        let freeX = Double(layout.size.width) - image.width
-        let freeY = Double(layout.size.height) - image.height
+        let freeX = Double(layout.size.width) - card.width
+        let freeY = Double(layout.size.height) - card.height
         let x = Layout.movedOffset(from: backdrop.offsetX, by: dx * freeX / 10, free: freeX)
         let y = Layout.movedOffset(from: backdrop.offsetY, by: dy * freeY / 10, free: freeY)
         model.beginGesture()

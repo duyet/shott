@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import Shott
@@ -46,6 +47,80 @@ struct BackdropTests {
             #expect(max(p.r, p.g, p.b) > 12)
         }
         Attachment.record(try Exporter.pngData(image), named: "\(preset.id)-\(style.rawValue).png")
+    }
+
+    // MARK: Inset
+
+    /// A blue screenshot with a solid red band along every edge, wider than one sample of the edge color.
+    private static func redEdged(width: Int, height: Int) -> CGImage {
+        let ctx = try! Raster.makeContext(width: width, height: height)
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 12, y: 12, width: width - 24, height: height - 24))
+        return try! Raster.finish(ctx)
+    }
+
+    private static func redEdgedDocument(_ backdrop: Backdrop) -> ShotDocument {
+        ShotDocument(source: SourceImage(redEdged(width: 100, height: 200)), backdrop: backdrop)
+    }
+
+    /// The margin takes the screenshot's edge color, so the card reads as one piece with the screenshot, and the
+    /// backdrop only shows outside the card.
+    @Test func theInsetMarginIsTheEdgeColorAndTheBackdropShowsOutsideTheCard() throws {
+        let backdrop = Backdrop(
+            padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 1, 0, 1)))
+        let document = Self.redEdgedDocument(backdrop)
+        let layout = Layout.canvas(for: document)
+        let grid = PixelGrid(try Renderer.render(document))
+        #expect(grid.width == layout.size.width && grid.height == layout.size.height)
+
+        let card = layout.cardRect, image = layout.imageRect
+        #expect(image.minX - card.minX >= 8, "A full inset slider leaves a real margin")
+        let inMargin = grid.pixel(Int(card.minX) + 3, Int(card.midY))
+        #expect(inMargin.r > 200 && inMargin.g < 60 && inMargin.b < 60)
+        let outside = grid.pixel(Int(card.minX) - 5, Int(card.midY))
+        #expect(outside.g == 255 && outside.r == 0 && outside.b == 0)
+        let inside = grid.pixel(Int(image.midX), Int(image.midY))
+        #expect(inside.b > 200 && inside.r < 40, "The screenshot is drawn whole inside the margin")
+    }
+
+    @Test func theEdgeColorIsTheMedianOfTheBorderRing() throws {
+        let color = try BackdropRenderer.edgeColor(of: Self.redEdged(width: 100, height: 200))
+        let parts = color.components ?? []
+        #expect(parts.count == 4)
+        #expect(parts[0] > 0.9 && parts[1] < 0.1 && parts[2] < 0.1)
+        #expect(color.alpha == 1)
+    }
+
+    /// With no inset the card is the screenshot, so nothing is drawn around it. A slider value that rounds to 0 px
+    /// must render byte for byte like 0.
+    @Test func noInsetRendersLikeABackdropWithoutTheFeature() throws {
+        func render(inset: Double) throws -> [UInt8] {
+            let backdrop = Backdrop(
+                padding: 0.5, shadow: 0.5, inset: inset, innerRadius: 0.5, fill: .solid(RGBA(0, 1, 0, 1)))
+            return Fixtures.pixels(try Renderer.render(Self.redEdgedDocument(backdrop)))
+        }
+        let none = try render(inset: 0)
+        #expect(try render(inset: 0.01) == none, "0.01 of a 100 px short side rounds to no margin")
+        let layout = Layout.canvas(for: Self.redEdgedDocument(Backdrop(padding: 0.5)))
+        #expect(layout.cardRect == layout.imageRect)
+        #expect(layout.size == PixelSize(width: 130, height: 230))
+        #expect(try render(inset: 1) != none)
+    }
+
+    @Test func theScreenshotCornersStayRoundedInsideTheCardWhenTheInsetIsLarge() throws {
+        let backdrop = Backdrop(
+            padding: 0.5, shadow: 0, inset: 1, innerRadius: 1, fill: .solid(RGBA(0, 1, 0, 1)))
+        let document = Self.redEdgedDocument(backdrop)
+        let layout = Layout.canvas(for: document)
+        let grid = PixelGrid(try Renderer.render(document))
+        // The card radius is a quarter of its short side; inside, the floor keeps half of it.
+        let image = layout.imageRect
+        let corner = grid.pixel(Int(image.minX), Int(image.minY))
+        #expect(corner.r > 200 && corner.b < 60, "The clipped corner shows the red margin, not the blue screenshot")
+        let inside = grid.pixel(Int(image.midX), Int(image.midY))
+        #expect(inside.b > 200)
     }
 
     // MARK: Blurred photo backdrop cache

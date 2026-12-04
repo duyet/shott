@@ -40,7 +40,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     func panelHeight(scale: CGFloat) -> CGFloat {
         let base: CGFloat =
             switch self {
-            case .backdrop: 396
+            case .backdrop: 448
             case .crop: 150
             case .redact: 340
             case .text: 184

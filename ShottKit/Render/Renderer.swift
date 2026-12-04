@@ -32,13 +32,12 @@ enum Renderer {
         }
         let sx = Double(outSize.width) / Double(layout.size.width)
         let sy = Double(outSize.height) / Double(layout.size.height)
-        let imageRect = CGRect(
-            x: layout.imageRect.minX * sx, y: layout.imageRect.minY * sy,
-            width: layout.imageRect.width * sx, height: layout.imageRect.height * sy
-        )
+        func scaled(_ rect: CGRect) -> CGRect {
+            CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy)
+        }
         return try BackdropRenderer.render(
-            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos,
-            cache: cache)
+            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: scaled(layout.imageRect),
+            cardRect: scaled(layout.cardRect), photos: photos, cache: cache)
     }
 
     /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)

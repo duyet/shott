@@ -3,13 +3,17 @@ import Testing
 @testable import Shott
 
 struct LayoutTests {
-    private func doc(padding: Double, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0) -> ShotDocument
-    {
+    private func doc(
+        padding: Double, inset: Double = 0, aspect: Aspect = .auto, offsetX: Double = 0, offsetY: Double = 0
+    ) -> ShotDocument {
         RenderFixture.document(
             width: 1179, height: 2556,
-            backdrop: Backdrop(padding: padding, aspect: aspect, offsetX: offsetX, offsetY: offsetY)
+            backdrop: Backdrop(padding: padding, inset: inset, aspect: aspect, offsetX: offsetX, offsetY: offsetY)
         )
     }
+
+    /// The inset in pixels at full slider: a share of the 1179 px short side.
+    private var maxInsetPx: Int { Int((Layout.insetFraction * 1179.0).rounded()) }
 
     @Test func noBackdropKeepsTheCropSize() {
         var document = RenderFixture.document(width: 100, height: 200)
@@ -24,6 +28,40 @@ struct LayoutTests {
         let pad = Int((0.3 * 1179.0).rounded())
         #expect(layout.size == PixelSize(width: 1179 + 2 * pad, height: 2556 + 2 * pad))
         #expect(layout.imageRect.origin == CGPoint(x: pad, y: pad))
+    }
+
+    @Test func insetGrowsTheCanvasByTwiceTheInsetAndLeavesTheImageAtTheCropSize() {
+        let plain = Layout.canvas(for: doc(padding: 0.5))
+        let inset = Layout.canvas(for: doc(padding: 0.5, inset: 1))
+        let px = maxInsetPx
+        #expect(inset.size.width == plain.size.width + 2 * px)
+        #expect(inset.size.height == plain.size.height + 2 * px)
+        #expect(inset.imageRect.size == CGSize(width: 1179, height: 2556))
+        #expect(inset.cardRect.size == CGSize(width: 1179 + 2 * px, height: 2556 + 2 * px))
+        #expect(inset.imageRect == inset.cardRect.insetBy(dx: Double(px), dy: Double(px)))
+    }
+
+    @Test func insetLeavesThePaddingOutsideTheCardUnchanged() {
+        let pad = Int((0.3 * 1179.0).rounded())
+        let layout = Layout.canvas(for: doc(padding: 1, inset: 1))
+        #expect(layout.cardRect.origin == CGPoint(x: pad, y: pad))
+        #expect(Int(layout.size.width) - Int(layout.cardRect.maxX) == pad)
+        #expect(Int(layout.size.height) - Int(layout.cardRect.maxY) == pad)
+    }
+
+    @Test func noInsetMakesTheCardTheImage() {
+        let layout = Layout.canvas(for: doc(padding: 0.5))
+        #expect(layout.cardRect == layout.imageRect)
+    }
+
+    @Test(arguments: Aspect.allCases)
+    func theCardStaysCenteredAndInsideTheCanvasWithAnyAspect(aspect: Aspect) {
+        let layout = Layout.canvas(for: doc(padding: 0.5, inset: 1, aspect: aspect))
+        #expect(layout.cardRect.minX >= 0 && layout.cardRect.minY >= 0)
+        #expect(layout.cardRect.maxX <= Double(layout.size.width))
+        #expect(layout.cardRect.maxY <= Double(layout.size.height))
+        #expect(abs(layout.cardRect.midX * 2 - Double(layout.size.width)) <= 1)
+        #expect(abs(layout.cardRect.midY * 2 - Double(layout.size.height)) <= 1)
     }
 
     @Test func zeroPaddingKeepsTheImageSize() {
@@ -58,6 +96,13 @@ struct LayoutTests {
         let beyond = Layout.canvas(for: doc(padding: 0.5, offsetX: 9, offsetY: -9))
         #expect(Int(beyond.imageRect.maxX) == beyond.size.width)
         #expect(Int(beyond.imageRect.minY) == 0)
+    }
+
+    @Test func offsetMovesTheWholeCardAndTheImageStaysInsideIt() {
+        let layout = Layout.canvas(for: doc(padding: 0.5, inset: 1, offsetX: 1, offsetY: 1))
+        #expect(Int(layout.cardRect.maxX) == layout.size.width)
+        #expect(Int(layout.cardRect.maxY) == layout.size.height)
+        #expect(layout.imageRect == layout.cardRect.insetBy(dx: Double(maxInsetPx), dy: Double(maxInsetPx)))
     }
 
     @Test func aFullSizeImageHasNoFreeSpaceToMoveIn() {

@@ -2,21 +2,26 @@ import CoreGraphics
 
 enum Layout {
     static let maxPaddingFraction = 0.3
+    /// The widest inset margin, as a share of the crop's short side.
+    static let insetFraction = 0.12
 
-    /// Output canvas in pixels and where the cropped screenshot lands on it (origin top-left).
-    static func canvas(for doc: ShotDocument) -> (size: PixelSize, imageRect: CGRect) {
+    /// Output canvas in pixels, where the cropped screenshot lands on it, and the card around it (origin top-left).
+    /// `imageRect` is always the screenshot's own pixels. The card is the screenshot plus the inset margin on every
+    /// side, and the padding is the space around the card. With no inset the card is the image rect.
+    static func canvas(for doc: ShotDocument) -> (size: PixelSize, imageRect: CGRect, cardRect: CGRect) {
         let crop = effectiveCrop(doc)
         guard let backdrop = doc.backdrop else {
-            return (
-                PixelSize(width: crop.width, height: crop.height),
-                CGRect(x: 0, y: 0, width: crop.width, height: crop.height)
-            )
+            let rect = CGRect(x: 0, y: 0, width: crop.width, height: crop.height)
+            return (PixelSize(width: crop.width, height: crop.height), rect, rect)
         }
 
         let shortSide = Double(min(crop.width, crop.height))
         let padding = Int((clamp(backdrop.padding, 0, 1) * maxPaddingFraction * shortSide).rounded())
-        var width = crop.width + 2 * padding
-        var height = crop.height + 2 * padding
+        let inset = Int((clamp(backdrop.inset, 0, 1) * insetFraction * shortSide).rounded())
+        let cardWidth = crop.width + 2 * inset
+        let cardHeight = crop.height + 2 * inset
+        var width = cardWidth + 2 * padding
+        var height = cardHeight + 2 * padding
 
         if let ratio = ratio(of: backdrop.aspect) {
             if Double(width) / Double(height) < ratio {
@@ -26,13 +31,14 @@ enum Layout {
             }
         }
 
-        let freeX = Double(width - crop.width)
-        let freeY = Double(height - crop.height)
+        let freeX = Double(width - cardWidth)
+        let freeY = Double(height - cardHeight)
         let x = Int((freeX / 2 * (1 + clamp(backdrop.offsetX, -1, 1))).rounded())
         let y = Int((freeY / 2 * (1 + clamp(backdrop.offsetY, -1, 1))).rounded())
         return (
             PixelSize(width: width, height: height),
-            CGRect(x: x, y: y, width: crop.width, height: crop.height)
+            CGRect(x: x + inset, y: y + inset, width: crop.width, height: crop.height),
+            CGRect(x: x, y: y, width: cardWidth, height: cardHeight)
         )
     }
 

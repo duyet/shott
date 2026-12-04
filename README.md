@@ -28,7 +28,7 @@ I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott 
 ## What it does
 
 - **Open.** Pick a photo, open a file, or paste an image. **Paste** is a wide card at the top of Home only while an image is on the clipboard.
-- **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size, the shadow, and the corners. More options set the inset and the aspect: auto, square, 4:5, 9:16, or 16:9.
+- **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size outside, the inset inside, the shadow, and the corners. More options set the outer corners and the aspect: auto, square, 4:5, 9:16, or 16:9.
 - **Crop.** Drag the crop frame, or lock an aspect. Undo and redo work on every change.
 - **Redact.** New screenshots open with emails, phone and card numbers, codes and keys already blurred. Drag over anything else to blur, pixelate, black out or erase it, or hide only the text, with a color and strength you pick. Shott applies a redaction when it exports, so the hidden pixels are not in the file.
 - **Text.** Drag over text or a QR code to copy it. Recognition runs on the iPhone.

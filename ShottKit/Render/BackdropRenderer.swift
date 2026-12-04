@@ -1,22 +1,26 @@
 import CoreGraphics
 import UIKit
 
-/// Draws the backdrop, frosted frame, shadow and screenshot onto a transparent canvas.
+/// Draws the backdrop, the card (the screenshot and its inset margin), its shadow and the screenshot onto a transparent
+/// canvas.
 /// Core Graphics does the composition; Core Image only blurs. All geometry is derived from the canvas size,
 /// so a preview at any maxPixel looks like the export.
 enum BackdropRenderer {
     static let radiusFraction = 0.25
-    static let insetFraction = 0.1
     static let shadowBlurFraction = 0.08
     static let wallpaperBlurFraction = 0.03
+    /// Inside the card the screenshot's corners are the card's minus the inset, but never under this share of them.
+    static let imageRadiusFloor = 0.5
+    /// The screenshot is drawn down to this many pixels square to read the color of its edge.
+    static let edgeSampleSide = 32
     static let meshSide = 96
     /// A blurred wallpaper is blurred at this size and drawn up, so the blur never holds a canvas-size copy.
     static let blurLayerSide = 1024.0
 
-    /// imageRect is in canvas pixels with a top-left origin.
+    /// imageRect and cardRect are in canvas pixels with a top-left origin. The card holds the image with a margin.
     static func render(
-        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, photos: PhotoBackdropStore = .shared,
-        cache: RenderCache? = nil
+        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, cardRect: CGRect,
+        photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
     ) throws -> CGImage {
         let ctx = try Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
@@ -29,7 +33,9 @@ enum BackdropRenderer {
         }
 
         try drawFill(backdrop.fill, photos: photos, cache: cache, in: ctx, bounds: bounds)
-        try drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
+        try drawSubject(
+            image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds),
+            cardRect: flipped(cardRect, in: bounds), in: ctx)
         return try Raster.finish(ctx)
     }
 
@@ -194,12 +200,15 @@ enum BackdropRenderer {
 
     // MARK: Subject
 
+    /// The card casts the shadow. It is the screenshot with a margin of its edge color, and the Corners radius
+    /// rounds it. The screenshot inside takes a smaller radius that stays concentric with the card's.
     private static func drawSubject(
-        _ image: CGImage, backdrop: Backdrop, imageRect: CGRect, in ctx: CGContext
+        _ image: CGImage, backdrop: Backdrop, imageRect: CGRect, cardRect: CGRect, in ctx: CGContext
     ) throws {
-        let shortSide = Double(min(imageRect.width, imageRect.height))
-        let innerRadius = Layout.clamp(backdrop.innerRadius, 0, 1) * radiusFraction * shortSide
-        let frameWidth = Layout.clamp(backdrop.inset, 0, 1) * insetFraction * shortSide
+        let shortSide = Double(min(cardRect.width, cardRect.height))
+        let cardRadius = Layout.clamp(backdrop.innerRadius, 0, 1) * radiusFraction * shortSide
+        let margin = Double(imageRect.minX - cardRect.minX)
+        let imageRadius = cardRadius > 0 ? max(cardRadius - margin, cardRadius * imageRadiusFloor) : 0
         let shadow = Layout.clamp(backdrop.shadow, 0, 1)
 
         ctx.saveGState()
@@ -211,11 +220,14 @@ enum BackdropRenderer {
             )
         }
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-        if frameWidth > 0 {
-            try drawFrostedFrame(image, around: imageRect, width: frameWidth, radius: innerRadius + frameWidth, in: ctx)
+        if margin > 0 {
+            let edge = try edgeColor(of: image)
+            ctx.setFillColor(edge)
+            ctx.addPath(Raster.roundedPath(cardRect, radius: cardRadius))
+            ctx.fillPath()
         }
         ctx.saveGState()
-        ctx.addPath(Raster.roundedPath(imageRect, radius: innerRadius))
+        ctx.addPath(Raster.roundedPath(imageRect, radius: imageRadius))
         ctx.clip()
         ctx.draw(image, in: imageRect)
         ctx.restoreGState()
@@ -223,26 +235,23 @@ enum BackdropRenderer {
         ctx.restoreGState()
     }
 
-    /// A band around the screenshot filled with a blurred, whitened copy of the screenshot itself.
-    private static func drawFrostedFrame(
-        _ image: CGImage, around imageRect: CGRect, width: Double, radius: Double, in ctx: CGContext
-    ) throws {
-        let frame = imageRect.insetBy(dx: -width, dy: -width)
-        let sampleScale = min(1, 512 / Double(max(frame.width, frame.height)))
-        let sampleSize = PixelSize(
-            width: max(1, Int((frame.width * sampleScale).rounded())),
-            height: max(1, Int((frame.height * sampleScale).rounded()))
-        )
-        let frosted = Raster.blurred(
-            try Raster.scaled(image, to: sampleSize), sigma: max(1, width * 0.5 * sampleScale))
-
-        ctx.saveGState()
-        ctx.addPath(Raster.roundedPath(frame, radius: radius))
-        ctx.clip()
-        ctx.draw(frosted, in: frame)
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.18))
-        ctx.fill(frame)
-        ctx.restoreGState()
+    /// The median color of the ring of border pixels of the screenshot drawn down to `edgeSampleSide` pixels square,
+    /// opaque. The median keeps a status bar or a stray highlight from tinting the whole margin.
+    static func edgeColor(of image: CGImage) throws -> CGColor {
+        let side = edgeSampleSide
+        let ctx = try Raster.makeContext(width: side, height: side)
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        guard let data = ctx.data else { throw RasterError.noBackingStore }
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        var channels: [[UInt8]] = [[], [], []]
+        for y in 0..<side {
+            for x in 0..<side where x == 0 || y == 0 || x == side - 1 || y == side - 1 {
+                let offset = y * ctx.bytesPerRow + x * 4
+                for channel in 0..<3 { channels[channel].append(pixels[offset + channel]) }
+            }
+        }
+        let median = channels.map { Double($0.sorted()[$0.count / 2]) / 255 }
+        return CGColor(srgbRed: median[0], green: median[1], blue: median[2], alpha: 1)
     }
 
     private static func flipped(_ rect: CGRect, in bounds: CGRect) -> CGRect {
