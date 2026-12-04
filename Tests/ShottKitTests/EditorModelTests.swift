@@ -126,7 +126,7 @@ struct EditorModelTests {
         #expect(noBackdrop.document.backdrop == nil, "A Recent without a backdrop does not gain the remembered one")
     }
 
-    /// The photo store keeps six. The remembered photo is named to keep, so six newer picks cannot push it out.
+    /// The photo store keeps a dozen. The remembered photo is named to keep, so newer picks cannot push it out.
     @Test func theRememberedPhotoIsNotEvicted() throws {
         let defaults = try makeDefaults()
         let root = FileManager.default.temporaryDirectory.appending(

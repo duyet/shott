@@ -62,7 +62,7 @@ struct PhotoBackdropStoreTests {
         #expect(max(thumb.width, thumb.height) <= PhotoBackdropStore.thumbnailMaxPixel)
     }
 
-    @Test func onlyTheLastSixPhotosAreKept() throws {
+    @Test func onlyTheLastTwelvePhotosAreKept() throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -75,8 +75,29 @@ struct PhotoBackdropStoreTests {
             #expect(!FileManager.default.fileExists(atPath: store.fileURL(evicted).path))
             #expect(!FileManager.default.fileExists(atPath: store.thumbnailURL(evicted).path))
         }
-        // Six photos with a thumbnail each, and the index.
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 13)
+        // A photo and a thumbnail each, and the index.
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files.count == 2 * PhotoBackdropStore.limit + 1)
+    }
+
+    /// 13 picks overflow the dozen by one: the oldest goes. With one photo named to keep, it takes a place of the
+    /// twelve and the oldest others go instead, so the total stays at the limit.
+    @Test func thirteenPhotosKeepTheNewestTwelveAndARememberedOneStaysInside() throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var ids: [String] = []
+        for _ in 0..<13 { ids.append(try store.add(photo(width: 20, height: 20))) }
+        #expect(PhotoBackdropStore.limit == 12)
+        #expect(store.list() == Array(ids.suffix(12).reversed()), "the oldest of 13 is gone")
+
+        let (other, otherDirectory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: otherDirectory) }
+        let remembered = try other.add(photo(width: 20, height: 20))
+        var newer: [String] = []
+        for _ in 0..<13 { newer.append(try other.add(photo(width: 20, height: 20), keeping: [remembered])) }
+        #expect(other.list().count == 12)
+        #expect(other.list().contains(remembered))
+        #expect(Set(other.list()).subtracting([remembered]) == Set(newer.suffix(11)))
     }
 
     /// The app and the share extension each hold their own store on one folder. Each listed only what it knew and

@@ -325,13 +325,19 @@ final class EditorModel {
         defaults.set(data, forKey: SettingKey.lastBackdrop)
     }
 
+    /// Saves a picked photo in the store and leaves the backdrop as it is. Throws when the data is not an image.
+    @discardableResult
+    func addBackdropPhoto(_ data: Data) async throws -> String {
+        let keeping = Self.defaultPhotoIDs(in: defaults)
+        return try await Task.detached(priority: .userInitiated) {
+            try PhotoBackdropStore.shared.add(data, keeping: keeping)
+        }.value
+    }
+
     /// Saves a picked photo, remembers it for next time and makes it the backdrop. It keeps the blur an image backdrop
     /// already had. Throws when the data is not an image, and then the backdrop is left as it was.
     func setBackdropPhoto(_ data: Data) async throws {
-        let keeping = Self.defaultPhotoIDs(in: defaults)
-        let id = try await Task.detached(priority: .userInitiated) {
-            try PhotoBackdropStore.shared.add(data, keeping: keeping)
-        }.value
+        let id = try await addBackdropPhoto(data)
         let blur = document.backdrop?.fill.imageBlur ?? 0
         apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
     }
@@ -360,7 +366,7 @@ final class EditorModel {
         }
     }
 
-    /// The remembered backdrop's photo must outlive the six-photo limit, or the next new screenshot would quietly lose
+    /// The remembered backdrop's photo must outlive the photo limit, or the next new screenshot would quietly lose
     /// its image. Every call that adds a photo to the store names it to keep.
     static func defaultPhotoIDs(in defaults: UserDefaults) -> Set<String> {
         if case .photo(let photoID, _)? = lastBackdrop(in: defaults)?.fill { return [photoID] }

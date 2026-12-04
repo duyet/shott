@@ -8,7 +8,7 @@ struct BackdropPanel: View {
 
     @State private var kind: FillKind
     @State private var showsMore = false
-    @State private var pickedItem: PhotosPickerItem?
+    @State private var pickedItems: [PhotosPickerItem] = []
     @State private var photoIDs: [String]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,10 +73,10 @@ struct BackdropPanel: View {
             kind = FillKind(backdrop.fill)
             photoIDs = PhotoBackdropStore.shared.list()
         }
-        .onChange(of: pickedItem) { _, item in
-            guard let item else { return }
-            pickedItem = nil
-            Task { await usePhoto(item) }
+        .onChange(of: pickedItems) { _, items in
+            guard !items.isEmpty else { return }
+            pickedItems = []
+            Task { await usePhotos(items) }
         }
         .onChange(of: model.document.backdrop?.fill) { _, fill in
             if let fill { kind = FillKind(fill) }
@@ -86,6 +86,8 @@ struct BackdropPanel: View {
     /// One 8 point rhythm between the rows, so the three main sliders fit above the fold.
     private static let gap: CGFloat = 8
     private static let inset: CGFloat = 16
+    /// How many photos one pick can add.
+    private static let pickLimit = 6
 
     private var header: some View {
         PanelHeader(title: Theme.headline("Pick a ", bold: "backdrop")) {
@@ -314,7 +316,10 @@ struct BackdropPanel: View {
     private var images: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             swatchRow(selected: currentPhotoID ?? currentWallpaperID) {
-                PhotosPicker(selection: $pickedItem, matching: .images) { yourPhotoTile }
+                PhotosPicker(
+                    selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
+                    matching: .images
+                ) { yourPhotoTile }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Your photo")
                     .accessibilityIdentifier("backdrop.photo.pick")
@@ -338,14 +343,24 @@ struct BackdropPanel: View {
         }
     }
 
-    private func usePhoto(_ item: PhotosPickerItem) async {
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { throw ImageLoadError.noImage }
-            try await model.setBackdropPhoto(data)
-            photoIDs = PhotoBackdropStore.shared.list()
-        } catch {
-            onToast("Couldn't use that photo", "exclamationmark.triangle")
+    /// Saves every picked photo, one at a time to keep one decoded photo in memory, and makes the first one picked the
+    /// backdrop. The last one is saved first, so the first is the newest and leads the row.
+    private func usePhotos(_ items: [PhotosPickerItem]) async {
+        var failed = false
+        for (index, item) in items.enumerated().reversed() {
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self) else { throw ImageLoadError.noImage }
+                if index == 0 {
+                    try await model.setBackdropPhoto(data)
+                } else {
+                    try await model.addBackdropPhoto(data)
+                }
+            } catch {
+                failed = true
+            }
         }
+        photoIDs = PhotoBackdropStore.shared.list()
+        if failed { onToast("Couldn't use that photo", "exclamationmark.triangle") }
     }
 
     private func deletePhoto(_ id: String) {

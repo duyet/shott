@@ -12,7 +12,7 @@ final class PhotoBackdropStore: Sendable {
     static let shared = PhotoBackdropStore(
         directory: SharedContainer.directory.appending(path: "Backdrops", directoryHint: .isDirectory))
 
-    static let limit = 6
+    static let limit = 12
     static let maxPixel = 2048
     static let thumbnailMaxPixel = 160
     private static let cacheLimit = 2
