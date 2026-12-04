@@ -589,7 +589,20 @@ final class EditorModel {
         let rect = PixelRect(
             x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2,
             width: min(width, crop.width), height: min(height, crop.height))
-        await redact(rect)
+        await redact(offsetFromBoxes(rect, in: crop))
+    }
+
+    /// `rect`, moved down and to the right in whole steps while it would cover a box exactly. A text box is told apart
+    /// by the area it was added over (`drawn`), as it shrinks to its words after that.
+    private func offsetFromBoxes(_ rect: PixelRect, in crop: PixelRect) -> PixelRect {
+        let step = Stagger.step(in: crop.cgRect).rounded()
+        let shift = Stagger.offset(of: rect.cgRect, in: crop.cgRect, step: step) { shift in
+            let moved = PixelRect(
+                x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
+            return document.redactions.contains { $0.rect == moved || $0.drawn == moved }
+        }
+        return PixelRect(
+            x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
     }
 
     /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
@@ -866,12 +879,22 @@ final class EditorModel {
     }
 
     /// For people who don't know a drag draws an arrow: adds one across the middle of the image and picks it, so it
-    /// can be moved and bent.
+    /// can be moved and bent. An arrow added exactly over another would hide it, so it steps down and to the right
+    /// until it no longer does (see `Stagger`).
     func addArrow() {
         let crop = Layout.effectiveCrop(document).cgRect
+        let start = PixelPoint(x: crop.minX + crop.width * 0.3, y: crop.minY + crop.height * 0.6)
+        let end = PixelPoint(x: crop.minX + crop.width * 0.7, y: crop.minY + crop.height * 0.4)
+        let shape = CGRect(x: start.x, y: end.y, width: end.x - start.x, height: start.y - end.y)
+        let shift = Stagger.offset(of: shape, in: crop, step: Stagger.step(in: crop)) { shift in
+            document.arrows.contains {
+                abs($0.start.x - (start.x + shift.width)) <= 1 && abs($0.start.y - (start.y + shift.height)) <= 1
+                    && abs($0.end.x - (end.x + shift.width)) <= 1 && abs($0.end.y - (end.y + shift.height)) <= 1
+            }
+        }
         let arrow = Arrow(
-            start: PixelPoint(x: crop.minX + crop.width * 0.3, y: crop.minY + crop.height * 0.6),
-            end: PixelPoint(x: crop.minX + crop.width * 0.7, y: crop.minY + crop.height * 0.4),
+            start: PixelPoint(x: start.x + shift.width, y: start.y + shift.height),
+            end: PixelPoint(x: end.x + shift.width, y: end.y + shift.height),
             style: arrowStyle, width: arrowWidth, tint: arrowTint)
         apply { $0.arrows.append(arrow) }
         selectedArrowID = arrow.id
