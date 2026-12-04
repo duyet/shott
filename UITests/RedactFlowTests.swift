@@ -6,6 +6,26 @@ final class RedactFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Blur is the default style, so the strength slider shows. The panel must not cut its last row: the hint is
+    /// either absent or entirely inside the screen.
+    func testHidePanelKeepsItsLastRowWhole() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let redact = app.buttons["tool.redact"]
+        XCTAssertTrue(redact.waitForExistence(timeout: 15))
+        redact.tap()
+        let copy = app.buttons["redact.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        let hint = app.staticTexts["redact.hint"]
+        if hint.exists {
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(hint.frame), "The hint is cut off: \(hint.frame)")
+        }
+        XCTAssertTrue(
+            app.windows.firstMatch.frame.contains(copy.frame), "Copy is cut off: \(copy.frame)")
+    }
+
     /// Erased text must be gone from the exported image itself: the copy is pasted back and read with OCR.
     func testErasedLineIsMissingFromTheCopiedImage() throws {
         let app = XCUIApplication()

@@ -11,4 +11,12 @@ import Testing
         #expect(hint.hasSuffix("."))
         #expect(hint.count <= 70)
     }
+
+    /// A style with a strength slider leaves no room for the hint in the 340 point panel, so it stays out.
+    @Test func theHintIsLeftOutWhereTheSliderShows() {
+        #expect(!RedactPanel.showsHint(for: .blur))
+        #expect(!RedactPanel.showsHint(for: .pixelate))
+        #expect(RedactPanel.showsHint(for: .solid))
+        #expect(RedactPanel.showsHint(for: .erase))
+    }
 }
