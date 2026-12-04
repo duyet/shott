@@ -24,6 +24,8 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(done.waitForExistence(timeout: 5))
             let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
             XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Arrow tool offers the image to draw on")
+            // gif-* frames become the website's animations (scripts/appstore_screens.py). Light only.
+            if suffix.isEmpty { attachScreenshot("gif-arrow-01", app) }
 
             // From the gray "Send me a screenshot" bubble up to the blue "Yes, it's live now." one.
             drag(app, in: surface.frame, from: CGVector(dx: 0.2, dy: 0.42), to: CGVector(dx: 0.62, dy: 0.28))
@@ -31,6 +33,7 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(arrow.waitForExistence(timeout: 10), "A drag should draw an arrow")
             XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "The arrow is a step Undo can take back")
             attachScreenshot("1 Arrow panel\(suffix)", app)
+            if suffix.isEmpty { attachScreenshot("gif-arrow-02", app) }
 
             let outline = app.buttons["arrow.style.outline"]
             XCTAssertTrue(outline.waitForExistence(timeout: 5))
@@ -38,12 +41,14 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(outline.isSelected, "A tap on a style picks it for the drawn arrow")
             app.buttons["arrow.tint.blue"].tap()
             attachScreenshot("Arrow outline\(suffix)", app)
+            if suffix.isEmpty { attachScreenshot("gif-arrow-03", app) }
 
             // The picked arrow becomes two-headed, and so does the next one drawn: the last choice is remembered.
             app.buttons["arrow.style.double"].tap()
             drag(app, in: surface.frame, from: CGVector(dx: 0.8, dy: 0.72), to: CGVector(dx: 0.35, dy: 0.6))
             let second = app.descendants(matching: .any)["editor.arrow.1"].firstMatch
             XCTAssertTrue(second.waitForExistence(timeout: 10), "A second drag draws a second arrow")
+            if suffix.isEmpty { attachScreenshot("gif-arrow-04", app) }
             app.buttons["arrow.style.bold"].tap()
             app.buttons["arrow.tint.coral"].tap()
 
