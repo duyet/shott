@@ -53,6 +53,14 @@ final class HomeModel {
     func openFixtureIfRequested() {
         guard !didCheckFixture else { return }
         didCheckFixture = true
+        if ProcessInfo.processInfo.arguments.contains(SampleScreenshot.photoArgument) {
+            do {
+                try PhotoBackdropStore.shared.removeAll()
+                try PhotoBackdropStore.shared.add(SampleScreenshot.makePhoto())
+            } catch {
+                preconditionFailure("The fixture photo could not be stored: \(error)")
+            }
+        }
         guard ProcessInfo.processInfo.arguments.contains(SampleScreenshot.launchArgument) else { return }
         let withPrivateDetail = ProcessInfo.processInfo.arguments.contains(SampleScreenshot.privateDetailArgument)
         open(SourceImage(SampleScreenshot.make(withPrivateDetail: withPrivateDetail)), from: .files)

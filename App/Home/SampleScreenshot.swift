@@ -5,6 +5,8 @@ enum SampleScreenshot {
     static let launchArgument = "-fixture"
     /// Adds a message with an email address, which the editor hides when it opens.
     static let privateDetailArgument = "-fixturePrivate"
+    /// Puts one picked photo (and only that one) in the backdrop photo store, as if the owner had picked it.
+    static let photoArgument = "-fixturePhoto"
 
     static func make(withPrivateDetail: Bool = false) -> CGImage {
         let size = CGSize(width: 1179, height: 2556)
@@ -50,6 +52,27 @@ enum SampleScreenshot {
             preconditionFailure("UIGraphicsImageRenderer always backs its image with a CGImage")
         }
         return cgImage
+    }
+
+    /// A code-drawn 800×600 gradient as JPEG data, the shape of a photo picked from the library.
+    static func makePhoto() -> Data {
+        let size = CGSize(width: 800, height: 600)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let colors = [UIColor.systemOrange.cgColor, UIColor.systemPink.cgColor, UIColor.systemIndigo.cgColor]
+            let space = CGColorSpaceCreateDeviceRGB()
+            guard let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: nil) else {
+                return
+            }
+            context.cgContext.drawLinearGradient(
+                gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+        }
+        guard let data = image.jpegData(compressionQuality: 0.9) else {
+            preconditionFailure("A rendered UIImage always encodes to JPEG")
+        }
+        return data
     }
 
     private static func draw(_ text: String, in rect: CGRect, font: UIFont, color: UIColor) {
