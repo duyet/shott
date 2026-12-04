@@ -5,12 +5,14 @@ import Foundation
 enum SensitiveText {
     /// The ranges to hide, in order, with overlaps merged.
     static func ranges(in line: String) -> [Range<String.Index>] {
-        let ns = line as NSString
+        // Match on the folded text and map the ranges back onto `line`: the text Vision read, not the text drawn.
+        let text = folded(line)
+        let ns = text as NSString
         let whole = NSRange(location: 0, length: ns.length)
         var found: [NSRange] = []
 
         for (pattern, group) in patterns {
-            for match in pattern.matches(in: line, range: whole) {
+            for match in pattern.matches(in: text, range: whole) {
                 let range = match.range(at: group)
                 guard range.location != NSNotFound else { continue }
                 if pattern === hexKey, followsDigestLabel(in: ns, before: range.location) { continue }
@@ -24,7 +26,7 @@ enum SensitiveText {
                 }
             }
         }
-        for match in phoneDetector?.matches(in: line, range: whole) ?? [] {
+        for match in phoneDetector?.matches(in: text, range: whole) ?? [] {
             let digits = ns.substring(with: match.range).filter(\.isNumber).count
             // Nine digits or more, and no more than a phone number can have, so card and order numbers are judged by
             // their own patterns.
@@ -40,6 +42,28 @@ enum SensitiveText {
             }
         }
         return merged.compactMap { Range($0, in: line) }
+    }
+
+    // MARK: Look-alike letters
+
+    /// Capital letters of the Cyrillic and Greek alphabets that look like a Latin one. Vision reads capitals in a
+    /// monospace font as these, so "API_KEY" comes back with a Cyrillic A, P and I and no name pattern matches. Each
+    /// maps one UTF-16 unit to one, so a range found in the folded text is the same range in the original.
+    static let confusables: [Unicode.Scalar: Unicode.Scalar] = [
+        // Cyrillic
+        "\u{0410}": "A", "\u{0412}": "B", "\u{0415}": "E", "\u{041A}": "K", "\u{041C}": "M", "\u{041D}": "H",
+        "\u{041E}": "O", "\u{0420}": "P", "\u{0421}": "C", "\u{0422}": "T", "\u{0423}": "Y", "\u{0425}": "X",
+        "\u{0405}": "S", "\u{0406}": "I", "\u{0408}": "J",
+        // Greek
+        "\u{0391}": "A", "\u{0392}": "B", "\u{0395}": "E", "\u{0396}": "Z", "\u{0397}": "H", "\u{0399}": "I",
+        "\u{039A}": "K", "\u{039C}": "M", "\u{039D}": "N", "\u{039F}": "O", "\u{03A1}": "P", "\u{03A4}": "T",
+        "\u{03A5}": "Y", "\u{03A7}": "X",
+    ]
+
+    /// The line with each look-alike letter replaced by its Latin one, so the patterns below see "API_KEY". Same length
+    /// as `line` in UTF-16 units, so ranges found in it index `line` too.
+    static func folded(_ line: String) -> String {
+        String(String.UnicodeScalarView(line.unicodeScalars.map { confusables[$0] ?? $0 }))
     }
 
     // MARK: Patterns
