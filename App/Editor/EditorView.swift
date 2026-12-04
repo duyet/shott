@@ -27,6 +27,7 @@ struct EditorView: View {
     @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 56
     @ScaledMetric(relativeTo: .body) private var stackSheetHeight: CGFloat = 236
     @AppStorage(SettingKey.drawHint, store: SharedContainer.defaults) private var didShowDrawHint = false
+    @Environment(\.layoutStyle) private var layout
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
@@ -44,11 +45,8 @@ struct EditorView: View {
     }
 
     var body: some View {
-        EditorCanvas(model: model)
-            .id(ObjectIdentifier(model))
+        arranged
             .background { Theme.page.ignoresSafeArea() }
-            .safeAreaInset(edge: .top, spacing: 0) { topBar }
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .overlay { copiedHUD }
             .overlay {
                 if let coach {
@@ -63,7 +61,11 @@ struct EditorView: View {
             }
             .onChange(of: model.panel) { _, panel in
                 // A toast written for the bare editor, such as the first-run hint, is wrong over a tool.
-                if panel != nil { toast = nil }
+                // Beside the image, a tool takes the stack's place.
+                if panel != nil {
+                    toast = nil
+                    showsStack = false
+                }
             }
             .onChange(of: isPhotosAccessDenied) { _, denied in
                 // An alert cannot show while a tool's sheet is up. Close it, then ask again.
@@ -105,7 +107,7 @@ struct EditorView: View {
             .motion(.snappy, value: coach)
             .motion(.snappy, value: model.selectedRedactionID)
             .motion(.snappy, value: model.selectedArrowID)
-            .sheet(item: $model.panel) { tool in
+            .sheet(item: sheetPanel) { tool in
                 panel(for: tool)
                     .foregroundStyle(Theme.ink)
                     .presentationDetents([.height(tool.panelHeight(scale: textScale))])
@@ -116,16 +118,13 @@ struct EditorView: View {
                     .presentationDragIndicator(.visible)
                     .tint(Theme.ink)
             }
-            .sheet(isPresented: $showsStack) {
-                RecentStackSheet(
-                    edits: model.recentEdits, currentID: model.recentID, onPick: switchTo,
-                    onDone: { showsStack = false }
-                )
-                .foregroundStyle(Theme.ink)
-                .presentationDetents([.height(min(stackSheetHeight, 360))])
-                .presentationBackground(Theme.page)
-                .presentationDragIndicator(.visible)
-                .tint(Theme.ink)
+            .sheet(isPresented: sheetStack) {
+                recentStack
+                    .foregroundStyle(Theme.ink)
+                    .presentationDetents([.height(min(stackSheetHeight, 360))])
+                    .presentationBackground(Theme.page)
+                    .presentationDragIndicator(.visible)
+                    .tint(Theme.ink)
             }
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
@@ -145,30 +144,89 @@ struct EditorView: View {
             }
     }
 
+    // MARK: Arrangement
+
+    /// The image with its controls around it, arranged for the space there is (`LayoutStyle`).
+    @ViewBuilder private var arranged: some View {
+        let canvas = EditorCanvas(model: model).id(ObjectIdentifier(model))
+        switch layout {
+        case .stacked:
+            canvas
+                .safeAreaInset(edge: .top, spacing: 0) { topBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        case .rail:
+            canvas
+                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
+                .safeAreaInset(edge: .leading, spacing: 0) { controlRail }
+                .safeAreaInset(edge: .trailing, spacing: 0) {
+                    if hasSideContent { sidePanel } else { toolRail }
+                }
+        case .wide:
+            canvas
+                .safeAreaInset(edge: .top, spacing: 0) { topBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+                .safeAreaInset(edge: .trailing, spacing: 0) { sidePanel }
+        }
+    }
+
+    /// The open tool's sheet, only where panels do not open beside the image. Turning the phone moves an open panel
+    /// between the sheet and the column, so the sheet closing for that reason leaves the tool open.
+    private var sheetPanel: Binding<EditorTool?> {
+        Binding(
+            get: { layout.panelsBeside ? nil : model.panel },
+            set: { if !layout.panelsBeside { model.panel = $0 } })
+    }
+
+    private var sheetStack: Binding<Bool> {
+        Binding(
+            get: { showsStack && !layout.panelsBeside },
+            set: { if !layout.panelsBeside { showsStack = $0 } })
+    }
+
+    private var hasSideContent: Bool { model.panel != nil || showsStack }
+
+    /// A tool's panel, or the stack of recent edits, in a column beside the image on `Theme.page`, like a sheet
+    /// docked to the side.
+    @ViewBuilder private var sidePanel: some View {
+        if hasSideContent {
+            let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            Group {
+                if let tool = model.panel {
+                    panel(for: tool)
+                } else {
+                    recentStack
+                }
+            }
+            .frame(width: LayoutStyle.panelWidth)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Theme.page, in: shape)
+            .clipShape(shape)
+            .overlay { shape.stroke(Theme.hairline, lineWidth: 1) }
+            .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+            .padding(8)
+            .motionTransition(.move(edge: .trailing).combined(with: .opacity))
+        }
+    }
+
+    private var recentStack: some View {
+        RecentStackSheet(
+            edits: model.recentEdits, currentID: model.recentID, onPick: switchTo,
+            onDone: { showsStack = false }
+        )
+    }
+
+    /// Room above a toast for the top bar. On a phone on its side the controls are at the sides.
+    private var topClearance: CGFloat { layout == .rail ? 8 : 60 }
+
     // MARK: Top bar
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            Button(action: close) {
-                Image(systemName: "chevron.backward")
-                    .font(.body.weight(.bold))
-                    .frame(width: 44, height: 44)
-                    .floatingCard(Circle())
-                    .contentShape(.circle)
-            }
-            .buttonStyle(PressScaleButtonStyle())
-            .accessibilityLabel("Back")
-            .accessibilityIdentifier("editor.done")
+            backButton
 
             if model.hasOtherRecentEdits { stackButton }
 
-            HStack(spacing: 0) {
-                historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
-                    .accessibilityIdentifier("editor.undo")
-                historyButton("arrow.uturn.forward", label: "Redo", isEnabled: model.canRedo) { model.redo() }
-                    .accessibilityIdentifier("editor.redo")
-            }
-            .floatingCard(Capsule())
+            history(.horizontal)
 
             Spacer(minLength: 0)
             sizeLabel
@@ -180,6 +238,45 @@ struct EditorView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+    }
+
+    /// The top bar's controls in a column, where the height is short.
+    private var controlRail: some View {
+        VStack(spacing: 8) {
+            backButton
+            if model.hasOtherRecentEdits { stackButton }
+            history(.vertical)
+            Spacer(minLength: 0)
+            exportMenu
+                .accessibilityLabel("Share, save or copy")
+                .accessibilityIdentifier("export.share")
+        }
+        .padding(.leading, 8)
+        .padding(.vertical, 8)
+    }
+
+    private var backButton: some View {
+        Button(action: close) {
+            Image(systemName: "chevron.backward")
+                .font(.body.weight(.bold))
+                .frame(width: 44, height: 44)
+                .floatingCard(Circle())
+                .contentShape(.circle)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("editor.done")
+    }
+
+    private func history(_ axis: Axis) -> some View {
+        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return stack {
+            historyButton("arrow.uturn.backward", label: "Undo", isEnabled: model.canUndo) { model.undo() }
+                .accessibilityIdentifier("editor.undo")
+            historyButton("arrow.uturn.forward", label: "Redo", isEnabled: model.canRedo) { model.redo() }
+                .accessibilityIdentifier("editor.redo")
+        }
+        .floatingCard(Capsule())
     }
 
     /// Jumps to another recent edit without going back to Home. It shows only when there is one to jump to.
@@ -309,8 +406,10 @@ struct EditorView: View {
     /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
     @ViewBuilder private var bottomBar: some View {
         if let panel = model.panel {
-            Color.clear
-                .frame(height: panel.panelHeight(scale: textScale))
+            if !layout.panelsBeside {
+                Color.clear
+                    .frame(height: panel.panelHeight(scale: textScale))
+            }
         } else {
             HStack(spacing: 8) {
                 EditorTools(model: model, coach: $coach)
@@ -319,11 +418,26 @@ struct EditorView: View {
             }
             .padding(.horizontal, 6)
             .frame(minHeight: barHeight)
+            .frame(maxWidth: LayoutStyle.barWidth)
             .floatingCard(Capsule())
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .motionTransition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    /// The bar's tools and Copy in a column, where the height is short.
+    private var toolRail: some View {
+        VStack(spacing: 8) {
+            EditorTools(model: model, coach: $coach, axis: .vertical)
+                .padding(.vertical, 6)
+                .frame(minWidth: barHeight)
+                .floatingCard(Capsule())
+            copyButton
+        }
+        .frame(maxHeight: .infinity)
+        .padding(.horizontal, 8)
+        .motionTransition(.move(edge: .trailing).combined(with: .opacity))
     }
 
     /// Copy is the fastest way out: it renders at full resolution, so it shows progress and ignores repeat taps.
@@ -406,7 +520,7 @@ struct EditorView: View {
             .padding(.trailing, 8)
             .padding(.vertical, 8)
             .floatingCard(Capsule())
-            .padding(.top, 60)
+            .padding(.top, topClearance)
             .motionTransition(.move(edge: .top).combined(with: .opacity))
         }
     }
@@ -423,7 +537,7 @@ struct EditorView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .floatingCard(Capsule())
-            .padding(.top, model.recognized == nil ? 60 : 116)
+            .padding(.top, model.recognized == nil ? topClearance : topClearance + 56)
             // A new toast replaces the old one whole, so a message never slides in apart from its card.
             .id(toast.id)
             .motionTransition(.move(edge: .top).combined(with: .opacity))

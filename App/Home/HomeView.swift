@@ -276,7 +276,10 @@ struct HomeView: View {
                     }
                 }
             }
+            // One readable column, centered, so the cards keep their shape on iPad and on a phone on its side.
+            .frame(maxWidth: LayoutStyle.readableWidth, alignment: .leading)
             .padding(.horizontal, Theme.Space.page)
+            .frame(maxWidth: .infinity)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }

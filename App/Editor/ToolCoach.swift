@@ -4,6 +4,7 @@ import SwiftUI
 struct ToolCoach: View {
     let tool: EditorTool
     let dismiss: () -> Void
+    @Environment(\.layoutStyle) private var layout
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -33,7 +34,8 @@ struct ToolCoach: View {
             }
             .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
             .padding(.horizontal, 24)
-            .padding(.bottom, 88)
+            // Above the bottom bar. On a phone on its side the bar is a rail at the side.
+            .padding(.bottom, layout == .rail ? 24 : 88)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isModal)
             // The card is modal, so VoiceOver cannot reach the scrim that closes it. The escape gesture closes it.
