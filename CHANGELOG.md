@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.19](https://github.com/duyet/shott/compare/v0.1.18...v0.1.19) (2026-12-04)
+
+
+### Features
+
+* **arrows:** add the arrow model, geometry and renderer ([18fcf25](https://github.com/duyet/shott/commit/18fcf252591c0dac9a109e2d21bf8825dd4509b1))
+* **arrows:** draw, bend and style arrows in the editor ([8b12833](https://github.com/duyet/shott/commit/8b12833aeb287056d1229105c20de89f0e11cbee))
+* **backdrop:** inset adds space inside the card, Size stays outside ([73690b3](https://github.com/duyet/shott/commit/73690b3c2e3725c528df62bfc2d48500434c9dcb))
+* **editor:** drop the Copy Text tool from the bar ([2bc47f1](https://github.com/duyet/shott/commit/2bc47f1405de680c77f59d91d04e0a3eac0b0452))
+
+
+### Bug Fixes
+
+* **arrows:** draw arrows heavier so they read on a phone ([54f2f73](https://github.com/duyet/shott/commit/54f2f735870608047245655233c214f148f3aa3f))
+
 ## [0.1.18](https://github.com/duyet/shott/compare/v0.1.17...v0.1.18) (2026-12-04)
 
 
