@@ -69,7 +69,8 @@ ANIMATIONS = {
     "backdrop": ((("*3-backdrop-panel*",), ("*4-third-gradient*",), ("*5-shadow-raised*",), ("*image-backdrops*",)), (0, 0.14, 1, 0.72)),
     "redact": ((("*2-box-drawn*",), ("*3-box-blurred*",), ("*3-box-pixelated*",), ("*3-box-redacted*",)), (0, 0.15, 1, 0.57)),
     "arrow": (("gif-arrow-*",), (0, 0.12, 1, 0.80)),
-    "crop": (("gif-crop-*",), (0, 0.12, 1, 0.97)),
+    # Frames 03 and 04 catch the turn mid-animation, so the GIF keeps the shot and its first quarter turn.
+    "crop": ((("gif-crop-01",), ("gif-crop-02",)), (0, 0.14, 1, 0.97)),
     "editor": ((("*6-ready-to-copy*",), ("*7-copied-frame-2*",), ("*7-copied-frame-4*",), ("*8-back-home*",)), CANVAS),
 }
 SITE_DIR = k.ROOT / "site" / "public" / "screens"

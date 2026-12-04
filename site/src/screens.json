@@ -27,12 +27,12 @@
   "arrow": {
     "w": 640,
     "h": 640,
-    "gif": false
+    "gif": true
   },
   "crop": {
     "w": 640,
     "h": 1155,
-    "gif": false
+    "gif": true
   },
   "text": {
     "w": 640,
