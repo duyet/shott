@@ -10,7 +10,7 @@ const phones = [
   { src: "/screens/backdrop.jpg", alt: "The Backdrop panel with gradients and wallpapers" },
 ];
 
-type Feature = { light: string; bold: string; text: string; ground: string; doodle: DoodleName; more?: string };
+type Feature = { light: string; bold: string; text: string; ground: string; doodle: DoodleName; more?: string; shot?: { src: string; alt: string } };
 
 const features: Feature[] = [
   {
@@ -24,10 +24,12 @@ const features: Feature[] = [
   {
     light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
     text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Drag over anything else: blur just the words, pixelate, black it out or erase it, in the color you pick.",
+    shot: { src: "/screens/redact.jpg", alt: "A screenshot in Shott with an email address and a card number hidden under blur and black boxes" },
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
     text: "Drag over a message to copy its text. QR codes and links are read too, all on your iPhone.",
+    shot: { src: "/screens/text.jpg", alt: "Shott showing the text found in a screenshot, ready to copy" },
   },
   {
     light: "From the ", bold: "share sheet", doodle: "share", more: "shortcuts", ground: "bg-lavender",
@@ -141,6 +143,7 @@ export function Home() {
                 <Headline light={f.light} bold={f.bold} />
               </h3>
               <p className="text-base opacity-85">{f.text}</p>
+              {f.shot ? <Phone {...f.shot} className="mx-auto mt-2 w-full max-w-[220px]" /> : null}
               {f.more ? (
                 <div className="mt-auto pt-2">
                   <More id={f.more} />
