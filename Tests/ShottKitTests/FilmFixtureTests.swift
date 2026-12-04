@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import Testing
-import UIKit
 import Vision
 @testable import Shott
 
@@ -49,35 +48,6 @@ struct FilmFixtureTests {
                 #expect(image.width > 1179, "A backdrop frames the card")
             }
             try write(Exporter.pngData(image), as: "film-export-post-0\(index + 1).png")
-        }
-    }
-
-    /// Temporary: what Vision reads from key lines drawn like the terminal's, and what SensitiveText finds in it.
-    @Test func probeKeyLines() throws {
-        let candidates = [
-            "api_key=3f9a2b7c1d8e4f60a5b2", "API_KEY=3f9a2b7c1d8e4f60a5b2", "API_TOKEN=3f9a2b7c1d8e4f60a5b2",
-            "API_KEY=9f86d081884c7d659a2feaa0c55ad015", "API_KEY=Xk9fQ2mL7vR4tB8wN3pZ6hJ1",
-            "api_key: 3f9a2b7c1d8e4f60a5b2", "API_KEY=\"3f9a2b7c1d8e4f60a5b2\"", "DB_PASSWORD=hunter2-horse",
-        ]
-        let size = CGSize(width: 1179, height: 2556)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let font = UIFont.monospacedSystemFont(ofSize: 40, weight: .regular)
-        let ink = UIColor(red: 0.91, green: 0.91, blue: 0.92, alpha: 1)
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor(red: 0.063, green: 0.067, blue: 0.078, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            for (index, line) in candidates.enumerated() {
-                let center = size.height * (0.10 + 0.068 * CGFloat(index))
-                (line as NSString).draw(
-                    at: CGPoint(x: 53, y: center - font.lineHeight / 2),
-                    withAttributes: [.font: font, .foregroundColor: ink])
-            }
-        }
-        let cgImage = try #require(image.cgImage)
-        for line in try Self.read(cgImage) {
-            print("film probe read=\(line) found=\(SensitiveText.ranges(in: line).map { String(line[$0]) })")
         }
     }
 

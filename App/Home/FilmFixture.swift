@@ -239,7 +239,8 @@ private struct FixtureCanvas {
             align: .center)
 
         // A prompt line starts with "$". The request header keeps "Bearer" and its token on one line, so Vision reads
-        // them together, as SensitiveText needs.
+        // them together, as SensitiveText needs. Vision reads the upper-case "API_KEY" in Cyrillic look-alikes, so the
+        // key's value is one SensitiveText finds without its name: a long run that mixes cases and digits.
         let lines: [(isPrompt: Bool, text: String)] = [
             (true, "ssh deploy@192.168.1.20"), (false, "Welcome back, deploy."), (false, ""),
             (true, "cat .env"), (false, "APP_ENV=production"), (false, "API_KEY=Xk9fQ2mL7vR4tB8wN3pZ6hJ1"),
