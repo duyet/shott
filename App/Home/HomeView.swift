@@ -175,7 +175,7 @@ final class HomeModel {
 struct HomeView: View {
     @State private var model = HomeModel()
     @State private var isSettingsPresented = false
-    @State private var hasClipboardImage = UIPasteboard.general.hasImages
+    @State private var hasClipboardImage = HomeView.clipboardHoldsAnotherImage()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let inbox = IncomingImageInbox.shared
@@ -300,9 +300,16 @@ struct HomeView: View {
         }
     }
 
-    /// `hasImages` does not show the paste prompt. The pasteboard contents are never read here.
+    /// An image on the clipboard that Shott did not just copy itself. `hasImages` and `changeCount` do not show the
+    /// paste prompt. The pasteboard contents are never read here.
+    private static func clipboardHoldsAnotherImage() -> Bool {
+        let pasteboard = UIPasteboard.general
+        let own = SharedContainer.defaults.object(forKey: SettingKey.ownCopyChangeCount) as? Int
+        return pasteboard.hasImages && own != pasteboard.changeCount
+    }
+
     private func refreshClipboard() {
-        hasClipboardImage = UIPasteboard.general.hasImages
+        hasClipboardImage = Self.clipboardHoldsAnotherImage()
     }
 
     private var topBar: some View {

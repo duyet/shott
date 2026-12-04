@@ -15,4 +15,6 @@ enum SettingKey {
     static let copySaves = "copySavesToPhotos"
     static let copyStays = "copyKeepsEditing"
     static let drawHint = "didShowDrawHint"
+    /// The pasteboard change count right after Shott copied its own picture. Home does not offer to paste that picture.
+    static let ownCopyChangeCount = "ownCopyChangeCount"
 }

@@ -466,6 +466,8 @@ struct EditorView: View {
                 return
             }
             UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
+            // Home must not offer to paste this picture back. `changeCount` shows no paste prompt.
+            SharedContainer.defaults.set(UIPasteboard.general.changeCount, forKey: SettingKey.ownCopyChangeCount)
             isCopying = false
             successCount += 1
             model.trackExport(.copy)

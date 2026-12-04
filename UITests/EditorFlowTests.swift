@@ -87,6 +87,10 @@ final class EditorFlowTests: XCTestCase {
         attachScreenshot("8 Back home", app)
 
         // Read the pasteboard back through the app's own Paste button: a read from the test runner would raise the system paste prompt.
+        // Home hides Paste for Shott's own copy, and a `-uitest` launch resets that memory.
+        app.terminate()
+        app.launchArguments = ["-uitest"]
+        app.launch()
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()

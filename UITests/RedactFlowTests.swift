@@ -55,6 +55,10 @@ final class RedactFlowTests: XCTestCase {
         copy.tap()
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 15))
 
+        // Home hides Paste for Shott's own copy, and a `-uitest` launch resets that memory.
+        app.terminate()
+        app.launchArguments = ["-uitest"]
+        app.launch()
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()

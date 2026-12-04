@@ -59,4 +59,16 @@ final class HomeTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    /// Copy puts the finished picture on the clipboard. Home must not offer to paste it back as a new screenshot.
+    func testHomeDoesNotOfferToPasteTheImageShottJustCopied() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        let copy = app.buttons["export.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 15))
+        copy.tap()
+        XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["home.paste"].exists, "Shott's own copy should not show Paste")
+    }
 }
