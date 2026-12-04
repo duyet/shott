@@ -276,6 +276,16 @@ final class EditorModel {
     private(set) var isReshaping = false
     var isCropped: Bool { document.crop != PixelRect(document.orientedSize) }
 
+    /// Whether the edit already has this tool's work, which the bar marks.
+    func isInUse(_ tool: EditorTool) -> Bool {
+        switch tool {
+        case .backdrop: document.backdrop != nil
+        case .crop: isCropped || Orientation.normalized(document.quarters) != 0
+        case .redact: !document.redactions.isEmpty
+        case .arrow: !document.arrows.isEmpty
+        }
+    }
+
     func apply(_ change: (inout ShotDocument) -> Void) {
         if draft != nil {
             change(&draft!)

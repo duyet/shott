@@ -50,6 +50,36 @@ struct EditorModelTests {
         #expect(model.document.backdrop?.shadow == 0.9)
     }
 
+    /// Issue #27: the bar marks each tool the edit already uses, so each one has to follow its own part of the
+    /// document, and stop when Undo takes that part away.
+    @Test func aToolIsInUseOnlyWhileTheEditHasItsWork() throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults())
+        func inUse() -> [EditorTool] { EditorTool.allCases.filter(model.isInUse) }
+        #expect(inUse() == [])
+
+        model.open(.backdrop)
+        #expect(inUse() == [.backdrop])
+        model.undo()
+
+        model.setCropAspect(.square)
+        #expect(inUse() == [.crop])
+        model.undo()
+
+        // A turn alone leaves the crop covering the whole picture, and Rotate belongs to the Crop tool.
+        model.rotateClockwise()
+        #expect(inUse() == [.crop])
+        model.undo()
+
+        model.apply { $0.redactions = [Redaction(rect: PixelRect(x: 1, y: 1, width: 10, height: 10), style: .blur)] }
+        #expect(inUse() == [.redact])
+        model.undo()
+
+        model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
+        #expect(inUse() == [.arrow])
+        model.undo()
+        #expect(inUse() == [])
+    }
+
     /// The last pick is the default: no star to press, and opening the panel alone picks nothing.
     @Test func aNewScreenshotOpensWithTheLastBackdropPicked() throws {
         let defaults = try makeDefaults()
