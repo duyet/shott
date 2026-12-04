@@ -61,7 +61,7 @@ function Footer() {
           <Doodle name="camera" className="size-14 shrink-0 text-foreground" />
           <span>
             <strong className="block text-base font-extrabold">Shott</strong>
-            An iPhone app by{" "}
+            An iPhone and iPad app by{" "}
             <a href="https://github.com/duyet/shott" className="underline underline-offset-4 hover:text-primary">
               duyet
             </a>

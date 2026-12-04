@@ -7,7 +7,7 @@
 [![CI](https://github.com/duyet/shott/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/duyet/shott/actions/workflows/ci.yml)
 [![TestFlight](https://github.com/duyet/shott/actions/workflows/testflight.yml/badge.svg)](https://github.com/duyet/shott/actions/workflows/testflight.yml)
 
-Shott is an iPhone app that makes a raw screenshot ready to share. Pick a screenshot, add a backdrop, hide what is private, and copy the result.
+Shott is an iPhone and iPad app that makes a raw screenshot ready to share. Pick a screenshot, add a backdrop, hide what is private, and copy the result.
 
 - [Join the beta on TestFlight](https://testflight.apple.com/join/6Abrt6K6)
 - [Visit the website](https://shott.duyet.net)

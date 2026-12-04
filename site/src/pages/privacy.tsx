@@ -30,7 +30,7 @@ export function Privacy() {
             <strong>Crash reports.</strong> When the app crashes, Apple's MetricKit hands Shott a report. Shott sends the exception type, signal, termination reason, app version and the name of the top binary in the stack.
           </li>
           <li>
-            <strong>With every event.</strong> The app version and build, the iOS version, the device family (iPhone), and a random identifier that Shott makes on your iPhone. The identifier is not linked to your name, your Apple Account or your device, and Shott replaces it when you turn sharing off.
+            <strong>With every event.</strong> The app version and build, the iOS version, the device family (iPhone or iPad), and a random identifier that Shott makes on your iPhone. The identifier is not linked to your name, your Apple Account or your device, and Shott replaces it when you turn sharing off.
           </li>
         </ul>
         <p>Shott never sends your images, the text in them, file names, or anything you type. Events travel over HTTPS to PostHog's US servers. Like any web request, they arrive from your network's IP address; Shott asks PostHog not to look up a location from it. Shott does not use this data to track you across other apps or sites.</p>
