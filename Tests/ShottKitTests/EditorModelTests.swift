@@ -188,7 +188,8 @@ struct EditorModelTests {
         #expect(second.document.backdrop?.fill == .photo(photoID: other, blur: 0))
         #expect(EditorModel.defaultPhotoIDs(in: defaults) == [other], "a photo the remembered backdrop does not name")
 
-        model.apply { $0.backdrop?.fill = .photo(photoID: doomed, blur: 0.2) }
+        // A change, so the pick is remembered again; the same fill twice would be no edit at all.
+        model.apply { $0.backdrop?.fill = .photo(photoID: doomed, blur: 0.3) }
         #expect(EditorModel.defaultPhotoIDs(in: defaults) == [doomed])
         try model.deleteBackdropPhoto(doomed, from: store)
 

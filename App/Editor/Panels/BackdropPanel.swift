@@ -320,9 +320,9 @@ struct BackdropPanel: View {
                     selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
                     matching: .images
                 ) { yourPhotoTile }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Your photo")
-                    .accessibilityIdentifier("backdrop.photo.pick")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Your photo")
+                .accessibilityIdentifier("backdrop.photo.pick")
                 ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
                 ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
             }
