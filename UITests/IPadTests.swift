@@ -68,7 +68,8 @@ final class IPadTests: XCTestCase {
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
-        XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy keeps the edit and goes back to Home")
+        XCTAssertTrue(
+            app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy keeps the edit and goes back to Home")
         attachScreenshot("iPad Landscape Home recent", app)
     }
 
