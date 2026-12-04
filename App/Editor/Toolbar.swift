@@ -17,9 +17,12 @@ extension EditorTool {
 struct EditorTools: View {
     let model: EditorModel
     @Binding var coach: EditorTool?
+    /// A row in the bar, or a column in the rail of a phone on its side.
+    var axis: Axis = .horizontal
 
     var body: some View {
-        HStack(spacing: 2) {
+        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
+        stack {
             ForEach(EditorTool.allCases) { tool in
                 let isInUse = model.isInUse(tool)
                 Image(systemName: tool.symbol)
