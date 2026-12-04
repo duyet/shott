@@ -4,6 +4,9 @@
   "locale": "en-US",
   "platform": "IOS",
   "versionString": "auto",
+  "excludeTerritories": [
+    "CHN"
+  ],
   "appInfo": {
     "primaryCategory": "GRAPHICS_AND_DESIGN",
     "secondaryCategory": "PHOTO_AND_VIDEO",

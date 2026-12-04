@@ -4,10 +4,12 @@
 Idempotent: every step reads the current state first and only writes what differs.
 Each step runs on its own, so one Apple error does not stop the others.
 Never submits for review, never uploads screenshots, never changes the app price.
+Removes the territories in excludeTerritories from sale (China mainland needs a security assessment
+and an AIGC filing first) and attaches the newest processed build to the version in Prepare for Submission.
 
 Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (base64 of the .p8).
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_metadata.py [step ...]
-Steps: appinfo agerating contentrights version review testflight (default: all)
+Steps: appinfo agerating contentrights version review testflight availability build (default: all)
 """
 import base64
 import json
@@ -229,8 +231,42 @@ def step_testflight():
     return res
 
 
+def step_availability():
+    """Takes each territory in excludeTerritories off sale; leaves every other territory as it is."""
+    av = call("GET", f"/v1/apps/{APP}/appAvailabilityV2")["data"]["id"]
+    tas = get_all(f"/v2/appAvailabilities/{av}/territoryAvailabilities?include=territory&limit=200")
+    res = []
+    for code in CFG["excludeTerritories"]:
+        ta = next((t for t in tas if t["relationships"]["territory"]["data"]["id"] == code), None)
+        if ta is None:
+            res.append(f"{code}: not listed")
+        elif not ta["attributes"].get("available"):
+            res.append(f"{code}: already off sale")
+        else:
+            call("PATCH", f"/v1/territoryAvailabilities/{ta['id']}", {"data": {
+                "type": "territoryAvailabilities", "id": ta["id"], "attributes": {"available": False}}})
+            res.append(f"{code}: taken off sale")
+    return res
+
+
+def step_build():
+    """Attaches the newest VALID build of this version, so the version is ready for review."""
+    vid, _ = editable_version()
+    builds = call("GET", f"/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={CFG['versionString']}"
+                         "&filter[processingState]=VALID&sort=-uploadedDate&limit=1")["data"]
+    if not builds:
+        return [f"no processed build of {CFG['versionString']} yet"]
+    bid, number = builds[0]["id"], builds[0]["attributes"].get("version")
+    cur = call("GET", f"/v1/appStoreVersions/{vid}/relationships/build").get("data")
+    if cur and cur.get("id") == bid:
+        return [f"build {number}: already attached"]
+    call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": {"type": "builds", "id": bid}})
+    return [f"build {number}: attached"]
+
+
 STEPS = {"appinfo": step_appinfo, "agerating": step_agerating, "contentrights": step_contentrights,
-         "version": step_version, "review": step_review, "testflight": step_testflight}
+         "version": step_version, "review": step_review, "testflight": step_testflight,
+         "availability": step_availability, "build": step_build}
 
 if __name__ == "__main__":
     failed = 0
