@@ -220,6 +220,57 @@ struct Redaction: Identifiable, Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// A point in image pixels in the turned frame, origin top-left. Fractions of a pixel are kept, so a curve stays
+/// smooth.
+struct PixelPoint: Codable, Equatable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+    init(x: Double, y: Double) { self.x = x; self.y = y }
+    init(_ point: CGPoint) { self.init(x: Double(point.x), y: Double(point.y)) }
+    var cgPoint: CGPoint { CGPoint(x: x, y: y) }
+}
+
+/// How an arrow is drawn.
+enum ArrowStyle: String, Codable, CaseIterable, Sendable {
+    /// A shaft that grows from a thin tail into a filled head, all in the tint.
+    case bold
+    /// The bold shape, hollow: an edge in the tint around a light fill.
+    case outline
+    /// An even stroke with an open V head.
+    case line
+    /// The line with a V head at both ends.
+    case double
+}
+
+/// An arrow drawn over the screenshot. Its points are in the turned frame, as redaction rects are.
+struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
+    let id: UUID
+    var start: PixelPoint
+    /// The point the curve passes through at its middle, where the middle handle sits. On the line from start to
+    /// end the arrow is straight.
+    var control: PixelPoint
+    var end: PixelPoint
+    var style: ArrowStyle
+    /// How thick, 0...1. `ArrowGeometry.lineWidth` maps it to pixels of the picture, so arrows scale with it.
+    var width: Double
+    var tint: RedactTint
+
+    static let defaultWidth = 0.35
+
+    init(
+        id: UUID = UUID(), start: PixelPoint, control: PixelPoint? = nil, end: PixelPoint, style: ArrowStyle = .bold,
+        width: Double = Arrow.defaultWidth, tint: RedactTint = .coral
+    ) {
+        self.id = id
+        self.start = start
+        self.control = control ?? PixelPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+        self.end = end
+        self.style = style
+        self.width = min(max(width, 0), 1)
+        self.tint = tint
+    }
+}
+
 /// The editable part of a document. The source image is stored once beside it, so this is all a saved edit needs to encode.
 struct DocumentState: Codable, Equatable, Sendable {
     var crop: PixelRect
@@ -227,15 +278,18 @@ struct DocumentState: Codable, Equatable, Sendable {
     var redactions: [Redaction]
     /// Clockwise quarter turns from the source. Crop and redactions are in that orientation. Old saves omit it.
     var quarters: Int
+    /// Drawn on top of the redacted screenshot. Edits saved before arrows existed omit it.
+    var arrows: [Arrow]
 
-    init(crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0) {
+    init(crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = []) {
         self.crop = crop
         self.backdrop = backdrop
         self.redactions = redactions
         self.quarters = quarters
+        self.arrows = arrows
     }
 
-    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters }
+    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -243,16 +297,18 @@ struct DocumentState: Codable, Equatable, Sendable {
         backdrop = try c.decodeIfPresent(Backdrop.self, forKey: .backdrop)
         redactions = try c.decode([Redaction].self, forKey: .redactions)
         quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
+        arrows = try c.decodeIfPresent([Arrow].self, forKey: .arrows) ?? []
     }
 }
 
-/// The whole edit. A value: undo is a stack of these. Redactions burn in only at render time.
+/// The whole edit. A value: undo is a stack of these. Redactions and arrows are drawn only at render time.
 struct ShotDocument: Equatable, Sendable {
     let source: SourceImage
     var crop: PixelRect
     var backdrop: Backdrop?
     var redactions: [Redaction]
     var quarters: Int
+    var arrows: [Arrow]
 
     init(source: SourceImage, backdrop: Backdrop? = nil) {
         self.source = source
@@ -260,6 +316,7 @@ struct ShotDocument: Equatable, Sendable {
         self.backdrop = backdrop
         self.redactions = []
         self.quarters = 0
+        self.arrows = []
     }
 
     init(source: SourceImage, state: DocumentState) {
@@ -268,9 +325,10 @@ struct ShotDocument: Equatable, Sendable {
         self.backdrop = state.backdrop
         self.redactions = state.redactions
         self.quarters = state.quarters
+        self.arrows = state.arrows
     }
 
     var state: DocumentState {
-        DocumentState(crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters)
+        DocumentState(crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows)
     }
 }

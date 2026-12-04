@@ -1,7 +1,7 @@
 import CoreGraphics
 
 enum Renderer {
-    /// Turn, crop, redactions, then backdrop. Preview and export both call this, so they cannot drift.
+    /// Turn, crop, redactions, arrows, then backdrop. Preview and export both call this, so they cannot drift.
     /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
     /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
     /// `cache` lets renders of one edit share the burned-in shot. It never changes the picture.
@@ -27,16 +27,24 @@ enum Renderer {
         let layout = Layout.canvas(for: doc)
         let outSize = outputSize(canvas: layout.size, maxPixel: maxPixel)
 
+        // Arrows go on the redacted shot at the size it is drawn, before the backdrop.
+        let turned = doc.orientedSize
+        func marked(_ size: PixelSize) throws -> CGImage {
+            try ArrowRenderer.marked(
+                redacted, with: doc.arrows, crop: crop, shortSide: Double(min(turned.width, turned.height)), size: size)
+        }
         guard let backdrop = doc.backdrop else {
-            return try Raster.scaled(redacted, to: outSize)
+            return try Raster.scaled(marked(outSize), to: outSize)
         }
         let sx = Double(outSize.width) / Double(layout.size.width)
         let sy = Double(outSize.height) / Double(layout.size.height)
         func scaled(_ rect: CGRect) -> CGRect {
             CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy)
         }
+        let shot = scaled(layout.imageRect).size
+        let shotSize = PixelSize(width: max(Int(shot.width.rounded()), 1), height: max(Int(shot.height.rounded()), 1))
         return try BackdropRenderer.render(
-            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: scaled(layout.imageRect),
+            image: marked(shotSize), backdrop: backdrop, canvas: outSize, imageRect: scaled(layout.imageRect),
             cardRect: scaled(layout.cardRect), photos: photos, cache: cache)
     }
 

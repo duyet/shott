@@ -172,6 +172,13 @@ actor RecentStore {
             if case .text(let boxes) = redaction.target { scaled.target = .text(boxes: boxes.map(outward)) }
             return scaled
         }
+        result.arrows = state.arrows.map { arrow in
+            var scaled = arrow
+            scaled.start = PixelPoint(x: arrow.start.x * sx, y: arrow.start.y * sy)
+            scaled.control = PixelPoint(x: arrow.control.x * sx, y: arrow.control.y * sy)
+            scaled.end = PixelPoint(x: arrow.end.x * sx, y: arrow.end.y * sy)
+            return scaled
+        }
         return result
     }
 

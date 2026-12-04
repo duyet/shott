@@ -449,6 +449,7 @@ final class EditorModel {
             let size = doc.orientedSize
             doc.crop = Orientation.rotateCW(doc.crop, in: size)
             doc.redactions = doc.redactions.map { Orientation.rotateCW($0, in: size) }
+            doc.arrows = doc.arrows.map { Orientation.rotateCW($0, in: size) }
             doc.quarters = (Orientation.normalized(doc.quarters) + 1) % 4
         }
     }

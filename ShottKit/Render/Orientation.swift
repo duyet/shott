@@ -25,6 +25,19 @@ enum Orientation {
         return turned
     }
 
+    /// A point turns with the frame: `(x, y)` in `(W, H)` becomes `(H - y, x)`.
+    static func rotateCW(_ point: PixelPoint, in size: PixelSize) -> PixelPoint {
+        PixelPoint(x: Double(size.height) - point.y, y: point.x)
+    }
+
+    static func rotateCW(_ arrow: Arrow, in size: PixelSize) -> Arrow {
+        var turned = arrow
+        turned.start = rotateCW(arrow.start, in: size)
+        turned.control = rotateCW(arrow.control, in: size)
+        turned.end = rotateCW(arrow.end, in: size)
+        return turned
+    }
+
     /// The boxes after `quarters` clockwise quarter turns of a frame that was `size` before the first one.
     static func rotateCW(_ redactions: [Redaction], in size: PixelSize, quarters: Int) -> [Redaction] {
         var redactions = redactions
