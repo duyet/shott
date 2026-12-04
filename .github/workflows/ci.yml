@@ -73,7 +73,7 @@ jobs:
 
   build-test:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -172,11 +172,53 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-ui.log | tail -n 120
 
+      # The same build on an iPad: IPadTests opens Home, the editor and each tool, and copies, in light and dark.
+      # The other classes skip there or only run on iPhone, so only this class runs.
+      - name: Pick an iPad simulator
+        id: ipad
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
+          for runtime in preferred + runtimes:
+              pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
+              # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
+              pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
+              if pads:
+                  print(pads[0]["udid"], pads[0]["name"], file=sys.stderr)
+                  print(pads[0]["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "PAD_UDID=$UDID" >> "$GITHUB_ENV"
+          # One simulator at a time on the runner.
+          xcrun simctl shutdown "$SIM_UDID" || true
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+
+      - name: iPad UI tests
+        if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Shott.xcodeproj -scheme Shott \
+            -destination "platform=iOS Simulator,id=$PAD_UDID" \
+            -derivedDataPath DerivedData \
+            -only-testing:ShottUITests/IPadTests \
+            -parallel-testing-enabled NO \
+            -retry-tests-on-failure -test-iterations 2 \
+            -resultBundlePath TestResults-ipad.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-ipad.log | tail -n 120
+
       # Not a gate: names the UI tests that failed once and passed on the retry, so a flake is not hidden.
       - name: UI tests that needed a retry
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          flaky=$(grep -oE "Test Case '-\[[^]]+\]' (passed|failed)" test-ui.log | sort -u \
+          flaky=$(cat test-ui.log test-ipad.log 2>/dev/null | grep -oE "Test Case '-\[[^]]+\]' (passed|failed)" | sort -u \
             | sed -E "s/ (passed|failed)$//" | sort | uniq -d || true)
           {
             echo "## UI tests that needed a retry"
@@ -188,7 +230,9 @@ jobs:
 
       - name: Export UI screenshots
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: python3 .github/scripts/export-ui-screenshots.py TestResults-ui.xcresult ui-screenshots
+        run: |
+          python3 .github/scripts/export-ui-screenshots.py TestResults-ui.xcresult ui-screenshots
+          python3 .github/scripts/export-ui-screenshots.py TestResults-ipad.xcresult ui-screenshots
 
       # Not a gate: AccessibilityAuditTests prints what Xcode's audit finds, for the review rounds to read.
       - name: Accessibility audit report
@@ -215,7 +259,7 @@ jobs:
       - name: Test failures
         if: failure()
         run: |
-          cat test-unit.log test-ui.log > test.log 2>/dev/null || true
+          cat test-unit.log test-ui.log test-ipad.log > test.log 2>/dev/null || true
           {
             echo "## Test failures"
             echo ""
@@ -255,7 +299,9 @@ jobs:
           for BUNDLE in "$APP" "$APPEX"; do
             FAMILY=$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$BUNDLE/Info.plist" | tr -d ' {}\n' | sed 's/Array//')
             echo "$BUNDLE UIDeviceFamily: $FAMILY"
-            if echo "$FAMILY" | grep -q 2; then echo "::error::$BUNDLE supports iPad"; status=1; fi
+            if ! echo "$FAMILY" | grep -q 1 || ! echo "$FAMILY" | grep -q 2; then
+              echo "::error::$BUNDLE must support iPhone and iPad (1 and 2)"; status=1
+            fi
             if [ ! -f "$BUNDLE/PrivacyInfo.xcprivacy" ]; then echo "::error::$BUNDLE has no PrivacyInfo.xcprivacy"; status=1; fi
           done
           exit $status
