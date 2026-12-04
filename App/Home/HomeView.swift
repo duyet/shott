@@ -22,6 +22,8 @@ struct SharedFile: Identifiable {
 final class HomeModel {
     var opened: OpenedShot?
     var isLoading = false
+    /// The Recent being read from disk. Taps on any tile are ignored until it is open or has failed.
+    private(set) var openingRecentID: UUID?
     var loadError: String?
     var isFileImporterPresented = false
     /// The PNG the share sheet is showing. Its folder is removed when the sheet closes.
@@ -95,7 +97,10 @@ final class HomeModel {
     }
 
     func open(_ recent: RecentEdit) {
+        guard openingRecentID == nil, opened == nil else { return }
+        openingRecentID = recent.id
         Task {
+            defer { openingRecentID = nil }
             guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
                 analytics.track(.openFailed(.recent))
                 loadError = "This edit couldn't be opened."

@@ -13,6 +13,7 @@ struct RecentRow: View {
                     model.open(recent)
                 } label: {
                     RecentTile(recent: recent)
+                        .overlay { loadingVeil(for: recent) }
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .contextMenu {
@@ -29,6 +30,19 @@ struct RecentRow: View {
                 .accessibilityHint("Opens it with every setting. Actions: duplicate, share, delete.")
                 .accessibilityIdentifier("recent.\(index)")
             }
+        }
+    }
+}
+
+private extension RecentRow {
+    /// Dims the tile being opened and shows a small spinner on it.
+    @ViewBuilder func loadingVeil(for recent: RecentEdit) -> some View {
+        if model.openingRecentID == recent.id {
+            ZStack {
+                Theme.page.opacity(0.6)
+                ProgressView()
+            }
+            .clipShape(.rect(cornerRadius: 22, style: .continuous))
         }
     }
 }
