@@ -61,6 +61,10 @@ final class HomeModel {
                 preconditionFailure("The fixture photo could not be stored: \(error)")
             }
         }
+        if let film = FilmFixture.requested {
+            open(SourceImage(film.make()), from: .files)
+            return
+        }
         guard ProcessInfo.processInfo.arguments.contains(SampleScreenshot.launchArgument) else { return }
         let withPrivateDetail = ProcessInfo.processInfo.arguments.contains(SampleScreenshot.privateDetailArgument)
         open(SourceImage(SampleScreenshot.make(withPrivateDetail: withPrivateDetail)), from: .files)
@@ -296,7 +300,7 @@ struct HomeView: View {
             Group {
                 switch shot.content {
                 case .new(let source):
-                    EditorView(source: source, onClose: closeEditor)
+                    EditorView(source: source, onClose: closeEditor, onCopy: FilmFixture.keepExport)
                 case .recent(let document, let id):
                     EditorView(document: document, recentID: id, onClose: closeEditor)
                 }

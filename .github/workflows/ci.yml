@@ -73,7 +73,8 @@ jobs:
 
   build-test:
     runs-on: macos-26
-    timeout-minutes: 45
+    # The film captures (FilmCaptureTests) add about ten minutes to the UI tests.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -144,8 +145,12 @@ jobs:
 
       - name: Unit tests
         timeout-minutes: 10
+        # FilmFixtureTests writes the film's fixtures and the stat card's renders here (FILM_DIR in the test).
+        env:
+          TEST_RUNNER_FILM_DIR: ${{ github.workspace }}/ui-screenshots
         run: |
           set -o pipefail
+          mkdir -p ui-screenshots
           xcodebuild test-without-building \
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
@@ -156,9 +161,13 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
 
+      # The film's share capture opens the stat card from Photos. Added last, so it is the newest photo.
+      - name: Film stat card in Photos
+        run: xcrun simctl addmedia "$SIM_UDID" ui-screenshots/fixture-post.png
+
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           set -o pipefail
           xcodebuild test-without-building \

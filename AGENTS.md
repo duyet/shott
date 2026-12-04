@@ -44,3 +44,4 @@ Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6,
 
 - Unit tests use Swift Testing in `Tests/ShottKitTests/`. Build fixtures in code.
 - UI tests launch with `-uitest` (animations off, defaults reset) and `-fixture`, force an appearance with `-appearance dark`, and attach screenshots, so a reviewer can check the UI from the `TestResults` and `ui-screenshots` CI artifacts (7 days). CI retries a failed UI test once.
+- The launch film's captures come from `FilmCaptureTests`. `-filmFixture receipt|terminal|chat|bug|post` opens one of the screens `App/Home/FilmFixture.swift` draws, and `FilmFixtureTests` writes those screens and the stat card's backdrop renders to `ui-screenshots`, and CI puts the stat card in Photos for the share capture.
