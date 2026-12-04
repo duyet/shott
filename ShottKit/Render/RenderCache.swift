@@ -1,14 +1,28 @@
 import CoreGraphics
 import Foundation
 
-/// Remembers the last turned picture and the last turned, cropped and redacted screenshot, so a render that changes
-/// only the backdrop or the preview size does not burn the full-size pixels in again, and a scan or a drawn box does
-/// not turn them again. One editor owns one cache and passes it to every render, so the images are freed with the
+/// Remembers the last turned picture, the last turned, cropped and redacted screenshot, and the last blurred photo
+/// or wallpaper layer, so a render that changes only the backdrop or the preview size does not burn the full-size
+/// pixels in again, a scan or a drawn box does not turn them again, and a shadow or corner step does not blur the
+/// backdrop again. One editor owns one cache and passes it to every render, so the images are freed with the
 /// editor. Safe to call from any thread.
 final class RenderCache: @unchecked Sendable {
     /// The most pixels of one remembered image: the largest screenshot the app opens (36 MP, about 144 MB). A
     /// larger shot, such as a stitched capture, is made again on every use, so no huge image is held between renders.
     static let maxPixels = 36_000_000
+
+    /// The most pixels of the remembered blurred backdrop layer. The layer is at most `BackdropRenderer.blurLayerSide`
+    /// on a side, so this is a ceiling that holds one such layer and no more.
+    static let maxBackdropPixels = 1_100_000
+
+    /// Everything that decides the blurred layer of a photo or wallpaper: which picture, how much blur, and the
+    /// canvas it is laid out for (the sigma and the aspect-fill both follow the canvas).
+    struct BackdropKey: Equatable {
+        let fillID: String
+        let blur: Double
+        let source: PixelSize
+        let canvas: PixelSize
+    }
 
     private struct Key: Equatable {
         let source: SourceImage
@@ -23,19 +37,41 @@ final class RenderCache: @unchecked Sendable {
     }
 
     private let maxPixels: Int
+    private let maxBackdropPixels: Int
     private let lock = NSLock()
     private var entry: (key: Key, image: CGImage)?
     private var turned: (key: TurnKey, image: CGImage)?
+    private var backdrop: (key: BackdropKey, image: CGImage)?
     private var burnCount = 0
     private var turnCount = 0
+    private var blurCount = 0
 
-    init(maxPixels: Int = RenderCache.maxPixels) { self.maxPixels = maxPixels }
+    init(maxPixels: Int = RenderCache.maxPixels, maxBackdropPixels: Int = RenderCache.maxBackdropPixels) {
+        self.maxPixels = maxPixels
+        self.maxBackdropPixels = maxBackdropPixels
+    }
 
     /// How many times the pixels were burned in. Tests hold a budget against it.
     var burns: Int { lock.withLock { burnCount } }
 
     /// How many times the source was turned. Tests hold a budget against it.
     var turns: Int { lock.withLock { turnCount } }
+
+    /// How many times a backdrop layer was blurred. Tests hold a budget against it.
+    var backdropBlurs: Int { lock.withLock { blurCount } }
+
+    /// The blurred layer for `key`: the remembered one when the picture, the blur and the canvas are the same, else
+    /// the result of `blur`. One layer is kept, and none when it is over the pixel cap.
+    func blurredBackdrop(for key: BackdropKey, blur: () throws -> CGImage) rethrows -> CGImage {
+        let hit = lock.withLock { backdrop?.key == key ? backdrop?.image : nil }
+        if let hit { return hit }
+        let image = try blur()
+        lock.withLock {
+            blurCount += 1
+            backdrop = image.width * image.height <= maxBackdropPixels ? (key: key, image: image) : nil
+        }
+        return image
+    }
 
     /// The source of `doc` turned by its quarters: the remembered picture when the source and the turn are the same,
     /// else a new one. Nil when the pixels cannot be read, and then no caller may use the unturned source.

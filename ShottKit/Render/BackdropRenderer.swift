@@ -15,7 +15,8 @@ enum BackdropRenderer {
 
     /// imageRect is in canvas pixels with a top-left origin.
     static func render(
-        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, photos: PhotoBackdropStore = .shared
+        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, photos: PhotoBackdropStore = .shared,
+        cache: RenderCache? = nil
     ) throws -> CGImage {
         let ctx = try Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
@@ -27,7 +28,7 @@ enum BackdropRenderer {
             ctx.clip()
         }
 
-        try drawFill(backdrop.fill, photos: photos, in: ctx, bounds: bounds)
+        try drawFill(backdrop.fill, photos: photos, cache: cache, in: ctx, bounds: bounds)
         try drawSubject(image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds), in: ctx)
         return try Raster.finish(ctx)
     }
@@ -40,7 +41,7 @@ enum BackdropRenderer {
     }
 
     private static func drawFill(
-        _ fill: Fill, photos: PhotoBackdropStore, in ctx: CGContext, bounds: CGRect
+        _ fill: Fill, photos: PhotoBackdropStore, cache: RenderCache?, in ctx: CGContext, bounds: CGRect
     ) throws {
         switch fill {
         case .solid(let color):
@@ -57,13 +58,15 @@ enum BackdropRenderer {
                 drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }
-            try drawWallpaper(wallpaper, blur: blur, in: ctx, bounds: bounds)
+            let id = "wallpaper:\(wallpaperID)"
+            try drawWallpaper(wallpaper, id: id, blur: blur, cache: cache, in: ctx, bounds: bounds)
         case .photo(let photoID, let blur):
             guard let photo = photos.image(id: photoID) else {
                 drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }
-            try drawWallpaper(photo, blur: blur, in: ctx, bounds: bounds)
+            let id = "photo:\(photoID)"
+            try drawWallpaper(photo, id: id, blur: blur, cache: cache, in: ctx, bounds: bounds)
         }
     }
 
@@ -91,8 +94,10 @@ enum BackdropRenderer {
         )
     }
 
+    /// The blurred layer is the costly part, so `cache` keeps the last one for the same picture, blur and canvas.
+    /// A hit is the layer a miss would make, so the cache never changes the picture.
     private static func drawWallpaper(
-        _ wallpaper: CGImage, blur: Double, in ctx: CGContext, bounds: CGRect
+        _ wallpaper: CGImage, id: String, blur: Double, cache: RenderCache?, in ctx: CGContext, bounds: CGRect
     ) throws {
         let fill = max(bounds.width / Double(wallpaper.width), bounds.height / Double(wallpaper.height))
         let size = CGSize(width: Double(wallpaper.width) * fill, height: Double(wallpaper.height) * fill)
@@ -104,15 +109,22 @@ enum BackdropRenderer {
             ctx.draw(wallpaper, in: rect)
             return
         }
-        let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
-        let width = max(1, Int((bounds.width * scale).rounded()))
-        let height = max(1, Int((bounds.height * scale).rounded()))
-        let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
-        let layer = try Raster.makeContext(width: width, height: height)
-        layer.draw(
-            wallpaper,
-            in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
-        ctx.draw(Raster.blurred(try Raster.finish(layer), sigma: sigma * scale), in: bounds)
+        func blurredLayer() throws -> CGImage {
+            let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
+            let width = max(1, Int((bounds.width * scale).rounded()))
+            let height = max(1, Int((bounds.height * scale).rounded()))
+            let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
+            let layer = try Raster.makeContext(width: width, height: height)
+            layer.draw(
+                wallpaper,
+                in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
+            return Raster.blurred(try Raster.finish(layer), sigma: sigma * scale)
+        }
+        let key = RenderCache.BackdropKey(
+            fillID: id, blur: blur, source: PixelSize(width: wallpaper.width, height: wallpaper.height),
+            canvas: PixelSize(width: Int(bounds.width), height: Int(bounds.height)))
+        let blurred = try cache?.blurredBackdrop(for: key, blur: blurredLayer) ?? blurredLayer()
+        ctx.draw(blurred, in: bounds)
     }
 
     // MARK: Mesh

@@ -151,18 +151,55 @@ struct RenderPerfTests {
         #expect(moved < 5000, "a box move at full resolution regressed: \(moved) ms")
     }
 
-    /// A wallpaper or photo is up to 2048 x 2048. Every slider step draws it at the canvas size, then the shadow,
-    /// and with blur a Core Image pass. The photo store takes the same path as a bundled wallpaper.
-    @Test func aBackdropSliderStepOverABlurredPhotoStaysInThePreviewBudget() throws {
-        let directory = FileManager.default.temporaryDirectory.appending(
-            path: "shott-perf-photos-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+    private static func blurredPhotoDocument(
+        in directory: URL
+    ) throws -> (document: ShotDocument, photos: PhotoBackdropStore) {
         let photos = PhotoBackdropStore(directory: directory)
         let id = try photos.add(Exporter.pngData(RenderFixture.image(width: 3000, height: 3000, stripes: true)))
         #expect(photos.image(id: id)?.width == PhotoBackdropStore.maxPixel)
 
         var document = Self.redactedDocument()
         document.backdrop = Backdrop(fill: .photo(photoID: id, blur: 0.6))
+        return (document, photos)
+    }
+
+    private static func temporaryPhotoDirectory() -> URL {
+        FileManager.default.temporaryDirectory.appending(
+            path: "shott-perf-photos-\(UUID().uuidString)", directoryHint: .isDirectory)
+    }
+
+    /// A wallpaper or photo is up to 2048 x 2048. A shadow, corner or offset step leaves the picture, the blur and
+    /// the canvas alone, so the blurred layer is made once and each step only draws it up and composes. The budget
+    /// is the preview's, the same as a gradient step: before the blur was kept this step cost 1.1 s on CI.
+    @Test func aShadowStepOverABlurredPhotoStaysInThePreviewBudget() throws {
+        let directory = Self.temporaryPhotoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = try Self.blurredPhotoDocument(in: directory)
+        var document = fixture.document
+        let photos = fixture.photos
+        let cache = RenderCache()
+        _ = try Renderer.render(document, maxPixel: 1200, photos: photos, cache: cache)
+        var shadow = 0.2
+        let step = try Self.sample {
+            shadow = shadow == 0.2 ? 0.6 : 0.2
+            document.backdrop?.shadow = shadow
+            _ = try Renderer.render(document, maxPixel: 1200, photos: photos, cache: cache)
+        }
+        let line = "perf photo_shadow_step_ms=\(Int(step.rounded()))"
+        print(line)
+        Attachment.record(Data(line.utf8), named: "perf-photo-shadow.txt")
+        #expect(cache.backdropBlurs == 1, "Only the first render blurs the photo")
+        #expect(step < 500, "a shadow step over a blurred photo regressed: \(step) ms")
+    }
+
+    /// A padding step changes the canvas, and the blur follows the canvas, so each step blurs again. The budget is
+    /// the one this test had before the blur was kept.
+    @Test func aPaddingStepOverABlurredPhotoStaysInThePreviewBudget() throws {
+        let directory = Self.temporaryPhotoDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = try Self.blurredPhotoDocument(in: directory)
+        var document = fixture.document
+        let photos = fixture.photos
         let cache = RenderCache()
         _ = try Renderer.render(document, maxPixel: 1200, photos: photos, cache: cache)
         var padding = 0.2

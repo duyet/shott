@@ -37,7 +37,8 @@ enum Renderer {
             width: layout.imageRect.width * sx, height: layout.imageRect.height * sy
         )
         return try BackdropRenderer.render(
-            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos)
+            image: redacted, backdrop: backdrop, canvas: outSize, imageRect: imageRect, photos: photos,
+            cache: cache)
     }
 
     /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)
