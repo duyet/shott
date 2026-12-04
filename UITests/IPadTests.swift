@@ -60,7 +60,11 @@ final class IPadTests: XCTestCase {
         }
 
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.buttons["tool.redact"].tap()
+        // The bar moves while the iPad turns. A tap before it settles can miss.
+        let redact = app.buttons["tool.redact"]
+        let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: redact)
+        wait(for: [settled], timeout: 10)
+        redact.tap()
         let done = app.buttons["panel.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertLessThanOrEqual(
