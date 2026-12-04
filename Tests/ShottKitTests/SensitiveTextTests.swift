@@ -218,4 +218,60 @@ struct SensitiveTextTests {
     func leavesFileNamesVersionsAndIdentifiersAlone(line: String) {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
     }
+
+    /// Vision reads the capitals of a monospace font as look-alike Cyrillic and Greek letters ("API_KEY" arrives with
+    /// a Cyrillic A, P and I), so no name pattern matched and the key stayed showing. The letters are code points
+    /// here because they cannot be told apart by eye. The range must cover the value in the line as Vision read it.
+    @Test(arguments: [
+        // "API_KEY" with a Cyrillic A, P, I (Ukrainian) and E.
+        ("\u{0410}\u{0420}\u{0406}_K\u{0415}Y=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
+        // "SECRET_TOKEN" with a Cyrillic E, O and E.
+        ("S\u{0415}CR\u{0415}T_T\u{041E}K\u{0415}N=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
+        // "DB_PASSWORD" with a Cyrillic P, A and O.
+        ("DB_\u{0420}\u{0410}SSW\u{041E}RD=hunter2-horse", "hunter2-horse"),
+        // "AWS_SECRET_ACCESS_KEY" with a Cyrillic A, E, E, A, C, C, E and K.
+        (
+            "\u{0410}WS_S\u{0415}CR\u{0415}T_\u{0410}\u{0421}\u{0421}\u{0415}SS_\u{041A}EY=wJalrXUt-nFEMI8K7MDENG",
+            "wJalrXUt-nFEMI8K7MDENG"
+        ),
+        // "API_KEY" in Greek capitals.
+        ("\u{0391}\u{03A1}\u{0399}_\u{039A}\u{0395}\u{03A5}=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
+        // "TOKEN: " with a Cyrillic T, O, K, E and a Greek N.
+        ("\u{0422}\u{041E}\u{041A}\u{0415}\u{039D}: s3cr3t-v4lu3-x9", "s3cr3t-v4lu3-x9"),
+    ])
+    func findsAValueAfterANameReadWithLookAlikeLetters(line: String, value: String) {
+        #expect(found(line) == [value], "\(line) should hide its value")
+    }
+
+    /// A look-alike inside the hidden value moves nothing: the range is cut from the original line, look-alike
+    /// letters included.
+    @Test(arguments: [
+        ("aws AKI\u{0410}IOSFODNN7EX\u{0410}MPLE", "AKI\u{0410}IOSFODNN7EX\u{0410}MPLE"),
+        ("IBAN D\u{0415}89 3704 0044 0532 0130 00", "D\u{0415}89 3704 0044 0532 0130 00"),
+    ])
+    func rangesCoverLookAlikeLettersInsideTheValue(line: String, value: String) {
+        #expect(found(line) == [value])
+    }
+
+    /// Folding must keep every UTF-16 offset, or a range found in the folded text would cut the original at the wrong
+    /// place. Each look-alike is one unit and maps to one ASCII capital.
+    @Test func foldingKeepsEveryOffset() {
+        for (lookAlike, latin) in SensitiveText.confusables {
+            #expect(String(lookAlike).utf16.count == 1, "\(lookAlike) is one UTF-16 unit")
+            #expect(latin.isASCII && latin.properties.isUppercase, "\(lookAlike) folds to a capital letter")
+        }
+        let line = "\u{0410}\u{0420}\u{0406}_K\u{0415}Y=\u{00FC}\u{4E2D}\u{1F511}3f9a"
+        #expect(SensitiveText.folded(line).utf16.count == line.utf16.count)
+        #expect(SensitiveText.folded(line).hasPrefix("API_KEY="))
+    }
+
+    /// Folding must not turn a Russian or Greek sentence into a match. These are headings and sentences in capitals,
+    /// where every letter is a look-alike or close to one.
+    @Test(arguments: [
+        "Привет, как дела?", "СЕКРЕТНЫЙ ОТЧЁТ ЗА МАРТ 2026", "ТЕХНИЧЕСКОЕ ОПИСАНИЕ ПРОЕКТА", "ΚΑΛΗΜΕΡΑ ΚΟΣΜΕ",
+        "Εδώ είναι η ΑΝΑΦΟΡΑ μας",
+    ])
+    func leavesNonLatinTextAloneNextToTheFold(line: String) {
+        #expect(found(line).isEmpty, "\(line) should not be hidden")
+    }
 }
