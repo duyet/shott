@@ -38,12 +38,23 @@ struct AnalyticsTests {
     /// An instance the user has already said yes to, unless `answered` is false.
     private func makeAnalytics(
         sender: any AnalyticsSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true,
-        answered: Bool = true
+        answered: Bool = true, outbox: URL? = nil
     ) -> Analytics {
         if answered, defaults.object(forKey: Analytics.optOutKey) == nil {
             defaults.set(true, forKey: Analytics.optOutKey)
         }
-        return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
+        guard let outbox else {
+            return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
+        }
+        return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive, outbox: outbox)
+    }
+
+    private func makeOutbox() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "AnalyticsOutbox-\(UUID().uuidString)")
+    }
+
+    private func files(in outbox: URL) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: outbox.path)) ?? []
     }
 
     private func distinctID(in body: Data) throws -> String {
@@ -98,6 +109,72 @@ struct AnalyticsTests {
         #expect(model.loadError != nil)
         #expect(analytics.queue.map(\.name) == ["open_failed"])
         #expect(analytics.queue.first?.properties == ["source": "paste"])
+    }
+
+    /// The share sheet must not wait for the network: the extension writes its events to a file and the app sends them.
+    @Test func eventsQueuedInTheExtensionAreSentByTheApp() async throws {
+        let defaults = try makeDefaults()
+        let outbox = makeOutbox()
+        let extensionSide = makeAnalytics(defaults: defaults, outbox: outbox)
+        extensionSide.track(.editorOpened(.share))
+        extensionSide.track(.toolOpened(.redact))
+        extensionSide.handOff()
+        #expect(extensionSide.queue.isEmpty)
+        #expect(files(in: outbox).count == 1)
+
+        let sender = FakeSender()
+        let app = makeAnalytics(sender: sender, defaults: defaults, outbox: outbox)
+        app.appDidBecomeActive()
+        #expect(app.queue.map(\.name) == ["editor_opened", "tool_opened", "app_opened"])
+        #expect(app.queue.first?.properties == ["source": "share"])
+        #expect(files(in: outbox).isEmpty)
+        await app.flush()
+        #expect(await sender.bodies.count == 1)
+    }
+
+    @Test func nothingIsHandedOffWithoutConsent() throws {
+        let defaults = try makeDefaults()
+        let outbox = makeOutbox()
+        let extensionSide = makeAnalytics(defaults: defaults, answered: false, outbox: outbox)
+        extensionSide.track(.editorOpened(.share))
+        extensionSide.handOff()
+        #expect(files(in: outbox).isEmpty)
+    }
+
+    /// The user can say no in Settings after the extension wrote its file and before the app reads it.
+    @Test func handedOffEventsAreDroppedWhenTheAnswerTurnedOff() async throws {
+        let defaults = try makeDefaults()
+        let outbox = makeOutbox()
+        let extensionSide = makeAnalytics(defaults: defaults, outbox: outbox)
+        extensionSide.track(.editorOpened(.share))
+        extensionSide.handOff()
+        #expect(files(in: outbox).count == 1)
+
+        let sender = FakeSender()
+        let app = makeAnalytics(sender: sender, defaults: defaults, outbox: outbox)
+        defaults.set(false, forKey: Analytics.optOutKey)
+        app.drainHandedOff()
+        #expect(app.queue.isEmpty)
+        #expect(files(in: outbox).isEmpty)
+        await app.flush()
+        #expect(await sender.bodies.isEmpty)
+    }
+
+    @Test func theHandedOffFilesAndTheAppQueueStayBounded() throws {
+        let defaults = try makeDefaults()
+        let outbox = makeOutbox()
+        let extensionSide = makeAnalytics(defaults: defaults, outbox: outbox)
+        for _ in 0..<(Analytics.maxHandedOff + 5) {
+            extensionSide.track(.appOpened())
+            extensionSide.handOff()
+        }
+        #expect(files(in: outbox).count == Analytics.maxHandedOff)
+
+        let app = makeAnalytics(defaults: defaults, outbox: outbox)
+        for _ in 0..<150 { app.track(.appOpened()) }
+        app.drainHandedOff()
+        #expect(app.queue.count == Analytics.maxQueued)
+        #expect(files(in: outbox).isEmpty)
     }
 
     @Test func theQueueKeepsTheNewest100() throws {

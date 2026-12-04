@@ -34,7 +34,7 @@ enum ScanOutcome: String, Sendable {
 
 /// One anonymous event. Every property is a short label chosen in code. Nothing typed, recognized or read from an
 /// image goes in here.
-struct AnalyticsEvent: Equatable, Sendable {
+struct AnalyticsEvent: Equatable, Sendable, Codable {
     let name: String
     let properties: [String: String]
     let date: Date
@@ -199,7 +199,9 @@ struct PostHogSender: AnalyticsSender {
 /// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
 /// the app goes to the background. A failed send goes back in the queue for the next flush. Turning the switch off
 /// clears the queue and stops everything. It does nothing in UI tests and unit tests. The share extension reads the same
-/// opt-out and id from the App Group.
+/// opt-out and id from the App Group. It never sends: when it closes it writes its queue to a file in the App Group
+/// (`handOff`) and the app queues that file's events when it comes to the front (`drainHandedOff`), so the share
+/// sheet never waits for the network.
 @Observable @MainActor
 final class Analytics {
     static let optOutKey = "analyticsEnabled"
@@ -208,6 +210,8 @@ final class Analytics {
     nonisolated static let product = "shott"
     static let maxQueued = 100
     static let flushInterval: Duration = .seconds(30)
+    /// Files the extension may leave unread in the App Group. A write beyond this is dropped.
+    static let maxHandedOff = 20
 
     static let shared = Analytics(isActive: !isDisabledByEnvironment)
 
@@ -228,24 +232,27 @@ final class Analytics {
     @ObservationIgnored private let sender: any AnalyticsSender
     @ObservationIgnored private let context: AnalyticsContext
     @ObservationIgnored private let isActive: Bool
+    @ObservationIgnored private let outbox: URL
     @ObservationIgnored private var isFlushing = false
     @ObservationIgnored private var needsOpenEvent = true
     @ObservationIgnored private var timer: Task<Void, Never>?
 
     init(
         defaults: UserDefaults = SharedContainer.defaults, sender: any AnalyticsSender = PostHogSender(),
-        context: AnalyticsContext = .current(), isActive: Bool = true
+        context: AnalyticsContext = .current(), isActive: Bool = true,
+        outbox: URL = SharedContainer.directory.appending(path: "AnalyticsOutbox", directoryHint: .isDirectory)
     ) {
         self.defaults = defaults
         self.sender = sender
         self.context = context
         self.isActive = isActive
+        self.outbox = outbox
         let answer = defaults.object(forKey: Self.optOutKey) as? Bool
         self.hasAnswered = answer != nil
         self.isEnabled = answer ?? false
     }
 
-    /// Starts the 30 second flush. Call once at launch, in the app. The share extension has no timer and flushes when it closes.
+    /// Starts the 30 second flush. Call once at launch, in the app. The share extension has no timer and hands its events off when it closes.
     func start() {
         guard isActive, timer == nil else { return }
         timer = Task { [weak self] in
@@ -291,8 +298,43 @@ final class Analytics {
         }
     }
 
-    /// One app_opened for the launch, and one each time the app comes back from the background.
+    /// Writes what the share extension has queued to a file in the App Group and empties the queue, so closing the
+    /// sheet needs no network. Only an opted-in process has events to write. A file that cannot be written is dropped,
+    /// and so is any write past `maxHandedOff` unread files.
+    func handOff() {
+        reloadAnswer()
+        guard isActive, isEnabled, !queue.isEmpty else { return }
+        let events = queue
+        queue.removeAll()
+        let files = FileManager.default
+        guard (try? files.contentsOfDirectory(atPath: outbox.path))?.count ?? 0 < Self.maxHandedOff else { return }
+        guard let data = try? JSONEncoder().encode(events) else { return }
+        let name = "\(Int(Date.now.timeIntervalSince1970 * 1000))-\(UUID().uuidString).json"
+        try? files.createDirectory(at: outbox, withIntermediateDirectories: true)
+        try? data.write(to: outbox.appending(path: name), options: .atomic)
+    }
+
+    /// Queues the events the share extension left in the App Group and deletes the files. Under the same consent as
+    /// `track`: with the answer off, the files are deleted and nothing is queued.
+    func drainHandedOff() {
+        guard isActive else { return }
+        reloadAnswer()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: outbox.path)) ?? []
+        for name in names.sorted() where name.hasSuffix(".json") {
+            let url = outbox.appending(path: name)
+            defer { try? FileManager.default.removeItem(at: url) }
+            guard isEnabled, let data = try? Data(contentsOf: url),
+                let events = try? JSONDecoder().decode([AnalyticsEvent].self, from: data)
+            else { continue }
+            queue.append(contentsOf: events)
+        }
+        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
+    }
+
+    /// One app_opened for the launch, and one each time the app comes back from the background. It also queues what
+    /// the share extension handed off.
     func appDidBecomeActive() {
+        drainHandedOff()
         guard needsOpenEvent else { return }
         needsOpenEvent = false
         track(.appOpened())

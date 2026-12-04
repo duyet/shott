@@ -55,20 +55,13 @@ final class ActionViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
-    /// The extension has no flush timer and may be suspended once it completes, so the batch goes out first, for at most
-    /// a couple of seconds.
+    /// The sheet closes at once. The extension may be suspended once it completes, so its events go to a file in the
+    /// App Group and the app sends them when it next comes to the front.
     private func finish() {
         guard !didEnd else { return }
         didEnd = true
-        Task { @MainActor in
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { await Analytics.shared.flush() }
-                group.addTask { try? await Task.sleep(for: .seconds(2)) }
-                await group.next()
-                group.cancelAll()
-            }
-            extensionContext?.completeRequest(returningItems: nil)
-        }
+        Analytics.shared.handOff()
+        extensionContext?.completeRequest(returningItems: nil)
     }
 
     private func cancel() {
