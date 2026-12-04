@@ -52,6 +52,17 @@ final class EditorFlowTests: XCTestCase {
             app.staticTexts["Drag on the image to hide something"].exists,
             "The first-run hint is about the bare editor and stays off a tool")
         attachScreenshot("2 Crop panel", app)
+        // gif-crop-* frames become the website's crop and turn animation. Four quarter turns end where they began.
+        attachScreenshot("gif-crop-01", app)
+        let rotate = app.buttons["crop.rotate"]
+        XCTAssertTrue(rotate.waitForExistence(timeout: 5), "The Crop panel turns the shot")
+        for turn in 2...4 {
+            rotate.tap()
+            Thread.sleep(forTimeInterval: 0.5)
+            attachScreenshot("gif-crop-0\(turn)", app)
+        }
+        rotate.tap()
+        Thread.sleep(forTimeInterval: 0.5)
         done.tap()
 
         app.buttons["tool.backdrop"].tap()

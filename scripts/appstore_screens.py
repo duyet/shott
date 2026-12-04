@@ -11,7 +11,8 @@ Writes, under docs/launch/:
     appstore/iphone-61/NN-key.png   1206 x 2622, the 6.3 and 6.1-inch set (display type APP_IPHONE_61)
     readme/NAME.png                 600 px wide captures for README.md
 
-and site/public/screens/NAME.jpg, 640 px wide captures for the website.
+and, for the website, site/public/screens/NAME.jpg (640 px wide crops of one feature each), NAME.gif for the
+features that move, and site/src/screens.json with their sizes.
 
 Every app screen is a capture. The script stops when a slide has no matching file, so it can not
 ship an invented screen. Each slide picks the first file whose name matches its patterns in SLIDES.
@@ -23,6 +24,8 @@ Output is RGB with no alpha, as App Store Connect requires. The phone is drawn h
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,9 +41,69 @@ PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
 README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
           "backdrop": ("*3-backdrop-panel*",), "redact": ("*2-box-drawn*",)}
 # The website's phone screens (site/public/screens), so shott.duyet.net always shows the current app.
-SITE = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",), "backdrop": ("*3-backdrop-panel*",),
-        "redact": ("*2-box-drawn*",), "text": ("*2-text-copied*",)}
+# The website shows demos, not whole phone screens: each capture is cropped to the part that shows its feature.
+# A crop is (left, top, right, bottom) as fractions of the capture, so it follows the app's layout on every CI run.
+# Each still is (patterns, crop), in the order the page shows them. text is the hold on a word that copies its text.
+CANVAS = (0, 0.15, 1, 0.97)  # the editor below its top bar: the picture, its panel or bar
+SITE = {
+    "home": (("*home-empty-light*",), (0, 0.12, 1, 0.70)),
+    "editor": (("*6-ready-to-copy*",), CANVAS),
+    "backdrop": (("*3-backdrop-panel*",), (0, 0.14, 1, 0.72)),
+    "redact": (("*2-box-drawn*",), (0, 0.15, 1, 0.57)),
+    "hidden": (("*2-auto-hidden*",), (0, 0.13, 1, 0.58)),
+    "arrow": (("*2-arrow-drawn",), (0, 0.28, 1, 0.74)),
+    "crop": (("*2-crop-panel*",), (0, 0.14, 1, 0.97)),
+    "text": (("*2-text-copied*",), (0, 0.13, 1, 0.55)),
+    "recent": (("*home-recent*",), (0, 0.46, 1, 0.83)),
+    "stack": (("*recent-stack-dark*",), (0, 0.72, 1, 0.97)),
+    "dark": (("*editor-dark*",), CANVAS),
+    "share": (("*3-edit-in-shott-listed*",), (0, 0.10, 1, 0.98)),
+}
+# Looping GIFs for the features that move, named like their still. A group is a pattern tuple, or a string such as
+# "gif-arrow-*" that takes every UI test frame of that name in order. A GIF with no frames in the artifact is skipped
+# and the site shows the still, so the new frames appear after the next main CI run.
+GIF_WIDTH = 480
+GIF_MS, GIF_LAST_MS, GIF_COLORS = 800, 1800, 192
+GIF_MAX_BYTES = 1_500_000
+ANIMATIONS = {
+    "backdrop": ((("*3-backdrop-panel*",), ("*4-third-gradient*",), ("*5-shadow-raised*",), ("*image-backdrops*",)), (0, 0.14, 1, 0.72)),
+    "redact": ((("*2-box-drawn*",), ("*3-box-blurred*",), ("*3-box-pixelated*",), ("*3-box-redacted*",)), (0, 0.15, 1, 0.57)),
+    "arrow": (("gif-arrow-*",), (0, 0.12, 1, 0.80)),
+    "crop": (("gif-crop-*",), (0, 0.12, 1, 0.97)),
+    "editor": ((("*6-ready-to-copy*",), ("*7-copied-frame-2*",), ("*7-copied-frame-4*",), ("*8-back-home*",)), CANVAS),
+}
 SITE_DIR = k.ROOT / "site" / "public" / "screens"
+MANIFEST = k.ROOT / "site" / "src" / "screens.json"  # sizes and which stills have a GIF, read by the page
+
+
+def cropped(path: Path, box: tuple[float, float, float, float]) -> Image.Image:
+    capture = Image.open(path).convert("RGB")
+    w, h = capture.size
+    return capture.crop((round(box[0] * w), round(box[1] * h), round(box[2] * w), round(box[3] * h)))
+
+
+def scaled(image: Image.Image, width: int) -> Image.Image:
+    return image.resize((width, round(width * image.height / image.width)), Image.LANCZOS)
+
+
+def frames_for(directory: Path, groups: tuple) -> list[Path]:
+    paths: list[Path] = []
+    for group in groups:
+        if isinstance(group, str):
+            paths += [p for p in sorted(directory.rglob("*.png")) if fnmatch.fnmatch(p.stem.lower(), group)]
+        else:
+            paths.append(k.find_shot(directory, group))
+    return paths
+
+
+def write_gif(frames: list[Image.Image], out: Path) -> None:
+    base = scaled(frames[0], GIF_WIDTH).size
+    pics = [f.resize(base, Image.LANCZOS).quantize(GIF_COLORS) for f in frames]
+    times = [GIF_MS] * (len(pics) - 1) + [GIF_LAST_MS]
+    pics[0].save(out, save_all=True, append_images=pics[1:], duration=times, loop=0, optimize=True, disposal=1)
+    if out.stat().st_size > GIF_MAX_BYTES:
+        out.unlink()
+        raise SystemExit(f"{out.name} is {GIF_MAX_BYTES} bytes or more: use fewer frames or colors")
 
 
 @dataclass(frozen=True)
@@ -136,14 +199,24 @@ def main() -> int:
         print(f"readme/{name}: {shot.name}")
 
     SITE_DIR.mkdir(parents=True, exist_ok=True)
-    for old in SITE_DIR.glob("*.jpg"):
+    for old in [*SITE_DIR.glob("*.jpg"), *SITE_DIR.glob("*.gif")]:
         old.unlink()
-    for name, patterns in SITE.items():
+    manifest: dict[str, dict] = {}
+    for name, (patterns, box) in SITE.items():
         shot = k.find_shot(args.directory, patterns)
-        capture = Image.open(shot).convert("RGB")
-        size = (640, round(640 * capture.height / capture.width))
-        capture.resize(size, Image.LANCZOS).save(SITE_DIR / f"{name}.jpg", quality=85, optimize=True, progressive=True)
+        still = scaled(cropped(shot, box), 640)
+        still.save(SITE_DIR / f"{name}.jpg", quality=85, optimize=True, progressive=True)
+        manifest[name] = {"w": still.width, "h": still.height, "gif": False}
         print(f"site/{name}: {shot.name}")
+    for name, (groups, box) in ANIMATIONS.items():
+        paths = frames_for(args.directory, groups)
+        if len(paths) < 2:
+            print(f"site/{name}.gif: skipped, {len(paths)} frame(s) in the artifact yet")
+            continue
+        write_gif([cropped(p, box) for p in paths], SITE_DIR / f"{name}.gif")
+        manifest[name]["gif"] = True
+        print(f"site/{name}.gif: {len(paths)} frames, {(SITE_DIR / f'{name}.gif').stat().st_size // 1024} KB")
+    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
     return 0
 
 

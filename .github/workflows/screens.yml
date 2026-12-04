@@ -1,7 +1,7 @@
 name: Screens
 
 # Keeps every picture of the app current: after CI passes on main, the UI test captures become the
-# App Store screenshots (docs/launch/appstore), the README captures and the website's phone screens.
+# App Store screenshots (docs/launch/appstore), the README captures and the website's cropped demos and GIFs.
 # A change is committed back to main and the site is redeployed. Runs from pull requests and forks are ignored.
 on:
   workflow_run:
@@ -74,13 +74,13 @@ jobs:
         env:
           RUN_ID: ${{ steps.run.outputs.id }}
         run: |
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard docs/launch site/public/screens)" ]; then
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard docs/launch site/public/screens site/src/screens.json)" ]; then
             echo "Screens already match the app." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/launch site/public/screens
+          git add docs/launch site/public/screens site/src/screens.json
           git commit -m "docs(screens): refresh captures from CI run $RUN_ID"
           git pull --rebase origin main
           git push origin HEAD:main
