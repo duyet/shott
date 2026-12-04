@@ -788,6 +788,13 @@ struct EditorModelTests {
 
     /// A Copy right after a drag used to export before Vision placed the box, so the picture left with the words
     /// the user had just boxed.
+    @Test func anExportFailureNamesItsRealCause() {
+        #expect(ExportError(RedactorError.unreadablePixels) == .redactionFailed)
+        #expect(ExportError(ExporterError.encodingFailed) == .imageFailed)
+        #expect(ExportError.imageFailed.message == "Couldn't make the image. Try again.")
+        #expect(ExportError.redactionFailed.message.contains("redacted"))
+    }
+
     @Test func anExportRightAfterDrawingABoxHidesIt() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())

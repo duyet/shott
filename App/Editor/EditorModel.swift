@@ -112,9 +112,24 @@ struct EditorNotice: Equatable {
     let message: String
 }
 
-enum ExportError: Error {
+enum ExportError: Error, Equatable {
     /// A redaction could not be burned in. Nothing is exported, so hidden pixels never leave the app.
     case redactionFailed
+    /// The picture could not be made for any other reason, such as a failed PNG encode.
+    case imageFailed
+
+    /// The cause of a render or encode failure. Only a `RedactorError` blames the redaction.
+    init(_ error: Error) {
+        self = error is RedactorError ? .redactionFailed : .imageFailed
+    }
+
+    /// The one line to show the user.
+    var message: String {
+        switch self {
+        case .redactionFailed: "Couldn't hide the redacted areas, so nothing was exported."
+        case .imageFailed: "Couldn't make the image. Try again."
+        }
+    }
 }
 
 @Observable @MainActor
@@ -467,11 +482,13 @@ final class EditorModel {
         endGesture()
         let document = document
         let cache = renderCache
-        let png = await Task.detached(priority: .userInitiated) {
-            try? Exporter.pngData(Renderer.render(document, cache: cache))
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try Exporter.pngData(Renderer.render(document, cache: cache)) }
         }.value
-        guard let png else { throw ExportError.redactionFailed }
-        return png
+        switch result {
+        case .success(let png): return png
+        case .failure(let error): throw ExportError(error)
+        }
     }
 
     // MARK: Redact
