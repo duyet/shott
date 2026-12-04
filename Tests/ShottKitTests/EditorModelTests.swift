@@ -50,6 +50,11 @@ struct EditorModelTests {
         #expect(model.document.backdrop?.shadow == 0.9)
     }
 
+    /// The bar shows the tools in the order the owner chose: the ones most edits use first, Crop last.
+    @Test func theBarListsBackdropArrowHideThenCrop() {
+        #expect(EditorTool.allCases == [.backdrop, .arrow, .redact, .crop])
+    }
+
     /// Issue #27: the bar marks each tool the edit already uses, so each one has to follow its own part of the
     /// document, and stop when Undo takes that part away.
     @Test func aToolIsInUseOnlyWhileTheEditHasItsWork() throws {
