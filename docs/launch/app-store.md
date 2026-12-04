@@ -160,7 +160,7 @@ These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device 
 | Secondary category | Photo & Video |
 | Age rating | 4+ (every question No or None; `asc_metadata.py agerating`) |
 | Price | Paid, one-time, no in-app purchase |
-| Devices | iPhone only (`TARGETED_DEVICE_FAMILY: "1"`) |
+| Devices | iPhone and iPad (`TARGETED_DEVICE_FAMILY: "1,2"`); iPad needs a 13-inch screenshot set, see `docs/app-store.md` step 7 |
 | Export compliance | `ITSAppUsesNonExemptEncryption` is NO |
 
 ## App Review notes
