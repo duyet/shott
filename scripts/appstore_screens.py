@@ -65,7 +65,7 @@ SLIDES = [
     Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
           ("*7-copied-frame-3*",), "blush"),
     Slide("arrow", ("Point at", "*what matters*"), "Draw an arrow, then bend it, color it or make it bold.",
-          ("*2-arrow-drawn.*",), "lavender"),
+          ("*2-arrow-drawn", "*2-arrow-drawn*"), "lavender"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), "sky"),
     Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
