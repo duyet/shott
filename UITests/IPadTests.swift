@@ -80,19 +80,14 @@ final class IPadTests: XCTestCase {
         app.descendants(matching: .any)["editor.canvas"].firstMatch
     }
 
-    /// The screen, not the app: an app screenshot on its side comes out cut to the upright frame. The screen comes out
-    /// upright too, so a capture on its side is turned back to how it looks.
+    /// The screen, not the app: an app screenshot on its side comes out cut to the upright frame. The screen's image is
+    /// turned only by its orientation flag, which the saved PNG drops, so it is drawn upright first.
     private func attachScreenshot(_ name: String) {
-        var image = XCUIScreen.main.screenshot().image
-        if XCUIDevice.shared.orientation.isLandscape, image.size.height > image.size.width, let pixels = image.cgImage {
-            let turned = UIImage(cgImage: pixels, scale: image.scale, orientation: .left)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = image.scale
-            image = UIGraphicsImageRenderer(size: turned.size, format: format).image { _ in
-                turned.draw(at: .zero)
-            }
-        }
-        let attachment = XCTAttachment(image: image)
+        let screen = XCUIScreen.main.screenshot().image
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = screen.scale
+        let upright = UIGraphicsImageRenderer(size: screen.size, format: format).image { _ in screen.draw(at: .zero) }
+        let attachment = XCTAttachment(image: upright)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
