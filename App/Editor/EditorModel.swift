@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, crop, redact, arrow
+    case backdrop, arrow, redact, crop
 
     var id: String { rawValue }
 
