@@ -257,9 +257,9 @@ struct EditorCanvas: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// Where the screenshot sits in the displayed render. With no panel open the render carries the backdrop.
+    /// Where the screenshot sits in the displayed render. The render carries the backdrop except while cropping.
     private func imageFrame(in displaySize: CGSize) -> CGRect {
-        guard model.panel == nil else { return CGRect(origin: .zero, size: displaySize) }
+        guard !model.isCropping else { return CGRect(origin: .zero, size: displaySize) }
         let layout = Layout.canvas(for: model.document)
         return SelectionGeometry.imageFrame(
             canvas: layout.size, imageRect: layout.imageRect, displaySize: displaySize)

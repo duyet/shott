@@ -1044,14 +1044,12 @@ final class EditorModel {
             analytics: analytics)
     }
 
-    /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go.
+    /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go. Every other tool
+    /// shows the edit as it will export, backdrop included.
     private var renderInput: ShotDocument {
         var input = document
         if isCropping {
             input.crop = PixelRect(input.orientedSize)
-            input.backdrop = nil
-        } else if isSelecting {
-            // The crop alone, so a drag on screen maps straight to source pixels.
             input.backdrop = nil
         }
         return input
