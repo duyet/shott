@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.20](https://github.com/duyet/shott/compare/v0.1.19...v0.1.20) (2026-12-04)
+
+
+### Features
+
+* **editor:** order the bar Backdrop, Arrow, Hide, Crop ([e5290fa](https://github.com/duyet/shott/commit/e5290faf9a460403c5a80403ae54cdb5f68332da))
+* **home:** fill the Recent grid with larger thumbnails and a time ([75c7c49](https://github.com/duyet/shott/commit/75c7c49d2f6d9f14d48e29a6784f3765cd99f50b))
+* **screens:** crop one demo per feature and build GIFs from CI captures ([8403389](https://github.com/duyet/shott/commit/840338955e5f701fa556088d7701b25998e114e9))
+* **site:** show a demo for every feature ([37d8ef0](https://github.com/duyet/shott/commit/37d8ef06729c4d3935222ad2ff6120e64cf8f35d))
+
+
+### Bug Fixes
+
+* **editor:** keep the backdrop while the Arrow and Hide tools are open ([f058674](https://github.com/duyet/shott/commit/f058674af85f14fe315b7fd75dacd012688898e4))
+* **editor:** mark the tools an edit already uses on the bar ([c847ce2](https://github.com/duyet/shott/commit/c847ce2e624d4f2f34b73bc9c8b6d702c2cf10fd)), closes [#27](https://github.com/duyet/shott/issues/27)
+* **editor:** offset an added arrow or box that would cover another exactly ([f076f3c](https://github.com/duyet/shott/commit/f076f3c2a4a460785ca65d44bfcbdac499bc48d7))
+
 ## [0.1.19](https://github.com/duyet/shott/compare/v0.1.18...v0.1.19) (2026-12-04)
 
 
