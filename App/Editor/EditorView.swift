@@ -423,6 +423,8 @@ struct EditorView: View {
             .padding(.vertical, 12)
             .floatingCard(Capsule())
             .padding(.top, model.recognized == nil ? 60 : 116)
+            // A new toast replaces the old one whole, so a message never slides in apart from its card.
+            .id(toast.id)
             .motionTransition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("toast")
         }

@@ -249,6 +249,13 @@ final class RedactFlowTests: XCTestCase {
 
         let toast = app.staticTexts["Hid 1 private detail"]
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Opening should hide the email")
+        // The store slide is this capture, so wait until the toast has finished sliding in.
+        var frame = toast.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.15)
+            if toast.frame == frame { break }
+            frame = toast.frame
+        }
         attachScreenshot("2 Auto hidden", app)
         let undo = app.buttons["editor.undo"]
         XCTAssertTrue(undo.isEnabled, "Auto-hide is one undo step")
