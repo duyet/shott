@@ -66,6 +66,24 @@ final class ArrowFlowTests: XCTestCase {
         }
     }
 
+    /// Add an arrow twice: the second must not land exactly on the first, or only one arrow would show.
+    func testAddingTwoArrowsShowsTwo() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        let tool = app.buttons["tool.arrow"]
+        XCTAssertTrue(tool.waitForExistence(timeout: 15))
+        tool.tap()
+        let add = app.buttons["arrow.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.0"].firstMatch.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.1"].firstMatch.waitForExistence(timeout: 10))
+        attachScreenshot("Arrow added twice", app)
+        app.terminate()
+    }
+
     /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
