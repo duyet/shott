@@ -46,18 +46,22 @@ enum SensitiveText {
 
     // MARK: Look-alike letters
 
-    /// Capital letters of the Cyrillic and Greek alphabets that look like a Latin one. Vision reads capitals in a
-    /// monospace font as these, so "API_KEY" comes back with a Cyrillic A, P and I and no name pattern matches. Each
-    /// maps one UTF-16 unit to one, so a range found in the folded text is the same range in the original.
+    /// Letters of the Cyrillic and Greek alphabets that look like a Latin one. Vision reads a monospace font as
+    /// these, so "API_KEY" comes back with a Cyrillic A, P and I, "api_key" with a Cyrillic p and i, and no name
+    /// pattern matches. Each maps one UTF-16 unit to one, so a range found in the folded text is the same range in
+    /// the original.
     static let confusables: [Unicode.Scalar: Unicode.Scalar] = [
-        // Cyrillic
+        // Cyrillic capitals
         "\u{0410}": "A", "\u{0412}": "B", "\u{0415}": "E", "\u{041A}": "K", "\u{041C}": "M", "\u{041D}": "H",
         "\u{041E}": "O", "\u{0420}": "P", "\u{0421}": "C", "\u{0422}": "T", "\u{0423}": "Y", "\u{0425}": "X",
         "\u{0405}": "S", "\u{0406}": "I", "\u{0408}": "J",
-        // Greek
+        // Greek capitals
         "\u{0391}": "A", "\u{0392}": "B", "\u{0395}": "E", "\u{0396}": "Z", "\u{0397}": "H", "\u{0399}": "I",
         "\u{039A}": "K", "\u{039C}": "M", "\u{039D}": "N", "\u{039F}": "O", "\u{03A1}": "P", "\u{03A4}": "T",
         "\u{03A5}": "Y", "\u{03A7}": "X",
+        // Lower case: Cyrillic, then the Greek omicron
+        "\u{0430}": "a", "\u{0435}": "e", "\u{043E}": "o", "\u{0440}": "p", "\u{0441}": "c", "\u{0443}": "y",
+        "\u{0445}": "x", "\u{0455}": "s", "\u{0456}": "i", "\u{0458}": "j", "\u{03BF}": "o",
     ]
 
     /// The line with each look-alike letter replaced by its Latin one, so the patterns below see "API_KEY". Same length

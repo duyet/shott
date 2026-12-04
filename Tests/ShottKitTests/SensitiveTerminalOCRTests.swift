@@ -3,9 +3,10 @@ import Testing
 import UIKit
 @testable import Shott
 
-/// A terminal or an editor shows its secrets as upper-case env lines in a monospace font. Vision reads those capitals
-/// as look-alike letters from other scripts, so the name patterns never matched and the values stayed showing. This
-/// runs the real pass on such a screen: every key line is boxed, and the ordinary lines around it are not.
+/// A terminal or an editor shows its secrets as env lines in a monospace font. Vision reads some of those letters as
+/// look-alikes from other scripts ("api_key" came back with a Cyrillic p and i on the CI simulator), so the name
+/// patterns never matched and the values stayed showing. This runs the real pass on such a screen: every key line is
+/// boxed, and the ordinary lines around it are not.
 @Suite(.serialized)
 struct SensitiveTerminalOCRTests {
     static let size = CGSize(width: 1179, height: 2556)
@@ -17,6 +18,7 @@ struct SensitiveTerminalOCRTests {
         ("$ cat .env", false), ("NODE_ENV=production", false), ("API_KEY=3f9a2b7c1d8e4f60a5b2", true),
         ("PORT=3000", false), ("SECRET_TOKEN=s3cr3t-v4lu3-x9", true), ("DB_PASSWORD=hunter2-horse", true),
         ("LOG_LEVEL=debug", false), ("STRIPE_SECRET=ab12-cd34-ef56-gh78", true),
+        ("api_key=3f9a2b7c1d8e4f60a5b2", true), ("password=hunter2-horse", true),
     ]
 
     /// Light text on a dark screen, one line per entry from the top, the way the launch film draws its terminal.

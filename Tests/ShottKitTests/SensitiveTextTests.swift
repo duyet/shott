@@ -219,9 +219,10 @@ struct SensitiveTextTests {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
     }
 
-    /// Vision reads the capitals of a monospace font as look-alike Cyrillic and Greek letters ("API_KEY" arrives with
-    /// a Cyrillic A, P and I), so no name pattern matched and the key stayed showing. The letters are code points
-    /// here because they cannot be told apart by eye. The range must cover the value in the line as Vision read it.
+    /// Vision reads a monospace font as look-alike Cyrillic and Greek letters ("API_KEY" arrives with a Cyrillic A, P
+    /// and I, "api_key" with a Cyrillic p and i), so no name pattern matched and the key stayed showing. The letters
+    /// are code points here because they cannot be told apart by eye. The range must cover the value in the line as
+    /// Vision read it.
     @Test(arguments: [
         // "API_KEY" with a Cyrillic A, P, I (Ukrainian) and E.
         ("\u{0410}\u{0420}\u{0406}_K\u{0415}Y=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
@@ -238,6 +239,12 @@ struct SensitiveTextTests {
         ("\u{0391}\u{03A1}\u{0399}_\u{039A}\u{0395}\u{03A5}=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
         // "TOKEN: " with a Cyrillic T, O, K, E and a Greek N.
         ("\u{0422}\u{041E}\u{041A}\u{0415}\u{039D}: s3cr3t-v4lu3-x9", "s3cr3t-v4lu3-x9"),
+        // "api_key" with a Cyrillic p and i, exactly as Vision returned it for a terminal line.
+        ("a\u{0440}\u{0456}_key=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
+        // "secret_token" with a Cyrillic e, e, o and e.
+        ("s\u{0435}cr\u{0435}t_t\u{043E}k\u{0435}n=3f9a2b7c1d8e4f60a5b2", "3f9a2b7c1d8e4f60a5b2"),
+        // "password" with a Cyrillic p, a and o.
+        ("\u{0440}\u{0430}ssw\u{043E}rd=hunter2-horse", "hunter2-horse"),
     ])
     func findsAValueAfterANameReadWithLookAlikeLetters(line: String, value: String) {
         #expect(found(line) == [value], "\(line) should hide its value")
@@ -254,22 +261,22 @@ struct SensitiveTextTests {
     }
 
     /// Folding must keep every UTF-16 offset, or a range found in the folded text would cut the original at the wrong
-    /// place. Each look-alike is one unit and maps to one ASCII capital.
+    /// place. Each look-alike is one unit and maps to one ASCII letter.
     @Test func foldingKeepsEveryOffset() {
         for (lookAlike, latin) in SensitiveText.confusables {
             #expect(String(lookAlike).utf16.count == 1, "\(lookAlike) is one UTF-16 unit")
-            #expect(latin.isASCII && latin.properties.isUppercase, "\(lookAlike) folds to a capital letter")
+            #expect(latin.isASCII && latin.properties.isAlphabetic, "\(lookAlike) folds to an ASCII letter")
         }
         let line = "\u{0410}\u{0420}\u{0406}_K\u{0415}Y=\u{00FC}\u{4E2D}\u{1F511}3f9a"
         #expect(SensitiveText.folded(line).utf16.count == line.utf16.count)
         #expect(SensitiveText.folded(line).hasPrefix("API_KEY="))
     }
 
-    /// Folding must not turn a Russian or Greek sentence into a match. These are headings and sentences in capitals,
-    /// where every letter is a look-alike or close to one.
+    /// Folding must not turn a Russian or Greek sentence into a match. These are headings in capitals and words made
+    /// only of look-alike letters.
     @Test(arguments: [
         "Привет, как дела?", "СЕКРЕТНЫЙ ОТЧЁТ ЗА МАРТ 2026", "ТЕХНИЧЕСКОЕ ОПИСАНИЕ ПРОЕКТА", "ΚΑΛΗΜΕΡΑ ΚΟΣΜΕ",
-        "Εδώ είναι η ΑΝΑΦΟΡΑ μας",
+        "Εδώ είναι η ΑΝΑΦΟΡΑ μας", "хор оса соус сухо",
     ])
     func leavesNonLatinTextAloneNextToTheFold(line: String) {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
