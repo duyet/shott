@@ -132,7 +132,7 @@ export function Home() {
       <section id="overview" className="mx-auto grid max-w-6xl gap-10 px-4 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1fr_1.1fr] lg:items-center">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-sm font-semibold shadow-card">
-            <span className="size-2 rounded-full bg-coral" /> An iPhone app
+            <span className="size-2 rounded-full bg-coral" /> An iPhone and iPad app
           </p>
           <h1 className="mt-5 text-5xl tracking-tight text-balance sm:text-7xl">
             <Headline light="Make your screenshot " bold="beautiful" />

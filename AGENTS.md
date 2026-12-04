@@ -1,6 +1,6 @@
 # Shott
 
-Shott is an iPhone app that beautifies and redacts screenshots. It uses Swift 6, iOS 26, SwiftUI, and Apple frameworks only. Bundle ID: `oneni.shott.app`.
+Shott is an iPhone and iPad app that beautifies and redacts screenshots. It uses Swift 6, iOS 26, SwiftUI, and Apple frameworks only. Bundle ID: `oneni.shott.app`.
 
 ## Build and ship
 
