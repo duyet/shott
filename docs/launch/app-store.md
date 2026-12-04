@@ -173,9 +173,10 @@ No account or sign-in is needed. Every feature is included in the paid download;
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
 2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
-4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), the wand, then Copy.
+4. Bottom bar, left to right: Backdrop, Crop (crop and rotate), Hide (eye-slash), Arrow, the wand, then Copy.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
 - Hide: drag over text on the image. The bar next to the box has a Text or Area switch (tap to flip), then Blur, Pixelate, Redact and Erase as one row of buttons, then the colors and the strength slider where the style has them.
+- Arrow: drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
 - Copy text: hold a finger on a word in the image. The words around it are copied, and QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
 5. Share extension: take a screenshot, tap Share, then Edit in Shott (if missing, tap Edit Actions and enable it). The same editor opens in the sheet.
@@ -184,4 +185,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
-Count: 1733/4000
+Count: 1887/4000

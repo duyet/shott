@@ -27,6 +27,10 @@ const features: Feature[] = [
     shot: { src: "/screens/redact.jpg", alt: "A screenshot in Shott with an email address and a card number hidden under blur and black boxes" },
   },
   {
+    light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
+    text: "Drag to draw an arrow at what matters. Bend it, and pick from four styles, any color and any width.",
+  },
+  {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
     text: "Hold a word in a screenshot to copy the text around it. QR codes and links are read too, all on your iPhone.",
     shot: { src: "/screens/text.jpg", alt: "Shott showing the text found in a screenshot, ready to copy" },
