@@ -147,7 +147,7 @@ final class FilmCaptureTests: XCTestCase {
         // The middle handle sits halfway along the straight arrow.
         image = canvas(app).frame
         let bend = dragFilming(
-            from: point(app, in: image, 0.47, 0.399), to: point(app, in: image, 0.52, 0.36), velocity: 12, hold: 1)
+            from: point(app, in: image, 0.47, 0.399), to: point(app, in: image, 0.52, 0.36), velocity: 5, hold: 1)
         let picks = bend.picks(3)
         if picks.count == 3 {
             attach(picks[0], "film-bug-arrow-04")
@@ -268,6 +268,11 @@ final class FilmCaptureTests: XCTestCase {
     }
 
     /// Earlier test classes leave Recent edits behind, and Home must end with only the film's five.
+    /// The film's edits stay in Recent once the post is filmed. Later classes count Recent tiles, so they are cleared.
+    func test6LeaveNoRecents() {
+        clearRecents()
+    }
+
     private func clearRecents() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest"]
