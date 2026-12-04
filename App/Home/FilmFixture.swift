@@ -308,7 +308,7 @@ private struct FixtureCanvas {
                 .font: font, .foregroundColor: message.isMine ? UIColor.white : ink,
             ]
             let bounds = (message.text as NSString).boundingRect(
-                with: CGSize(width: 760, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin,
+                with: CGSize(width: 760, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin,
                 attributes: attributes, context: nil)
             let width = ceil(bounds.width) + 68
             let bubble = CGRect(
