@@ -90,8 +90,8 @@ final class IPadTests: XCTestCase {
         app.buttons["tool.backdrop"].tap()
         let gradient = app.buttons["gradient.2"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
-        // The column slides in beside the image. A tap before it settles lands where the swatch was.
-        wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: gradient)], timeout: 5)
+        // The column slides in beside the image. A tap read from a frame mid-slide lands on the next swatch.
+        waitUntilStill(gradient)
         gradient.tap()
         wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: gradient)], timeout: 5)
         // The panel's column is tall enough on the iPad that the slider needs no scroll.
@@ -223,6 +223,16 @@ final class IPadTests: XCTestCase {
         let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: wand)
         wait(for: [idle], timeout: 40)
         return app
+    }
+
+    /// Waits until the element stops moving.
+    private func waitUntilStill(_ element: XCUIElement) {
+        var frame = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.15)
+            if element.frame == frame { return }
+            frame = element.frame
+        }
     }
 
     /// The frame of the displayed image, in screen points, as in RedactFlowTests: the canvas fits the fixture with
