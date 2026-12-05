@@ -73,7 +73,9 @@ def call(method, path, body=None):
             errs = json.loads(e.read() or b"{}").get("errors", [])
         except ValueError:
             errs = []
-        msg = "; ".join(f"{x.get('code')}: {x.get('title')} - {x.get('detail')}" for x in errs) or e.reason
+        msg = "; ".join(f"{x.get('code')}: {x.get('title')} - {x.get('detail')}"
+                        + (f" {json.dumps(x['meta'].get('associatedErrors'))}" if x.get("meta") else "")
+                        for x in errs) or e.reason
         raise ApiError(f"{method} {path.split('?')[0]} -> {e.code} {msg}") from None
 
 
