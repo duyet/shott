@@ -90,8 +90,10 @@ final class IPadTests: XCTestCase {
         app.buttons["tool.backdrop"].tap()
         let gradient = app.buttons["gradient.2"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+        // The column slides in beside the image. A tap before it settles lands where the swatch was.
+        wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: gradient)], timeout: 5)
         gradient.tap()
-        XCTAssertTrue(gradient.isSelected)
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: gradient)], timeout: 5)
         // The panel's column is tall enough on the iPad that the slider needs no scroll.
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
@@ -177,6 +179,8 @@ final class IPadTests: XCTestCase {
             let deadline = Date().addingTimeInterval(5)
             while recents.count == count, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
             XCTAssertEqual(recents.count, count - 1, "Delete should remove the card")
+            // The card leaves the accessibility tree before it has faded out.
+            Thread.sleep(forTimeInterval: 1)
         }
         attachScreenshot("iPad Store open")
     }
@@ -202,6 +206,9 @@ final class IPadTests: XCTestCase {
     func testStoreDark() {
         let app = launchFixture(appearance: "dark")
         XCTAssertTrue(app.buttons["export.copy"].isHittable)
+        // The first-run hint covers the top of the picture for 3 seconds.
+        let hint = app.staticTexts["Drag on the image to hide something"]
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 10), "The hint goes away")
         attachScreenshot("iPad Store dark")
     }
 
