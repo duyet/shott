@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.23](https://github.com/duyet/shott/compare/v0.1.22...v0.1.23) (2026-12-05)
+
+
+### Features
+
+* **asc:** submit the waiting version for review when the submit step is named ([637cc62](https://github.com/duyet/shott/commit/637cc62e0feba681a951456657b0dfe50f0fb8c9))
+
+
+### Bug Fixes
+
+* **asc:** print App Store Connect's associated errors ([752deff](https://github.com/duyet/shott/commit/752defff2801ef8892ea90fe0a49cb17efe208ef))
+
 ## [0.1.22](https://github.com/duyet/shott/compare/v0.1.21...v0.1.22) (2026-12-05)
 
 
