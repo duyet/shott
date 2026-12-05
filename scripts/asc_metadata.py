@@ -3,13 +3,14 @@
 
 Idempotent: every step reads the current state first and only writes what differs.
 Each step runs on its own, so one Apple error does not stop the others.
-Never submits for review, never uploads screenshots, never changes the app price.
+Never submits for review unless the submit step is named, never uploads screenshots, never changes the app price.
 Removes the territories in excludeTerritories from sale (China mainland needs a security assessment
 and an AIGC filing first) and attaches the newest processed build to the version in Prepare for Submission.
 
 Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (base64 of the .p8).
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_metadata.py [step ...]
 Steps: appinfo agerating contentrights version review testflight availability build (default: all)
+       submit (only when named): sends the version in Prepare for Submission, as it is, to App Review.
 """
 import base64
 import json
@@ -264,15 +265,46 @@ def step_build():
     return [f"build {number}: attached"]
 
 
+def step_submit():
+    """Submits the version waiting in Prepare for Submission with the build it has. Never renames it."""
+    vs = get_all(f"/v1/apps/{APP}/appStoreVersions?filter[platform]={CFG['platform']}"
+                 "&filter[appStoreState]=PREPARE_FOR_SUBMISSION&limit=5")
+    if not vs:
+        return ["no version in Prepare for Submission"]
+    vid, name = vs[0]["id"], vs[0]["attributes"]["versionString"]
+    build = call("GET", f"/v1/appStoreVersions/{vid}/build").get("data")
+    if not build:
+        raise ApiError(f"version {name} has no build attached; run the build step first")
+    open_subs = get_all(f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]={CFG['platform']}"
+                        "&filter[state]=READY_FOR_REVIEW&limit=5")
+    if open_subs:
+        sid = open_subs[0]["id"]
+    else:
+        sid = call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions",
+            "attributes": {"platform": CFG["platform"]},
+            "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]["id"]
+    items = get_all(f"/v1/reviewSubmissions/{sid}/items?limit=20")
+    if not items:
+        call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sid}},
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
+    call("PATCH", f"/v1/reviewSubmissions/{sid}", {"data": {"type": "reviewSubmissions", "id": sid,
+        "attributes": {"submitted": True}}})
+    return [f"version {name} build {build['attributes'].get('version')} submitted for review ({sid})"]
+
+
 STEPS = {"appinfo": step_appinfo, "agerating": step_agerating, "contentrights": step_contentrights,
          "version": step_version, "review": step_review, "testflight": step_testflight,
          "availability": step_availability, "build": step_build}
 
+ON_REQUEST = {"submit": step_submit}
+
 if __name__ == "__main__":
     failed = 0
+    STEPS_RUN = {**STEPS, **ON_REQUEST}
     for name in sys.argv[1:] or STEPS:
         try:
-            lines = STEPS[name]()
+            lines = STEPS_RUN[name]()
             print(f"[OK] {name}")
             for line in lines:
                 print("     " + line)
