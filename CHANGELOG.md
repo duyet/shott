@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.22](https://github.com/duyet/shott/compare/v0.1.21...v0.1.22) (2026-12-05)
+
+
+### Bug Fixes
+
+* **privacy:** fold look-alike letters before auto-hide matches key names ([3354b72](https://github.com/duyet/shott/commit/3354b72a0c47048129ae08b79fb5e06c68b5727d))
+* **privacy:** fold lower-case look-alike letters too ([debac00](https://github.com/duyet/shott/commit/debac00483f2443559c06c240dced86654b30cff))
+
 ## [0.1.21](https://github.com/duyet/shott/compare/v0.1.20...v0.1.21) (2026-12-04)
 
 
