@@ -1,4 +1,4 @@
-"""Drawing kit for the App Store art: the app's pastel look, with real screenshots in a drawn phone.
+"""Drawing kit for the App Store art: the app's pastel look, with real screenshots in a drawn phone or iPad.
 
 Not run on its own. Import it from appstore_header.py or appstore_screens.py.
 
@@ -150,3 +150,28 @@ def place_phone(base: Image.Image, shot: Path, center: tuple[float, float], heig
     shadow(base, body.getchannel("A"), (x, y), blur=height * 0.03, dy=height * 0.028, alpha=0.22)
     over(base, body, (x, y))
     return x, y, x + body.width, y + body.height
+
+
+def place_tablet(base: Image.Image, shot: Path, center: tuple[float, float], height: float) -> tuple[int, int, int, int]:
+    """A real screenshot inside a drawn iPad of the given height: even bezels, no notch. Returns its box."""
+    screen = Image.open(shot).convert("RGBA")
+    bezel = height * 0.02
+    sh = round(height - bezel * 2)
+    sw = round(sh * screen.width / screen.height)
+    radius = sw * 0.03
+    w, h = round(sw + bezel * 2), round(sh + bezel * 2)
+    body = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # the rim, lighter at the top like the phone's
+    rim = Image.new("RGBA", (2, 2))
+    rim.putdata([(86, 84, 104, 255)] * 2 + [(30, 29, 40, 255)] * 2)
+    rim = rim.resize((w, h), Image.BICUBIC)
+    rim.putalpha(lc.rrect_mask((w, h), radius + bezel))
+    body.alpha_composite(rim)
+    inner = Image.new("RGBA", (w - 4, h - 4), (9, 9, 13, 255))
+    inner.putalpha(lc.rrect_mask(inner.size, radius + bezel - 2))
+    body.alpha_composite(inner, (2, 2))
+    body.alpha_composite(lc.round_corners(screen.resize((sw, sh), Image.LANCZOS), radius), (round(bezel), round(bezel)))
+    x, y = round(center[0] - w / 2), round(center[1] - h / 2)
+    shadow(base, body.getchannel("A"), (x, y), blur=height * 0.03, dy=height * 0.028, alpha=0.22)
+    over(base, body, (x, y))
+    return x, y, x + w, y + h
