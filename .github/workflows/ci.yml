@@ -196,8 +196,7 @@ jobs:
           xcrun simctl shutdown "$SIM_UDID" || true
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-          # The iPad status bar shows the date too. An ISO time pins it, so the store captures do not change every day.
-          xcrun simctl status_bar "$UDID" override --time 2007-01-09T09:41:00+00:00 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
 
       - name: iPad UI tests
         if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
