@@ -4,9 +4,14 @@
 Idempotent: a slot that already holds the same file is left alone. Otherwise the old asset is
 deleted and the new one takes its slot. Each step runs on its own. Never submits for review.
 
-    screenshots  appScreenshotSets APP_IPHONE_67 (iphone-69/, 1320x2868) and APP_IPHONE_61 (iphone-61/, 1206x2622)
+    screenshots  appScreenshotSets APP_IPHONE_67 (iphone-69/, 1320x2868), APP_IPHONE_61 (iphone-61/, 1206x2622)
+                 and APP_IPAD_PRO_3GEN_129 (ipad-13/, 2064x2752)
     header       the product page header, through the asset library (header-3840x1646.png)
     search       the search results asset, through the asset library (search-3840x2560.png)
+
+Every step works on the version editable_version() picks, and may create or rename it, so run this only once
+that version is prepared, never while a version waits in App Review. A version with an iPad build needs the
+13-inch iPad set; Shott supports iPad from 0.1.21 on, so every set is uploaded every time.
 
 Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64, as for asc_metadata.py.
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_assets.py [step ...]   (default: all)
@@ -20,10 +25,11 @@ from pathlib import Path
 import asc_metadata as m
 
 ART = Path(__file__).resolve().parent.parent / "docs" / "launch" / "appstore"
-SCREENSHOT_SETS = {"APP_IPHONE_67": "iphone-69", "APP_IPHONE_61": "iphone-61"}
+SCREENSHOT_SETS = {"APP_IPHONE_67": "iphone-69", "APP_IPHONE_61": "iphone-61", "APP_IPAD_PRO_3GEN_129": "ipad-13"}
 # What each folder must hold. App Store Connect files 6.9-inch (1320x2868) under APP_IPHONE_67 and the 6.3-inch
-# 1206x2622 set under APP_IPHONE_61 (not confirmed by Apple's docs), so a wrong size fails here, not at upload.
-SCREENSHOT_SIZES = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
+# 1206x2622 set under APP_IPHONE_61 (not confirmed by Apple's docs), and the 13-inch iPad's 2064x2752 under
+# APP_IPAD_PRO_3GEN_129, so a wrong size fails here, not at upload.
+SCREENSHOT_SIZES = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622), "ipad-13": (2064, 2752)}
 PLACEMENTS = {"header": ("PRODUCT_PAGE_HEADER_ASSET", "header-3840x1646.png"),
               "search": ("APP_STORE_SEARCH_RESULTS_ASSET", "search-3840x2560.png")}
 

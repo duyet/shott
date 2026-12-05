@@ -47,11 +47,12 @@ uv run --with pillow --with cairosvg python scripts/appstore_screens.py /tmp/ui-
 | `appstore/universal-5244x2950.png` | 5244 by 2950 | One file that App Store Connect accepts for both placements |
 | `appstore/iphone-69/` | 1320 by 2868 | 6.9-inch screenshots |
 | `appstore/iphone-61/` | 1206 by 2622 | 6.3-inch and 6.1-inch screenshots |
+| `appstore/ipad-13/` | 2064 by 2752 | 13-inch iPad screenshots |
 | `readme/` | 600 wide | Captures for the repository README |
 
 - Apple crops the header and the search results asset by device. The wordmark and the headline sit inside Apple's Art Safe Area, and `appstore_header.py` stops if they leave it. The safe areas are in [Creative assets specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/). Pass `--guides` to draw them.
 - Each slide takes the first capture whose name matches its patterns in `SLIDES`, at the top of `scripts/appstore_screens.py`.
-- Captions carry no prices and no price words (Guideline 2.3.7). The script checks them.- Apple's frames are not used. The script draws the phone.
+- Captions carry no prices and no price words (Guideline 2.3.7). The script checks them.- Apple's frames are not used. The script draws the phone and the iPad.
 
 ## Upload the App Store art
 

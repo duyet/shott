@@ -9,6 +9,7 @@ Writes, under docs/launch/:
 
     appstore/iphone-69/NN-key.png   1320 x 2868, the 6.9-inch set (display type APP_IPHONE_67)
     appstore/iphone-61/NN-key.png   1206 x 2622, the 6.3 and 6.1-inch set (display type APP_IPHONE_61)
+    appstore/ipad-13/NN-key.png     2064 x 2752, the 13-inch iPad set (display type APP_IPAD_PRO_3GEN_129)
     readme/NAME.png                 600 px wide captures for README.md
 
 and, for the website, site/public/screens/NAME.jpg (640 px wide crops of one feature each), NAME.gif for the
@@ -18,7 +19,8 @@ Every app screen is a capture. The script stops when a slide has no matching fil
 ship an invented screen. Each slide picks the first file whose name matches its patterns in SLIDES.
 
 Captions follow Guideline 2.3.7: no prices and no price words. The script checks them.
-Output is RGB with no alpha, as App Store Connect requires. The phone is drawn here.
+Output is RGB with no alpha, as App Store Connect requires. The phone and the iPad are drawn here. The iPad slides
+use the "iPad Store <slide key>" captures of UITests/IPadTests.swift, from CI's 13-inch iPad pass.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ import argparse
 import fnmatch
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +39,8 @@ import store_kit as k
 
 OUT_DIR = k.ROOT / "docs" / "launch"
 SIZE = (1320, 2868)
-SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}
+SETS = {"iphone-69": (1320, 2868), "iphone-61": (1206, 2622)}  # each a resize of the phone slide drawn at SIZE
+IPAD_SET, IPAD_SIZE = "ipad-13", (2064, 2752)  # drawn on its own, for the iPad's shape
 PRICE_WORDS = ("free", "$", "price", "discount", "sale", "cheap")
 README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
           "backdrop": ("*3-backdrop-panel*",), "redact": ("*2-box-drawn*",)}
@@ -113,29 +117,30 @@ class Slide:
     lines: tuple[str, ...]  # *stars* mark the bold words
     sub: str
     patterns: tuple[str, ...]
+    ipad: tuple[str, ...]  # the same slide's iPad capture
     pastel: str
 
 
 # The crop panel is not a slide: its "Free" chip reads as a price word in a store screenshot.
 SLIDES = [
     Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Blur private info, add a backdrop, then copy.",
-          ("*6-ready-to-copy*",), "lavender"),
+          ("*6-ready-to-copy*",), ("ipad-store-beautiful",), "lavender"),
     Slide("backdrop", ("Pick a", "*backdrop*"), "Gradients, wallpapers or your own photo.",
-          ("*image-backdrops*",), "mustard"),
+          ("*image-backdrops*",), ("ipad-store-backdrop",), "mustard"),
     Slide("redact", ("Blur and redact", "*private info*"), "Emails and keys hide on open. Pixelate or erase too.",
-          ("*2-box-drawn*",), "mint"),
+          ("*2-box-drawn*",), ("ipad-store-redact",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.
     Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
-          ("*7-copied-frame-3*",), "blush"),
+          ("*7-copied-frame-3*",), ("ipad-store-copy",), "blush"),
     Slide("arrow", ("Point at", "*what matters*"), "Draw an arrow, then bend it, color it or make it bold.",
-          ("*2-arrow-drawn", "*2-arrow-drawn*"), "lavender"),
+          ("*2-arrow-drawn", "*2-arrow-drawn*"), ("ipad-store-arrow",), "lavender"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
-          ("*home-empty-light*",), "sky"),
+          ("*home-empty-light*",), ("ipad-store-open",), "sky"),
     Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
-          ("*2-auto-hidden*",), "blush"),
+          ("*2-auto-hidden*",), ("ipad-store-hidden",), "blush"),
     Slide("dark", ("Easy on the eyes", "*after dark*"), "The editor follows your system appearance.",
-          ("*editor-dark*",), "mint"),
+          ("*editor-dark*",), ("ipad-store-dark",), "mint"),
 ]
 
 
@@ -147,26 +152,46 @@ def check_captions() -> None:
             raise SystemExit(f"slide {slide.key}: caption has price words {hit} (Guideline 2.3.7)")
 
 
-MARGIN = 100
-CARD_TOP = 690
+@dataclass(frozen=True)
+class Layout:
+    size: tuple[int, int]
+    margin: int  # left edge of the type
+    top: int  # first headline baseline
+    type_max: float  # the headline size when every line fits
+    sub: int  # subline size
+    sub_gap: int  # last headline baseline to the subline's
+    card_top: int
+    card_inset: int  # the card's gap to the left and right edges
+    card_radius: int
+    device_gap: int  # card top to device top
+    bleed: int  # how far the device runs past the bottom edge
+    place: Callable[[Image.Image, Path, tuple[float, float], float], tuple[int, int, int, int]]
 
 
-def type_size() -> float:
+PHONE = Layout(SIZE, 100, 300, 132, 46, 104, 690, 56, 130, 100, 30, k.place_phone)
+# Only the iPad's bezel runs past the bottom edge: its tool bar sits at the foot of the screen.
+TABLET = Layout(IPAD_SIZE, 150, 300, 172, 64, 136, 720, 80, 160, 110, 20, k.place_tablet)
+
+
+def type_size(layout: Layout) -> float:
     """One headline size for the whole set, so the slides line up in the store row."""
-    return k.fit_rich([line for slide in SLIDES for line in slide.lines], SIZE[0] - MARGIN * 2, 132)
+    lines = [line for slide in SLIDES for line in slide.lines]
+    return k.fit_rich(lines, layout.size[0] - layout.margin * 2, layout.type_max)
 
 
-def compose(slide: Slide, shot: Path, size: float) -> Image.Image:
-    w, h = SIZE
-    img = Image.new("RGBA", SIZE, k.PAGE + (255,))
+def compose(slide: Slide, shot: Path, size: float, layout: Layout = PHONE) -> Image.Image:
+    w, h = layout.size
+    img = Image.new("RGBA", layout.size, k.PAGE + (255,))
     for i, line in enumerate(slide.lines):
-        k.draw_rich(img, (MARGIN, 300 + i * size * 1.14), line, size, k.INK)
-    sub_y = 300 + (len(slide.lines) - 1) * size * 1.14 + 104
-    ImageDraw.Draw(img).text((MARGIN + 4, sub_y), slide.sub, font=k.sans(46, 400), fill=k.MUTED, anchor="ls")
-    k.card(img, (56, CARD_TOP, w - 56, h + 200), 130, k.PASTELS[slide.pastel])
-    phone_top = CARD_TOP + 100
-    height = h + 30 - phone_top  # the phone runs just past the bottom edge
-    k.place_phone(img, shot, (w / 2, phone_top + height / 2), height)
+        k.draw_rich(img, (layout.margin, layout.top + i * size * 1.14), line, size, k.INK)
+    sub_y = layout.top + (len(slide.lines) - 1) * size * 1.14 + layout.sub_gap
+    ImageDraw.Draw(img).text((layout.margin + 4, sub_y), slide.sub, font=k.sans(layout.sub, 400), fill=k.MUTED,
+                             anchor="ls")
+    k.card(img, (layout.card_inset, layout.card_top, w - layout.card_inset, h + 200), layout.card_radius,
+           k.PASTELS[slide.pastel])
+    device_top = layout.card_top + layout.device_gap
+    height = h + layout.bleed - device_top
+    layout.place(img, shot, (w / 2, device_top + height / 2), height)
     return img.convert("RGB")
 
 
@@ -177,11 +202,11 @@ def main() -> int:
     args = parser.parse_args()
     check_captions()
     store = args.out / "appstore"
-    for name in SETS:
+    for name in [*SETS, IPAD_SET]:
         (store / name).mkdir(parents=True, exist_ok=True)
         for old in (store / name).glob("*.png"):
             old.unlink()
-    type_px = type_size()
+    type_px, ipad_type_px = type_size(PHONE), type_size(TABLET)
     for index, slide in enumerate(SLIDES, 1):
         shot = k.find_shot(args.directory, slide.patterns)
         image = compose(slide, shot, type_px)
@@ -189,7 +214,11 @@ def main() -> int:
             out = image if size == SIZE else image.resize(size, Image.LANCZOS)
             assert out.size == size and out.mode == "RGB"
             out.save(store / name / f"{index:02d}-{slide.key}.png", optimize=True)
-        print(f"{index:02d}-{slide.key}: {shot.name}")
+        ipad_shot = k.find_shot(args.directory, slide.ipad)
+        out = compose(slide, ipad_shot, ipad_type_px, TABLET)
+        assert out.size == IPAD_SIZE and out.mode == "RGB"
+        out.save(store / IPAD_SET / f"{index:02d}-{slide.key}.png", optimize=True)
+        print(f"{index:02d}-{slide.key}: {shot.name}, iPad {ipad_shot.name}")
 
     readme = args.out / "readme"
     readme.mkdir(parents=True, exist_ok=True)
