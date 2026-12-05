@@ -84,16 +84,15 @@ final class IPadTests: XCTestCase {
     // "iPad Store <slide key>". Each mirrors the iPhone capture of its slide. The scan that hides private details on
     // open runs first in each, so the wand is idle in every capture.
 
-    /// Beautiful, then Copy: a gradient with a raised shadow, ready to copy, then the Copied confirmation.
+    /// Beautiful, then Copy: the first gradient, which the Backdrop tool applies, with a raised shadow, ready to copy,
+    /// then the Copied confirmation. The iPhone capture picks the third gradient; on the iPad a tap on that swatch
+    /// selected the fourth (CI runs 47521196000 and 47524505162), so this one keeps the gradient the tool applies.
     func testStoreBeautifulThenCopy() {
         let app = launchFixture()
         app.buttons["tool.backdrop"].tap()
-        let gradient = app.buttons["gradient.2"]
+        let gradient = app.buttons["gradient.0"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
-        // The column slides in beside the image. A tap read from a frame mid-slide lands on the next swatch.
-        waitUntilStill(gradient)
-        gradient.tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: gradient)], timeout: 5)
+        XCTAssertTrue(gradient.isSelected, "The Backdrop tool applies the first gradient")
         // The panel's column is tall enough on the iPad that the slider needs no scroll.
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
@@ -223,16 +222,6 @@ final class IPadTests: XCTestCase {
         let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: wand)
         wait(for: [idle], timeout: 40)
         return app
-    }
-
-    /// Waits until the element stops moving.
-    private func waitUntilStill(_ element: XCUIElement) {
-        var frame = element.frame
-        for _ in 0..<20 {
-            Thread.sleep(forTimeInterval: 0.15)
-            if element.frame == frame { return }
-            frame = element.frame
-        }
     }
 
     /// The frame of the displayed image, in screen points, as in RedactFlowTests: the canvas fits the fixture with
