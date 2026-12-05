@@ -3,19 +3,17 @@ import Testing
 @testable import Shott
 
 struct RenderPerfTests {
-    private static func median(_ samples: [Double]) -> Double {
-        let sorted = samples.sorted()
-        return (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
-    }
-
     private static func milliseconds(_ duration: Duration) -> Double {
         Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
     }
 
+    /// The fastest of 10 runs. Other suites run in parallel on a shared CI runner and can only slow a run down, so
+    /// the fastest run is the work's own cost; the median of the same runs swung from 361 to 1687 ms between CI runs
+    /// on the padding step. A real regression slows every run, so it still shows here.
     private static func sample(_ work: () throws -> Void) rethrows -> Double {
-        var samples: [Double] = []
-        for _ in 0..<10 { samples.append(milliseconds(try ContinuousClock().measure(work))) }
-        return median(samples)
+        var fastest = Double.infinity
+        for _ in 0..<10 { fastest = min(fastest, milliseconds(try ContinuousClock().measure(work))) }
+        return fastest
     }
 
     @Test func previewAndExportStayFastOnAnIPhoneScreenshot() throws {
