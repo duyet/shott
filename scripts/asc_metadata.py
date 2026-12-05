@@ -11,6 +11,7 @@ Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (base64 
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_metadata.py [step ...]
 Steps: appinfo agerating contentrights version review testflight availability build (default: all)
        submit (only when named): sends the version in Prepare for Submission, as it is, to App Review.
+       status (only when named, read only): version states, release type, builds and review submissions.
 """
 import base64
 import json
@@ -299,7 +300,21 @@ STEPS = {"appinfo": step_appinfo, "agerating": step_agerating, "contentrights": 
          "version": step_version, "review": step_review, "testflight": step_testflight,
          "availability": step_availability, "build": step_build}
 
-ON_REQUEST = {"submit": step_submit}
+def step_status():
+    """Read only: each version's state, release type and build, and every review submission's state."""
+    res = []
+    for v in get_all(f"/v1/apps/{APP}/appStoreVersions?filter[platform]={CFG['platform']}&limit=5"):
+        a = v["attributes"]
+        build = call("GET", f"/v1/appStoreVersions/{v['id']}/build").get("data")
+        res.append(f"version {a.get('versionString')}: {a.get('appStoreState')}, release {a.get('releaseType')}, "
+                   f"build {build['attributes'].get('version') if build else 'none'}")
+    for s in get_all(f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]={CFG['platform']}&limit=10"):
+        a = s["attributes"]
+        res.append(f"review submission {s['id']}: {a.get('state')}, submitted {a.get('submittedDate')}")
+    return res
+
+
+ON_REQUEST = {"submit": step_submit, "status": step_status}
 
 if __name__ == "__main__":
     failed = 0
