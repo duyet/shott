@@ -1,5 +1,7 @@
 export const CONTACT_EMAIL = "me@duyet.net";
-export const TESTFLIGHT_URL = "https://testflight.apple.com/join/6Abrt6K6";
+export const APP_STORE_ID = "6841496062";
+// Country-neutral, so Apple sends each visitor to their own storefront.
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 export const SITE_URL = "https://shott.duyet.net";
 
 export type RouteMeta = { path: string; file: string; title: string; description: string };

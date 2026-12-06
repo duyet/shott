@@ -36,6 +36,7 @@ jobs:
           npm ci
           npm run typecheck
           npm run build
+          npm test
       - name: Deploy to Cloudflare Workers
         if: steps.token.outputs.present == 'yes'
         working-directory: site

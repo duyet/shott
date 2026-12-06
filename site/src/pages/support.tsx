@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { DocPage, ContactLink } from "@/components/layout";
-import { TESTFLIGHT_URL } from "@/routes";
+import { APP_STORE_URL } from "@/routes";
 
 const link = "underline underline-offset-4 hover:text-primary";
 
@@ -27,11 +27,11 @@ const faqs: { id: string; q: string; a: ReactNode }[] = [
     ),
   },
   {
-    id: "beta",
-    q: "How do I send beta feedback?",
+    id: "feedback",
+    q: "How do I send feedback?",
     a: (
       <>
-        Join the <a className={link} href={TESTFLIGHT_URL}>TestFlight beta</a> and use Share Beta Feedback in TestFlight, or email me.
+        Email me, or leave a rating and review on the <a className={link} href={APP_STORE_URL}>App Store</a>.
       </>
     ),
   },

@@ -3,7 +3,7 @@ import { ArrowRightIcon } from "lucide-react";
 import { Doodle, type DoodleName } from "@/components/doodles";
 import { Headline } from "@/components/layout";
 import screens from "@/screens.json";
-import { TESTFLIGHT_URL } from "@/routes";
+import { APP_STORE_URL } from "@/routes";
 
 // Each demo is a crop of a UI test capture (scripts/appstore_screens.py). screens.json holds its size and whether it also has a GIF.
 const hero = [
@@ -140,12 +140,9 @@ export function Home() {
           <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
             The iPhone screenshot editor that hides what is private. Shott blurs emails, phone and card numbers the moment a screenshot opens, then you add a backdrop and copy. All on your iPhone.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href={TESTFLIGHT_URL}
-              className="inline-flex h-12 items-center rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lg shadow-black/15 transition-transform active:scale-95"
-            >
-              Try the beta
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a href={APP_STORE_URL} className="inline-flex transition-transform active:scale-95">
+              <img src="/badges/download-on-the-app-store.svg" width={168} height={56} alt="Download Shott on the App Store" className="h-14 w-auto" />
             </a>
             <a
               href="#features"
@@ -153,6 +150,10 @@ export function Home() {
             >
               See features
             </a>
+          </div>
+          <div className="mt-6 flex items-center gap-4 max-sm:hidden [@media(hover:none)]:hidden">
+            <img src="/app-store-qr.svg" width={96} height={96} alt="QR code that opens Shott on the App Store" className="size-24 rounded-xl" />
+            <p className="text-sm text-muted-foreground">Scan with your iPhone camera</p>
           </div>
         </div>
 

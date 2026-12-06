@@ -9,7 +9,7 @@
 
 Shott is an iPhone and iPad app that makes a raw screenshot ready to share. Pick a screenshot, add a backdrop, hide what is private, and copy the result.
 
-- [Join the beta on TestFlight](https://testflight.apple.com/join/6Abrt6K6)
+- [Download Shott on the App Store](https://apps.apple.com/app/id6841496062)
 - [Visit the website](https://shott.duyet.net)
 
 <p align="center">

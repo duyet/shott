@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/site.test.mjs",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
