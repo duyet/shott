@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.23](https://github.com/duyet/shott/compare/v0.1.22...v0.1.23) (2026-12-06)
+
+
+### Features
+
+* **appstore:** add the 13-inch iPad screenshot set ([49d060b](https://github.com/duyet/shott/commit/49d060bb85ccc9f52e748edc9c84adde8b349668))
+* **asc:** submit the waiting version for review when the submit step is named ([637cc62](https://github.com/duyet/shott/commit/637cc62e0feba681a951456657b0dfe50f0fb8c9))
+* **site:** link the live App Store listing with badge and QR code ([a957bf4](https://github.com/duyet/shott/commit/a957bf487f0baa7ebaca361524037147ebb32bb9))
+
+
+### Bug Fixes
+
+* **asc:** print App Store Connect's associated errors ([752deff](https://github.com/duyet/shott/commit/752defff2801ef8892ea90fe0a49cb17efe208ef))
+
 ## [0.1.22](https://github.com/duyet/shott/compare/v0.1.21...v0.1.22) (2026-12-05)
 
 
