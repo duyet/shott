@@ -21,7 +21,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - name: Accept only a version tag
         run: |
@@ -59,7 +59,7 @@ jobs:
             exit 1
           fi
           echo "Checking CI on $run_sha"
-          deadline=$((SECONDS + 3600))
+          deadline=$((SECONDS + 6000))
           reran=""
           while true; do
             row=$(gh run list --workflow ci.yml --commit "$run_sha" --limit 1 --json status,conclusion,url,databaseId \
@@ -75,7 +75,7 @@ jobs:
             fi
             if [ "$status" = "completed" ]; then break; fi
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::CI on $run_sha was still $status after 60 minutes"
+              echo "::error::CI on $run_sha was still $status after 100 minutes"
               exit 1
             fi
             sleep 60
