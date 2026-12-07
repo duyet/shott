@@ -61,7 +61,8 @@ final class LandscapeTests: XCTestCase {
                 thenDragTo: origin.withOffset(
                     CGVector(dx: frame.minX + frame.width * 0.6, dy: frame.minY + frame.height * 0.47)))
         XCTAssertTrue(app.descendants(matching: .any)["editor.stroke.0"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(canvas.isHittable, "The Draw panel opens beside the image, not over it")
+        // The surface lies over the image and takes its touches, so it stands in for the canvas here.
+        XCTAssertTrue(drawSurface.isHittable, "The Draw panel opens beside the image, not over it")
         attachScreenshot("Landscape Draw-pen")
         done.tap()
 

@@ -75,8 +75,11 @@ final class VisualTourTests: XCTestCase {
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         attachScreenshot("Recent menu", app)
+        // The grid is lazy: with more edits below the screen the tile count stays put after a delete, so the first
+        // tile's label ("Recent edit 1 of 12") tells the delete happened.
+        let before = newest.label
         delete.tap()
-        XCTAssertTrue(waitUntil { self.recentTiles(app).count == count - 1 }, "Delete should remove the card")
+        XCTAssertTrue(waitUntil { !newest.exists || newest.label != before }, "Delete should remove the card")
     }
 
     /// Two copied edits, one reopened: the stack button lists both, and a tap on the other one switches to it.
