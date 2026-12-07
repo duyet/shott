@@ -1,14 +1,39 @@
 import CoreGraphics
 
 enum Renderer {
-    /// Turn, crop, redactions, strokes, arrows, text, then backdrop. Preview and export both call this, so they cannot drift.
-    /// maxPixel caps the longest output side; everything is laid out at that size rather than downscaled afterwards.
-    /// Throws when a redaction cannot be burned in, so a caller can never export the unredacted pixels.
-    /// `cache` lets renders of one edit share the burned-in shot. It never changes the picture.
+    /// For each screenshot turn, crop, redactions, strokes, arrows and text, then the backdrop under every card.
+    /// Preview and export both call this, so they cannot drift. maxPixel caps the longest output side; everything is
+    /// laid out at that size rather than downscaled afterwards. Throws when a redaction cannot be burned in, so a
+    /// caller can never export the unredacted pixels. `cache` lets renders of one edit share the burned-in shots. It
+    /// never changes the picture.
     static func render(
         _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
     ) throws -> CGImage {
-        let image = doc.images[0]
+        cache?.keep(Set(doc.images.map(\.id)))
+        let composition = Layout.composition(for: doc)
+        let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel)
+        if doc.images.count == 1, doc.backdrop == nil {
+            return try Raster.scaled(marked(doc.images[0], size: outSize, cache: cache), to: outSize)
+        }
+        let sx = Double(outSize.width) / Double(composition.size.width)
+        let sy = Double(outSize.height) / Double(composition.size.height)
+        func scaled(_ rect: CGRect) -> CGRect {
+            CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy)
+        }
+        let cards = try zip(doc.images, composition.placements).map { image, placement in
+            let imageRect = scaled(placement.imageRect)
+            let size = PixelSize(
+                width: max(Int(imageRect.width.rounded()), 1), height: max(Int(imageRect.height.rounded()), 1))
+            return BackdropRenderer.Card(
+                image: try marked(image, size: size, cache: cache), imageRect: imageRect,
+                cardRect: scaled(placement.cardRect), rotation: placement.rotation)
+        }
+        return try BackdropRenderer.render(
+            cards: cards, backdrop: doc.backdrop, canvas: outSize, photos: photos, cache: cache)
+    }
+
+    /// One screenshot turned, cropped and redacted, then drawn at `size` with its strokes, arrows and text on top.
+    private static func marked(_ image: ShotImage, size: PixelSize, cache: RenderCache?) throws -> CGImage {
         let crop = Layout.effectiveCrop(image)
         func burn() throws -> CGImage {
             let turned = cache == nil ? image.orientedImage : cache?.orientedImage(of: image)
@@ -24,30 +49,10 @@ enum Renderer {
             return try Redactor.apply(cropLocalRedactions(image.redactions, crop: crop), to: cropped)
         }
         let redacted = try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
-
-        let layout = Layout.canvas(for: doc)
-        let outSize = outputSize(canvas: layout.size, maxPixel: maxPixel)
-
-        // Strokes, arrows and text go on the redacted shot at the size it is drawn, before the backdrop.
         let turned = image.orientedSize
-        func marked(_ size: PixelSize) throws -> CGImage {
-            try MarkRenderer.marked(
-                redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
-                shortSide: Double(min(turned.width, turned.height)), size: size)
-        }
-        guard let backdrop = doc.backdrop else {
-            return try Raster.scaled(marked(outSize), to: outSize)
-        }
-        let sx = Double(outSize.width) / Double(layout.size.width)
-        let sy = Double(outSize.height) / Double(layout.size.height)
-        func scaled(_ rect: CGRect) -> CGRect {
-            CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy)
-        }
-        let shot = scaled(layout.imageRect).size
-        let shotSize = PixelSize(width: max(Int(shot.width.rounded()), 1), height: max(Int(shot.height.rounded()), 1))
-        return try BackdropRenderer.render(
-            image: marked(shotSize), backdrop: backdrop, canvas: outSize, imageRect: scaled(layout.imageRect),
-            cardRect: scaled(layout.cardRect), photos: photos, cache: cache)
+        return try MarkRenderer.marked(
+            redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
+            shortSide: Double(min(turned.width, turned.height)), size: size)
     }
 
     /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)

@@ -64,6 +64,16 @@ enum ImageLoader {
     /// is scaled down, and a tall scrolling capture stays wider than a cap on its long side would leave it.
     static let extensionPixelCount = 6_000_000
 
+    /// The fewest pixels one screenshot of several is decoded at, about a full iPhone screenshot, so its words stay
+    /// readable however many share an edit.
+    static let sharedPixelFloor = 3_500_000
+
+    /// The pixels each of `count` screenshots in one edit may decode at: an even share of `budget`, never under
+    /// `sharedPixelFloor` or over `budget`.
+    static func pixelBudget(sharing budget: Int = maxPixelCount, among count: Int) -> Int {
+        min(budget, max(budget / max(count, 1), sharedPixelFloor))
+    }
+
     /// The long side to decode at: the caller's cap, then the pixel budget, never larger than the image.
     static func longSide(width: Int, height: Int, maxPixel: Int?, pixelBudget: Int = maxPixelCount) -> Int {
         let longest = max(width, height)

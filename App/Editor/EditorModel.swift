@@ -376,7 +376,7 @@ final class EditorModel {
     var document: ShotDocument { draft ?? history.current }
     var canUndo: Bool { history.canUndo }
     var canRedo: Bool { history.canRedo }
-    var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.canvas(for: document).size) }
+    var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.composition(for: document).size) }
     var isCropping: Bool { panel == .crop }
     /// The Hide, Draw and Text tools take touches on the image.
     var isSelecting: Bool { panel == .redact || panel == .draw || panel == .text }

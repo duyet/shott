@@ -17,25 +17,50 @@ enum BackdropRenderer {
     /// A blurred wallpaper is blurred at this size and drawn up, so the blur never holds a canvas-size copy.
     static let blurLayerSide = 1024.0
 
-    /// imageRect and cardRect are in canvas pixels with a top-left origin. The card holds the image with a margin.
+    /// One screenshot to draw: its marked pixels, where they land and the card around them, in canvas pixels with a
+    /// top-left origin, and the card's clockwise tilt about its center.
+    struct Card {
+        var image: CGImage
+        var imageRect: CGRect
+        var cardRect: CGRect
+        var rotation: Double = 0
+    }
+
+    /// The cards in order, later ones on top. With no backdrop the canvas stays transparent around the screenshots,
+    /// which are drawn bare: no margin, corners or shadow.
     static func render(
-        image: CGImage, backdrop: Backdrop, canvas: PixelSize, imageRect: CGRect, cardRect: CGRect,
-        photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
+        cards: [Card], backdrop: Backdrop?, canvas: PixelSize, photos: PhotoBackdropStore = .shared,
+        cache: RenderCache? = nil
     ) throws -> CGImage {
         let ctx = try Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
 
-        let outerRadius =
-            Layout.clamp(backdrop.outerRadius, 0, 1) * radiusFraction * Double(min(canvas.width, canvas.height))
-        if outerRadius > 0 {
-            ctx.addPath(Raster.roundedPath(bounds, radius: outerRadius))
-            ctx.clip()
+        if let backdrop {
+            let outerRadius =
+                Layout.clamp(backdrop.outerRadius, 0, 1) * radiusFraction * Double(min(canvas.width, canvas.height))
+            if outerRadius > 0 {
+                ctx.addPath(Raster.roundedPath(bounds, radius: outerRadius))
+                ctx.clip()
+            }
+            try drawFill(backdrop.fill, photos: photos, cache: cache, in: ctx, bounds: bounds)
         }
-
-        try drawFill(backdrop.fill, photos: photos, cache: cache, in: ctx, bounds: bounds)
-        try drawSubject(
-            image, backdrop: backdrop, imageRect: flipped(imageRect, in: bounds),
-            cardRect: flipped(cardRect, in: bounds), in: ctx)
+        for card in cards {
+            let cardRect = flipped(card.cardRect, in: bounds)
+            let imageRect = flipped(card.imageRect, in: bounds)
+            ctx.saveGState()
+            if card.rotation != 0 {
+                // The context's y runs up, so a clockwise tilt on screen is a negative angle here.
+                ctx.translateBy(x: cardRect.midX, y: cardRect.midY)
+                ctx.rotate(by: -card.rotation)
+                ctx.translateBy(x: -cardRect.midX, y: -cardRect.midY)
+            }
+            if let backdrop {
+                try drawSubject(card.image, backdrop: backdrop, imageRect: imageRect, cardRect: cardRect, in: ctx)
+            } else {
+                ctx.draw(card.image, in: imageRect)
+            }
+            ctx.restoreGState()
+        }
         return try Raster.finish(ctx)
     }
 

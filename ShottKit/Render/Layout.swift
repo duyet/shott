@@ -1,7 +1,58 @@
 import CoreGraphics
+import Foundation
+
+/// Where one screenshot of an edit lands on the canvas, in canvas pixels with a top-left origin.
+struct Placement: Equatable, Sendable {
+    let imageID: UUID
+    /// The screenshot's effective crop, in its turned frame.
+    var crop: PixelRect
+    /// Where the crop's pixels land, before `rotation`.
+    var imageRect: CGRect
+    /// The screenshot plus its inset margin, before `rotation`.
+    var cardRect: CGRect
+    /// Clockwise, in radians, about the card's center. Only a cascade tilts its cards.
+    var rotation: Double
+
+    /// Canvas pixels per pixel of the crop.
+    var scale: Double { Double(imageRect.width) / Double(max(crop.width, 1)) }
+
+    /// The card as drawn: turned by `rotation` about its center.
+    var transform: CGAffineTransform {
+        CGAffineTransform(translationX: cardRect.midX, y: cardRect.midY).rotated(by: rotation)
+            .translatedBy(x: -cardRect.midX, y: -cardRect.midY)
+    }
+
+    /// The point of the canvas, in crop-relative pixels of the turned frame: the inverse of drawing the screenshot.
+    func imagePoint(of canvasPoint: CGPoint) -> CGPoint {
+        let flat = canvasPoint.applying(transform.inverted())
+        return CGPoint(
+            x: (flat.x - imageRect.minX) / scale + CGFloat(crop.x),
+            y: (flat.y - imageRect.minY) / scale + CGFloat(crop.y))
+    }
+
+    /// Whether the drawn card covers `canvasPoint`.
+    func contains(_ canvasPoint: CGPoint) -> Bool {
+        cardRect.contains(canvasPoint.applying(transform.inverted()))
+    }
+}
+
+/// The canvas of an edit and where each screenshot lands on it, in the order of `ShotDocument.images`, which is the
+/// order they are drawn in.
+struct Composition: Equatable, Sendable {
+    var size: PixelSize
+    var placements: [Placement]
+    /// The box around every card as drawn, which a drag on the backdrop moves.
+    var group: CGRect
+}
 
 enum Layout {
     static let maxPaddingFraction = 0.3
+    /// The widest gap between screenshots, as a share of the median screenshot's short side.
+    static let gapFraction = 0.25
+    /// A cascade's cards overlap by this share of the card before them.
+    static let cascadeOverlap = 1.0 / 3.0
+    /// A cascade tilts its cards this far, one way then the other.
+    static let cascadeTilt = 3.0 * .pi / 180
     /// The widest inset margin, as a share of the crop's short side.
     static let insetFraction = 0.12
 
@@ -46,6 +97,145 @@ enum Layout {
             CGRect(x: x + inset, y: y + inset, width: crop.width, height: crop.height),
             CGRect(x: x, y: y, width: cardWidth, height: cardHeight)
         )
+    }
+
+    /// Every screenshot of the edit laid out by its arrangement on one backdrop. One screenshot is laid out by
+    /// `canvas(for:backdrop:)`, so its pixels never change with the arrangement.
+    static func composition(for doc: ShotDocument) -> Composition {
+        if doc.images.count == 1 {
+            let image = doc.images[0]
+            let layout = canvas(for: image, backdrop: doc.backdrop)
+            return Composition(
+                size: layout.size,
+                placements: [
+                    Placement(
+                        imageID: image.id, crop: effectiveCrop(image), imageRect: layout.imageRect,
+                        cardRect: layout.cardRect, rotation: 0)
+                ], group: layout.cardRect)
+        }
+        let crops = doc.images.map(effectiveCrop)
+        let arrangement = doc.arrangement
+        let scales = matchedScales(
+            crops.map { PixelSize(width: $0.width, height: $0.height) }, arrangement: arrangement)
+        let sizes = zip(crops, scales).map { CGSize(width: Double($0.width) * $1, height: Double($0.height) * $1) }
+        let reference = median(sizes.map { Double(min($0.width, $0.height)) })
+        let inset = (doc.backdrop.map { clamp($0.inset, 0, 1) } ?? 0) * insetFraction * reference
+        let gap = clamp(arrangement.gap, 0, 1) * gapFraction * reference
+        let cards = sizes.map { CGSize(width: $0.width + 2 * inset, height: $0.height + 2 * inset) }
+        let (origins, rotations) = arranged(cards, arrangement: arrangement, gap: gap)
+
+        var placements = doc.images.indices.map { index -> Placement in
+            let card = CGRect(origin: origins[index], size: cards[index])
+            return Placement(
+                imageID: doc.images[index].id, crop: crops[index], imageRect: card.insetBy(dx: inset, dy: inset),
+                cardRect: card, rotation: rotations[index])
+        }
+        let drawn = placements.map { $0.cardRect.applying($0.transform) }
+        let bounds = drawn.dropFirst().reduce(drawn[0]) { $0.union($1) }
+        let groupSize = CGSize(width: bounds.width.rounded(.up), height: bounds.height.rounded(.up))
+
+        var width = Int(groupSize.width)
+        var height = Int(groupSize.height)
+        var origin = CGPoint.zero
+        if let backdrop = doc.backdrop {
+            let padding = (clamp(backdrop.padding, 0, 1) * maxPaddingFraction * reference).rounded()
+            width += 2 * Int(padding)
+            height += 2 * Int(padding)
+            if let ratio = ratio(of: backdrop.aspect) {
+                if Double(width) / Double(height) < ratio {
+                    width = Int((Double(height) * ratio).rounded(.up))
+                } else {
+                    height = Int((Double(width) / ratio).rounded(.up))
+                }
+            }
+            let freeX = Double(width) - groupSize.width
+            let freeY = Double(height) - groupSize.height
+            origin = CGPoint(
+                x: (freeX / 2 * (1 + clamp(backdrop.offsetX, -1, 1))).rounded(),
+                y: (freeY / 2 * (1 + clamp(backdrop.offsetY, -1, 1))).rounded())
+        }
+        let dx = origin.x - bounds.minX
+        let dy = origin.y - bounds.minY
+        for index in placements.indices {
+            placements[index].imageRect = placements[index].imageRect.offsetBy(dx: dx, dy: dy)
+            placements[index].cardRect = placements[index].cardRect.offsetBy(dx: dx, dy: dy)
+        }
+        return Composition(
+            size: PixelSize(width: max(width, 1), height: max(height, 1)), placements: placements,
+            group: CGRect(origin: origin, size: groupSize))
+    }
+
+    /// How much each screenshot is scaled. Matched sizes share the median height in a row, a grid and a cascade, and
+    /// the median width in a column. Otherwise each keeps its own pixels.
+    static func matchedScales(_ sizes: [PixelSize], arrangement: Arrangement) -> [Double] {
+        guard arrangement.matchSizes else { return sizes.map { _ in 1 } }
+        switch arrangement.style {
+        case .column:
+            let width = median(sizes.map { Double($0.width) })
+            return sizes.map { width / Double(max($0.width, 1)) }
+        case .row, .grid, .cascade:
+            let height = median(sizes.map { Double($0.height) })
+            return sizes.map { height / Double(max($0.height, 1)) }
+        }
+    }
+
+    /// The top-left of each card, before the group is moved onto the canvas, and its tilt.
+    private static func arranged(_ cards: [CGSize], arrangement: Arrangement, gap: Double) -> (
+        origins: [CGPoint], rotations: [Double]
+    ) {
+        func aligned(_ length: Double, in span: Double) -> Double {
+            switch arrangement.align {
+            case .start: 0
+            case .center: (span - length) / 2
+            case .end: span - length
+            }
+        }
+        let widths = cards.map { Double($0.width) }
+        let heights = cards.map { Double($0.height) }
+        let tallest = heights.max() ?? 0
+        let widest = widths.max() ?? 0
+        let flat = cards.map { _ in 0.0 }
+        switch arrangement.style {
+        case .row:
+            var x = 0.0
+            let origins = cards.indices.map { index -> CGPoint in
+                defer { x += widths[index] + gap }
+                return CGPoint(x: x, y: aligned(heights[index], in: tallest))
+            }
+            return (origins, flat)
+        case .column:
+            var y = 0.0
+            let origins = cards.indices.map { index -> CGPoint in
+                defer { y += heights[index] + gap }
+                return CGPoint(x: aligned(widths[index], in: widest), y: y)
+            }
+            return (origins, flat)
+        case .grid:
+            let columns = Int(Double(cards.count).squareRoot().rounded(.up))
+            let origins = cards.indices.map { index -> CGPoint in
+                let column = Double(index % columns)
+                let row = Double(index / columns)
+                return CGPoint(
+                    x: column * (widest + gap) + aligned(widths[index], in: widest),
+                    y: row * (tallest + gap) + aligned(heights[index], in: tallest))
+            }
+            return (origins, flat)
+        case .cascade:
+            var x = 0.0
+            let origins = cards.indices.map { index -> CGPoint in
+                defer { x += widths[index] * (1 - cascadeOverlap) + gap }
+                return CGPoint(x: x, y: aligned(heights[index], in: tallest))
+            }
+            let rotations = cards.indices.map { $0.isMultiple(of: 2) ? -cascadeTilt : cascadeTilt }
+            return (origins, rotations)
+        }
+    }
+
+    static func median(_ values: [Double]) -> Double {
+        guard !values.isEmpty else { return 0 }
+        let sorted = values.sorted()
+        let middle = sorted.count / 2
+        return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 
     /// A backdrop offset after dragging the screenshot by `delta` canvas pixels along an axis with `free` pixels

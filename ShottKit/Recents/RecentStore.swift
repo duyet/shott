@@ -102,7 +102,7 @@ actor RecentStore {
             id: id,
             createdAt: readDocument(in: folder)?.edit.createdAt ?? date,
             updatedAt: date,
-            pixelSize: Renderer.outputSize(canvas: Layout.canvas(for: doc).size)
+            pixelSize: Renderer.outputSize(canvas: Layout.composition(for: doc).size)
         )
         let encoded = try JSONEncoder().encode(
             StoredDocument(edit: edit, state: doc.state, sourceSizes: doc.images.map(\.source.pixelSize)))
@@ -143,8 +143,8 @@ actor RecentStore {
     }
 
     /// `keeping` names backdrop photos that must stay in the photo store when this edit's photo is put back there,
-    /// such as the default backdrop's. Each screenshot is decoded within `pixelBudget` pixels, and its crop and
-    /// boxes are scaled to the size that came out.
+    /// such as the default backdrop's. The screenshots share `pixelBudget` (`ImageLoader.pixelBudget(sharing:among:)`),
+    /// and each one's crop and boxes are scaled to the size that came out.
     func load(
         _ id: UUID, keeping: Set<String> = [], pixelBudget: Int = ImageLoader.maxPixelCount
     ) async throws -> ShotDocument {
@@ -154,7 +154,9 @@ actor RecentStore {
         var images: [ShotImage] = []
         for (index, state) in stored.state.images.enumerated() {
             let url = sourceURL(state.id, in: folder)
-            let source = try ImageLoader.decode(contentsOf: url, pixelBudget: pixelBudget)
+            let source = try ImageLoader.decode(
+                contentsOf: url,
+                pixelBudget: ImageLoader.pixelBudget(sharing: pixelBudget, among: stored.state.images.count))
             // Never guess: boxes scaled from the wrong size would sit beside what they hide.
             let saved =
                 try stored.sourceSizes.indices.contains(index)

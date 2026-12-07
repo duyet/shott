@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Remembers the last turned picture, the last turned, cropped and redacted screenshot, and the last blurred photo
-/// or wallpaper layer, so a render that changes only the backdrop or the preview size does not burn the full-size
+/// Remembers, for each screenshot of the edit, the last turned picture and the last turned, cropped and redacted shot,
+/// and the last blurred photo or wallpaper layer, so a render that changes only the backdrop or the preview size does not burn the full-size
 /// pixels in again, a scan or a drawn box does not turn them again, and a shadow or corner step does not blur the
 /// backdrop again. One editor owns one cache and passes it to every render, so the images are freed with the
 /// editor. Safe to call from any thread.
@@ -39,8 +39,9 @@ final class RenderCache: @unchecked Sendable {
     private let maxPixels: Int
     private let maxBackdropPixels: Int
     private let lock = NSLock()
-    private var entry: (key: Key, image: CGImage)?
-    private var turned: (key: TurnKey, image: CGImage)?
+    /// One burned-in shot and one turned picture for each screenshot of the edit.
+    private var entries: [UUID: (key: Key, image: CGImage)] = [:]
+    private var turned: [UUID: (key: TurnKey, image: CGImage)] = [:]
     private var backdrop: (key: BackdropKey, image: CGImage)?
     private var burnCount = 0
     private var turnCount = 0
@@ -79,12 +80,13 @@ final class RenderCache: @unchecked Sendable {
         let quarters = Orientation.normalized(image.quarters)
         guard quarters != 0 else { return image.source.cgImage }
         let key = TurnKey(source: image.source, quarters: quarters)
-        let hit = lock.withLock { turned?.key == key ? turned?.image : nil }
+        let hit = lock.withLock { turned[image.id]?.key == key ? turned[image.id]?.image : nil }
         if let hit { return hit }
         guard let turnedImage = Orientation.image(image.source.cgImage, quarters: quarters) else { return nil }
         lock.withLock {
             turnCount += 1
-            turned = turnedImage.width * turnedImage.height <= maxPixels ? (key: key, image: turnedImage) : nil
+            turned[image.id] =
+                turnedImage.width * turnedImage.height <= maxPixels ? (key: key, image: turnedImage) : nil
         }
         return turnedImage
     }
@@ -95,13 +97,21 @@ final class RenderCache: @unchecked Sendable {
         let key = Key(
             source: image.source, quarters: Orientation.normalized(image.quarters), crop: crop,
             redactions: image.redactions)
-        let hit = lock.withLock { entry?.key == key ? entry?.image : nil }
+        let hit = lock.withLock { entries[image.id]?.key == key ? entries[image.id]?.image : nil }
         if let hit { return hit }
         let burned = try burn()
         lock.withLock {
             burnCount += 1
-            entry = burned.width * burned.height <= maxPixels ? (key: key, image: burned) : nil
+            entries[image.id] = burned.width * burned.height <= maxPixels ? (key: key, image: burned) : nil
         }
         return burned
+    }
+
+    /// Forgets the pictures of screenshots that are no longer in the edit.
+    func keep(_ imageIDs: Set<UUID>) {
+        lock.withLock {
+            entries = entries.filter { imageIDs.contains($0.key) }
+            turned = turned.filter { imageIDs.contains($0.key) }
+        }
     }
 }
