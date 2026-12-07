@@ -139,6 +139,10 @@ SLIDES = [
           ("*7-copied-frame-3*",), ("ipad-store-copy",), "blush"),
     Slide("arrow", ("Point at", "*what matters*"), "Draw an arrow, then bend it, color it or make it bold.",
           ("*2-arrow-drawn", "*2-arrow-drawn*"), ("ipad-store-arrow",), "lavender"),
+    # The light capture of the Text tool: a note typed, Done, and its bar next to it. The exact pattern comes first so
+    # the dark capture ("2 Label added dark") is never taken.
+    Slide("text", ("Add *text*", "right on it"), "Tap the image, type, then pick a look, font and color.",
+          ("*2-label-added", "*2-label-added*"), ("ipad-store-text",), "mustard"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), ("ipad-store-open",), "sky"),
     Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",

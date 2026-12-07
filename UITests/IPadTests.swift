@@ -194,6 +194,27 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store arrow")
     }
 
+    /// A note typed with the Text tool, with its bar next to it.
+    func testStoreText() {
+        let app = launchFixture()
+        app.buttons["tool.text"].tap()
+        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let field = app.descendants(matching: .any)["note.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the image starts typing")
+        field.tap()
+        field.typeText("Look here")
+        // The simulator's first keyboard shows a slide-to-type tip over the screen.
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 1) { tip.tap() }
+        app.buttons["note.doneTyping"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.note.0"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
+        attachScreenshot("iPad Store text")
+    }
+
     /// Home with nothing in Recent: every way to open an image.
     func testStoreOpen() {
         let app = XCUIApplication()
