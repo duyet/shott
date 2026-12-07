@@ -23,7 +23,7 @@ The four images are captures from the UI tests in CI. `scripts/appstore_screens.
 
 ## Why I built it
 
-I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott is my own project. It ships no third-party code and no third-party assets.
+I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott is my own project. It ships no third-party assets, and its only third-party code is two analytics SDKs that start only if you say yes.
 
 ## What it does
 
@@ -48,7 +48,7 @@ xcodegen generate
 open Shott.xcodeproj
 ```
 
-Run the **Shott** scheme on an iOS 26 simulator. The app uses Swift 6 and Apple frameworks only, so there are no packages to resolve.
+Run the **Shott** scheme on an iOS 26 simulator. The app uses Swift 6, Apple frameworks and two analytics packages (Firebase Analytics and PostHog), which Swift Package Manager resolves on the first build.
 
 CI builds and tests every push to `main`. The UI tests attach their captures to the run as the `ui-screenshots` artifact.
 
@@ -63,10 +63,10 @@ CI builds and tests every push to `main`. The UI tests attach their captures to 
 
 ## Privacy
 
-Everything happens on your iPhone. Shott has no account, no ads, and no tracking across apps. It sends anonymous usage counts and crash reports, never your images, and Settings turns that off.
+Everything happens on your iPhone. Shott has no account, no ads, and no tracking across apps. It sends anonymous usage counts and crash reports to Google Analytics and PostHog, never your images, and Settings turns that off.
 
 Shott never asks to read your photos. Saving uses add-only access. The full policy is at [shott.duyet.net/privacy](https://shott.duyet.net/privacy).
 
 ## Credits
 
-Shott ships no third-party code and no third-party assets. Scripts in this repository generate the wallpapers, the icon, and the line art. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details.
+Shott ships no third-party assets. Its only third-party code is two analytics SDKs, in the app and not the share extension. Scripts in this repository generate the wallpapers, the icon, and the line art. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the details.

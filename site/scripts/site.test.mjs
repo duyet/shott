@@ -64,3 +64,11 @@ test("the QR asset encodes the listing url on a white background", async () => {
   const svg = await readFile(path.join(dist, "app-store-qr.svg"), "utf8");
   assert.match(svg, /<path fill="#ffffff" d="M0 0h37v37H0z"\/>/);
 });
+
+test("the privacy page names both analytics services in the app section", async () => {
+  const html = await page("privacy/index.html");
+  const app = html.split("Anonymous usage and crash reports")[1]?.split("This website")[0] ?? "";
+  assert.match(app, /Google Analytics for Firebase/);
+  assert.match(app, /PostHog/);
+  assert.doesNotMatch(html, /no third-party code|random identifier that Shott makes/);
+});

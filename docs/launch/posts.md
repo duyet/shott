@@ -98,7 +98,7 @@ Today you can pick a screenshot, put it on a gradient or wallpaper backdrop, adj
 Some choices I made on purpose.
 • Everything runs on the phone. There is no account and no tracking across apps, and anonymous usage stats are optional.
 • It never asks to read your photos.
-• It uses Apple frameworks only, with no third-party code. The repo is public: github.com/duyet/shott
+• It uses Apple frameworks and two analytics SDKs, Firebase Analytics and PostHog, that start only if you say yes. The repo is public: github.com/duyet/shott
 
 It is a one-time paid download, with no subscription and no in-app purchase. It needs iOS 26.
 
@@ -107,7 +107,7 @@ Try it and tell me what to fix. I read every message.
 https://apps.apple.com/app/id6841496062
 ```
 
-Count: 979/3000
+Count: 1035/3000
 
 ## Reddit
 
@@ -173,14 +173,14 @@ I wanted to make a raw screenshot presentable in seconds. Nothing on iPhone felt
 
 You pick a screenshot, add a backdrop (gradient, mesh, wallpaper, or a solid color), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, and it copies text and reads QR codes.
 
-It is built with SwiftUI and Apple frameworks only, for iOS 26. Everything runs on device, and there is no account and no tracking across apps. The repo is public: github.com/duyet/shott
+It is built with SwiftUI and Apple frameworks, for iOS 26, plus two analytics SDKs that start only if you say yes. Everything runs on device, and there is no account and no tracking across apps. The repo is public: github.com/duyet/shott
 
 It is on the App Store: https://apps.apple.com/app/id6841496062
 
 I would like to know what feels slow, confusing, or missing. Reply here and I will read it.
 ```
 
-Count: 772/6000
+Count: 823/6000
 
 ## Show HN
 
@@ -199,7 +199,7 @@ Hi HN. I wanted a quick, private screenshot editor on my iPhone. I could not fin
 
 You pick a screenshot, put it on a backdrop, and copy a full-resolution PNG. The backdrop has solid, linear, and mesh fills, wallpapers with blur, shadow, inset, two corner radii, and five aspect ratios. There is crop, 16x zoom, and undo.
 
-Some details that may interest you. It is Swift 6 and SwiftUI with Apple frameworks only, so no dependencies. One renderer produces both the preview and the export, so they cannot drift. The document is a value type, and undo is a stack of snapshots that share one source image. I do not own a Mac. GitHub Actions macOS runners compile it and upload every build.
+Some details that may interest you. It is Swift 6 and SwiftUI with Apple frameworks and two analytics SDKs (Firebase Analytics and PostHog, off until you say yes), so those are the only dependencies. One renderer produces both the preview and the export, so they cannot drift. The document is a value type, and undo is a stack of snapshots that share one source image. I do not own a Mac. GitHub Actions macOS runners compile it and upload every build.
 
 Redaction and OCR are in. Shott hides private details when a screenshot opens, using Vision on device. A redaction is burned in when you export, and erase fills from the edges, so the hidden pixels are not in the file.
 
@@ -211,7 +211,7 @@ App Store: https://apps.apple.com/app/id6841496062
 I would like feedback on the first minute of use, and on what you reach for that is missing.
 ```
 
-Count: 1313/2000
+Count: 1403/2000
 
 ## Product Hunt
 

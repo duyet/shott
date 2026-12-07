@@ -159,7 +159,7 @@ Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: 
 | Usage Data, Product Interaction | Analytics | No | No |
 | Diagnostics, Crash Data | App Functionality, Analytics | No | No |
 | Diagnostics, Performance Data (a time band for the look for private details) | Analytics | No | No |
-| Identifiers, Device ID (a random id made by the app, replaced on opt-out) | Analytics | No | No |
+| Identifiers, Device ID (Firebase's app instance id and PostHog's random id, each reset on opt-out) | Analytics | No | No |
 | Usage Data, Other Usage Data (Firebase and PostHog SDK usage records) | Analytics | No | No |
 | Location, Coarse Location (GA4 derives it from the IP address) | Analytics | No | No |
 
