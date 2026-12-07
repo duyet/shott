@@ -11,13 +11,13 @@ export const routes: RouteMeta[] = [
     path: "/",
     file: "index.html",
     title: "Shott: Screenshot Editor to Blur, Redact and Beautify",
-    description: "Shott is an iPhone screenshot editor. It hides emails, phone and card numbers on open, blurs or redacts the rest, adds a backdrop, and copies. All on device.",
+    description: "Shott is an iPhone screenshot editor. It hides emails and card numbers on open, blurs or redacts the rest, adds text, arrows and a backdrop, and copies.",
   },
   {
     path: "/support/",
     file: "support/index.html",
     title: "Shott support: screenshot editor for iPhone",
-    description: "Answers and contact for Shott, the iPhone screenshot editor that blurs, redacts and adds backdrops.",
+    description: "Answers and contact for Shott, the iPhone screenshot editor that blurs, redacts and adds text, arrows and backdrops.",
   },
   {
     path: "/privacy/",
