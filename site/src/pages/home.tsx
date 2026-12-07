@@ -19,7 +19,7 @@ type Feature = { light: string; bold: string; text: string; ground: string; dood
 const features: Feature[] = [
   {
     light: "Open a ", bold: "screenshot", doodle: "camera", more: "open", ground: "bg-sky",
-    text: "Pick one from Photos, open a file, or paste an image.",
+    text: "Pick from Photos, open a file, or paste an image.",
     shots: [{ name: "home", alt: "Shott Home with Photos and Files tiles" }],
   },
   {
@@ -38,6 +38,10 @@ const features: Feature[] = [
     light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
     text: "Drag over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
     shots: [{ name: "redact", alt: "A redaction box on a screenshot with Text and Area, four styles, colors and a strength slider" }],
+  },
+  {
+    light: "Several on ", bold: "one backdrop", doodle: "plantFrame", more: "several", ground: "bg-lavender",
+    text: "Pick up to six screenshots, or add more with +. Lay them out in a row, a column, a grid or a cascade, and tap one to edit it.",
   },
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
