@@ -437,6 +437,17 @@ final class EditorModel {
         }
     }
 
+    /// Makes another screenshot the one the tools act on. What was picked belongs to the screenshot before, so it is
+    /// let go.
+    func activateImage(_ id: UUID) {
+        guard id != document.activeImageID, document.images.contains(where: { $0.id == id }) else { return }
+        endGesture()
+        selection = nil
+        recognized = nil
+        history.activate(id)
+        dropStaleCropAspect()
+    }
+
     func undo() {
         endGesture()
         history.undo()
@@ -870,10 +881,10 @@ final class EditorModel {
                     trigger: reportsNone ? .wand : .open, outcome: outcome, count: count,
                     took: started.duration(to: .now)))
         }
-        let quarters = document.activeImage.quarters
-        let scanned = document.activeImage.orientedSize
-        let boxes: [PixelRect]
         let shot = document.activeImage
+        let quarters = shot.quarters
+        let scanned = shot.orientedSize
+        let boxes: [PixelRect]
         let cache = renderCache
         do {
             let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
@@ -890,9 +901,10 @@ final class EditorModel {
                 rect: rect, style: redactStyle, target: .text(boxes: [box]), tint: redactTint, strength: 1)
         }
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
-        // picture, as every other box does.
-        let existing = document.activeImage.redactions
-        let added = Orientation.rotateCW(found, in: scanned, quarters: document.activeImage.quarters - quarters)
+        // picture, as every other box does. They go to the screenshot that was read, whichever is active now.
+        guard let now = document.images.first(where: { $0.id == shot.id }) else { return 0 }
+        let existing = now.redactions
+        let added = Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
             .filter { box in
                 // Skipped only when a box already hides the detail itself. Sitting inside a text box's outline is
                 // not enough: that box hides its own words and nothing else.
@@ -905,7 +917,7 @@ final class EditorModel {
             return 0
         }
         isAutomatic = true
-        apply { $0.activeImage.redactions.append(contentsOf: added) }
+        apply { $0.updateImage(shot.id) { $0.redactions.append(contentsOf: added) } }
         isAutomatic = false
         notice = EditorNotice(
             message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")
@@ -1422,8 +1434,18 @@ final class EditorModel {
         }
     }
 
-    /// Reads a small patch around a point in the oriented image. A long press on the picture uses this.
+    /// Reads a small patch around a point in the active screenshot's turned frame. A long press on the picture uses
+    /// this. A hold over another screenshot of the edit makes that one active and reads it.
     func copyText(at point: CGPoint) async {
+        var point = point
+        let composition = Layout.composition(for: document)
+        if let active = composition.placement(of: document.activeImageID) {
+            let canvasPoint = active.canvasPoint(of: point)
+            if let under = composition.placement(at: canvasPoint), under.imageID != active.imageID {
+                activateImage(under.imageID)
+                point = under.imagePoint(of: canvasPoint)
+            }
+        }
         let crop = Layout.effectiveCrop(document.activeImage)
         let width = max(min(crop.width / 3, crop.width), 1)
         let height = max(min(crop.height / 6, crop.height), 1)
@@ -1517,15 +1539,13 @@ final class EditorModel {
             analytics: analytics)
     }
 
-    /// While cropping, the canvas shows the whole source so the crop handles have somewhere to go. Every other tool
+    /// While cropping, the canvas shows the active screenshot alone and whole, so the crop handles have somewhere to go. Every other tool
     /// shows the edit as it will export, backdrop included.
     private var renderInput: ShotDocument {
-        var input = document
-        if isCropping {
-            input.activeImage.crop = PixelRect(input.activeImage.orientedSize)
-            input.backdrop = nil
-        }
-        return input
+        guard isCropping else { return document }
+        var image = document.activeImage
+        image.crop = PixelRect(image.orientedSize)
+        return ShotDocument(images: [image])
     }
 
     private func cancelPendingCommit() {

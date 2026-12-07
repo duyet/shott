@@ -30,6 +30,14 @@ struct Placement: Equatable, Sendable {
             y: (flat.y - imageRect.minY) / scale + CGFloat(crop.y))
     }
 
+    /// Where a point of the crop's turned frame is drawn on the canvas.
+    func canvasPoint(of imagePoint: CGPoint) -> CGPoint {
+        CGPoint(
+            x: imageRect.minX + (imagePoint.x - CGFloat(crop.x)) * scale,
+            y: imageRect.minY + (imagePoint.y - CGFloat(crop.y)) * scale
+        ).applying(transform)
+    }
+
     /// Whether the drawn card covers `canvasPoint`.
     func contains(_ canvasPoint: CGPoint) -> Bool {
         cardRect.contains(canvasPoint.applying(transform.inverted()))
@@ -43,6 +51,15 @@ struct Composition: Equatable, Sendable {
     var placements: [Placement]
     /// The box around every card as drawn, which a drag on the backdrop moves.
     var group: CGRect
+
+    /// The screenshot drawn on top at `canvasPoint`, if any.
+    func placement(at canvasPoint: CGPoint) -> Placement? {
+        placements.last { $0.contains(canvasPoint) }
+    }
+
+    func placement(of imageID: UUID) -> Placement? {
+        placements.first { $0.imageID == imageID }
+    }
 }
 
 enum Layout {
@@ -59,10 +76,6 @@ enum Layout {
     /// Output canvas in pixels, where the cropped screenshot lands on it, and the card around it (origin top-left).
     /// `imageRect` is always the screenshot's own pixels. The card is the screenshot plus the inset margin on every
     /// side, and the padding is the space around the card. With no inset the card is the image rect.
-    static func canvas(for doc: ShotDocument) -> (size: PixelSize, imageRect: CGRect, cardRect: CGRect) {
-        canvas(for: doc.images[0], backdrop: doc.backdrop)
-    }
-
     static func canvas(for image: ShotImage, backdrop: Backdrop?) -> (
         size: PixelSize, imageRect: CGRect, cardRect: CGRect
     ) {

@@ -547,4 +547,17 @@ struct ShotDocument: Equatable, Sendable {
         get { images[activeIndex] }
         set { images[activeIndex] = newValue }
     }
+
+    /// Makes another of the edit's screenshots the one the tools act on. An id the edit does not hold changes nothing.
+    mutating func activate(_ id: UUID) {
+        guard images.contains(where: { $0.id == id }) else { return }
+        activeImageID = id
+    }
+
+    /// Changes the screenshot with this id, wherever it is and whichever is active. An id the edit no longer holds
+    /// changes nothing.
+    mutating func updateImage(_ id: UUID, _ change: (inout ShotImage) -> Void) {
+        guard let index = images.firstIndex(where: { $0.id == id }) else { return }
+        change(&images[index])
+    }
 }

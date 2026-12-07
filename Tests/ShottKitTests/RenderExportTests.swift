@@ -70,7 +70,7 @@ struct RenderExportTests {
 
         let output = try Renderer.render(document)
 
-        let expected = Renderer.outputSize(canvas: Layout.canvas(for: document).size)
+        let expected = Renderer.outputSize(canvas: Layout.composition(for: document).size)
         #expect(PixelSize(width: output.width, height: output.height) == expected)
         let grid = PixelGrid(output)
         for (x, y) in [(0, 0), (output.width - 1, 0), (0, output.height - 1), (output.width - 1, output.height - 1)] {

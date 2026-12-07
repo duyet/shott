@@ -49,7 +49,7 @@ struct RecentStoreTests {
         let saved = try await store.save(doc, id: nil)
         let listed = await store.list()
         #expect(listed == [saved])
-        #expect(saved.pixelSize == Layout.canvas(for: doc).size)
+        #expect(saved.pixelSize == Layout.composition(for: doc).size)
 
         let loaded = try await store.load(saved.id)
         #expect(loaded.state == doc.state)

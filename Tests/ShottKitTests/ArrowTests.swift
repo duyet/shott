@@ -249,7 +249,7 @@ struct ArrowRenderTests {
     @Test func anArrowFollowsTheScreenshotOntoABackdrop() throws {
         let backdrop = Backdrop(padding: 0.5, shadow: 0, innerRadius: 0, fill: .solid(RGBA(0, 1, 0, 1)))
         let document = makeDocument(backdrop: backdrop)
-        let layout = Layout.canvas(for: document)
+        let layout = RenderFixture.canvas(document)
         let export = PixelGrid(try Renderer.render(document))
         let x = Int(layout.imageRect.minX), y = Int(layout.imageRect.minY)
         #expect(x > 0 && y > 0)

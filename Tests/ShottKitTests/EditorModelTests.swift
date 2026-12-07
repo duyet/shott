@@ -972,7 +972,7 @@ struct EditorModelTests {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.open(.backdrop)
         model.panel = nil
-        let canvas = Layout.canvas(for: model.document).size
+        let canvas = Layout.composition(for: model.document).size
         let withBackdrop = Double(canvas.width) / Double(canvas.height)
         #expect(abs(withBackdrop - 0.5) > 0.05, "The backdrop must change the shape, or this test proves nothing")
 

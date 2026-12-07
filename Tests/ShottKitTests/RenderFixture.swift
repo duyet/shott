@@ -21,6 +21,11 @@ enum RenderFixture {
         return try! Raster.finish(ctx)
     }
 
+    /// The one-screenshot layout of a fixture document.
+    static func canvas(_ doc: ShotDocument) -> (size: PixelSize, imageRect: CGRect, cardRect: CGRect) {
+        Layout.canvas(for: doc.images[0], backdrop: doc.backdrop)
+    }
+
     static func document(width: Int = 100, height: Int = 200, backdrop: Backdrop? = nil, stripes: Bool = false)
         -> ShotDocument
     {

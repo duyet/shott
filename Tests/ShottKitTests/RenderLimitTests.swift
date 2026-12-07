@@ -41,7 +41,7 @@ struct RenderLimitTests {
     @Test func theRenderComesOutAtTheReportedSize() throws {
         let document = RenderFixture.document(width: 300, height: 600, backdrop: Backdrop())
         let image = try Renderer.render(document)
-        let size = Renderer.outputSize(canvas: Layout.canvas(for: document).size)
+        let size = Renderer.outputSize(canvas: Layout.composition(for: document).size)
         #expect(image.width == size.width)
         #expect(image.height == size.height)
     }

@@ -1,3 +1,5 @@
+import Foundation
+
 struct History {
     private(set) var current: ShotDocument
     private var undoStack: [ShotDocument] = []
@@ -16,6 +18,12 @@ struct History {
         undoStack.append(current)
         current = next
         redoStack.removeAll()
+    }
+
+    /// Makes another screenshot the active one. Not an edit, so it adds no undo step. Undo goes back to the
+    /// screenshot that was active when the step was made.
+    mutating func activate(_ imageID: UUID) {
+        current.activate(imageID)
     }
 
     mutating func undo() {

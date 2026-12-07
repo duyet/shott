@@ -24,7 +24,7 @@ struct RenderTests {
 
     @Test func maxPixelCapsTheLongestSideAndNeverUpscales() throws {
         let backdrop = Backdrop(padding: 0.5)
-        let canvas = Layout.canvas(for: RenderFixture.document(width: 1179, height: 2556, backdrop: backdrop)).size
+        let canvas = Layout.composition(for: RenderFixture.document(width: 1179, height: 2556, backdrop: backdrop)).size
         let preview = try render(backdrop, width: 1179, height: 2556, maxPixel: 1200)
         #expect(max(preview.width, preview.height) == 1200)
         let ratio = Double(canvas.width) / Double(canvas.height)

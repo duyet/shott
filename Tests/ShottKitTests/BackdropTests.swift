@@ -71,7 +71,7 @@ struct BackdropTests {
         let backdrop = Backdrop(
             padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 1, 0, 1)))
         let document = Self.redEdgedDocument(backdrop)
-        let layout = Layout.canvas(for: document)
+        let layout = RenderFixture.canvas(document)
         let grid = PixelGrid(try Renderer.render(document))
         #expect(grid.width == layout.size.width && grid.height == layout.size.height)
 
@@ -103,7 +103,7 @@ struct BackdropTests {
         }
         let none = try render(inset: 0)
         #expect(try render(inset: 0.01) == none, "0.01 of a 100 px short side rounds to no margin")
-        let layout = Layout.canvas(for: Self.redEdgedDocument(Backdrop(padding: 0.5)))
+        let layout = RenderFixture.canvas(Self.redEdgedDocument(Backdrop(padding: 0.5)))
         #expect(layout.cardRect == layout.imageRect)
         #expect(layout.size == PixelSize(width: 130, height: 230))
         #expect(try render(inset: 1) != none)
@@ -113,7 +113,7 @@ struct BackdropTests {
         let backdrop = Backdrop(
             padding: 0.5, shadow: 0, inset: 1, innerRadius: 1, fill: .solid(RGBA(0, 1, 0, 1)))
         let document = Self.redEdgedDocument(backdrop)
-        let layout = Layout.canvas(for: document)
+        let layout = RenderFixture.canvas(document)
         let grid = PixelGrid(try Renderer.render(document))
         // The card radius is a quarter of its short side; inside, the floor keeps half of it.
         let image = layout.imageRect

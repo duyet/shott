@@ -74,6 +74,7 @@ struct EditorCanvas: View {
                         .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
+                        .overlay { activeRing(fitted: fitted) }
                         .overlay {
                             if model.isCropping {
                                 CropOverlay(model: model, displaySize: fitted)
@@ -84,6 +85,15 @@ struct EditorCanvas: View {
                                 drawingOverlays(fitted: fitted)
                             }
                         }
+                        // At touch down, so a drag that starts on another screenshot already draws on it.
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    guard value.translation == .zero else { return }
+                                    activateImage(at: value.startLocation, fitted: fitted)
+                                },
+                            including: model.document.images.count > 1 && !model.isCropping ? .all : .subviews
+                        )
                         .scaleEffect(zoom)
                         .offset(pan)
                 } else {
@@ -124,12 +134,50 @@ struct EditorCanvas: View {
         }
     }
 
+    /// Where the screenshot the tools act on sits in the displayed render, and its tilt. Nil while cropping, when the
+    /// render is that screenshot alone.
+    private func activePlacement(fitted: CGSize) -> (placement: Placement, scale: CGFloat)? {
+        guard !model.isCropping else { return nil }
+        let composition = Layout.composition(for: model.document)
+        guard let placement = composition.placement(of: model.document.activeImageID) else { return nil }
+        return (placement, fitted.width / CGFloat(max(composition.size.width, 1)))
+    }
+
+    /// With two or more screenshots, a coral ring marks the one the tools act on.
+    @ViewBuilder
+    private func activeRing(fitted: CGSize) -> some View {
+        if model.document.images.count > 1, let active = activePlacement(fitted: fitted) {
+            let placement = active.placement
+            let k = active.scale
+            let card = placement.cardRect
+            RoundedRectangle(cornerRadius: max(min(card.width, card.height) * k * 0.05, 4), style: .continuous)
+                .strokeBorder(Theme.accent, lineWidth: 3)
+                .padding(-4)
+                .frame(width: card.width * k, height: card.height * k)
+                .rotationEffect(.radians(placement.rotation))
+                .position(x: card.midX * k, y: card.midY * k)
+                .frame(width: fitted.width, height: fitted.height)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// A touch on another screenshot makes it the one the tools act on.
+    private func activateImage(at point: CGPoint, fitted: CGSize) {
+        guard model.document.images.count > 1, !model.isCropping else { return }
+        let composition = Layout.composition(for: model.document)
+        let k = CGFloat(composition.size.width) / max(fitted.width, 1)
+        guard let under = composition.placement(at: CGPoint(x: point.x * k, y: point.y * k)) else { return }
+        model.activateImage(under.imageID)
+    }
+
     /// Boxes, lines, arrows and text on the image. Hide draws and picks boxes, the Draw tool draws lines or arrows and
     /// erases, the Text tool adds and picks notes, and with no panel open a drag draws a box while a touch on a line,
     /// an arrow or a note picks or moves it.
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
         let frame = imageFrame(in: fitted)
+        let rotation = activePlacement(fitted: fitted)?.placement.rotation ?? 0
         let hasSecondFinger = zoomAtGestureStart != nil || isTwoFingerPanning
         ZStack {
             if model.panel == nil || model.panel == .redact {
@@ -155,6 +203,10 @@ struct EditorCanvas: View {
                     hasSecondFinger: hasSecondFinger)
             }
         }
+        // A tilted card's marks tilt with it, and touches on it map through the same tilt.
+        .rotationEffect(
+            .radians(rotation),
+            anchor: UnitPoint(x: frame.midX / max(fitted.width, 1), y: frame.midY / max(fitted.height, 1)))
     }
 
     /// What VoiceOver reads for the picture: the size it will export at, how many areas are hidden, and how many
@@ -287,12 +339,16 @@ struct EditorCanvas: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// Where the screenshot sits in the displayed render. The render carries the backdrop except while cropping.
+    /// Where the active screenshot sits in the displayed render, before its tilt. The render carries the backdrop
+    /// and the other screenshots except while cropping.
     private func imageFrame(in displaySize: CGSize) -> CGRect {
         guard !model.isCropping else { return CGRect(origin: .zero, size: displaySize) }
-        let layout = Layout.canvas(for: model.document)
+        let composition = Layout.composition(for: model.document)
+        guard let placement = composition.placement(of: model.document.activeImageID) else {
+            return CGRect(origin: .zero, size: displaySize)
+        }
         return SelectionGeometry.imageFrame(
-            canvas: layout.size, imageRect: layout.imageRect, displaySize: displaySize)
+            canvas: composition.size, imageRect: placement.imageRect, displaySize: displaySize)
     }
 
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
@@ -404,7 +460,8 @@ private struct TwoFingerPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// With the Backdrop panel open, a drag on the screenshot slides it across the backdrop. One drag is one undo step.
+/// With the Backdrop panel open, a drag on the screenshots slides them, together, across the backdrop. One drag is one
+/// undo step.
 struct BackdropMoveOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -412,9 +469,9 @@ struct BackdropMoveOverlay: View {
     @State private var start: (x: Double, y: Double)?
 
     var body: some View {
-        let layout = Layout.canvas(for: model.document)
+        let layout = Layout.composition(for: model.document)
         let k = displaySize.width / CGFloat(max(layout.size.width, 1))
-        let card = layout.cardRect
+        let card = layout.group
         let frame = CGRect(x: card.minX * k, y: card.minY * k, width: card.width * k, height: card.height * k)
         let isCentered = model.document.backdrop.map { $0.offsetX == 0 && $0.offsetY == 0 } ?? true
         Color.clear
@@ -455,8 +512,8 @@ struct BackdropMoveOverlay: View {
 
     /// Slides the screenshot a tenth of the free space on the backdrop, for VoiceOver. One call is one undo step.
     private func slide(dx: Double, dy: Double) {
-        let layout = Layout.canvas(for: model.document)
-        let card = layout.cardRect
+        let layout = Layout.composition(for: model.document)
+        let card = layout.group
         guard let backdrop = model.document.backdrop else { return }
         let freeX = Double(layout.size.width) - card.width
         let freeY = Double(layout.size.height) - card.height
