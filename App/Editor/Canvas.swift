@@ -161,13 +161,13 @@ struct EditorCanvas: View {
     /// arrows and notes it has.
     private var canvasLabel: String {
         let size = model.outputSize
-        let hidden = model.document.redactions.count
+        let hidden = model.document.activeImage.redactions.count
         let areas = hidden == 0 ? "no hidden areas" : hidden == 1 ? "1 hidden area" : "\(hidden) hidden areas"
-        let drawn = model.document.arrows.count
+        let drawn = model.document.activeImage.arrows.count
         let arrows = drawn == 0 ? "" : drawn == 1 ? ", 1 arrow" : ", \(drawn) arrows"
-        let written = model.document.texts.count
+        let written = model.document.activeImage.texts.count
         let notes = written == 0 ? "" : written == 1 ? ", 1 text" : ", \(written) texts"
-        let lined = model.document.strokes.count
+        let lined = model.document.activeImage.strokes.count
         let lines = lined == 0 ? "" : lined == 1 ? ", 1 line" : ", \(lined) lines"
         return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(lines)\(arrows)\(notes)"
     }
@@ -189,7 +189,7 @@ struct EditorCanvas: View {
     /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
     private func boxFrame(_ rect: PixelRect, fitted: CGSize, area: CGSize) -> CGRect {
         let image = imageFrame(in: fitted)
-        let crop = Layout.effectiveCrop(model.document)
+        let crop = Layout.effectiveCrop(model.document.activeImage)
         let local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: crop)
             .offsetBy(dx: image.minX, dy: image.minY)
         let center = CGPoint(x: area.width / 2, y: area.height / 2)
@@ -215,12 +215,12 @@ struct EditorCanvas: View {
                 let box = boxFrame(pixelBounds(of: arrow), fitted: fitted, area: area)
                 floatingBar(ArrowBar(model: model), box: box, area: area, handleID: "arrow.bar.handle")
             } else if let stroke = model.selectedStroke {
-                let size = model.document.orientedSize
+                let size = model.document.activeImage.orientedSize
                 let bounds = StrokeGeometry.bounds(of: stroke, shortSide: Double(min(size.width, size.height)))
                 let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
                 floatingBar(StrokeBar(model: model), box: box, area: area, handleID: "stroke.bar.handle")
             } else if let note = model.selectedText, !model.isEditingText {
-                let size = model.document.orientedSize
+                let size = model.document.activeImage.orientedSize
                 let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds
                 let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
                 floatingBar(NoteBar(model: model), box: box, area: area, handleID: "note.bar.handle")
@@ -478,12 +478,12 @@ struct CropOverlay: View {
 
     @State private var dragStart: CGRect?
 
-    private var pixelSize: PixelSize { model.document.orientedSize }
+    private var pixelSize: PixelSize { model.document.activeImage.orientedSize }
     private var pointsPerPixel: CGFloat { displaySize.width / CGFloat(pixelSize.width) }
 
     var body: some View {
         let k = pointsPerPixel
-        let crop = model.document.crop.cgRect
+        let crop = model.document.activeImage.crop.cgRect
         let rect = CGRect(x: crop.minX * k, y: crop.minY * k, width: crop.width * k, height: crop.height * k)
         ZStack(alignment: .topLeading) {
             Path { path in
@@ -535,18 +535,18 @@ struct CropOverlay: View {
         let size = pixelSize
         let step = CGFloat(max(size.width, size.height)) / 20
         let rect = CropGeometry.adjust(
-            model.document.crop.cgRect, handle: handle, by: CGSize(width: dx * step, height: dy * step),
+            model.document.activeImage.crop.cgRect, handle: handle, by: CGSize(width: dx * step, height: dy * step),
             ratio: model.cropAspect.ratio(for: size),
             bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height))
         model.beginGesture()
-        model.apply { $0.crop = CropGeometry.pixelRect(rect) }
+        model.apply { $0.activeImage.crop = CropGeometry.pixelRect(rect) }
         model.endGesture()
     }
 
     private func drag(_ handle: CropHandle) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                let start = dragStart ?? model.document.crop.cgRect
+                let start = dragStart ?? model.document.activeImage.crop.cgRect
                 if dragStart == nil {
                     dragStart = start
                     model.beginGesture()
@@ -558,7 +558,7 @@ struct CropOverlay: View {
                     by: CGSize(width: value.translation.width / k, height: value.translation.height / k),
                     ratio: model.cropAspect.ratio(for: size),
                     bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height))
-                model.apply { $0.crop = CropGeometry.pixelRect(rect) }
+                model.apply { $0.activeImage.crop = CropGeometry.pixelRect(rect) }
             }
             .onEnded { _ in
                 dragStart = nil

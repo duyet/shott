@@ -33,8 +33,8 @@ struct OrientationTests {
             (x == 0 && y == 0) ? (255, 0, 0) : (0, 0, 0)
         }
         var doc = ShotDocument(source: SourceImage(image))
-        doc.quarters = 1
-        doc.crop = PixelRect(Orientation.size(PixelSize(width: 4, height: 2), quarters: 1))
+        doc.activeImage.quarters = 1
+        doc.activeImage.crop = PixelRect(Orientation.size(PixelSize(width: 4, height: 2), quarters: 1))
         let out = try Renderer.render(doc)
         #expect(out.width == 2)
         #expect(out.height == 4)
@@ -64,11 +64,10 @@ struct OrientationTests {
     }
 
     @Test func anEditSavedBeforeRotationStaysUpright() throws {
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 4, height: 2), backdrop: nil, redactions: [])
+        let state = ImageState(id: UUID(), crop: PixelRect(x: 0, y: 0, width: 4, height: 2), redactions: [])
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
         json.removeValue(forKey: "quarters")
-        let old = try JSONDecoder().decode(DocumentState.self, from: JSONSerialization.data(withJSONObject: json))
+        let old = try JSONDecoder().decode(ImageState.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(old.quarters == 0)
         #expect(old.crop == state.crop)
     }

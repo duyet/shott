@@ -10,7 +10,8 @@ struct RecentEdit: Identifiable, Codable, Hashable, Sendable {
     var pixelSize: PixelSize
 }
 
-/// One folder per edit under `directory`: `source.png` (written once), `backdrop-<id>.jpg` (a photo backdrop's copy), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
+/// One folder per edit under `directory`: `source-<image id>.png` for each screenshot (written once; an edit saved
+/// before an edit could hold several keeps its one as `source.png`), `backdrop-<id>.jpg` (a photo backdrop's copy), `document.json` (written last, so a half-saved edit is invalid) and `thumb.jpg`.
 actor RecentStore {
     /// In the App Group, so an edit saved in the share extension shows in the app's Home.
     static let shared = RecentStore(
@@ -25,9 +26,36 @@ actor RecentStore {
     private struct StoredDocument: Codable {
         var edit: RecentEdit
         var state: DocumentState
-        /// The edit's crop and boxes are pixels of a source this size. Edits saved before this was recorded have
-        /// none, and `source.png`'s own size stands in for it.
-        var sourceSize: PixelSize?
+        /// Each screenshot's crop and boxes are pixels of a source this size, in the order of `state.images`. Edits
+        /// saved before this was recorded have none, and the stored picture's own size stands in for it.
+        var sourceSizes: [PixelSize]
+
+        init(edit: RecentEdit, state: DocumentState, sourceSizes: [PixelSize]) {
+            self.edit = edit
+            self.state = state
+            self.sourceSizes = sourceSizes
+        }
+
+        private enum CodingKeys: String, CodingKey { case edit, state, sourceSizes, sourceSize }
+
+        /// An edit saved before an edit could hold several screenshots records one `sourceSize`, or none.
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            edit = try c.decode(RecentEdit.self, forKey: .edit)
+            state = try c.decode(DocumentState.self, forKey: .state)
+            if let sizes = try c.decodeIfPresent([PixelSize].self, forKey: .sourceSizes) {
+                sourceSizes = sizes
+            } else {
+                sourceSizes = try c.decodeIfPresent(PixelSize.self, forKey: .sourceSize).map { [$0] } ?? []
+            }
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(edit, forKey: .edit)
+            try c.encode(state, forKey: .state)
+            try c.encode(sourceSizes, forKey: .sourceSizes)
+        }
     }
 
     private let directory: URL
@@ -57,9 +85,11 @@ actor RecentStore {
         // Best effort: where the flag cannot be set, the edit is still worth keeping.
         try? directory.excludeFromBackup()
 
-        let sourceURL = folder.appending(path: "source.png")
-        if !FileManager.default.fileExists(atPath: sourceURL.path) {
-            try Exporter.pngData(doc.source.cgImage).write(to: sourceURL, options: .atomic)
+        for image in doc.images {
+            let url = sourceURL(image.id, in: folder)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try Exporter.pngData(image.source.cgImage).write(to: url, options: .atomic)
+            }
         }
 
         keepBackdropPhoto(of: doc, in: folder)
@@ -75,8 +105,9 @@ actor RecentStore {
             pixelSize: Renderer.outputSize(canvas: Layout.canvas(for: doc).size)
         )
         let encoded = try JSONEncoder().encode(
-            StoredDocument(edit: edit, state: doc.state, sourceSize: doc.source.pixelSize))
+            StoredDocument(edit: edit, state: doc.state, sourceSizes: doc.images.map(\.source.pixelSize)))
         try encoded.write(to: folder.appending(path: "document.json"), options: .atomic)
+        removeSources(in: folder, keeping: Set(doc.images.map(\.id)))
 
         trim(keeping: id)
         return edit
@@ -112,7 +143,7 @@ actor RecentStore {
     }
 
     /// `keeping` names backdrop photos that must stay in the photo store when this edit's photo is put back there,
-    /// such as the default backdrop's. The screenshot is decoded within `pixelBudget` pixels, and the edit's crop and
+    /// such as the default backdrop's. Each screenshot is decoded within `pixelBudget` pixels, and its crop and
     /// boxes are scaled to the size that came out.
     func load(
         _ id: UUID, keeping: Set<String> = [], pixelBudget: Int = ImageLoader.maxPixelCount
@@ -120,16 +151,22 @@ actor RecentStore {
         let folder = folder(for: id)
         let data = try Data(contentsOf: folder.appending(path: "document.json"))
         let stored = try JSONDecoder().decode(StoredDocument.self, from: data)
-        let sourceURL = folder.appending(path: "source.png")
-        let source = try ImageLoader.decode(contentsOf: sourceURL, pixelBudget: pixelBudget)
-        // Never guess: boxes scaled from the wrong size would sit beside what they hide.
-        let saved = try stored.sourceSize ?? Self.pixelSize(ofImageAt: sourceURL)
-        let state = Self.scaled(stored.state, from: saved, to: PixelSize(width: source.width, height: source.height))
+        var images: [ShotImage] = []
+        for (index, state) in stored.state.images.enumerated() {
+            let url = sourceURL(state.id, in: folder)
+            let source = try ImageLoader.decode(contentsOf: url, pixelBudget: pixelBudget)
+            // Never guess: boxes scaled from the wrong size would sit beside what they hide.
+            let saved =
+                try stored.sourceSizes.indices.contains(index)
+                ? stored.sourceSizes[index] : Self.pixelSize(ofImageAt: url)
+            let scaled = Self.scaled(state, from: saved, to: PixelSize(width: source.width, height: source.height))
+            images.append(ShotImage(source: SourceImage(source), state: scaled))
+        }
         if case .photo(let photoID, _)? = stored.state.backdrop?.fill, !photos.hasPhoto(photoID) {
             // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
             try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder), keeping: keeping)
         }
-        return ShotDocument(source: SourceImage(source), state: state)
+        return ShotDocument(images: images, backdrop: stored.state.backdrop, arrangement: stored.state.arrangement)
     }
 
     private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {
@@ -142,7 +179,7 @@ actor RecentStore {
     /// The edit's geometry for a source decoded at `decoded` pixels when it was made on one of `saved` pixels. Boxes
     /// and word boxes grow outward when rounded, so a box never hides less than it did. The crop rounds to the
     /// nearest pixel and stays inside the picture.
-    static func scaled(_ state: DocumentState, from saved: PixelSize, to decoded: PixelSize) -> DocumentState {
+    static func scaled(_ state: ImageState, from saved: PixelSize, to decoded: PixelSize) -> ImageState {
         guard saved != decoded, saved.width > 0, saved.height > 0 else { return state }
         // Crop and boxes live in the turned frame, so the ratio is taken there.
         let from = Orientation.size(saved, quarters: state.quarters)
@@ -212,6 +249,23 @@ actor RecentStore {
         directory.appending(path: id.uuidString, directoryHint: .isDirectory)
     }
 
+    /// Where a screenshot's pixels are kept. The one screenshot of an edit saved before an edit could hold several is
+    /// `source.png`.
+    private nonisolated func sourceURL(_ imageID: UUID, in folder: URL) -> URL {
+        folder.appending(path: imageID == ImageState.legacyID ? "source.png" : "source-\(imageID.uuidString).png")
+    }
+
+    /// Removes the pixels of screenshots the edit no longer holds.
+    private func removeSources(in folder: URL, keeping ids: Set<UUID>) {
+        let kept = Set(ids.map { sourceURL($0, in: folder).lastPathComponent })
+        for url in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where url.lastPathComponent.hasPrefix("source") && url.pathExtension == "png"
+            && !kept.contains(url.lastPathComponent)
+        {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     private nonisolated func backdropPhotoURL(_ photoID: String, in folder: URL) -> URL {
         folder.appending(path: "backdrop-\(photoID).jpg")
     }
@@ -253,7 +307,11 @@ actor RecentStore {
                 continue
             }
             guard let stored = readDocument(in: folder), stored.edit.id == id else { continue }
-            if manager.fileExists(atPath: folder.appending(path: "source.png").path) {
+            var hasEverySource = true
+            for image in stored.state.images where !manager.fileExists(atPath: sourceURL(image.id, in: folder).path) {
+                hasEverySource = false
+            }
+            if hasEverySource {
                 edits.append(stored.edit)
             } else {
                 try? manager.removeItem(at: folder)

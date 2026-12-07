@@ -37,7 +37,7 @@ struct CropPanel: View {
                 HStack(spacing: 8) {
                     ForEach(CropAspect.allCases) { aspect in
                         AspectChip(
-                            aspect: aspect, ratio: aspect.ratio(for: model.document.orientedSize),
+                            aspect: aspect, ratio: aspect.ratio(for: model.document.activeImage.orientedSize),
                             isSelected: model.cropAspect == aspect
                         ) {
                             model.setCropAspect(aspect)

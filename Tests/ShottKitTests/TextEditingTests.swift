@@ -37,14 +37,14 @@ struct TextEditingTests {
         type("Look here", in: model)
         #expect(!model.isEditingText)
         let note = try #require(model.selectedText)
-        #expect(model.document.texts == [note])
+        #expect(model.document.activeImage.texts == [note])
         #expect(note.string == "Look here" && note.center == PixelPoint(x: 100, y: 120))
 
         model.undo()
-        #expect(model.document.texts.isEmpty)
+        #expect(model.document.activeImage.texts.isEmpty)
         #expect(!model.canUndo, "The add and the letters were one step")
         model.redo()
-        #expect(model.document.texts == [note])
+        #expect(model.document.activeImage.texts == [note])
     }
 
     /// A tap that adds a note and is left with no words leaves nothing: no note, no step for Undo.
@@ -53,7 +53,7 @@ struct TextEditingTests {
         model.addText(at: PixelPoint(x: 50, y: 50))
         model.setTextString("  ")
         model.finishEditingText()
-        #expect(model.document.texts.isEmpty)
+        #expect(model.document.activeImage.texts.isEmpty)
         #expect(model.selectedText == nil)
         #expect(!model.canUndo)
     }
@@ -65,7 +65,7 @@ struct TextEditingTests {
         model.addText(at: PixelPoint(x: 50, y: 50))
         model.selectArrow(nil)
         model.addArrow()
-        #expect(!model.isEditingText && model.document.texts.isEmpty, "Picking an arrow ends the typing")
+        #expect(!model.isEditingText && model.document.activeImage.texts.isEmpty, "Picking an arrow ends the typing")
 
         model.addText(at: PixelPoint(x: 50, y: 50))
         model.open(.crop)
@@ -74,7 +74,7 @@ struct TextEditingTests {
         model.addText(at: PixelPoint(x: 50, y: 50))
         model.setTextString("Hi")
         _ = try await model.exportPNG()
-        #expect(!model.isEditingText && model.document.texts.count == 1, "Copy keeps the typed words")
+        #expect(!model.isEditingText && model.document.activeImage.texts.count == 1, "Copy keeps the typed words")
     }
 
     /// Editing a note's words again is one more step, and emptying it removes the note as that step.
@@ -88,15 +88,15 @@ struct TextEditingTests {
         type("Hello", in: model)
         #expect(model.selectedText?.string == "Hello")
         model.undo()
-        #expect(model.document.texts.first?.string == "Hi")
+        #expect(model.document.activeImage.texts.first?.string == "Hi")
         model.redo()
 
         model.editText(note.id)
         model.setTextString("")
         model.finishEditingText()
-        #expect(model.document.texts.isEmpty)
+        #expect(model.document.activeImage.texts.isEmpty)
         model.undo()
-        #expect(model.document.texts.first?.string == "Hello")
+        #expect(model.document.activeImage.texts.first?.string == "Hello")
     }
 
     /// A move is one step, and a move while typing belongs to the typing's step.
@@ -189,7 +189,7 @@ struct TextEditingTests {
         type("One", in: model)
         model.addTextInView()
         type("Two", in: model)
-        let centers = model.document.texts.map(\.center)
+        let centers = model.document.activeImage.texts.map(\.center)
         #expect(centers.count == 2 && centers[0] != centers[1])
     }
 
@@ -198,9 +198,9 @@ struct TextEditingTests {
         model.addText(at: PixelPoint(x: 100, y: 100))
         type("Hi", in: model)
         model.deleteSelectedText()
-        #expect(model.document.texts.isEmpty && model.selectedText == nil)
+        #expect(model.document.activeImage.texts.isEmpty && model.selectedText == nil)
         model.undo()
-        #expect(model.document.texts.count == 1)
+        #expect(model.document.activeImage.texts.count == 1)
     }
 
     /// A turn moves the note with the picture and keeps its words upright.

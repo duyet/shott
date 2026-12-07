@@ -35,14 +35,14 @@ struct ArrowOverlay: View {
     private static let handleReach: CGFloat = 22
     private static let shaftReach: CGFloat = 14
 
-    private var crop: PixelRect { Layout.effectiveCrop(model.document) }
+    private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     /// Display points per image pixel.
     private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if model.panel == .draw, model.drawMode == .arrow { drawingSurface }
-            ForEach(model.document.arrows) { arrow in
+            ForEach(model.document.activeImage.arrows) { arrow in
                 shaft(arrow)
             }
             accessibleArrows
@@ -133,7 +133,7 @@ struct ArrowOverlay: View {
 
     /// One element per arrow, so VoiceOver can pick, move, bend and delete it without a drag.
     private var accessibleArrows: some View {
-        let arrows = model.document.arrows
+        let arrows = model.document.activeImage.arrows
         return ForEach(Array(arrows.enumerated()), id: \.element.id) { index, arrow in
             accessibleArrow(arrow, index: index, count: arrows.count)
         }
@@ -211,7 +211,8 @@ struct ArrowOverlay: View {
     private func hitPath(_ arrow: Arrow) -> Path {
         var line = Path()
         line.addLines(displayCurve(of: arrow).samples(24))
-        let shortSide = Double(min(model.document.orientedSize.width, model.document.orientedSize.height))
+        let shortSide = Double(
+            min(model.document.activeImage.orientedSize.width, model.document.activeImage.orientedSize.height))
         let head =
             CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide)) * scale
             * 2 * ArrowGeometry.headHalfWidth

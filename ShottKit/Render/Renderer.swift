@@ -8,11 +8,12 @@ enum Renderer {
     static func render(
         _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
     ) throws -> CGImage {
-        let crop = Layout.effectiveCrop(doc)
+        let image = doc.images[0]
+        let crop = Layout.effectiveCrop(image)
         func burn() throws -> CGImage {
-            let turned = cache == nil ? doc.orientedImage : cache?.orientedImage(of: doc)
+            let turned = cache == nil ? image.orientedImage : cache?.orientedImage(of: image)
             guard let turned else { throw RedactorError.unreadablePixels }
-            let full = PixelRect(doc.orientedSize)
+            let full = PixelRect(image.orientedSize)
             let cropped: CGImage
             if crop == full {
                 cropped = turned
@@ -20,18 +21,18 @@ enum Renderer {
                 guard let part = turned.cropping(to: crop.cgRect) else { throw RedactorError.unreadablePixels }
                 cropped = part
             }
-            return try Redactor.apply(cropLocalRedactions(doc.redactions, crop: crop), to: cropped)
+            return try Redactor.apply(cropLocalRedactions(image.redactions, crop: crop), to: cropped)
         }
-        let redacted = try cache?.image(for: doc, crop: crop, burn: burn) ?? burn()
+        let redacted = try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
 
         let layout = Layout.canvas(for: doc)
         let outSize = outputSize(canvas: layout.size, maxPixel: maxPixel)
 
         // Strokes, arrows and text go on the redacted shot at the size it is drawn, before the backdrop.
-        let turned = doc.orientedSize
+        let turned = image.orientedSize
         func marked(_ size: PixelSize) throws -> CGImage {
             try MarkRenderer.marked(
-                redacted, strokes: doc.strokes, arrows: doc.arrows, notes: doc.texts, crop: crop,
+                redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
                 shortSide: Double(min(turned.width, turned.height)), size: size)
         }
         guard let backdrop = doc.backdrop else {

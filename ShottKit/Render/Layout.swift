@@ -9,8 +9,14 @@ enum Layout {
     /// `imageRect` is always the screenshot's own pixels. The card is the screenshot plus the inset margin on every
     /// side, and the padding is the space around the card. With no inset the card is the image rect.
     static func canvas(for doc: ShotDocument) -> (size: PixelSize, imageRect: CGRect, cardRect: CGRect) {
-        let crop = effectiveCrop(doc)
-        guard let backdrop = doc.backdrop else {
+        canvas(for: doc.images[0], backdrop: doc.backdrop)
+    }
+
+    static func canvas(for image: ShotImage, backdrop: Backdrop?) -> (
+        size: PixelSize, imageRect: CGRect, cardRect: CGRect
+    ) {
+        let crop = effectiveCrop(image)
+        guard let backdrop else {
             let rect = CGRect(x: 0, y: 0, width: crop.width, height: crop.height)
             return (PixelSize(width: crop.width, height: crop.height), rect, rect)
         }
@@ -53,9 +59,9 @@ enum Layout {
     static let centerSnap = 0.04
 
     /// The crop clamped to the source bounds; an empty or out-of-bounds crop falls back to the full image.
-    static func effectiveCrop(_ doc: ShotDocument) -> PixelRect {
-        let full = PixelRect(doc.orientedSize)
-        let clipped = doc.crop.cgRect.intersection(full.cgRect)
+    static func effectiveCrop(_ image: ShotImage) -> PixelRect {
+        let full = PixelRect(image.orientedSize)
+        let clipped = image.crop.cgRect.intersection(full.cgRect)
         guard !clipped.isNull, clipped.width >= 1, clipped.height >= 1 else { return full }
         return PixelRect(
             x: Int(clipped.minX), y: Int(clipped.minY), width: Int(clipped.width), height: Int(clipped.height))

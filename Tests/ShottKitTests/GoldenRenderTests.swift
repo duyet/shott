@@ -22,8 +22,8 @@ struct GoldenRenderTests {
 
     static func plain() -> ShotDocument {
         var doc = shot(width: 120, height: 240)
-        doc.crop = PixelRect(x: 10, y: 20, width: 90, height: 180)
-        doc.redactions = [
+        doc.activeImage.crop = PixelRect(x: 10, y: 20, width: 90, height: 180)
+        doc.activeImage.redactions = [
             Redaction(rect: PixelRect(x: 12, y: 24, width: 40, height: 30), style: .blur),
             Redaction(rect: PixelRect(x: 50, y: 60, width: 40, height: 40), style: .pixelate, strength: 0.5),
             Redaction(rect: PixelRect(x: 20, y: 120, width: 60, height: 20), style: .solid, tint: .ink),
@@ -34,24 +34,27 @@ struct GoldenRenderTests {
 
     static func marked() -> ShotDocument {
         var doc = shot(width: 160, height: 300)
-        doc.quarters = 1
-        doc.crop = PixelRect(x: 10, y: 8, width: 270, height: 140)
-        doc.redactions = [
+        doc.activeImage.quarters = 1
+        doc.activeImage.crop = PixelRect(x: 10, y: 8, width: 270, height: 140)
+        doc.activeImage.redactions = [
             Redaction(
                 rect: PixelRect(x: 20, y: 20, width: 100, height: 40), style: .blur,
                 target: .text(boxes: [
                     PixelRect(x: 24, y: 24, width: 30, height: 12), PixelRect(x: 60, y: 30, width: 40, height: 14),
                 ]), tint: .blue)
         ]
-        doc.strokes = [
-            Stroke(kind: .marker, points: [PixelPoint(x: 30, y: 100), PixelPoint(x: 90, y: 110), PixelPoint(x: 150, y: 96)]),
+        doc.activeImage.strokes = [
+            Stroke(
+                kind: .marker,
+                points: [PixelPoint(x: 30, y: 100), PixelPoint(x: 90, y: 110), PixelPoint(x: 150, y: 96)]),
             Stroke(kind: .pen, points: [PixelPoint(x: 160, y: 40), PixelPoint(x: 200, y: 70)], width: 0.6, tint: .ink),
         ]
-        doc.arrows = [
-            Arrow(start: PixelPoint(x: 40, y: 130), control: PixelPoint(x: 120, y: 90), end: PixelPoint(x: 220, y: 120)),
+        doc.activeImage.arrows = [
+            Arrow(
+                start: PixelPoint(x: 40, y: 130), control: PixelPoint(x: 120, y: 90), end: PixelPoint(x: 220, y: 120)),
             Arrow(start: PixelPoint(x: 250, y: 20), end: PixelPoint(x: 180, y: 60), style: .double, tint: .white),
         ]
-        doc.texts = [
+        doc.activeImage.texts = [
             TextNote(string: "Look here", center: PixelPoint(x: 140, y: 40)),
             TextNote(
                 string: "two\nlines", center: PixelPoint(x: 230, y: 110), rotation: 0.2, style: .outline, font: .serif,
@@ -67,7 +70,9 @@ struct GoldenRenderTests {
         var doc = shot(width: 100, height: 200)
         doc.backdrop = Backdrop(
             padding: 0.6, shadow: 0.6, aspect: .story9x16, offsetY: -0.5, fill: .solid(RGBA(0.9, 0.8, 0.7, 1)))
-        doc.texts = [TextNote(string: "Hi", center: PixelPoint(x: 50, y: 30), style: .highlight, font: .mono)]
+        doc.activeImage.texts = [
+            TextNote(string: "Hi", center: PixelPoint(x: 50, y: 30), style: .highlight, font: .mono)
+        ]
         return doc
     }
 
@@ -169,14 +174,15 @@ struct GoldenRenderTests {
         try Self.write(Self.savedBy0123, in: directory, id: id)
         #expect(await store.list().map(\.id) == [id])
         let doc = try await store.load(id)
-        #expect(doc.source.pixelSize == PixelSize(width: 100, height: 200))
-        #expect(doc.quarters == 1)
-        #expect(doc.crop == PixelRect(x: 10, y: 20, width: 60, height: 120))
-        #expect(doc.redactions.first?.tint == .custom(rgb: 0x12AB34))
-        #expect(doc.redactions.first?.target == .text(boxes: [PixelRect(x: 12, y: 30, width: 8, height: 10)]))
-        #expect(doc.arrows.map(\.style) == [.line])
-        #expect(doc.texts.map(\.string) == ["Hi"])
-        #expect(doc.strokes.isEmpty)
+        #expect(doc.activeImage.source.pixelSize == PixelSize(width: 100, height: 200))
+        #expect(doc.activeImage.quarters == 1)
+        #expect(doc.activeImage.crop == PixelRect(x: 10, y: 20, width: 60, height: 120))
+        #expect(doc.activeImage.redactions.first?.tint == .custom(rgb: 0x12AB34))
+        #expect(
+            doc.activeImage.redactions.first?.target == .text(boxes: [PixelRect(x: 12, y: 30, width: 8, height: 10)]))
+        #expect(doc.activeImage.arrows.map(\.style) == [.line])
+        #expect(doc.activeImage.texts.map(\.string) == ["Hi"])
+        #expect(doc.activeImage.strokes.isEmpty)
         #expect(doc.backdrop?.padding == 0.2)
         _ = try Renderer.render(doc)
     }
@@ -187,9 +193,9 @@ struct GoldenRenderTests {
         try Self.write(Self.savedBeforeArrows, in: directory, id: id)
         let doc = try await store.load(id)
         #expect(doc.backdrop == nil)
-        #expect(doc.quarters == 0)
-        #expect(doc.redactions.map(\.style) == [.blur])
-        #expect(doc.redactions.first?.tint == .gray && doc.redactions.first?.strength == 1)
-        #expect(doc.arrows.isEmpty && doc.texts.isEmpty && doc.strokes.isEmpty)
+        #expect(doc.activeImage.quarters == 0)
+        #expect(doc.activeImage.redactions.map(\.style) == [.blur])
+        #expect(doc.activeImage.redactions.first?.tint == .gray && doc.activeImage.redactions.first?.strength == 1)
+        #expect(doc.activeImage.arrows.isEmpty && doc.activeImage.texts.isEmpty && doc.activeImage.strokes.isEmpty)
     }
 }

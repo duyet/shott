@@ -36,11 +36,11 @@ struct NoteOverlay: View {
     /// A turn this close to upright snaps to it.
     private static let snapAngle = 4 * Double.pi / 180
 
-    private var crop: PixelRect { Layout.effectiveCrop(model.document) }
+    private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     /// Display points per image pixel.
     private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
     private var shortSide: Double {
-        let size = model.document.orientedSize
+        let size = model.document.activeImage.orientedSize
         return Double(min(size.width, size.height))
     }
 
@@ -59,7 +59,7 @@ struct NoteOverlay: View {
             } else if model.panel == .text {
                 addingSurface
             }
-            ForEach(model.document.texts) { note in
+            ForEach(model.document.activeImage.texts) { note in
                 touchArea(note)
             }
             accessibleNotes
@@ -172,7 +172,7 @@ struct NoteOverlay: View {
 
     /// One element per note, so VoiceOver can pick, type in, move, size and delete it without a drag.
     private var accessibleNotes: some View {
-        let notes = model.document.texts
+        let notes = model.document.activeImage.texts
         return ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
             accessibleNote(note, index: index, count: notes.count)
         }

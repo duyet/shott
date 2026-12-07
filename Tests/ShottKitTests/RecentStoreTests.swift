@@ -18,6 +18,9 @@ struct RecentStoreTests {
         }
     }
 
+    /// The file a new edit keeps its one screenshot in.
+    private func sourceFile(_ doc: ShotDocument) -> String { "source-\(doc.images[0].id.uuidString).png" }
+
     private func makeStore() -> (store: RecentStore, directory: URL) {
         let directory = FileManager.default.temporaryDirectory.appending(
             path: "shott-recents-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -28,8 +31,8 @@ struct RecentStoreTests {
     private func edited() -> ShotDocument {
         var doc = RenderFixture.document(
             width: 100, height: 200, backdrop: Backdrop(padding: 0.2, fill: .solid(RGBA(0.1, 0.2, 0.3))))
-        doc.crop = PixelRect(x: 10, y: 20, width: 60, height: 120)
-        doc.redactions = [
+        doc.activeImage.crop = PixelRect(x: 10, y: 20, width: 60, height: 120)
+        doc.activeImage.redactions = [
             Redaction(rect: PixelRect(x: 12, y: 30, width: 20, height: 10), style: .pixelate),
             Redaction(
                 rect: PixelRect(x: 15, y: 60, width: 30, height: 10), style: .blur,
@@ -50,7 +53,7 @@ struct RecentStoreTests {
 
         let loaded = try await store.load(saved.id)
         #expect(loaded.state == doc.state)
-        #expect(loaded.source.pixelSize == doc.source.pixelSize)
+        #expect(loaded.activeImage.source.pixelSize == doc.activeImage.source.pixelSize)
 
         let thumb = try Data(contentsOf: store.thumbnailURL(saved.id))
         #expect(Array(thumb.prefix(2)) == [0xFF, 0xD8])
@@ -80,16 +83,16 @@ struct RecentStoreTests {
         let first = try await store.save(doc, id: nil)
 
         let sentinel = Data("kept".utf8)
-        try sentinel.write(to: directory.appending(path: "\(first.id.uuidString)/source.png"))
+        try sentinel.write(to: directory.appending(path: "\(first.id.uuidString)/\(sourceFile(doc))"))
         var changed = doc
-        changed.crop = PixelRect(doc.source.pixelSize)
+        changed.activeImage.crop = PixelRect(doc.activeImage.source.pixelSize)
         let second = try await store.save(changed, id: first.id)
 
         #expect(second.id == first.id)
         #expect(second.createdAt == first.createdAt)
         #expect(second.updatedAt > first.updatedAt)
         #expect(await store.list().count == 1)
-        let source = try Data(contentsOf: directory.appending(path: "\(first.id.uuidString)/source.png"))
+        let source = try Data(contentsOf: directory.appending(path: "\(first.id.uuidString)/\(sourceFile(doc))"))
         #expect(source == sentinel, "the source is written once, not on every save")
     }
 
@@ -186,10 +189,11 @@ struct RecentStoreTests {
         let saved = try await store.save(doc, id: nil)
 
         let loaded = try await store.load(saved.id, pixelBudget: 5_000)
-        let size = loaded.source.pixelSize
+        let size = loaded.activeImage.source.pixelSize
         #expect(size.width * size.height <= 5_000)
         #expect(size.width < 100)
-        Self.expectBoxesFollow(doc.state, loaded.state, from: doc.source.pixelSize, to: size)
+        Self.expectBoxesFollow(
+            doc.activeImage.state, loaded.activeImage.state, from: doc.activeImage.source.pixelSize, to: size)
     }
 
     /// Edits saved before the size was recorded take it from the screenshot file.
@@ -200,18 +204,18 @@ struct RecentStoreTests {
         let saved = try await store.save(doc, id: nil)
         let url = directory.appending(path: "\(saved.id.uuidString)/document.json")
         var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        #expect(json.removeValue(forKey: "sourceSize") != nil, "A new save records the size")
+        #expect(json.removeValue(forKey: "sourceSizes") != nil, "A new save records the sizes")
         try JSONSerialization.data(withJSONObject: json).write(to: url)
 
         let loaded = try await store.load(saved.id, pixelBudget: 5_000)
         Self.expectBoxesFollow(
-            doc.state, loaded.state, from: doc.source.pixelSize, to: loaded.source.pixelSize)
+            doc.activeImage.state, loaded.activeImage.state, from: doc.activeImage.source.pixelSize,
+            to: loaded.activeImage.source.pixelSize)
     }
 
     @Test func scaledKeepsATurnedEditInItsFrame() {
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 200, height: 100),
-            backdrop: nil,
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 100),
             redactions: [Redaction(rect: PixelRect(x: 20, y: 10, width: 40, height: 10), style: .blur)],
             quarters: 1)
         // A 100 x 200 source turned once is 200 x 100. Decoded at half size it is 100 x 50.
@@ -222,9 +226,8 @@ struct RecentStoreTests {
     }
 
     @Test func scaledGrowsABoxOutwardAndKeepsTheCropInside() {
-        let state = DocumentState(
-            crop: PixelRect(x: 3, y: 3, width: 94, height: 94),
-            backdrop: nil,
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 3, y: 3, width: 94, height: 94),
             redactions: [Redaction(rect: PixelRect(x: 5, y: 5, width: 7, height: 7), style: .blur)])
         let scaled = RecentStore.scaled(
             state, from: PixelSize(width: 100, height: 100), to: PixelSize(width: 33, height: 33))
@@ -235,9 +238,8 @@ struct RecentStoreTests {
 
     /// Area on a text box hides what it remembers as drawn, so it must scale with the picture, not stay put.
     @Test func scaledGrowsWhatATextBoxRemembersAsDrawn() {
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 200, height: 200),
-            backdrop: nil,
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 200),
             redactions: [
                 Redaction(
                     rect: PixelRect(x: 40, y: 40, width: 60, height: 20), style: .blur,
@@ -251,9 +253,8 @@ struct RecentStoreTests {
     }
 
     @Test func scaledLeavesAnAreaBoxWithoutDrawnAlone() {
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 100, height: 100),
-            backdrop: nil,
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100),
             redactions: [Redaction(rect: PixelRect(x: 10, y: 10, width: 20, height: 20), style: .blur)])
         let scaled = RecentStore.scaled(
             state, from: PixelSize(width: 100, height: 100), to: PixelSize(width: 50, height: 50))
@@ -262,7 +263,7 @@ struct RecentStoreTests {
 
     /// Every box, divided back, still holds the box it was.
     private static func expectBoxesFollow(
-        _ before: DocumentState, _ after: DocumentState, from saved: PixelSize, to decoded: PixelSize
+        _ before: ImageState, _ after: ImageState, from saved: PixelSize, to decoded: PixelSize
     ) {
         let sx = Double(decoded.width) / Double(saved.width)
         let sy = Double(decoded.height) / Double(saved.height)
@@ -286,21 +287,23 @@ struct RecentStoreTests {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
         let good = try await store.save(edited(), id: nil)
-        let bad = try await store.save(edited(), id: nil)
+        let badDoc = edited()
+        let bad = try await store.save(badDoc, id: nil)
         let folder = directory.appending(path: bad.id.uuidString)
         try Data(#"{"edit":{"future":true}}"#.utf8).write(to: folder.appending(path: "document.json"))
 
         #expect(await store.list() == [good], "An unreadable edit is not listed")
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "document.json").path))
-        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "source.png").path))
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: sourceFile(badDoc)).path))
     }
 
     @Test func aDocumentWithoutItsScreenshotIsRemoved() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let saved = try await store.save(edited(), id: nil)
+        let doc = edited()
+        let saved = try await store.save(doc, id: nil)
         let folder = directory.appending(path: saved.id.uuidString)
-        try FileManager.default.removeItem(at: folder.appending(path: "source.png"))
+        try FileManager.default.removeItem(at: folder.appending(path: sourceFile(doc)))
 
         #expect(await store.list().isEmpty)
         #expect(!FileManager.default.fileExists(atPath: folder.path))

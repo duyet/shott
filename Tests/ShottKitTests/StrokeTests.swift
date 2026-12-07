@@ -9,9 +9,9 @@ struct StrokeModelTests {
         let stroke = Stroke(
             kind: .marker, points: [PixelPoint(x: 1.5, y: 2), PixelPoint(x: 40, y: 80.25)], width: 0.7,
             tint: .custom(rgb: 0xF5CD2C))
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 100, height: 100), backdrop: nil, redactions: [], strokes: [stroke])
-        let decoded = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(state))
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100), redactions: [], strokes: [stroke])
+        let decoded = try JSONDecoder().decode(ImageState.self, from: JSONEncoder().encode(state))
         #expect(decoded == state)
         #expect(decoded.strokes.first?.id == stroke.id)
     }
@@ -20,7 +20,7 @@ struct StrokeModelTests {
     /// everything else it had.
     @Test func anEditSavedBeforeDrawingOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1,"arrows":[],"texts":[]}"#
-        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8))
+        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
         #expect(state.strokes.isEmpty)
         #expect(state.quarters == 1)
     }
@@ -28,9 +28,9 @@ struct StrokeModelTests {
     /// Recent keeps a document through its state, so a stroke left out there would be lost on reopen.
     @Test func aDocumentCarriesItsStrokesThroughItsState() {
         var document = RenderFixture.document()
-        document.strokes = [Stroke(points: [PixelPoint(x: 1, y: 2), PixelPoint(x: 30, y: 40)])]
-        let reopened = ShotDocument(source: document.source, state: document.state)
-        #expect(reopened.strokes == document.strokes)
+        document.activeImage.strokes = [Stroke(points: [PixelPoint(x: 1, y: 2), PixelPoint(x: 30, y: 40)])]
+        let reopened = ShotImage(source: document.activeImage.source, state: document.activeImage.state)
+        #expect(reopened.strokes == document.activeImage.strokes)
     }
 
     @Test func aStrokeWidthStaysInRange() {
@@ -50,8 +50,8 @@ struct StrokeModelTests {
     /// picture, so it stays.
     @Test func aStrokeScalesWithASmallerDecode() {
         let stroke = Stroke(points: [PixelPoint(x: 20, y: 40), PixelPoint(x: 100, y: 80)], width: 0.6)
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 200, height: 200), backdrop: nil, redactions: [], strokes: [stroke])
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 200), redactions: [], strokes: [stroke])
         let scaled = RecentStore.scaled(
             state, from: PixelSize(width: 200, height: 200), to: PixelSize(width: 100, height: 100))
         #expect(scaled.strokes[0].points == [PixelPoint(x: 10, y: 20), PixelPoint(x: 50, y: 40)])
@@ -131,7 +131,7 @@ struct StrokeRenderTests {
         let stroke = Stroke(
             kind: .pen, points: [PixelPoint(x: 30, y: 60), PixelPoint(x: 100, y: 90), PixelPoint(x: 160, y: 50)],
             width: 1, tint: .blue)
-        document.strokes = [stroke]
+        document.activeImage.strokes = [stroke]
         return (document, stroke)
     }
 
@@ -163,7 +163,7 @@ struct StrokeRenderTests {
     /// A stroke is cut by the crop like the picture under it, and shifted with it.
     @Test func aStrokeIsShiftedAndClippedByTheCrop() throws {
         var (document, _) = makeDocument()
-        document.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
+        document.activeImage.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
         let grid = PixelGrid(try Renderer.render(document))
         #expect(grid.width == 100)
         #expect(isBlue(grid.pixel(0, 90)), "The middle point sits on the cut edge")
@@ -173,10 +173,10 @@ struct StrokeRenderTests {
     /// A turned picture keeps the stroke where it was drawn on it.
     @Test func aStrokeFollowsATurn() throws {
         var (document, stroke) = makeDocument()
-        let size = document.orientedSize
-        document.quarters = 1
-        document.crop = PixelRect(document.orientedSize)
-        document.strokes = [Orientation.rotateCW(stroke, in: size)]
+        let size = document.activeImage.orientedSize
+        document.activeImage.quarters = 1
+        document.activeImage.crop = PixelRect(document.activeImage.orientedSize)
+        document.activeImage.strokes = [Orientation.rotateCW(stroke, in: size)]
         let grid = PixelGrid(try Renderer.render(document))
         // (100, 90) in a 200 by 200 frame turns to (200 - 90, 100).
         #expect(isBlue(grid.pixel(110, 100)))
@@ -186,7 +186,7 @@ struct StrokeRenderTests {
     @Test(arguments: StrokeKind.allCases)
     func aSinglePointLeavesADot(kind: StrokeKind) throws {
         var document = RenderFixture.document(width: 200, height: 200)
-        document.strokes = [Stroke(kind: kind, points: [PixelPoint(x: 100, y: 100)], width: 1, tint: .ink)]
+        document.activeImage.strokes = [Stroke(kind: kind, points: [PixelPoint(x: 100, y: 100)], width: 1, tint: .ink)]
         let grid = PixelGrid(try Renderer.render(document))
         #expect(!isOrange(grid.pixel(100, 100)), "\(kind) leaves a mark at the tap")
         #expect(isOrange(grid.pixel(100, 150)))
@@ -200,7 +200,7 @@ struct StrokeRenderTests {
         let yellow = RedactTint.custom(rgb: 0xF5CD2C)
         func render(_ kind: StrokeKind) throws -> PixelGrid {
             var document = ShotDocument(source: SourceImage(image))
-            document.strokes = [
+            document.activeImage.strokes = [
                 Stroke(
                     kind: kind, points: [PixelPoint(x: 10, y: 50), PixelPoint(x: 190, y: 50)], width: 1, tint: yellow)
             ]
@@ -220,7 +220,7 @@ struct StrokeRenderTests {
     /// Markers are drawn under pens, whatever order they were added in, so a highlight never dims ink over it.
     @Test func aPenStaysOverAMarker() throws {
         var document = RenderFixture.document(width: 200, height: 200)
-        document.strokes = [
+        document.activeImage.strokes = [
             Stroke(kind: .pen, points: [PixelPoint(x: 100, y: 20), PixelPoint(x: 100, y: 180)], width: 1, tint: .blue),
             Stroke(
                 kind: .marker, points: [PixelPoint(x: 20, y: 100), PixelPoint(x: 180, y: 100)], width: 1, tint: .ink),

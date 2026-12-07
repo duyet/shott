@@ -34,23 +34,23 @@ struct ArrowEditingTests {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
         let arrow = try #require(model.selectedArrow)
-        #expect(model.document.arrows == [arrow])
+        #expect(model.document.activeImage.arrows == [arrow])
         #expect(arrow.end == PixelPoint(x: 160, y: 80))
         #expect(arrow.control == PixelPoint(x: 90, y: 190), "A new arrow is straight")
         #expect(!model.isReshaping, "The bar comes back when the drag ends")
 
         model.undo()
-        #expect(model.document.arrows.isEmpty)
+        #expect(model.document.activeImage.arrows.isEmpty)
         #expect(!model.canUndo)
         model.redo()
-        #expect(model.document.arrows == [arrow])
+        #expect(model.document.activeImage.arrows == [arrow])
     }
 
     /// A slip of the finger must not leave a speck on the picture or a step in Undo.
     @Test func aDragTooShortToSeeLeavesNothing() throws {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 50, y: 50), to: PixelPoint(x: 54, y: 53))
-        #expect(model.document.arrows.isEmpty)
+        #expect(model.document.activeImage.arrows.isEmpty)
         #expect(model.selectedArrow == nil)
         #expect(!model.canUndo)
     }
@@ -71,7 +71,7 @@ struct ArrowEditingTests {
         #expect(model.selectedArrow?.control == PixelPoint(x: 120, y: 260))
 
         model.undo()
-        #expect(model.document.arrows == [straight])
+        #expect(model.document.activeImage.arrows == [straight])
     }
 
     /// The last look is the next arrow's look, in this editor and the next one.
@@ -147,7 +147,7 @@ struct ArrowEditingTests {
         model.addArrow()
         model.addArrow()
         model.addArrow()
-        let arrows = model.document.arrows
+        let arrows = model.document.activeImage.arrows
         #expect(arrows.count == 3)
         #expect(Set(arrows.map { [$0.start, $0.control, $0.end] }).count == 3, "No two arrows share their points")
 
@@ -159,7 +159,7 @@ struct ArrowEditingTests {
                 #expect(abs(after.y - before.y - step) < 0.001)
             }
         }
-        let crop = Layout.effectiveCrop(model.document).cgRect
+        let crop = Layout.effectiveCrop(model.document.activeImage).cgRect
         for arrow in arrows {
             #expect(crop.contains(arrow.start.cgPoint) && crop.contains(arrow.end.cgPoint))
         }
@@ -175,7 +175,7 @@ struct ArrowEditingTests {
         model.addArrow()
         let added = try #require(model.selectedArrow)
         #expect(added.start == first.start && added.end == first.end)
-        #expect(model.document.arrows.count == 2)
+        #expect(model.document.activeImage.arrows.count == 2)
     }
 
     /// Once another step would leave the picture the arrows stop moving, so every arrow stays whole inside it and
@@ -183,9 +183,9 @@ struct ArrowEditingTests {
     @Test func addedArrowsNeverLeaveThePicture() throws {
         let model = try makeModel()
         for _ in 0..<40 { model.addArrow() }
-        #expect(model.document.arrows.count == 40)
-        let crop = Layout.effectiveCrop(model.document).cgRect
-        for arrow in model.document.arrows {
+        #expect(model.document.activeImage.arrows.count == 40)
+        let crop = Layout.effectiveCrop(model.document.activeImage).cgRect
+        for arrow in model.document.activeImage.arrows {
             #expect(crop.contains(arrow.start.cgPoint) && crop.contains(arrow.end.cgPoint))
         }
     }
@@ -194,21 +194,21 @@ struct ArrowEditingTests {
     @Test func addingAnOffsetArrowIsOneUndoStep() throws {
         let model = try makeModel()
         model.addArrow()
-        let first = model.document.arrows
+        let first = model.document.activeImage.arrows
         model.addArrow()
-        #expect(model.document.arrows.count == 2)
+        #expect(model.document.activeImage.arrows.count == 2)
         model.undo()
-        #expect(model.document.arrows == first)
+        #expect(model.document.activeImage.arrows == first)
     }
 
     @Test func deletingThePickedArrowIsOneUndoStep() throws {
         let model = try makeModel()
         model.addArrow()
-        #expect(model.document.arrows.count == 1)
+        #expect(model.document.activeImage.arrows.count == 1)
         model.deleteSelectedArrow()
-        #expect(model.document.arrows.isEmpty && model.selectedArrow == nil)
+        #expect(model.document.activeImage.arrows.isEmpty && model.selectedArrow == nil)
         model.undo()
-        #expect(model.document.arrows.count == 1)
+        #expect(model.document.activeImage.arrows.count == 1)
     }
 
     /// A second finger turns the drag into a pinch. The arrow that was being drawn goes, with no step left behind.
@@ -217,7 +217,7 @@ struct ArrowEditingTests {
         let origin = model.beginArrow(at: PixelPoint(x: 20, y: 20))
         model.setArrow(origin.moving(end: PixelPoint(x: 150, y: 300)))
         model.cancelArrowDrawing()
-        #expect(model.document.arrows.isEmpty)
+        #expect(model.document.activeImage.arrows.isEmpty)
         #expect(!model.canUndo && !model.isReshaping)
     }
 

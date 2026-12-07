@@ -364,10 +364,41 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
     var isBlank: Bool { string.allSatisfy(\.isWhitespace) }
 }
 
-/// The editable part of a document. The source image is stored once beside it, so this is all a saved edit needs to encode.
-struct DocumentState: Codable, Equatable, Sendable {
+/// How several screenshots sit together on one backdrop. One screenshot ignores it.
+struct Arrangement: Codable, Equatable, Hashable, Sendable {
+    enum Style: String, Codable, CaseIterable, Sendable {
+        /// Side by side, left to right.
+        case row
+        /// One above the other.
+        case column
+        /// Rows of about the square root of the count.
+        case grid
+        /// Overlapping by about a third with a small alternating tilt, later screenshots on top.
+        case cascade
+    }
+
+    /// Where screenshots of different sizes line up across the row or column.
+    enum Align: String, Codable, CaseIterable, Sendable { case start, center, end }
+
+    var style: Style
+    /// The space between screenshots, 0...1, a share of the median screenshot's short side.
+    var gap: Double
+    var align: Align
+    /// Every screenshot scaled to one height in a row, one width in a column.
+    var matchSizes: Bool
+
+    init(style: Style = .row, gap: Double = 0.3, align: Align = .center, matchSizes: Bool = true) {
+        self.style = style
+        self.gap = min(max(gap, 0), 1)
+        self.align = align
+        self.matchSizes = matchSizes
+    }
+}
+
+/// The saved part of one screenshot in an edit. Its pixels are stored beside it.
+struct ImageState: Codable, Equatable, Sendable {
+    var id: UUID
     var crop: PixelRect
-    var backdrop: Backdrop?
     var redactions: [Redaction]
     /// Clockwise quarter turns from the source. Crop and redactions are in that orientation. Old saves omit it.
     var quarters: Int
@@ -378,12 +409,15 @@ struct DocumentState: Codable, Equatable, Sendable {
     /// Drawn under the arrows, markers first. Edits saved before drawing existed omit it.
     var strokes: [Stroke]
 
+    /// The screenshot of an edit saved before an edit could hold several. Its pixels are `source.png`.
+    static let legacyID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
     init(
-        crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
+        id: UUID, crop: PixelRect, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
         texts: [TextNote] = [], strokes: [Stroke] = []
     ) {
+        self.id = id
         self.crop = crop
-        self.backdrop = backdrop
         self.redactions = redactions
         self.quarters = quarters
         self.arrows = arrows
@@ -391,12 +425,13 @@ struct DocumentState: Codable, Equatable, Sendable {
         self.strokes = strokes
     }
 
-    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows, texts, strokes }
+    private enum CodingKeys: String, CodingKey { case id, crop, redactions, quarters, arrows, texts, strokes }
 
+    /// Also reads the top level of an edit saved before an edit could hold several, which has no id.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? Self.legacyID
         crop = try c.decode(PixelRect.self, forKey: .crop)
-        backdrop = try c.decodeIfPresent(Backdrop.self, forKey: .backdrop)
         redactions = try c.decode([Redaction].self, forKey: .redactions)
         quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
         arrows = try c.decodeIfPresent([Arrow].self, forKey: .arrows) ?? []
@@ -405,22 +440,54 @@ struct DocumentState: Codable, Equatable, Sendable {
     }
 }
 
-/// The whole edit. A value: undo is a stack of these. Redactions, strokes, arrows and text are drawn only at render
-/// time.
-struct ShotDocument: Equatable, Sendable {
+/// The editable part of a document. The screenshots are stored once beside it, so this is all a saved edit needs to
+/// encode.
+struct DocumentState: Codable, Equatable, Sendable {
+    var images: [ImageState]
+    var backdrop: Backdrop?
+    var arrangement: Arrangement
+
+    init(images: [ImageState], backdrop: Backdrop?, arrangement: Arrangement = Arrangement()) {
+        self.images = images
+        self.backdrop = backdrop
+        self.arrangement = arrangement
+    }
+
+    private enum CodingKeys: String, CodingKey { case images, backdrop, arrangement }
+
+    /// An edit saved before an edit could hold several screenshots keeps its one screenshot's fields at the top.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if c.contains(.images) {
+            images = try c.decode([ImageState].self, forKey: .images)
+            guard !images.isEmpty else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .images, in: c, debugDescription: "An edit holds at least one screenshot")
+            }
+        } else {
+            images = [try ImageState(from: decoder)]
+        }
+        backdrop = try c.decodeIfPresent(Backdrop.self, forKey: .backdrop)
+        arrangement = try c.decodeIfPresent(Arrangement.self, forKey: .arrangement) ?? Arrangement()
+    }
+}
+
+/// One screenshot in an edit, with everything drawn on it. Redactions, strokes, arrows and text are drawn only at
+/// render time.
+struct ShotImage: Identifiable, Equatable, Sendable {
+    let id: UUID
     let source: SourceImage
     var crop: PixelRect
-    var backdrop: Backdrop?
     var redactions: [Redaction]
     var quarters: Int
     var arrows: [Arrow]
     var texts: [TextNote]
     var strokes: [Stroke]
 
-    init(source: SourceImage, backdrop: Backdrop? = nil) {
+    init(id: UUID = UUID(), source: SourceImage) {
+        self.id = id
         self.source = source
         self.crop = PixelRect(source.pixelSize)
-        self.backdrop = backdrop
         self.redactions = []
         self.quarters = 0
         self.arrows = []
@@ -428,10 +495,10 @@ struct ShotDocument: Equatable, Sendable {
         self.strokes = []
     }
 
-    init(source: SourceImage, state: DocumentState) {
+    init(source: SourceImage, state: ImageState) {
+        self.id = state.id
         self.source = source
         self.crop = state.crop
-        self.backdrop = state.backdrop
         self.redactions = state.redactions
         self.quarters = state.quarters
         self.arrows = state.arrows
@@ -439,9 +506,45 @@ struct ShotDocument: Equatable, Sendable {
         self.strokes = state.strokes
     }
 
-    var state: DocumentState {
-        DocumentState(
-            crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
+    var state: ImageState {
+        ImageState(
+            id: id, crop: crop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
             strokes: strokes)
+    }
+}
+
+/// The whole edit: one to `maxImages` screenshots on one backdrop. A value: undo is a stack of these.
+struct ShotDocument: Equatable, Sendable {
+    static let maxImages = 6
+
+    /// Never empty.
+    private(set) var images: [ShotImage]
+    var backdrop: Backdrop?
+    var arrangement: Arrangement
+    /// The screenshot the tools act on. Always one of `images`.
+    private(set) var activeImageID: UUID
+
+    init(source: SourceImage, backdrop: Backdrop? = nil) {
+        self.init(images: [ShotImage(source: source)], backdrop: backdrop)
+    }
+
+    init(images: [ShotImage], backdrop: Backdrop? = nil, arrangement: Arrangement = Arrangement()) {
+        precondition(!images.isEmpty, "An edit holds at least one screenshot")
+        self.images = images
+        self.backdrop = backdrop
+        self.arrangement = arrangement
+        self.activeImageID = images[0].id
+    }
+
+    var state: DocumentState {
+        DocumentState(images: images.map(\.state), backdrop: backdrop, arrangement: arrangement)
+    }
+
+    private var activeIndex: Int { images.firstIndex { $0.id == activeImageID } ?? 0 }
+
+    /// The screenshot the tools act on. Setting it replaces that screenshot.
+    var activeImage: ShotImage {
+        get { images[activeIndex] }
+        set { images[activeIndex] = newValue }
     }
 }

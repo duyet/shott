@@ -385,16 +385,16 @@ final class EditorModel {
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
     /// edits in a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
     private(set) var isReshaping = false
-    var isCropped: Bool { document.crop != PixelRect(document.orientedSize) }
+    var isCropped: Bool { document.activeImage.crop != PixelRect(document.activeImage.orientedSize) }
 
     /// Whether the edit already has this tool's work, which the bar marks.
     func isInUse(_ tool: EditorTool) -> Bool {
         switch tool {
         case .backdrop: document.backdrop != nil
-        case .crop: isCropped || Orientation.normalized(document.quarters) != 0
-        case .redact: !document.redactions.isEmpty
-        case .draw: !document.arrows.isEmpty || !document.strokes.isEmpty
-        case .text: !document.texts.isEmpty
+        case .crop: isCropped || Orientation.normalized(document.activeImage.quarters) != 0
+        case .redact: !document.activeImage.redactions.isEmpty
+        case .draw: !document.activeImage.arrows.isEmpty || !document.activeImage.strokes.isEmpty
+        case .text: !document.activeImage.texts.isEmpty
         }
     }
 
@@ -416,8 +416,8 @@ final class EditorModel {
         if isReshaping { isReshaping = false }
         if let editing = editingTextID {
             editingTextID = nil
-            if document.texts.first(where: { $0.id == editing })?.isBlank == true {
-                apply { $0.texts.removeAll { $0.id == editing } }
+            if document.activeImage.texts.first(where: { $0.id == editing })?.isBlank == true {
+                apply { $0.activeImage.texts.removeAll { $0.id == editing } }
                 if selection == .text(editing) { selection = nil }
             }
         }
@@ -452,8 +452,8 @@ final class EditorModel {
     /// Undo and redo can give the crop another shape. The picked aspect then no longer describes it, and would keep
     /// its chip lit and the next drag locked to it.
     private func dropStaleCropAspect() {
-        guard let ratio = cropAspect.ratio(for: document.orientedSize) else { return }
-        let crop = document.crop
+        guard let ratio = cropAspect.ratio(for: document.activeImage.orientedSize) else { return }
+        let crop = document.activeImage.crop
         if abs(CGFloat(crop.width) / CGFloat(max(crop.height, 1)) - ratio) > 0.02 { cropAspect = .free }
     }
 
@@ -586,26 +586,26 @@ final class EditorModel {
 
     func setCropAspect(_ aspect: CropAspect) {
         cropAspect = aspect
-        let size = document.orientedSize
+        let size = document.activeImage.orientedSize
         guard let ratio = aspect.ratio(for: size) else { return }
-        apply { $0.crop = CropGeometry.centeredRect(ratio: ratio, in: size) }
+        apply { $0.activeImage.crop = CropGeometry.centeredRect(ratio: ratio, in: size) }
     }
 
     func resetCrop() {
         cropAspect = .free
-        apply { $0.crop = PixelRect($0.orientedSize) }
+        apply { $0.activeImage.crop = PixelRect($0.activeImage.orientedSize) }
     }
 
     /// One clockwise quarter turn. The source stays put; the frame and every box move into the new orientation.
     func rotateClockwise() {
         apply { doc in
-            let size = doc.orientedSize
-            doc.crop = Orientation.rotateCW(doc.crop, in: size)
-            doc.redactions = doc.redactions.map { Orientation.rotateCW($0, in: size) }
-            doc.arrows = doc.arrows.map { Orientation.rotateCW($0, in: size) }
-            doc.strokes = doc.strokes.map { Orientation.rotateCW($0, in: size) }
-            doc.texts = doc.texts.map { Orientation.rotateCW($0, in: size) }
-            doc.quarters = (Orientation.normalized(doc.quarters) + 1) % 4
+            let size = doc.activeImage.orientedSize
+            doc.activeImage.crop = Orientation.rotateCW(doc.activeImage.crop, in: size)
+            doc.activeImage.redactions = doc.activeImage.redactions.map { Orientation.rotateCW($0, in: size) }
+            doc.activeImage.arrows = doc.activeImage.arrows.map { Orientation.rotateCW($0, in: size) }
+            doc.activeImage.strokes = doc.activeImage.strokes.map { Orientation.rotateCW($0, in: size) }
+            doc.activeImage.texts = doc.activeImage.texts.map { Orientation.rotateCW($0, in: size) }
+            doc.activeImage.quarters = (Orientation.normalized(doc.activeImage.quarters) + 1) % 4
         }
     }
 
@@ -646,7 +646,7 @@ final class EditorModel {
 
     var selectedRedaction: Redaction? {
         guard let id = selectedRedactionID else { return nil }
-        return document.redactions.first { $0.id == id }
+        return document.activeImage.redactions.first { $0.id == id }
     }
 
     /// What the picked box does, or what the next box will do when none is picked.
@@ -698,7 +698,7 @@ final class EditorModel {
             let redaction = Redaction(
                 rect: fit, style: redactStyle, target: target, tint: redactTint,
                 strength: redactStrength, drawn: Self.drawnArea(rect, for: target))
-            apply { $0.redactions.append(redaction) }
+            apply { $0.activeImage.redactions.append(redaction) }
             selection = .redaction(redaction.id)
             analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
         }
@@ -707,7 +707,7 @@ final class EditorModel {
     /// For people who don't know a drag draws a box: adds one across the middle of the image, then selects it so it
     /// can be moved and resized. It hides with the current style and scope, like a drawn box.
     func addRedactionBox() async {
-        let crop = Layout.effectiveCrop(document)
+        let crop = Layout.effectiveCrop(document.activeImage)
         let width = max(crop.width * 3 / 5, 2 * SelectionGeometry.minimumSide)
         let height = max(min(crop.height / 8, width / 3), 2 * SelectionGeometry.minimumSide)
         let rect = PixelRect(
@@ -723,7 +723,7 @@ final class EditorModel {
         let shift = Stagger.offset(of: rect.cgRect, in: crop.cgRect, step: step) { shift in
             let moved = PixelRect(
                 x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
-            return document.redactions.contains { $0.rect == moved || $0.drawn == moved }
+            return document.activeImage.redactions.contains { $0.rect == moved || $0.drawn == moved }
         }
         return PixelRect(
             x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
@@ -782,8 +782,8 @@ final class EditorModel {
     func reshapeSelectedRedaction(_ rect: PixelRect) {
         guard let id = selectedRedactionID else { return }
         apply { document in
-            guard let index = document.redactions.firstIndex(where: { $0.id == id }) else { return }
-            document.redactions[index].rect = rect
+            guard let index = document.activeImage.redactions.firstIndex(where: { $0.id == id }) else { return }
+            document.activeImage.redactions[index].rect = rect
         }
     }
 
@@ -797,7 +797,7 @@ final class EditorModel {
         }
         let id = selected.id
         await placing { [self] in
-            if let current = document.redactions.first(where: { $0.id == id }) {
+            if let current = document.activeImage.redactions.first(where: { $0.id == id }) {
                 let shaped = current.rect
                 let target = await target(for: .text, over: shaped)
                 let rect = fitted(shaped, to: target)
@@ -813,7 +813,7 @@ final class EditorModel {
 
     /// Selects the topmost redaction under a source-pixel point, or clears the selection.
     func selectRedaction(at point: CGPoint) {
-        selection = document.redactions.last { $0.rect.cgRect.contains(point) }.map { .redaction($0.id) }
+        selection = document.activeImage.redactions.last { $0.rect.cgRect.contains(point) }.map { .redaction($0.id) }
     }
 
     /// The stored target for a scope. Text asks Vision for the word boxes once, so rendering never runs it. With no
@@ -836,7 +836,8 @@ final class EditorModel {
     /// A text box's outline hugs the words it found, so a box drawn loosely around a line fits that line. An area box
     /// keeps the rect it was drawn with.
     private func fitted(_ rect: PixelRect, to target: RedactTarget) -> PixelRect {
-        guard case .text(let boxes) = target, let outline = Redactor.outline(of: boxes, in: document.orientedSize)
+        guard case .text(let boxes) = target,
+            let outline = Redactor.outline(of: boxes, in: document.activeImage.orientedSize)
         else { return rect }
         return outline
     }
@@ -869,10 +870,10 @@ final class EditorModel {
                     trigger: reportsNone ? .wand : .open, outcome: outcome, count: count,
                     took: started.duration(to: .now)))
         }
-        let quarters = document.quarters
-        let scanned = document.orientedSize
+        let quarters = document.activeImage.quarters
+        let scanned = document.activeImage.orientedSize
         let boxes: [PixelRect]
-        let shot = document
+        let shot = document.activeImage
         let cache = renderCache
         do {
             let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
@@ -890,8 +891,8 @@ final class EditorModel {
         }
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
         // picture, as every other box does.
-        let existing = document.redactions
-        let added = Orientation.rotateCW(found, in: scanned, quarters: document.quarters - quarters)
+        let existing = document.activeImage.redactions
+        let added = Orientation.rotateCW(found, in: scanned, quarters: document.activeImage.quarters - quarters)
             .filter { box in
                 // Skipped only when a box already hides the detail itself. Sitting inside a text box's outline is
                 // not enough: that box hides its own words and nothing else.
@@ -904,7 +905,7 @@ final class EditorModel {
             return 0
         }
         isAutomatic = true
-        apply { $0.redactions.append(contentsOf: added) }
+        apply { $0.activeImage.redactions.append(contentsOf: added) }
         isAutomatic = false
         notice = EditorNotice(
             message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")
@@ -915,7 +916,7 @@ final class EditorModel {
     private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
         pendingSelection = rect
         defer { pendingSelection = nil }
-        let shot = document
+        let shot = document.activeImage
         let cache = renderCache
         let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
         guard let image = turned else { return nil }
@@ -926,14 +927,14 @@ final class EditorModel {
 
     private func update(_ id: UUID, _ change: (inout Redaction) -> Void) {
         apply { document in
-            guard let index = document.redactions.firstIndex(where: { $0.id == id }) else { return }
-            change(&document.redactions[index])
+            guard let index = document.activeImage.redactions.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.activeImage.redactions[index])
         }
     }
 
     func deleteSelectedRedaction() {
         guard let id = selectedRedactionID else { return }
-        apply { $0.redactions.removeAll { $0.id == id } }
+        apply { $0.activeImage.redactions.removeAll { $0.id == id } }
         selection = nil
     }
 
@@ -941,7 +942,7 @@ final class EditorModel {
 
     var selectedArrow: Arrow? {
         guard let id = selectedArrowID else { return nil }
-        return document.arrows.first { $0.id == id }
+        return document.activeImage.arrows.first { $0.id == id }
     }
 
     /// How the picked arrow looks, or how the next arrow will look when none is picked.
@@ -965,7 +966,7 @@ final class EditorModel {
     func beginArrow(at point: PixelPoint) -> Arrow {
         beginGesture()
         let arrow = Arrow(start: point, end: point, style: arrowStyle, width: arrowWidth, tint: arrowTint)
-        apply { $0.arrows.append(arrow) }
+        apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
         isReshaping = true
         return arrow
@@ -974,7 +975,7 @@ final class EditorModel {
     /// Picks an arrow and starts moving or bending it. Returns it as it is now, or nil when it is gone.
     @discardableResult
     func beginArrowReshape(_ id: UUID) -> Arrow? {
-        guard let arrow = document.arrows.first(where: { $0.id == id }) else { return nil }
+        guard let arrow = document.activeImage.arrows.first(where: { $0.id == id }) else { return nil }
         beginGesture()
         selection = .arrow(id)
         isReshaping = true
@@ -990,7 +991,7 @@ final class EditorModel {
     /// Ends a draw, a move or a bend as one undo step. An arrow left too short to see is removed.
     func finishArrowGesture() {
         if let arrow = selectedArrow, arrow.length < ArrowGeometry.minimumLength {
-            apply { $0.arrows.removeAll { $0.id == arrow.id } }
+            apply { $0.activeImage.arrows.removeAll { $0.id == arrow.id } }
             selection = nil
         }
         endGesture()
@@ -999,7 +1000,7 @@ final class EditorModel {
     /// Drops the arrow being drawn, when a second finger turns the drag into a pinch or a pan.
     func cancelArrowDrawing() {
         if let id = selectedArrowID {
-            apply { $0.arrows.removeAll { $0.id == id } }
+            apply { $0.activeImage.arrows.removeAll { $0.id == id } }
             selection = nil
         }
         endGesture()
@@ -1009,12 +1010,12 @@ final class EditorModel {
     /// can be moved and bent. An arrow added exactly over another would hide it, so it steps down and to the right
     /// until it no longer does (see `Stagger`).
     func addArrow() {
-        let crop = Layout.effectiveCrop(document).cgRect
+        let crop = Layout.effectiveCrop(document.activeImage).cgRect
         let start = PixelPoint(x: crop.minX + crop.width * 0.3, y: crop.minY + crop.height * 0.6)
         let end = PixelPoint(x: crop.minX + crop.width * 0.7, y: crop.minY + crop.height * 0.4)
         let shape = CGRect(x: start.x, y: end.y, width: end.x - start.x, height: start.y - end.y)
         let shift = Stagger.offset(of: shape, in: crop, step: Stagger.step(in: crop)) { shift in
-            document.arrows.contains {
+            document.activeImage.arrows.contains {
                 abs($0.start.x - (start.x + shift.width)) <= 1 && abs($0.start.y - (start.y + shift.height)) <= 1
                     && abs($0.end.x - (end.x + shift.width)) <= 1 && abs($0.end.y - (end.y + shift.height)) <= 1
             }
@@ -1023,7 +1024,7 @@ final class EditorModel {
             start: PixelPoint(x: start.x + shift.width, y: start.y + shift.height),
             end: PixelPoint(x: end.x + shift.width, y: end.y + shift.height),
             style: arrowStyle, width: arrowWidth, tint: arrowTint)
-        apply { $0.arrows.append(arrow) }
+        apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
     }
 
@@ -1054,14 +1055,14 @@ final class EditorModel {
 
     func deleteSelectedArrow() {
         guard let id = selectedArrowID else { return }
-        apply { $0.arrows.removeAll { $0.id == id } }
+        apply { $0.activeImage.arrows.removeAll { $0.id == id } }
         selection = nil
     }
 
     private func updateArrow(_ id: UUID, _ change: (inout Arrow) -> Void) {
         apply { document in
-            guard let index = document.arrows.firstIndex(where: { $0.id == id }) else { return }
-            change(&document.arrows[index])
+            guard let index = document.activeImage.arrows.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.activeImage.arrows[index])
         }
     }
 
@@ -1069,7 +1070,7 @@ final class EditorModel {
 
     var selectedStroke: Stroke? {
         guard let id = selectedStrokeID else { return nil }
-        return document.strokes.first { $0.id == id }
+        return document.activeImage.strokes.first { $0.id == id }
     }
 
     /// How the picked line looks, or how the next line of the current mode's kind will look when none is picked.
@@ -1081,7 +1082,7 @@ final class EditorModel {
 
     /// The short side of the whole turned picture, which sets how thick lines are.
     private var shortSide: Double {
-        let size = document.orientedSize
+        let size = document.activeImage.orientedSize
         return Double(min(size.width, size.height))
     }
 
@@ -1104,7 +1105,7 @@ final class EditorModel {
             kind: kind, points: StrokeGeometry.simplified(points), width: strokeWidths[kind] ?? Stroke.defaultWidth,
             tint: strokeTints[kind] ?? .coral)
         selection = nil
-        apply { $0.strokes.append(stroke) }
+        apply { $0.activeImage.strokes.append(stroke) }
     }
 
     /// Picks a line, or lets go of the picked one. The Draw tool switches to the line's kind, so its controls are the
@@ -1114,7 +1115,7 @@ final class EditorModel {
             if selectedStrokeID != nil { selection = nil }
             return
         }
-        guard let stroke = document.strokes.first(where: { $0.id == id }) else { return }
+        guard let stroke = document.activeImage.strokes.first(where: { $0.id == id }) else { return }
         selection = .stroke(id)
         rememberDrawMode(DrawMode(stroke.kind))
     }
@@ -1131,7 +1132,7 @@ final class EditorModel {
         }
         if let stroke = topStroke(at: point, reach: reach) {
             selectStroke(stroke.id)
-        } else if let arrow = document.arrows.last(where: { touches($0, at: point, reach: reach) }) {
+        } else if let arrow = document.activeImage.arrows.last(where: { touches($0, at: point, reach: reach) }) {
             selection = .arrow(arrow.id)
             rememberDrawMode(.arrow)
         } else if selection != nil {
@@ -1144,7 +1145,7 @@ final class EditorModel {
     /// The line drawn on top at `point`: pens are drawn over markers, and later lines over earlier ones.
     private func topStroke(at point: PixelPoint, reach: Double) -> Stroke? {
         for kind in [StrokeKind.pen, .marker] {
-            if let stroke = document.strokes.last(where: {
+            if let stroke = document.activeImage.strokes.last(where: {
                 $0.kind == kind && StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide)
             }) {
                 return stroke
@@ -1167,13 +1168,15 @@ final class EditorModel {
     /// Takes away every line and arrow within `reach` image pixels of `point`.
     func erase(at point: PixelPoint, reach: Double) {
         let strokes = Set(
-            document.strokes.filter { StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide) }
-                .map(\.id))
-        let arrows = Set(document.arrows.filter { touches($0, at: point, reach: reach) }.map(\.id))
+            document.activeImage.strokes.filter {
+                StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide)
+            }
+            .map(\.id))
+        let arrows = Set(document.activeImage.arrows.filter { touches($0, at: point, reach: reach) }.map(\.id))
         guard !strokes.isEmpty || !arrows.isEmpty else { return }
         apply { document in
-            document.strokes.removeAll { strokes.contains($0.id) }
-            document.arrows.removeAll { arrows.contains($0.id) }
+            document.activeImage.strokes.removeAll { strokes.contains($0.id) }
+            document.activeImage.arrows.removeAll { arrows.contains($0.id) }
         }
     }
 
@@ -1181,7 +1184,7 @@ final class EditorModel {
     /// the finger moves, then `endGesture`: the whole drag is one undo step.
     @discardableResult
     func beginStrokeMove(_ id: UUID) -> Stroke? {
-        guard let stroke = document.strokes.first(where: { $0.id == id }) else { return nil }
+        guard let stroke = document.activeImage.strokes.first(where: { $0.id == id }) else { return nil }
         beginGesture()
         selection = .stroke(id)
         isReshaping = true
@@ -1215,14 +1218,14 @@ final class EditorModel {
 
     func deleteSelectedStroke() {
         guard let id = selectedStrokeID else { return }
-        apply { $0.strokes.removeAll { $0.id == id } }
+        apply { $0.activeImage.strokes.removeAll { $0.id == id } }
         selection = nil
     }
 
     private func updateStroke(_ id: UUID, _ change: (inout Stroke) -> Void) {
         apply { document in
-            guard let index = document.strokes.firstIndex(where: { $0.id == id }) else { return }
-            change(&document.strokes[index])
+            guard let index = document.activeImage.strokes.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.activeImage.strokes[index])
         }
     }
 
@@ -1230,7 +1233,7 @@ final class EditorModel {
 
     var selectedText: TextNote? {
         guard let id = selectedTextID else { return nil }
-        return document.texts.first { $0.id == id }
+        return document.activeImage.texts.first { $0.id == id }
     }
 
     /// How the picked note looks, or how the next note will look when none is picked.
@@ -1257,7 +1260,7 @@ final class EditorModel {
         let note = TextNote(
             string: "", center: point, size: textSize, style: textStyle, font: textFont, align: textAlign,
             tint: textTint)
-        apply { $0.texts.append(note) }
+        apply { $0.activeImage.texts.append(note) }
         selection = .text(note.id)
         editingTextID = note.id
         return note
@@ -1266,12 +1269,12 @@ final class EditorModel {
     /// For people who don't tap the image: adds a note in the middle of the picture and starts typing in it. A note
     /// added exactly over another would hide it, so it steps down and to the right until it no longer does.
     func addTextInView() {
-        let crop = Layout.effectiveCrop(document).cgRect
+        let crop = Layout.effectiveCrop(document.activeImage).cgRect
         let center = CGPoint(x: crop.midX, y: crop.midY)
         let shift = Stagger.offset(
             of: CGRect(x: center.x, y: center.y, width: 1, height: 1), in: crop, step: Stagger.step(in: crop)
         ) { shift in
-            document.texts.contains {
+            document.activeImage.texts.contains {
                 abs($0.center.x - (center.x + shift.width)) <= 1 && abs($0.center.y - (center.y + shift.height)) <= 1
             }
         }
@@ -1281,7 +1284,7 @@ final class EditorModel {
     /// Starts typing in a note. `inPanel` opens the Text panel first, where panels sit beside the image and the
     /// field is at the top of the panel.
     func editText(_ id: UUID, inPanel: Bool = false) {
-        guard editingTextID != id, document.texts.contains(where: { $0.id == id }) else { return }
+        guard editingTextID != id, document.activeImage.texts.contains(where: { $0.id == id }) else { return }
         if inPanel, panel != .text {
             selection = .text(id)
             panel = .text
@@ -1307,7 +1310,7 @@ final class EditorModel {
     /// Picks a note and starts moving, sizing or turning it. Returns it as it is now, or nil when it is gone.
     @discardableResult
     func beginTextReshape(_ id: UUID) -> TextNote? {
-        guard let note = document.texts.first(where: { $0.id == id }) else { return nil }
+        guard let note = document.activeImage.texts.first(where: { $0.id == id }) else { return nil }
         if editingTextID != id { selection = .text(id) }
         beginGesture()
         isReshaping = true
@@ -1371,15 +1374,15 @@ final class EditorModel {
     func deleteSelectedText() {
         guard let id = selectedTextID else { return }
         finishEditingText()
-        guard document.texts.contains(where: { $0.id == id }) else { return }
-        apply { $0.texts.removeAll { $0.id == id } }
+        guard document.activeImage.texts.contains(where: { $0.id == id }) else { return }
+        apply { $0.activeImage.texts.removeAll { $0.id == id } }
         selection = nil
     }
 
     private func updateText(_ id: UUID, _ change: (inout TextNote) -> Void) {
         apply { document in
-            guard let index = document.texts.firstIndex(where: { $0.id == id }) else { return }
-            change(&document.texts[index])
+            guard let index = document.activeImage.texts.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.activeImage.texts[index])
         }
     }
 
@@ -1390,13 +1393,13 @@ final class EditorModel {
     func recognize(_ rect: PixelRect) async {
         pendingSelection = rect
         await settle()
-        let document = document
+        let shot = document.activeImage
         let cache = renderCache
         let visible = await Task.detached(priority: .userInitiated) { () -> CGImage? in
-            let whole = PixelRect(document.orientedSize)
-            return try? cache.image(for: document, crop: whole) {
-                guard let turned = cache.orientedImage(of: document) else { throw RedactorError.unreadablePixels }
-                return try Redactor.apply(Renderer.cropLocalRedactions(document.redactions, crop: whole), to: turned)
+            let whole = PixelRect(shot.orientedSize)
+            return try? cache.image(for: shot, crop: whole) {
+                guard let turned = cache.orientedImage(of: shot) else { throw RedactorError.unreadablePixels }
+                return try Redactor.apply(Renderer.cropLocalRedactions(shot.redactions, crop: whole), to: turned)
             }
         }.value
         var items: [RecognizedItem]?
@@ -1421,7 +1424,7 @@ final class EditorModel {
 
     /// Reads a small patch around a point in the oriented image. A long press on the picture uses this.
     func copyText(at point: CGPoint) async {
-        let crop = Layout.effectiveCrop(document)
+        let crop = Layout.effectiveCrop(document.activeImage)
         let width = max(min(crop.width / 3, crop.width), 1)
         let height = max(min(crop.height / 6, crop.height), 1)
         let x = min(max(Int(point.x.rounded()) - width / 2, crop.x), crop.x + crop.width - width)
@@ -1519,7 +1522,7 @@ final class EditorModel {
     private var renderInput: ShotDocument {
         var input = document
         if isCropping {
-            input.crop = PixelRect(input.orientedSize)
+            input.activeImage.crop = PixelRect(input.activeImage.orientedSize)
             input.backdrop = nil
         }
         return input

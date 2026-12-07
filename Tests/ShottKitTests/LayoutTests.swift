@@ -17,7 +17,7 @@ struct LayoutTests {
 
     @Test func noBackdropKeepsTheCropSize() {
         var document = RenderFixture.document(width: 100, height: 200)
-        document.crop = PixelRect(x: 10, y: 20, width: 40, height: 50)
+        document.activeImage.crop = PixelRect(x: 10, y: 20, width: 40, height: 50)
         let layout = Layout.canvas(for: document)
         #expect(layout.size == PixelSize(width: 40, height: 50))
         #expect(layout.imageRect == CGRect(x: 0, y: 0, width: 40, height: 50))
@@ -112,7 +112,7 @@ struct LayoutTests {
 
     @Test func anOutOfBoundsCropFallsBackToTheWholeImage() {
         var document = RenderFixture.document(width: 100, height: 200)
-        document.crop = PixelRect(x: 500, y: 500, width: 10, height: 10)
+        document.activeImage.crop = PixelRect(x: 500, y: 500, width: 10, height: 10)
         #expect(Layout.canvas(for: document).size == PixelSize(width: 100, height: 200))
     }
 

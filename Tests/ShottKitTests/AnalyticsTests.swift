@@ -295,7 +295,7 @@ struct AnalyticsTests {
     /// long did the edit take. Only bands leave the device, never the exact count or time.
     @Test func anExportReportsWhatThePictureHadAsBandsOnly() {
         var document = RenderFixture.document(width: 40, height: 80, backdrop: Backdrop(), stripes: false)
-        document.redactions = (0..<3).map { index in
+        document.activeImage.redactions = (0..<3).map { index in
             Redaction(rect: PixelRect(x: index * 10, y: 0, width: 8, height: 8), style: .blur)
         }
         #expect(
@@ -303,7 +303,7 @@ struct AnalyticsTests {
                 "method": "copy", "backdrop": "yes", "redactions": "2-5", "seconds": "15-30s",
             ])
         document.backdrop = nil
-        document.redactions = []
+        document.activeImage.redactions = []
         #expect(
             AnalyticsEvent.exported(.share, document: document, after: nil).properties == [
                 "method": "share", "backdrop": "no", "redactions": "0",

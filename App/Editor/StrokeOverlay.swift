@@ -38,11 +38,11 @@ struct StrokeOverlay: View {
     /// A line grabs within this many points of its edge, and the eraser reaches this far.
     private static let reach: CGFloat = 14
 
-    private var crop: PixelRect { Layout.effectiveCrop(model.document) }
+    private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     /// Display points per image pixel.
     private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
     private var shortSide: Double {
-        let size = model.document.orientedSize
+        let size = model.document.activeImage.orientedSize
         return Double(min(size.width, size.height))
     }
     /// The touch reach in image pixels.
@@ -68,7 +68,7 @@ struct StrokeOverlay: View {
     /// With no panel open every line takes a drag to move it. In Draw only the picked one does, so a drag across
     /// other lines draws over them.
     private var movableStrokes: [Stroke] {
-        if model.panel == nil { return model.document.strokes }
+        if model.panel == nil { return model.document.activeImage.strokes }
         guard model.panel == .draw, model.drawMode != .eraser, let selected = model.selectedStroke else { return [] }
         return [selected]
     }
@@ -270,7 +270,7 @@ struct StrokeOverlay: View {
 
     /// One element per line, so VoiceOver can pick, move and delete it without a drag.
     private var accessibleStrokes: some View {
-        let strokes = model.document.strokes
+        let strokes = model.document.activeImage.strokes
         return ForEach(Array(strokes.enumerated()), id: \.element.id) { index, stroke in
             accessibleStroke(stroke, index: index, count: strokes.count)
         }

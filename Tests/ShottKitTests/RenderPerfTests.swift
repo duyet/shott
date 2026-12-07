@@ -34,7 +34,7 @@ struct RenderPerfTests {
 
     private static func redactedDocument(width: Int = 1179, height: Int = 2556) -> ShotDocument {
         var document = RenderFixture.document(width: width, height: height, backdrop: Backdrop(), stripes: true)
-        document.redactions = [
+        document.activeImage.redactions = [
             Redaction(rect: PixelRect(x: 100, y: 300, width: 600, height: 90), style: .blur),
             Redaction(rect: PixelRect(x: 100, y: 900, width: 500, height: 80), style: .pixelate),
         ]
@@ -53,10 +53,10 @@ struct RenderPerfTests {
         _ = try Renderer.render(document, cache: cache)
         #expect(cache.burns == 1, "Only the first render burns the redactions in")
 
-        document.redactions[0].rect.x += 10
+        document.activeImage.redactions[0].rect.x += 10
         _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
         #expect(cache.burns == 2, "A moved box is burned in again")
-        document.crop = PixelRect(x: 0, y: 0, width: 1000, height: 2000)
+        document.activeImage.crop = PixelRect(x: 0, y: 0, width: 1000, height: 2000)
         _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
         #expect(cache.burns == 3, "So is a new crop")
     }
@@ -74,8 +74,8 @@ struct RenderPerfTests {
     /// A shot over the pixel limit is never held between renders, so a huge image cannot sit in memory twice.
     @Test func aShotOverTheLimitIsNotKeptInTheCache() throws {
         var document = Self.redactedDocument(width: 300, height: 600)
-        document.quarters = 1
-        document.crop = PixelRect(Orientation.size(document.source.pixelSize, quarters: 1))
+        document.activeImage.quarters = 1
+        document.activeImage.crop = PixelRect(Orientation.size(document.activeImage.source.pixelSize, quarters: 1))
         let cache = RenderCache(maxPixels: 100_000)
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
         _ = try Renderer.render(document, maxPixel: 600, cache: cache)
@@ -97,33 +97,33 @@ struct RenderPerfTests {
     @Test func theTurnedSourceIsMadeOncePerSourceAndTurn() throws {
         var document = RenderFixture.document(width: 40, height: 20)
         let cache = RenderCache()
-        #expect(cache.orientedImage(of: document) === document.source.cgImage)
+        #expect(cache.orientedImage(of: document.activeImage) === document.activeImage.source.cgImage)
         #expect(cache.turns == 0, "No turn, nothing to make")
 
-        document.quarters = 1
-        let first = try #require(cache.orientedImage(of: document))
-        let second = try #require(cache.orientedImage(of: document))
+        document.activeImage.quarters = 1
+        let first = try #require(cache.orientedImage(of: document.activeImage))
+        let second = try #require(cache.orientedImage(of: document.activeImage))
         #expect(first === second)
         #expect(first.width == 20 && first.height == 40)
         #expect(cache.turns == 1)
 
-        document.quarters = 5
-        #expect(cache.orientedImage(of: document) === first, "Five quarter turns are one")
-        document.quarters = 2
-        let half = try #require(cache.orientedImage(of: document))
+        document.activeImage.quarters = 5
+        #expect(cache.orientedImage(of: document.activeImage) === first, "Five quarter turns are one")
+        document.activeImage.quarters = 2
+        let half = try #require(cache.orientedImage(of: document.activeImage))
         #expect(half.width == 40 && cache.turns == 2)
     }
 
     @Test func renderingATurnedShotThroughTheCacheTurnsItOnce() throws {
         var document = Self.redactedDocument(width: 300, height: 600)
-        document.quarters = 1
-        document.crop = PixelRect(Orientation.size(document.source.pixelSize, quarters: 1))
+        document.activeImage.quarters = 1
+        document.activeImage.crop = PixelRect(Orientation.size(document.activeImage.source.pixelSize, quarters: 1))
         let cache = RenderCache()
         for padding in [0.1, 0.3] {
             document.backdrop?.padding = padding
             _ = try Renderer.render(document, maxPixel: 400, cache: cache)
         }
-        document.redactions[0].rect.x += 10
+        document.activeImage.redactions[0].rect.x += 10
         _ = try Renderer.render(document, maxPixel: 400, cache: cache)
         #expect(cache.turns == 1)
         #expect(cache.burns == 2)
@@ -140,7 +140,7 @@ struct RenderPerfTests {
         var step = 1
         let moved = try Self.sample {
             step = -step
-            document.redactions[0].rect.x += 8 * step
+            document.activeImage.redactions[0].rect.x += 8 * step
             _ = try Renderer.render(document, cache: cache)
         }
         let line = "perf zoomed_box_move_ms=\(Int(moved.rounded()))"

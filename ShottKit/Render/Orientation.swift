@@ -72,7 +72,7 @@ enum Orientation {
     }
 }
 
-extension ShotDocument {
+extension ShotImage {
     var orientedSize: PixelSize { Orientation.size(source.pixelSize, quarters: quarters) }
 
     /// The source turned `quarters` times. Nil when the pixels cannot be read: a caller must not fall back to the

@@ -73,35 +73,35 @@ final class RenderCache: @unchecked Sendable {
         return image
     }
 
-    /// The source of `doc` turned by its quarters: the remembered picture when the source and the turn are the same,
+    /// The source of `image` turned by its quarters: the remembered picture when the source and the turn are the same,
     /// else a new one. Nil when the pixels cannot be read, and then no caller may use the unturned source.
-    func orientedImage(of doc: ShotDocument) -> CGImage? {
-        let quarters = Orientation.normalized(doc.quarters)
-        guard quarters != 0 else { return doc.source.cgImage }
-        let key = TurnKey(source: doc.source, quarters: quarters)
+    func orientedImage(of image: ShotImage) -> CGImage? {
+        let quarters = Orientation.normalized(image.quarters)
+        guard quarters != 0 else { return image.source.cgImage }
+        let key = TurnKey(source: image.source, quarters: quarters)
         let hit = lock.withLock { turned?.key == key ? turned?.image : nil }
         if let hit { return hit }
-        guard let image = Orientation.image(doc.source.cgImage, quarters: quarters) else { return nil }
+        guard let turnedImage = Orientation.image(image.source.cgImage, quarters: quarters) else { return nil }
         lock.withLock {
             turnCount += 1
-            turned = image.width * image.height <= maxPixels ? (key: key, image: image) : nil
+            turned = turnedImage.width * turnedImage.height <= maxPixels ? (key: key, image: turnedImage) : nil
         }
-        return image
+        return turnedImage
     }
 
-    /// The burned-in shot for `doc` and its effective `crop`: the remembered one when nothing that changes its
+    /// The burned-in shot for `image` and its effective `crop`: the remembered one when nothing that changes its
     /// pixels has changed, else the result of `burn`.
-    func image(for doc: ShotDocument, crop: PixelRect, burn: () throws -> CGImage) rethrows -> CGImage {
+    func image(for image: ShotImage, crop: PixelRect, burn: () throws -> CGImage) rethrows -> CGImage {
         let key = Key(
-            source: doc.source, quarters: Orientation.normalized(doc.quarters), crop: crop,
-            redactions: doc.redactions)
+            source: image.source, quarters: Orientation.normalized(image.quarters), crop: crop,
+            redactions: image.redactions)
         let hit = lock.withLock { entry?.key == key ? entry?.image : nil }
         if let hit { return hit }
-        let image = try burn()
+        let burned = try burn()
         lock.withLock {
             burnCount += 1
-            entry = image.width * image.height <= maxPixels ? (key: key, image: image) : nil
+            entry = burned.width * burned.height <= maxPixels ? (key: key, image: burned) : nil
         }
-        return image
+        return burned
     }
 }

@@ -22,9 +22,9 @@ struct RenderExportTests {
 
         let source = try #require(Orientation.image(upright, quarters: 3))
         var document = ShotDocument(source: SourceImage(source), backdrop: Backdrop(padding: 0.3))
-        document.quarters = 1
-        document.crop = PixelRect(x: 10, y: 10, width: 880, height: 180)
-        document.redactions = [
+        document.activeImage.quarters = 1
+        document.activeImage.crop = PixelRect(x: 10, y: 10, width: 880, height: 180)
+        document.activeImage.redactions = [
             Redaction(
                 rect: PixelRect(x: 0, y: 0, width: 900, height: 200), style: .blur, target: .text(boxes: [first]),
                 strength: 0)
@@ -50,7 +50,9 @@ struct RenderExportTests {
         let image = try #require(context.makeImage())
 
         var document = ShotDocument(source: SourceImage(image))
-        document.redactions = [Redaction(rect: PixelRect(x: 70, y: 20, width: 60, height: 80), style: .solid)]
+        document.activeImage.redactions = [
+            Redaction(rect: PixelRect(x: 70, y: 20, width: 60, height: 80), style: .solid)
+        ]
         let output = try Renderer.render(document)
 
         #expect(output.colorSpace?.name as String? == CGColorSpace.displayP3 as String)

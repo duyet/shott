@@ -10,9 +10,9 @@ struct TextNoteModelTests {
         let note = TextNote(
             string: "Look here\nand here", center: PixelPoint(x: 12.5, y: 40), size: 0.7, rotation: -0.3,
             style: .highlight, font: .serif, align: .trailing, tint: .custom(rgb: 0x2C80F5))
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 100, height: 100), backdrop: nil, redactions: [], texts: [note])
-        let decoded = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(state))
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100), redactions: [], texts: [note])
+        let decoded = try JSONDecoder().decode(ImageState.self, from: JSONEncoder().encode(state))
         #expect(decoded == state)
         #expect(decoded.texts.first?.id == note.id)
     }
@@ -20,16 +20,16 @@ struct TextNoteModelTests {
     /// An edit kept in Recent before text existed has no `texts` key. It must still open, with none.
     @Test func anEditSavedBeforeTextOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1,"arrows":[]}"#
-        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8))
+        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
         #expect(state.texts.isEmpty)
         #expect(state.quarters == 1)
     }
 
     @Test func aDocumentCarriesItsTextThroughItsState() {
         var document = RenderFixture.document()
-        document.texts = [TextNote(string: "Hi", center: PixelPoint(x: 30, y: 40))]
-        let reopened = ShotDocument(source: document.source, state: document.state)
-        #expect(reopened.texts == document.texts)
+        document.activeImage.texts = [TextNote(string: "Hi", center: PixelPoint(x: 30, y: 40))]
+        let reopened = ShotImage(source: document.activeImage.source, state: document.activeImage.state)
+        #expect(reopened.texts == document.activeImage.texts)
     }
 
     @Test func aNewNoteKeepsItsSizeInRange() {
@@ -50,8 +50,8 @@ struct TextNoteModelTests {
     /// picture, so it needs no scaling.
     @Test func aNoteScalesWithASmallerDecode() {
         let note = TextNote(string: "Hi", center: PixelPoint(x: 20, y: 40))
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 200, height: 200), backdrop: nil, redactions: [], texts: [note])
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 200), redactions: [], texts: [note])
         let scaled = RecentStore.scaled(
             state, from: PixelSize(width: 200, height: 200), to: PixelSize(width: 100, height: 100))
         #expect(scaled.texts[0].center == PixelPoint(x: 10, y: 20))
@@ -134,7 +134,7 @@ struct TextNoteLayoutTests {
 struct TextNoteRenderTests {
     private func makeDocument(_ notes: [TextNote] = []) -> ShotDocument {
         var document = RenderFixture.document(width: 400, height: 400)
-        document.texts = notes
+        document.activeImage.texts = notes
         return document
     }
 
@@ -198,17 +198,17 @@ struct TextNoteRenderTests {
     @Test func aNoteIsShiftedAndClippedByTheCrop() throws {
         let note = note(at: PixelPoint(x: 300, y: 200))
         var cropped = makeDocument([note])
-        cropped.crop = PixelRect(x: 200, y: 0, width: 200, height: 400)
+        cropped.activeImage.crop = PixelRect(x: 200, y: 0, width: 200, height: 400)
         var bare = makeDocument()
-        bare.crop = cropped.crop
+        bare.activeImage.crop = cropped.activeImage.crop
         let ink = try #require(
             inkBounds(PixelGrid(try Renderer.render(cropped)), against: PixelGrid(try Renderer.render(bare))))
         #expect(abs(ink.midX - 100) < 12, "The note at x 300 is at 100 in the crop")
 
         var outside = makeDocument([note])
-        outside.crop = PixelRect(x: 0, y: 0, width: 150, height: 400)
+        outside.activeImage.crop = PixelRect(x: 0, y: 0, width: 150, height: 400)
         var plain = makeDocument()
-        plain.crop = outside.crop
+        plain.activeImage.crop = outside.activeImage.crop
         #expect(
             inkBounds(PixelGrid(try Renderer.render(outside)), against: PixelGrid(try Renderer.render(plain))) == nil,
             "A note wholly outside the crop leaves no trace")
@@ -232,16 +232,16 @@ struct TextNoteRenderTests {
     @Test func anEmptyNoteDrawsNothing() throws {
         let plain = RenderFixture.document(width: 200, height: 200)
         let image = try MarkRenderer.marked(
-            plain.source.cgImage, strokes: [], arrows: [],
+            plain.activeImage.source.cgImage, strokes: [], arrows: [],
             notes: [TextNote(string: "  ", center: PixelPoint(x: 100, y: 100))],
-            crop: plain.crop, shortSide: 200, size: PixelSize(width: 200, height: 200))
-        #expect(image === plain.source.cgImage, "With nothing to draw the pixels are not copied")
+            crop: plain.activeImage.crop, shortSide: 200, size: PixelSize(width: 200, height: 200))
+        #expect(image === plain.activeImage.source.cgImage, "With nothing to draw the pixels are not copied")
     }
 
     /// Text is drawn over arrows: where both cover a pixel, the note's pill wins.
     @Test func textIsDrawnOverArrows() throws {
         var document = makeDocument([note()])
-        document.arrows = [
+        document.activeImage.arrows = [
             Arrow(start: PixelPoint(x: 120, y: 200), end: PixelPoint(x: 280, y: 200), width: 1, tint: .white)
         ]
         let grid = PixelGrid(try Renderer.render(document))

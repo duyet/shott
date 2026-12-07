@@ -17,7 +17,7 @@ struct RenderTests {
 
     @Test func noBackdropRendersTheCropOnly() throws {
         var document = RenderFixture.document(width: 100, height: 200)
-        document.crop = PixelRect(x: 10, y: 20, width: 40, height: 50)
+        document.activeImage.crop = PixelRect(x: 10, y: 20, width: 40, height: 50)
         let image = try Renderer.render(document)
         #expect(image.width == 40 && image.height == 50)
     }
@@ -180,13 +180,13 @@ struct RenderTests {
     @Test func aCroppedTextBoxHidesWhatTheUncroppedOneHides() throws {
         let source = SourceImage(Fixtures.noise(width: 120, height: 120))
         var document = ShotDocument(source: source)
-        document.redactions = [
+        document.activeImage.redactions = [
             Redaction(
                 rect: PixelRect(x: 20, y: 10, width: 60, height: 40), style: .solid,
                 target: .text(boxes: [PixelRect(x: 20, y: 10, width: 60, height: 40)]), tint: .ink)
         ]
         let uncropped = Fixtures.pixels(try Renderer.render(document))
-        document.crop = PixelRect(x: 0, y: 40, width: 120, height: 80)
+        document.activeImage.crop = PixelRect(x: 0, y: 40, width: 120, height: 80)
         let cropped = Fixtures.pixels(try Renderer.render(document))
         let rowBytes = 120 * 4
         // Uncropped rows 40..<80 are cropped rows 0..<40.

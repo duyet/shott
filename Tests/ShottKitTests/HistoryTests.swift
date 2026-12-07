@@ -9,7 +9,7 @@ struct HistoryTests {
         let original = history.current
         history.apply { $0.backdrop = Backdrop(padding: 0.1) }
         let withBackdrop = history.current
-        history.apply { $0.crop = PixelRect(x: 0, y: 0, width: 50, height: 50) }
+        history.apply { $0.activeImage.crop = PixelRect(x: 0, y: 0, width: 50, height: 50) }
         let cropped = history.current
 
         history.undo()
@@ -28,7 +28,7 @@ struct HistoryTests {
         var history = makeHistory()
         history.apply { $0.backdrop = Backdrop() }
         history.undo()
-        history.apply { $0.crop = PixelRect(x: 1, y: 1, width: 10, height: 10) }
+        history.apply { $0.activeImage.crop = PixelRect(x: 1, y: 1, width: 10, height: 10) }
         #expect(!history.canRedo)
     }
 
@@ -48,16 +48,17 @@ struct HistoryTests {
 
     @Test func snapshotsShareTheSourceImage() {
         var history = makeHistory()
-        let source = history.current.source
+        let source = history.current.activeImage.source
         for i in 1...5 {
             history.apply {
-                $0.redactions.append(Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), style: .erase))
+                $0.activeImage.redactions.append(
+                    Redaction(rect: PixelRect(x: i, y: i, width: 4, height: 4), style: .erase))
             }
         }
-        #expect(history.current.source === source)
+        #expect(history.current.activeImage.source === source)
         while history.canUndo {
             history.undo()
-            #expect(history.current.source === source)
+            #expect(history.current.activeImage.source === source)
         }
     }
 }

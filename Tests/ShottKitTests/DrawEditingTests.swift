@@ -40,12 +40,12 @@ struct DrawEditingTests {
         model.open(.draw)
         model.chooseStrokeTint(.blue)
         model.addStroke(path(from: PixelPoint(x: 20, y: 40), to: PixelPoint(x: 180, y: 300)))
-        let stroke = try #require(model.document.strokes.first)
+        let stroke = try #require(model.document.activeImage.strokes.first)
         #expect(stroke.kind == .pen && stroke.tint == .blue)
         #expect(stroke.points.count == 2, "A straight line keeps its ends only")
         #expect(model.selectedStroke == nil, "Drawing leaves nothing picked, so the next line can follow")
         model.undo()
-        #expect(model.document.strokes.isEmpty)
+        #expect(model.document.activeImage.strokes.isEmpty)
         #expect(!model.canUndo)
     }
 
@@ -54,7 +54,7 @@ struct DrawEditingTests {
         model.open(.draw)
         model.chooseDrawMode(.marker)
         model.addStroke(path(from: PixelPoint(x: 20, y: 40), to: PixelPoint(x: 180, y: 40)))
-        let stroke = try #require(model.document.strokes.first)
+        let stroke = try #require(model.document.activeImage.strokes.first)
         #expect(stroke.kind == .marker)
         #expect(stroke.tint == RedactTint.strokePresets(.marker)[0], "A marker starts in highlighter yellow")
     }
@@ -65,21 +65,25 @@ struct DrawEditingTests {
         model.open(.draw)
         model.addStroke(path(from: PixelPoint(x: 20, y: 50), to: PixelPoint(x: 180, y: 50)))
         model.addStroke(path(from: PixelPoint(x: 20, y: 200), to: PixelPoint(x: 180, y: 200)))
-        model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 20, y: 350), end: PixelPoint(x: 180, y: 350))] }
-        let kept = model.document.strokes[1]
+        model.apply {
+            $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 20, y: 350), end: PixelPoint(x: 180, y: 350))]
+        }
+        let kept = model.document.activeImage.strokes[1]
 
         model.chooseDrawMode(.eraser)
         model.beginErasing()
         model.erase(at: PixelPoint(x: 100, y: 120), reach: 6)
-        #expect(model.document.strokes.count == 2, "Far from every line, nothing goes")
+        #expect(model.document.activeImage.strokes.count == 2, "Far from every line, nothing goes")
         model.erase(at: PixelPoint(x: 100, y: 52), reach: 6)
         model.erase(at: PixelPoint(x: 100, y: 349), reach: 6)
         model.endGesture()
-        #expect(model.document.strokes == [kept])
-        #expect(model.document.arrows.isEmpty)
+        #expect(model.document.activeImage.strokes == [kept])
+        #expect(model.document.activeImage.arrows.isEmpty)
 
         model.undo()
-        #expect(model.document.strokes.count == 2 && model.document.arrows.count == 1, "One Undo brings both back")
+        #expect(
+            model.document.activeImage.strokes.count == 2 && model.document.activeImage.arrows.count == 1,
+            "One Undo brings both back")
     }
 
     @Test func anEraserDragThatTouchesNothingLeavesNoStep() throws {
@@ -99,7 +103,7 @@ struct DrawEditingTests {
         model.open(.draw)
         model.chooseDrawMode(.marker)
         model.addStroke(path(from: PixelPoint(x: 20, y: 50), to: PixelPoint(x: 180, y: 50)))
-        let line = try #require(model.document.strokes.first)
+        let line = try #require(model.document.activeImage.strokes.first)
         model.chooseDrawMode(.pen)
 
         model.tapInDraw(at: PixelPoint(x: 90, y: 54), reach: 6)
@@ -108,19 +112,21 @@ struct DrawEditingTests {
 
         model.tapInDraw(at: PixelPoint(x: 90, y: 250), reach: 6)
         #expect(model.selectedStroke == nil)
-        #expect(model.document.strokes.count == 1, "The tap that lets go draws nothing")
+        #expect(model.document.activeImage.strokes.count == 1, "The tap that lets go draws nothing")
 
         model.tapInDraw(at: PixelPoint(x: 90, y: 250), reach: 6)
-        #expect(model.document.strokes.count == 2)
-        #expect(model.document.strokes.last?.points == [PixelPoint(x: 90, y: 250)])
+        #expect(model.document.activeImage.strokes.count == 2)
+        #expect(model.document.activeImage.strokes.last?.points == [PixelPoint(x: 90, y: 250)])
     }
 
     @Test func aTapOnAnArrowPicksItInArrowMode() throws {
         let model = try makeModel()
         model.open(.draw)
-        model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 20, y: 350), end: PixelPoint(x: 180, y: 350))] }
+        model.apply {
+            $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 20, y: 350), end: PixelPoint(x: 180, y: 350))]
+        }
         model.tapInDraw(at: PixelPoint(x: 100, y: 352), reach: 6)
-        #expect(model.selectedArrow == model.document.arrows.first)
+        #expect(model.selectedArrow == model.document.activeImage.arrows.first)
         #expect(model.drawMode == .arrow)
     }
 
@@ -130,30 +136,30 @@ struct DrawEditingTests {
         model.open(.draw)
         model.addStroke([PixelPoint(x: 20, y: 50), PixelPoint(x: 100, y: 90), PixelPoint(x: 180, y: 50)])
         model.panel = nil
-        let line = try #require(model.document.strokes.first)
+        let line = try #require(model.document.activeImage.strokes.first)
         let origin = try #require(model.beginStrokeMove(line.id))
         for step in [10.0, 25, 40] {
             model.setStroke(origin.moved(by: CGSize(width: step, height: step / 2)))
         }
         model.endGesture()
-        #expect(model.document.strokes.first?.points.first == PixelPoint(x: 60, y: 70))
+        #expect(model.document.activeImage.strokes.first?.points.first == PixelPoint(x: 60, y: 70))
         #expect(model.selectedStroke?.id == line.id, "The moved line stays picked, with its bar")
         model.undo()
-        #expect(model.document.strokes.first == line)
+        #expect(model.document.activeImage.strokes.first == line)
     }
 
     @Test func aColorOrWidthChangesThePickedLineAndThenDelete() throws {
         let model = try makeModel()
         model.open(.draw)
         model.addStroke(path(from: PixelPoint(x: 20, y: 50), to: PixelPoint(x: 180, y: 50)))
-        let line = try #require(model.document.strokes.first)
+        let line = try #require(model.document.activeImage.strokes.first)
         model.selectStroke(line.id)
         model.chooseStrokeTint(.ink)
         model.chooseStrokeWidth(0.9)
         #expect(model.selectedStroke?.tint == .ink)
         #expect(model.selectedStroke?.width == 0.9)
         model.deleteSelectedStroke()
-        #expect(model.document.strokes.isEmpty && model.selectedStroke == nil)
+        #expect(model.document.activeImage.strokes.isEmpty && model.selectedStroke == nil)
     }
 
     /// Switching the mode lets go of a pick, since the new mode's controls are not for it.
@@ -203,6 +209,7 @@ struct DrawEditingTests {
         model.open(.draw)
         model.addStroke([PixelPoint(x: 10, y: 20), PixelPoint(x: 60, y: 150)])
         model.rotateClockwise()
-        #expect(model.document.strokes.first?.points == [PixelPoint(x: 380, y: 10), PixelPoint(x: 250, y: 60)])
+        #expect(
+            model.document.activeImage.strokes.first?.points == [PixelPoint(x: 380, y: 10), PixelPoint(x: 250, y: 60)])
     }
 }

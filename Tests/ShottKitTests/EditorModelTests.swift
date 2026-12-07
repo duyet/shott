@@ -75,19 +75,21 @@ struct EditorModelTests {
         #expect(inUse() == [.crop])
         model.undo()
 
-        model.apply { $0.redactions = [Redaction(rect: PixelRect(x: 1, y: 1, width: 10, height: 10), style: .blur)] }
+        model.apply {
+            $0.activeImage.redactions = [Redaction(rect: PixelRect(x: 1, y: 1, width: 10, height: 10), style: .blur)]
+        }
         #expect(inUse() == [.redact])
         model.undo()
 
-        model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
+        model.apply { $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
         #expect(inUse() == [.draw])
         model.undo()
 
-        model.apply { $0.strokes = [Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 30, y: 60)])] }
+        model.apply { $0.activeImage.strokes = [Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 30, y: 60)])] }
         #expect(inUse() == [.draw], "Draw is in use for a line as for an arrow")
         model.undo()
 
-        model.apply { $0.texts = [TextNote(string: "Hi", center: PixelPoint(x: 20, y: 20))] }
+        model.apply { $0.activeImage.texts = [TextNote(string: "Hi", center: PixelPoint(x: 20, y: 20))] }
         #expect(inUse() == [.text])
         model.undo()
         #expect(inUse() == [])
@@ -355,10 +357,10 @@ struct EditorModelTests {
 
         model.chooseRedactStyle(.erase)
         #expect(model.selectedRedaction?.style == .erase)
-        #expect(model.document.redactions.count == 1)
+        #expect(model.document.activeImage.redactions.count == 1)
 
         model.undo()
-        #expect(model.document.redactions.first?.style == .blur)
+        #expect(model.document.activeImage.redactions.first?.style == .blur)
 
         // The next editor starts with the choices made last.
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
@@ -377,7 +379,7 @@ struct EditorModelTests {
         model.chooseRedactTint(.coral)
         #expect(model.selectedRedaction?.tint == .coral)
         model.undo()
-        #expect(model.document.redactions.first?.tint == .gray, "A color change is one undo step")
+        #expect(model.document.activeImage.redactions.first?.tint == .gray, "A color change is one undo step")
 
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         #expect(next.redactTint == .coral)
@@ -402,12 +404,12 @@ struct EditorModelTests {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.addRedactionBox()
         let box = try #require(model.selectedRedaction)
-        let crop = model.document.crop
+        let crop = model.document.activeImage.crop
         #expect(box.rect.x >= crop.x && box.rect.y >= crop.y)
         #expect(box.rect.x + box.rect.width <= crop.x + crop.width)
         #expect(box.rect.y + box.rect.height <= crop.y + crop.height)
         model.deleteSelectedRedaction()
-        #expect(model.document.redactions.isEmpty)
+        #expect(model.document.activeImage.redactions.isEmpty)
     }
 
     /// A box added exactly over another hides it, so the user would see one box where there are two. Each add steps
@@ -418,7 +420,7 @@ struct EditorModelTests {
         await model.addRedactionBox()
         await model.addRedactionBox()
         await model.addRedactionBox()
-        let rects = model.document.redactions.map(\.rect)
+        let rects = model.document.activeImage.redactions.map(\.rect)
         #expect(rects.count == 3)
         #expect(Set(rects).count == 3, "No two boxes cover the same pixels")
 
@@ -427,12 +429,12 @@ struct EditorModelTests {
             #expect(next.x - previous.x == step && next.y - previous.y == step)
             #expect(next.width == previous.width && next.height == previous.height)
         }
-        let crop = model.document.crop
+        let crop = model.document.activeImage.crop
         for rect in rects {
             #expect(rect.x >= crop.x && rect.y >= crop.y)
             #expect(rect.x + rect.width <= crop.x + crop.width && rect.y + rect.height <= crop.y + crop.height)
         }
-        #expect(model.document.redactions.count == 3)
+        #expect(model.document.activeImage.redactions.count == 3)
     }
 
     /// A text box shrinks to its words, so what matters is the area it was added over, not the outline it ended with.
@@ -441,7 +443,7 @@ struct EditorModelTests {
         await model.chooseRedactScope(.text)
         await model.addRedactionBox()
         await model.addRedactionBox()
-        let drawn = model.document.redactions.map { $0.drawn ?? $0.rect }
+        let drawn = model.document.activeImage.redactions.map { $0.drawn ?? $0.rect }
         #expect(drawn.count == 2 && drawn[0] != drawn[1])
     }
 
@@ -454,17 +456,17 @@ struct EditorModelTests {
         #expect(model.selectedRedaction?.strength == 1)
 
         model.rotateClockwise()
-        #expect(model.document.quarters == 1)
-        #expect(model.document.orientedSize == PixelSize(width: 80, height: 40))
-        #expect(model.document.crop == PixelRect(x: 0, y: 0, width: 80, height: 40))
+        #expect(model.document.activeImage.quarters == 1)
+        #expect(model.document.activeImage.orientedSize == PixelSize(width: 80, height: 40))
+        #expect(model.document.activeImage.crop == PixelRect(x: 0, y: 0, width: 80, height: 40))
         #expect(model.selectedRedaction?.rect == PixelRect(x: 76, y: 0, width: 4, height: 10))
 
         model.rotateClockwise()
         model.rotateClockwise()
         model.rotateClockwise()
-        #expect(model.document.quarters == 0)
+        #expect(model.document.activeImage.quarters == 0)
         #expect(model.selectedRedaction?.rect == box)
-        #expect(model.document.crop == PixelRect(x: 0, y: 0, width: 40, height: 80))
+        #expect(model.document.activeImage.crop == PixelRect(x: 0, y: 0, width: 40, height: 80))
     }
 
     @Test func aBlurStrengthChangeIsOneUndoStepAndIsRemembered() async throws {
@@ -476,7 +478,7 @@ struct EditorModelTests {
         model.chooseRedactStrength(0.4)
         #expect(model.selectedRedaction?.strength == 0.4)
         model.undo()
-        #expect(model.document.redactions.first?.strength == 1)
+        #expect(model.document.activeImage.redactions.first?.strength == 1)
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         #expect(next.redactStrength == 0.4)
     }
@@ -497,7 +499,7 @@ struct EditorModelTests {
         #expect(model.selectedRedaction?.rect == PixelRect(x: 10, y: 4, width: 20, height: 20))
 
         model.undo()
-        #expect(model.document.redactions.first?.rect == start)
+        #expect(model.document.activeImage.redactions.first?.rect == start)
     }
 
     /// The box's bar holds the strength slider. A drag on the slider edits in a draft, as a move does, and used to
@@ -623,7 +625,7 @@ struct EditorModelTests {
         let edits = await recents.list()
         #expect(edits.count == 1)
         let id = try #require(model.recentID)
-        #expect(try await recents.load(id).redactions.count == 1)
+        #expect(try await recents.load(id).activeImage.redactions.count == 1)
     }
 
     /// Copy and Save keep the edit even before a change: the core loop on a new screenshot is open, then Copy.
@@ -711,7 +713,7 @@ struct EditorModelTests {
             ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         #expect(await model.hidePrivateDetails() == 1)
-        let box = try #require(model.document.redactions.first)
+        let box = try #require(model.document.activeImage.redactions.first)
         #expect(box.style == .blur)
         guard case .text(let words) = box.target else { Issue.record("Expected a text box"); return }
         #expect(words.count == 1)
@@ -720,10 +722,10 @@ struct EditorModelTests {
         #expect(model.selectedRedactionID == nil, "Auto-hidden boxes are not picked")
 
         #expect(await model.hidePrivateDetails() == 0, "A detail already hidden is not boxed again")
-        #expect(model.document.redactions.count == 1)
+        #expect(model.document.activeImage.redactions.count == 1)
 
         model.undo()
-        #expect(model.document.redactions.isEmpty)
+        #expect(model.document.activeImage.redactions.isEmpty)
         #expect(!model.canUndo)
     }
 
@@ -758,7 +760,7 @@ struct EditorModelTests {
         let still = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         #expect(await still.hidePrivateDetails() == 1)
         still.rotateClockwise()
-        let expected = try #require(still.document.redactions.first)
+        let expected = try #require(still.document.activeImage.redactions.first)
 
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         let scan = Task { await model.hidePrivateDetails() }
@@ -766,7 +768,7 @@ struct EditorModelTests {
         #expect(model.isScanning)
         model.rotateClockwise()
         #expect(await scan.value == 1)
-        let box = try #require(model.document.redactions.first)
+        let box = try #require(model.document.activeImage.redactions.first)
         #expect(box.rect == expected.rect, "The box lands where a box hidden before the turn would be")
         #expect(box.target == expected.target)
     }
@@ -884,7 +886,7 @@ struct EditorModelTests {
 
         let png = try await model.exportPNG()
         await placing.value
-        #expect(model.document.redactions.count == 1)
+        #expect(model.document.activeImage.redactions.count == 1)
         // The export is the finished document, box and all, not the picture from before the box landed.
         let finished = try Exporter.pngData(Renderer.render(model.document))
         #expect(png == finished, "The export has the box burned in")
@@ -905,7 +907,7 @@ struct EditorModelTests {
         #expect(await model.keepEdits())
         #expect(await scan.value == 1)
         let kept = try await recents.load(try #require(model.recentID))
-        #expect(kept.redactions.count == 1)
+        #expect(kept.activeImage.redactions.count == 1)
     }
 
     /// Copy keeps the edit while Back, or the app going to the background, keeps it too. Two saves of an edit that

@@ -324,7 +324,7 @@ struct NoteTypingField: View {
 
     private var words: Binding<String> {
         Binding(
-            get: { model.document.texts.first { $0.id == model.editingTextID }?.string ?? "" },
+            get: { model.document.activeImage.texts.first { $0.id == model.editingTextID }?.string ?? "" },
             set: { model.setTextString($0) }
         )
     }

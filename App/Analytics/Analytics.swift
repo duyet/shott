@@ -91,7 +91,7 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
     ) -> Self {
         var properties = [
             "method": method.rawValue, "backdrop": document.backdrop == nil ? "no" : "yes",
-            "redactions": countBucket(document.redactions.count),
+            "redactions": countBucket(document.images.map(\.redactions.count).reduce(0, +)),
         ]
         if let elapsed { properties["seconds"] = secondsBucket(elapsed) }
         if let taps { properties["taps"] = tapBucket(taps) }

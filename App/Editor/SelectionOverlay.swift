@@ -34,7 +34,7 @@ struct SelectionOverlay: View {
     /// Corners grab within this many points, so a small box still has a usable handle.
     private static let cornerReach: CGFloat = 22
 
-    private var crop: PixelRect { Layout.effectiveCrop(model.document) }
+    private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     /// With no panel open, only the picked box shows an outline. The render already shows what each box hides.
     private var showsAllOutlines: Bool { model.panel == .redact }
 
@@ -47,7 +47,7 @@ struct SelectionOverlay: View {
                 .accessibilityIdentifier("editor.selection")
 
             accessibleBoxes
-            ForEach(model.document.redactions) { redaction in
+            ForEach(model.document.activeImage.redactions) { redaction in
                 let isSelected = redaction.id == model.selectedRedactionID
                 if isSelected || showsAllOutlines {
                     outline(displayFrame(of: redaction.rect), isSelected: isSelected)
@@ -88,7 +88,7 @@ struct SelectionOverlay: View {
     /// One element per box, so VoiceOver can pick, move, resize and delete it without a drag. A swipe up or down
     /// grows or shrinks the box, and the actions move it.
     private var accessibleBoxes: some View {
-        let redactions = model.document.redactions
+        let redactions = model.document.activeImage.redactions
         return ForEach(Array(redactions.enumerated()), id: \.element.id) { index, redaction in
             accessibleBox(redaction, index: index, count: redactions.count)
         }

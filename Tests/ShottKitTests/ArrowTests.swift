@@ -9,9 +9,9 @@ struct ArrowModelTests {
         let arrow = Arrow(
             start: PixelPoint(x: 10.5, y: 20), control: PixelPoint(x: 40, y: 80.25), end: PixelPoint(x: 90, y: 30),
             style: .double, width: 0.8, tint: .custom(rgb: 0x2C80F5))
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 100, height: 100), backdrop: nil, redactions: [], arrows: [arrow])
-        let decoded = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(state))
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100), redactions: [], arrows: [arrow])
+        let decoded = try JSONDecoder().decode(ImageState.self, from: JSONEncoder().encode(state))
         #expect(decoded == state)
         #expect(decoded.arrows.first?.id == arrow.id)
     }
@@ -19,7 +19,7 @@ struct ArrowModelTests {
     /// An edit kept in Recent before arrows existed has no `arrows` key. It must still open, with none.
     @Test func anEditSavedBeforeArrowsOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1}"#
-        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8))
+        let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
         #expect(state.arrows.isEmpty)
         #expect(state.quarters == 1)
         #expect(state.crop == PixelRect(x: 0, y: 0, width: 4, height: 2))
@@ -27,9 +27,9 @@ struct ArrowModelTests {
 
     @Test func aDocumentCarriesItsArrowsThroughItsState() {
         var document = RenderFixture.document()
-        document.arrows = [Arrow(start: PixelPoint(x: 1, y: 2), end: PixelPoint(x: 30, y: 40))]
-        let reopened = ShotDocument(source: document.source, state: document.state)
-        #expect(reopened.arrows == document.arrows)
+        document.activeImage.arrows = [Arrow(start: PixelPoint(x: 1, y: 2), end: PixelPoint(x: 30, y: 40))]
+        let reopened = ShotImage(source: document.activeImage.source, state: document.activeImage.state)
+        #expect(reopened.arrows == document.activeImage.arrows)
     }
 
     @Test func aNewArrowIsStraightAndItsWidthStaysInRange() {
@@ -51,8 +51,8 @@ struct ArrowModelTests {
     /// A Recent decoded smaller than it was saved scales its arrows with the picture.
     @Test func anArrowScalesWithASmallerDecode() {
         let arrow = Arrow(start: PixelPoint(x: 20, y: 40), end: PixelPoint(x: 100, y: 80))
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 200, height: 200), backdrop: nil, redactions: [], arrows: [arrow])
+        let state = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 200), redactions: [], arrows: [arrow])
         let scaled = RecentStore.scaled(
             state, from: PixelSize(width: 200, height: 200), to: PixelSize(width: 100, height: 100))
         #expect(scaled.arrows[0].start == PixelPoint(x: 10, y: 20))
@@ -202,7 +202,7 @@ struct ArrowRenderTests {
     /// thick, so the row at y = 60 is inside it.
     private func makeDocument(backdrop: Backdrop? = nil) -> ShotDocument {
         var document = RenderFixture.document(width: 200, height: 200, backdrop: backdrop)
-        document.arrows = [
+        document.activeImage.arrows = [
             Arrow(
                 start: PixelPoint(x: 20, y: 60), end: PixelPoint(x: 180, y: 60), style: .line, width: 1, tint: .blue)
         ]
@@ -221,7 +221,7 @@ struct ArrowRenderTests {
     @Test(arguments: ArrowStyle.allCases)
     func everyStyleDrawsInTheTint(style: ArrowStyle) throws {
         var document = RenderFixture.document(width: 400, height: 400)
-        document.arrows = [
+        document.activeImage.arrows = [
             Arrow(
                 start: PixelPoint(x: 40, y: 100), end: PixelPoint(x: 360, y: 100), style: style, width: 1,
                 tint: .blue)
@@ -265,7 +265,7 @@ struct ArrowRenderTests {
     /// An arrow is cut by the crop like the picture under it, and one that is wholly outside leaves no trace.
     @Test func anArrowIsClippedByTheCrop() throws {
         var cropped = makeDocument()
-        cropped.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
+        cropped.activeImage.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
         let grid = PixelGrid(try Renderer.render(cropped))
         #expect(grid.width == 100 && grid.height == 200)
         #expect(isBlue(grid.pixel(10, 60)), "The part inside the crop is drawn, shifted by the crop")
@@ -273,7 +273,7 @@ struct ArrowRenderTests {
         #expect(isOrange(grid.pixel(95, 60)), "The arrow ends at x 180, which is 80 in the crop")
 
         var outside = makeDocument()
-        outside.crop = PixelRect(x: 0, y: 100, width: 200, height: 100)
+        outside.activeImage.crop = PixelRect(x: 0, y: 100, width: 200, height: 100)
         let bare = PixelGrid(try Renderer.render(outside))
         for (x, y) in [(60, 0), (100, 3), (180, 10), (20, 50)] {
             #expect(isOrange(bare.pixel(x, y)), "Nothing of an arrow above the crop shows at (\(x), \(y))")
@@ -290,8 +290,9 @@ struct ArrowRenderTests {
     @Test func aShotWithNoArrowsIsRenderedAsBefore() throws {
         let plain = RenderFixture.document(width: 200, height: 200)
         let image = try MarkRenderer.marked(
-            plain.source.cgImage, strokes: [], arrows: [], notes: [], crop: plain.crop, shortSide: 200,
+            plain.activeImage.source.cgImage, strokes: [], arrows: [], notes: [], crop: plain.activeImage.crop,
+            shortSide: 200,
             size: PixelSize(width: 50, height: 50))
-        #expect(image === plain.source.cgImage, "With nothing to draw the pixels are not copied")
+        #expect(image === plain.activeImage.source.cgImage, "With nothing to draw the pixels are not copied")
     }
 }
