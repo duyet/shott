@@ -51,8 +51,8 @@ struct EditorModelTests {
     }
 
     /// The bar shows the tools in the order the owner chose: the ones most edits use first, Crop last.
-    @Test func theBarListsBackdropArrowHideThenCrop() {
-        #expect(EditorTool.allCases == [.backdrop, .arrow, .redact, .crop])
+    @Test func theBarListsBackdropArrowTextHideThenCrop() {
+        #expect(EditorTool.allCases == [.backdrop, .arrow, .text, .redact, .crop])
     }
 
     /// Issue #27: the bar marks each tool the edit already uses, so each one has to follow its own part of the
@@ -81,6 +81,10 @@ struct EditorModelTests {
 
         model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
         #expect(inUse() == [.arrow])
+        model.undo()
+
+        model.apply { $0.texts = [TextNote(string: "Hi", center: PixelPoint(x: 20, y: 20))] }
+        #expect(inUse() == [.text])
         model.undo()
         #expect(inUse() == [])
     }

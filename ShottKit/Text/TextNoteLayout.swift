@@ -100,10 +100,14 @@ struct TextNoteLayout {
 
     /// The box's corners in the picture, clockwise from the top leading one. The last is where the overlay's
     /// handle sits.
-    var corners: [CGPoint] {
-        [
-            CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
-            CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY),
+    var corners: [CGPoint] { corners(margin: 0) }
+
+    /// The corners of the box grown by `margin` pixels on every side.
+    func corners(margin: CGFloat) -> [CGPoint] {
+        let grown = box.insetBy(dx: -margin, dy: -margin)
+        return [
+            CGPoint(x: grown.minX, y: grown.minY), CGPoint(x: grown.maxX, y: grown.minY),
+            CGPoint(x: grown.maxX, y: grown.maxY), CGPoint(x: grown.minX, y: grown.maxY),
         ].map { $0.applying(transform) }
     }
 

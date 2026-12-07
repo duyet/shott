@@ -237,17 +237,22 @@ final class VisualTourTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recent."))
     }
 
-    /// Recent edits are files, so `-uitest` does not clear them. Earlier tests may have left some behind.
+    /// Recent edits are files, so `-uitest` does not clear them. Earlier tests may have left some behind. The grid is
+    /// lazy, so while more edits wait below the screen the tile count stays put after a delete. The first tile's label
+    /// says how many are left ("Recent edit 1 of 12"), so a delete always changes it or removes the tile.
     private func deleteAllRecents(_ app: XCUIApplication) {
-        var remaining = recentTiles(app).count
-        while remaining > 0 {
-            app.buttons["recent.0"].press(forDuration: 1.0)
+        // While a delete animates, the leaving tile and the one taking its place can both answer to "recent.0".
+        let first = app.buttons["recent.0"].firstMatch
+        while first.exists {
+            let before = first.label
+            first.press(forDuration: 1.0)
             let delete = app.buttons["Delete"]
             XCTAssertTrue(delete.waitForExistence(timeout: 5))
             delete.tap()
-            let expected = remaining - 1
-            XCTAssertTrue(waitUntil { self.recentTiles(app).count == expected }, "Delete should remove the card")
-            remaining = expected
+            guard waitUntil({ !first.exists || first.label != before }) else {
+                XCTFail("Delete should remove the card")
+                return
+            }
         }
     }
 

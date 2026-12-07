@@ -31,7 +31,9 @@ final class LandscapeTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
-        for identifier in ["tool.backdrop", "tool.crop", "tool.redact", "tool.arrow", "export.copy", "editor.done"] {
+        for identifier in [
+            "tool.backdrop", "tool.crop", "tool.redact", "tool.arrow", "tool.text", "export.copy", "editor.done",
+        ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach on its side")
         }
         // The bars sit at the sides, so the image keeps most of the short height.
@@ -45,6 +47,28 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(canvas.isHittable, "The Backdrop panel opens beside the image, not over it")
         attachScreenshot("Landscape Backdrop")
+        done.tap()
+
+        // The words are typed in a field at the top of the panel beside the image, so the keyboard never covers it.
+        app.buttons["tool.text"].tap()
+        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        attachScreenshot("Landscape Text")
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let field = app.descendants(matching: .any)["note.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the image starts typing")
+        field.tap()
+        field.typeText("Look here")
+        // The simulator's first keyboard shows a slide-to-type tip over the screen.
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 1) { tip.tap() }
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the field")
+        }
+        attachScreenshot("Landscape Text typing")
+        app.buttons["note.doneTyping"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.note.0"].firstMatch.waitForExistence(timeout: 5))
         done.tap()
 
         let copy = app.buttons["export.copy"]

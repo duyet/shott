@@ -322,7 +322,6 @@ final class RedactFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["tool.text"].exists, "The bar has no Text tool")
         let image = try imageFrame(app)
 
         // The second bubble, "Yes, it's live now.", spans about y 22-26% and x 53-95% of the image.

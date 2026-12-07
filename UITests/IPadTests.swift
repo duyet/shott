@@ -46,7 +46,7 @@ final class IPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
 
-        for tool in ["backdrop", "crop", "redact", "arrow"] {
+        for tool in ["backdrop", "crop", "redact", "arrow", "text"] {
             let button = app.buttons["tool.\(tool)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), tool)
             button.tap()
@@ -78,6 +78,33 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(
             app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy keeps the edit and goes back to Home")
         attachScreenshot("iPad Landscape Home recent")
+    }
+
+    /// The Text tool beside the image: a tap adds a note, and its words are typed in a field at the top of the panel,
+    /// clear of the keyboard.
+    func testTextBesideTheImage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
+        app.buttons["tool.text"].tap()
+        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let field = app.descendants(matching: .any)["note.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the image starts typing")
+        field.tap()
+        field.typeText("Look here")
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the field")
+        }
+        attachScreenshot("iPad Text typing")
+        app.buttons["note.doneTyping"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.note.0"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
+        attachScreenshot("iPad Text")
     }
 
     // The App Store's 13-inch iPad slides (scripts/appstore_screens.py, set ipad-13), one capture per slide, named

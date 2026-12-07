@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, arrow, redact, crop
+    case backdrop, arrow, text, redact, crop
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .crop: "Crop"
         case .redact: "Hide"
         case .arrow: "Arrow"
+        case .text: "Text"
         }
     }
 
@@ -22,6 +23,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .crop: "Drag the corners to trim. Rotate turns the picture."
         case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
         case .arrow: "Drag on the image to draw an arrow. Drag its middle to bend it."
+        case .text: "Tap the image to add words. Drag them to move, and drag the corner to size and turn them."
         }
     }
 
@@ -31,6 +33,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .crop: "crop"
         case .redact: "eye.slash"
         case .arrow: "arrow.up.right"
+        case .text: "textformat"
         }
     }
 
@@ -44,6 +47,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
             case .crop: 150
             case .redact: 340
             case .arrow: 312
+            case .text: 356
             }
         return base * min(max(scale, 1), 1.3)
     }
@@ -172,17 +176,24 @@ final class EditorModel {
     enum Selection: Equatable {
         case redaction(UUID)
         case arrow(UUID)
+        case text(UUID)
 
         /// The tool whose panel keeps this pick while it is open, and when it closes.
         var tool: EditorTool {
             switch self {
             case .redaction: .redact
             case .arrow: .arrow
+            case .text: .text
             }
         }
     }
 
-    private(set) var selection: Selection?
+    /// Picking anything else ends the typing in a note, as Done does.
+    private(set) var selection: Selection? {
+        didSet {
+            if let editing = editingTextID, selection != .text(editing) { endGesture() }
+        }
+    }
 
     var selectedRedactionID: UUID? {
         guard case .redaction(let id)? = selection else { return nil }
@@ -193,6 +204,22 @@ final class EditorModel {
         guard case .arrow(let id)? = selection else { return nil }
         return id
     }
+
+    var selectedTextID: UUID? {
+        guard case .text(let id)? = selection else { return nil }
+        return id
+    }
+
+    /// How new notes look. The last choices are remembered.
+    private(set) var textStyle: TextStyle
+    private(set) var textFont: TextFont
+    private(set) var textAlign: TextAlign
+    private(set) var textTint: RedactTint
+    private(set) var textSize: Double
+    /// The note whose words are being typed. The typing is one undo step, and a note left empty when it ends is
+    /// removed.
+    private(set) var editingTextID: UUID?
+    var isEditingText: Bool { editingTextID != nil }
     /// How new arrows look. The last choices are remembered.
     private(set) var arrowStyle: ArrowStyle
     private(set) var arrowTint: RedactTint
@@ -253,6 +280,11 @@ final class EditorModel {
         self.arrowTint = defaults.string(forKey: SettingKey.arrowTint).flatMap(RedactTint.init(storage:)) ?? .coral
         self.arrowWidth = Self.unitRange(
             defaults.object(forKey: SettingKey.arrowWidth) as? Double ?? Arrow.defaultWidth)
+        self.textStyle = defaults.string(forKey: SettingKey.textStyle).flatMap(TextStyle.init(rawValue:)) ?? .label
+        self.textFont = defaults.string(forKey: SettingKey.textFont).flatMap(TextFont.init(rawValue:)) ?? .rounded
+        self.textAlign = defaults.string(forKey: SettingKey.textAlign).flatMap(TextAlign.init(rawValue:)) ?? .center
+        self.textTint = defaults.string(forKey: SettingKey.textTint).flatMap(RedactTint.init(storage:)) ?? .coral
+        self.textSize = Self.unitRange(defaults.object(forKey: SettingKey.textSize) as? Double ?? TextNote.defaultSize)
         self.recentID = recentID
         self.history = history
         self.previewMaxPixel = previewMaxPixel
@@ -283,8 +315,8 @@ final class EditorModel {
     var canRedo: Bool { history.canRedo }
     var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.canvas(for: document).size) }
     var isCropping: Bool { panel == .crop }
-    /// The Hide and Arrow tools take drags on the image.
-    var isSelecting: Bool { panel == .redact || panel == .arrow }
+    /// The Hide, Arrow and Text tools take touches on the image.
+    var isSelecting: Bool { panel == .redact || panel == .arrow || panel == .text }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
@@ -299,6 +331,7 @@ final class EditorModel {
         case .crop: isCropped || Orientation.normalized(document.quarters) != 0
         case .redact: !document.redactions.isEmpty
         case .arrow: !document.arrows.isEmpty
+        case .text: !document.texts.isEmpty
         }
     }
 
@@ -318,6 +351,13 @@ final class EditorModel {
     func endGesture() {
         cancelPendingCommit()
         if isReshaping { isReshaping = false }
+        if let editing = editingTextID {
+            editingTextID = nil
+            if document.texts.first(where: { $0.id == editing })?.isBlank == true {
+                apply { $0.texts.removeAll { $0.id == editing } }
+                if selection == .text(editing) { selection = nil }
+            }
+        }
         guard let finished = draft else { return }
         draft = nil
         history.apply { $0 = finished }
@@ -463,7 +503,8 @@ final class EditorModel {
             SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
             SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
             SettingKey.copyStays, SettingKey.drawHint, SettingKey.arrowStyle, SettingKey.arrowTint,
-            SettingKey.arrowWidth,
+            SettingKey.arrowWidth, SettingKey.textStyle, SettingKey.textFont, SettingKey.textAlign, SettingKey.textTint,
+            SettingKey.textSize,
         ]
         for key in keys { defaults.removeObject(forKey: key) }
     }
@@ -497,6 +538,7 @@ final class EditorModel {
             doc.crop = Orientation.rotateCW(doc.crop, in: size)
             doc.redactions = doc.redactions.map { Orientation.rotateCW($0, in: size) }
             doc.arrows = doc.arrows.map { Orientation.rotateCW($0, in: size) }
+            doc.texts = doc.texts.map { Orientation.rotateCW($0, in: size) }
             doc.quarters = (Orientation.normalized(doc.quarters) + 1) % 4
         }
     }
@@ -957,6 +999,163 @@ final class EditorModel {
         }
     }
 
+    // MARK: Text notes
+
+    var selectedText: TextNote? {
+        guard let id = selectedTextID else { return nil }
+        return document.texts.first { $0.id == id }
+    }
+
+    /// How the picked note looks, or how the next note will look when none is picked.
+    var activeText: (style: TextStyle, font: TextFont, align: TextAlign, tint: RedactTint, size: Double) {
+        guard let note = selectedText else { return (textStyle, textFont, textAlign, textTint, textSize) }
+        return (note.style, note.font, note.align, note.tint, note.size)
+    }
+
+    /// Picks a note, or lets go of the picked one.
+    func selectText(_ id: UUID?) {
+        if let id {
+            selection = .text(id)
+        } else if selectedTextID != nil {
+            selection = nil
+        }
+    }
+
+    /// Adds an empty note at `point`, in image pixels, with the current look, and starts typing in it. Adding and
+    /// typing are one undo step, and a note left empty leaves no step at all.
+    @discardableResult
+    func addText(at point: PixelPoint) -> TextNote {
+        endGesture()
+        beginGesture()
+        let note = TextNote(
+            string: "", center: point, size: textSize, style: textStyle, font: textFont, align: textAlign,
+            tint: textTint)
+        apply { $0.texts.append(note) }
+        selection = .text(note.id)
+        editingTextID = note.id
+        return note
+    }
+
+    /// For people who don't tap the image: adds a note in the middle of the picture and starts typing in it. A note
+    /// added exactly over another would hide it, so it steps down and to the right until it no longer does.
+    func addTextInView() {
+        let crop = Layout.effectiveCrop(document).cgRect
+        let center = CGPoint(x: crop.midX, y: crop.midY)
+        let shift = Stagger.offset(
+            of: CGRect(x: center.x, y: center.y, width: 1, height: 1), in: crop, step: Stagger.step(in: crop)
+        ) { shift in
+            document.texts.contains {
+                abs($0.center.x - (center.x + shift.width)) <= 1 && abs($0.center.y - (center.y + shift.height)) <= 1
+            }
+        }
+        addText(at: PixelPoint(x: center.x + shift.width, y: center.y + shift.height))
+    }
+
+    /// Starts typing in a note. `inPanel` opens the Text panel first, where panels sit beside the image and the
+    /// field is at the top of the panel.
+    func editText(_ id: UUID, inPanel: Bool = false) {
+        guard editingTextID != id, document.texts.contains(where: { $0.id == id }) else { return }
+        if inPanel, panel != .text {
+            selection = .text(id)
+            panel = .text
+        }
+        endGesture()
+        beginGesture()
+        selection = .text(id)
+        editingTextID = id
+    }
+
+    /// Replaces the words of the note being typed in. The picture follows as each letter is typed.
+    func setTextString(_ string: String) {
+        guard let id = editingTextID else { return }
+        updateText(id) { $0.string = string }
+    }
+
+    /// Ends the typing as one undo step. A note left empty is removed.
+    func finishEditingText() {
+        guard isEditingText else { return }
+        endGesture()
+    }
+
+    /// Picks a note and starts moving, sizing or turning it. Returns it as it is now, or nil when it is gone.
+    @discardableResult
+    func beginTextReshape(_ id: UUID) -> TextNote? {
+        guard let note = document.texts.first(where: { $0.id == id }) else { return nil }
+        if editingTextID != id { selection = .text(id) }
+        beginGesture()
+        isReshaping = true
+        return note
+    }
+
+    /// Puts `note` in place of the one with its id. Inside a drag it is part of that drag's undo step, and outside
+    /// one it is a step of its own.
+    func setText(_ note: TextNote) {
+        updateText(note.id) { $0 = note }
+    }
+
+    /// Ends a move, a size or a turn as one undo step. While typing, the move stays part of the typing's step.
+    func finishTextGesture() {
+        if isEditingText {
+            isReshaping = false
+        } else {
+            endGesture()
+        }
+    }
+
+    /// Sets the style for new notes. When a note is picked, it switches that note too, as one undo step.
+    func chooseTextStyle(_ style: TextStyle) {
+        textStyle = style
+        defaults.set(style.rawValue, forKey: SettingKey.textStyle)
+        guard let selected = selectedText, selected.style != style else { return }
+        updateText(selected.id) { $0.style = style }
+    }
+
+    func chooseTextFont(_ font: TextFont) {
+        textFont = font
+        defaults.set(font.rawValue, forKey: SettingKey.textFont)
+        guard let selected = selectedText, selected.font != font else { return }
+        updateText(selected.id) { $0.font = font }
+    }
+
+    func chooseTextAlign(_ align: TextAlign) {
+        textAlign = align
+        defaults.set(align.rawValue, forKey: SettingKey.textAlign)
+        guard let selected = selectedText, selected.align != align else { return }
+        updateText(selected.id) { $0.align = align }
+    }
+
+    func chooseTextTint(_ tint: RedactTint) {
+        textTint = tint
+        defaults.set(tint.storage, forKey: SettingKey.textTint)
+        guard let selected = selectedText, selected.tint != tint else { return }
+        updateText(selected.id) { $0.tint = tint }
+    }
+
+    /// Sets how big new notes are, 0...1. When a note is picked, it changes that note too.
+    func chooseTextSize(_ size: Double) {
+        let clamped = Self.unitRange(size)
+        textSize = clamped
+        defaults.set(clamped, forKey: SettingKey.textSize)
+        guard let selected = selectedText, selected.size != clamped else { return }
+        updateText(selected.id) { $0.size = clamped }
+    }
+
+    /// Removes the picked note as one undo step. Typing in it ends first.
+    func deleteSelectedText() {
+        guard let id = selectedTextID else { return }
+        finishEditingText()
+        guard document.texts.contains(where: { $0.id == id }) else { return }
+        apply { $0.texts.removeAll { $0.id == id } }
+        selection = nil
+    }
+
+    private func updateText(_ id: UUID, _ change: (inout TextNote) -> Void) {
+        apply { document in
+            guard let index = document.texts.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.texts[index])
+        }
+    }
+
     // MARK: Text
 
     /// Reads the text and QR codes in `rect`, in source pixels, as the picture shows them: with every box burned in,
@@ -1037,6 +1236,7 @@ final class EditorModel {
     /// screenshot leaves nothing behind. False when the edit could not be written.
     @discardableResult
     func keepEdits() async -> Bool {
+        finishEditingText()
         guard canUndo || isPlacing else { return true }
         if !canUndo {
             await settle()
@@ -1048,6 +1248,7 @@ final class EditorModel {
     /// Keeps the edit when the app goes to the background, and asks iOS to wait for it. A process is suspended
     /// seconds after it leaves the screen, and a save cut short there leaves a Recent with no document.
     func keepEditsBeforeSuspension() {
+        finishEditingText()
         guard canUndo || isPlacing else { return }
         let save = Task { await keepEdits() }
         // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.

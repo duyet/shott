@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the four tools and Copy. A drag on the image hides an area. Hold a word to copy it.
+/// with the five tools and Copy. A drag on the image hides an area. Hold a word to copy it.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -169,11 +169,12 @@ struct EditorView: View {
     }
 
     /// The open tool's sheet, only where panels do not open beside the image. Turning the phone moves an open panel
-    /// between the sheet and the column, so the sheet closing for that reason leaves the tool open.
+    /// between the sheet and the column, so the sheet closing for that reason leaves the tool open. While a note's
+    /// words are typed the sheet steps aside for the field above the keyboard, and the tool stays open.
     private var sheetPanel: Binding<EditorTool?> {
         Binding(
-            get: { layout.panelsBeside ? nil : model.panel },
-            set: { if !layout.panelsBeside { model.panel = $0 } })
+            get: { layout.panelsBeside || model.isEditingText ? nil : model.panel },
+            set: { if !layout.panelsBeside, !model.isEditingText { model.panel = $0 } })
     }
 
     private var sheetStack: Binding<Bool> {
@@ -401,19 +402,39 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    /// One compact card: the four tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
-    /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel.
+    /// One compact card: the five tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
+    /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel. While a note's
+    /// words are typed, the field takes the bar's place, so it rides above the keyboard and the picture stays in view.
     @ViewBuilder private var bottomBar: some View {
-        if let panel = model.panel {
+        if model.isEditingText, !layout.panelsBeside {
+            NoteTypingField(model: model) {
+                model.finishEditingText()
+                // Done shows the note with its bar, where it is styled.
+                model.panel = nil
+            }
+            .padding(8)
+            .frame(maxWidth: LayoutStyle.barWidth)
+            .floatingCard(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let panel = model.panel {
             if !layout.panelsBeside {
                 Color.clear
                     .frame(height: panel.panelHeight(scale: textScale))
             }
         } else {
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 EditorTools(model: model, coach: $coach)
-                Spacer(minLength: 0)
-                copyButton
+                Spacer(minLength: 8)
+                // Five tools, the wand and Copy with its word fit a wide phone and an iPad. A narrower phone gets the
+                // Copy symbol alone. Only Copy sits in ViewThatFits: with the tools inside it, SwiftUI's async renderer
+                // ran their main-actor ForEach off the main thread and the app trapped on iPad.
+                ViewThatFits(in: .horizontal) {
+                    copyButton(showsWord: true)
+                    copyButton(showsWord: false)
+                }
+                .layoutPriority(1)
             }
             .padding(.horizontal, 6)
             .frame(minHeight: barHeight)
@@ -432,7 +453,7 @@ struct EditorView: View {
                 .padding(.vertical, 6)
                 .frame(minWidth: barHeight)
                 .floatingCard(Capsule())
-            copyButton
+            copyButton(showsWord: true)
         }
         .frame(maxHeight: .infinity)
         .padding(.horizontal, 8)
@@ -440,7 +461,7 @@ struct EditorView: View {
     }
 
     /// Copy is the fastest way out: it renders at full resolution, so it shows progress and ignores repeat taps.
-    private var copyButton: some View {
+    private func copyButton(showsWord: Bool) -> some View {
         Button {
             copy()
         } label: {
@@ -453,11 +474,11 @@ struct EditorView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 // Where the text is huge the bar has no room for the word, so the symbol stands for it.
-                if !dynamicTypeSize.isAccessibilitySize { Text(didCopy ? "Copied" : "Copy") }
+                if showsWord, !dynamicTypeSize.isAccessibilitySize { Text(didCopy ? "Copied" : "Copy") }
             }
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.page)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, showsWord ? 14 : 0)
             .frame(minWidth: Theme.target, minHeight: Theme.target)
             .background(Theme.ink, in: .capsule)
             .contentShape(.capsule)
@@ -478,6 +499,8 @@ struct EditorView: View {
             RedactPanel(model: model, onCopy: copy)
         case .arrow:
             ArrowPanel(model: model)
+        case .text:
+            TextPanel(model: model)
         }
     }
 

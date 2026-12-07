@@ -1,0 +1,323 @@
+import SwiftUI
+
+/// Text notes on the image, with no panel open and in the Text tool. With the tool open a tap on the bare image adds
+/// a note there and starts typing. A tap on a note picks it, a tap on the picked note types in it, and a drag moves
+/// it. The picked note shows its box and one corner handle that sizes and turns it at once. The render already shows
+/// the words, so this view draws only the box and the handle.
+struct NoteOverlay: View {
+    let model: EditorModel
+    let displaySize: CGSize
+    /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
+    let imageFrame: CGRect
+    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
+    let zoom: CGFloat
+    /// A pinch or a two-finger pan is running. A move or a turn in progress ends where it is.
+    let hasSecondFinger: Bool
+
+    @Environment(\.layoutStyle) private var layoutStyle
+    @State private var phase = Phase.idle
+    /// The turn sits on upright, which the handle snaps to.
+    @State private var isUpright = false
+
+    private enum Phase: Equatable {
+        case idle
+        /// A finger is down and has not moved past the tap slop.
+        case pressing
+        /// The note as it was when the drag began.
+        case moving(TextNote)
+        /// The note as it was when the drag began, and where its handle was, in image pixels.
+        case turning(TextNote, handle: CGPoint)
+        case cancelled
+    }
+
+    /// A note grabs this many points outside its box, so a small one is still easy to touch.
+    private static let reach: CGFloat = 10
+    private static let handleReach: CGFloat = 22
+    /// A turn this close to upright snaps to it.
+    private static let snapAngle = 4 * Double.pi / 180
+
+    private var crop: PixelRect { Layout.effectiveCrop(model.document) }
+    /// Display points per image pixel.
+    private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
+    private var shortSide: Double {
+        let size = model.document.orientedSize
+        return Double(min(size.width, size.height))
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if model.isEditingText {
+                // A tap away from the note ends the typing, as Done does.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        model.finishEditingText()
+                        // As Done does: the note shows with its bar, where it is styled.
+                        if !layoutStyle.panelsBeside { model.panel = nil }
+                    }
+                    .accessibilityHidden(true)
+            } else if model.panel == .text {
+                addingSurface
+            }
+            ForEach(model.document.texts) { note in
+                touchArea(note)
+            }
+            accessibleNotes
+            if let selected = model.selectedText {
+                outline(selected)
+                if !model.isEditingText { handle(selected) }
+            }
+        }
+        .frame(width: displaySize.width, height: displaySize.height, alignment: .topLeading)
+        .sensoryFeedback(.impact(weight: .light), trigger: phase == .idle)
+        .sensoryFeedback(.selection, trigger: isUpright) { _, upright in upright }
+        .onChange(of: hasSecondFinger) { _, isDown in
+            guard isDown else {
+                if phase == .cancelled { phase = .idle }
+                return
+            }
+            switch phase {
+            case .moving, .turning:
+                model.finishTextGesture()
+                phase = .cancelled
+            case .pressing:
+                phase = .cancelled
+            case .idle, .cancelled:
+                break
+            }
+        }
+    }
+
+    // MARK: Pieces
+
+    private var addingSurface: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                SpatialTapGesture().onEnded { value in
+                    model.addText(at: PixelPoint(clamped(pixel(value.location))))
+                }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Tap to add text")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.addTextInView() }
+            .accessibilityIdentifier("editor.textSurface")
+    }
+
+    /// The part of the image that takes touches for a note: its turned box, a little larger.
+    private func touchArea(_ note: TextNote) -> some View {
+        Color.clear
+            .contentShape(polygon(noteLayout(of: note).corners(margin: Self.reach / zoom / max(scale, 0.0001))))
+            .gesture(
+                drag(
+                    begin: { model.beginTextReshape(note.id).map { Phase.moving($0) } },
+                    shape: { phase, moved in
+                        guard case .moving(let from) = phase else { return nil }
+                        var next = from
+                        next.center = PixelPoint(
+                            clamped(CGPoint(x: from.center.x + moved.width, y: from.center.y + moved.height)))
+                        return next
+                    },
+                    tap: { tapped(note) })
+            )
+            .accessibilityHidden(true)
+    }
+
+    private func outline(_ note: TextNote) -> some View {
+        polygon(noteLayout(of: note).corners)
+            .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2 / zoom, lineJoin: .round))
+            .shadow(color: .black.opacity(0.35), radius: 1)
+            .allowsHitTesting(false)
+    }
+
+    /// One handle on the box's bottom trailing corner: how far it is from the center sizes the note, and its angle
+    /// turns it.
+    private func handle(_ note: TextNote) -> some View {
+        let corner = noteLayout(of: note).corners[2]
+        let dot: CGFloat = 14 / zoom
+        let reach: CGFloat = 2 * Self.handleReach / zoom
+        return Circle()
+            .fill(.white)
+            .overlay { Circle().strokeBorder(Theme.accent, lineWidth: 2 / zoom) }
+            .frame(width: dot, height: dot)
+            .shadow(color: .black.opacity(0.3), radius: 1.5)
+            .frame(width: reach, height: reach)
+            .contentShape(Circle())
+            .position(display(corner))
+            .gesture(
+                drag(
+                    begin: {
+                        model.beginTextReshape(note.id).map { Phase.turning($0, handle: noteLayout(of: $0).corners[2]) }
+                    },
+                    shape: { phase, moved in
+                        guard case .turning(let from, let corner) = phase else { return nil }
+                        return turned(from, handle: corner, by: moved)
+                    },
+                    tap: {})
+            )
+            .accessibilityHidden(true)
+    }
+
+    private func tapped(_ note: TextNote) {
+        if model.editingTextID == note.id { return }
+        if model.selectedTextID == note.id {
+            model.editText(note.id, inPanel: layoutStyle.panelsBeside)
+        } else {
+            model.selectText(note.id)
+        }
+    }
+
+    // MARK: VoiceOver
+
+    /// One element per note, so VoiceOver can pick, type in, move, size and delete it without a drag.
+    private var accessibleNotes: some View {
+        let notes = model.document.texts
+        return ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+            accessibleNote(note, index: index, count: notes.count)
+        }
+    }
+
+    private func accessibleNote(_ note: TextNote, index: Int, count: Int) -> some View {
+        let bounds = noteLayout(of: note).bounds
+        let a = display(bounds.origin)
+        let frame = CGRect(x: a.x, y: a.y, width: bounds.width * scale, height: bounds.height * scale)
+        let traits: AccessibilityTraits = note.id == model.selectedTextID ? [.isButton, .isSelected] : .isButton
+        let label: String = "Text \(index + 1) of \(count): \(note.string)"
+        let value: String = "\(note.style.title), \(note.tint.title)"
+        return Color.clear
+            .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityHint("Swipe up or down to make it bigger or smaller")
+            .accessibilityAddTraits(traits)
+            .accessibilityAction { model.selectText(note.id) }
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: resize(note, by: 0.1)
+                case .decrement: resize(note, by: -0.1)
+                @unknown default: break
+                }
+            }
+            .accessibilityDirectionActions { step in
+                nudge(note, dx: step.width, dy: step.height)
+            }
+            .accessibilityAction(named: "Edit") { model.editText(note.id, inPanel: layoutStyle.panelsBeside) }
+            .accessibilityAction(named: "Delete") {
+                model.selectText(note.id)
+                model.deleteSelectedText()
+                AccessibilityNotification.Announcement("Text deleted").post()
+            }
+            .accessibilityIdentifier("editor.note.\(index)")
+            .position(x: frame.midX, y: frame.midY)
+            .allowsHitTesting(false)
+    }
+
+    /// Moves a note one step (1/20 of the picture's long side). One call is one undo step.
+    private func nudge(_ note: TextNote, dx: CGFloat, dy: CGFloat) {
+        model.selectText(note.id)
+        let step = max(CGFloat(max(crop.width, crop.height)) / 20, 4)
+        var next = note
+        next.center = PixelPoint(clamped(CGPoint(x: note.center.x + dx * step, y: note.center.y + dy * step)))
+        model.setText(next)
+    }
+
+    private func resize(_ note: TextNote, by delta: Double) {
+        model.selectText(note.id)
+        model.chooseTextSize(note.size + delta)
+    }
+
+    // MARK: Geometry
+
+    private func noteLayout(of note: TextNote) -> TextNoteLayout {
+        TextNoteLayout(note, shortSide: shortSide)
+    }
+
+    private func pixel(_ point: CGPoint) -> CGPoint {
+        let local = CGPoint(x: point.x - imageFrame.minX, y: point.y - imageFrame.minY)
+        return SelectionGeometry.pixelPoint(local, displaySize: imageFrame.size, crop: crop)
+    }
+
+    private func display(_ point: CGPoint) -> CGPoint {
+        CGPoint(
+            x: imageFrame.minX + (point.x - CGFloat(crop.x)) * scale,
+            y: imageFrame.minY + (point.y - CGFloat(crop.y)) * scale)
+    }
+
+    private func polygon(_ corners: [CGPoint]) -> Path {
+        var path = Path()
+        path.addLines(corners.map(display))
+        path.closeSubpath()
+        return path
+    }
+
+    /// Keeps a center inside the crop, so the note stays in reach.
+    private func clamped(_ point: CGPoint) -> CGPoint {
+        let bounds = crop.cgRect
+        return CGPoint(
+            x: min(max(point.x, bounds.minX), bounds.maxX), y: min(max(point.y, bounds.minY), bounds.maxY))
+    }
+
+    /// The note with its handle moved by `moved` image pixels: the handle's distance from the center sets the size,
+    /// and its angle the turn. Near upright it snaps upright.
+    private func turned(_ note: TextNote, handle: CGPoint, by moved: CGSize) -> TextNote {
+        let center = note.center.cgPoint
+        let start = CGVector(dx: handle.x - center.x, dy: handle.y - center.y)
+        let now = CGVector(dx: start.dx + moved.width, dy: start.dy + moved.height)
+        let startLength = max(hypot(start.dx, start.dy), 1)
+        let ratio = hypot(now.dx, now.dy) / startLength
+        var next = note
+        let fontSize = TextNoteLayout.fontSize(note.size, shortSide: shortSide) * Double(ratio)
+        next.size = TextNoteLayout.size(forFontSize: fontSize, shortSide: shortSide)
+        let angle = note.rotation + Double(atan2(now.dy, now.dx) - atan2(start.dy, start.dx))
+        let rotation = remainder(angle, 2 * Double.pi)
+        let upright = abs(rotation) < Self.snapAngle
+        if upright != isUpright { isUpright = upright }
+        next.rotation = upright ? 0 : rotation
+        return next
+    }
+
+    // MARK: Gesture
+
+    /// The one drag the notes and the handle use. A press that stays inside the tap slop is a tap. Past it, `begin`
+    /// starts the change and gives the phase it runs in, and `shape` gives the note for how far the finger has moved
+    /// since, in image pixels. The whole drag is one undo step.
+    private func drag(
+        begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?, tap: @escaping () -> Void
+    ) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                switch phase {
+                case .cancelled:
+                    return
+                case .moving, .turning:
+                    break
+                case .idle, .pressing:
+                    guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
+                        let started = begin()
+                    else {
+                        phase = .pressing
+                        return
+                    }
+                    phase = started
+                }
+                let k = scale
+                let moved = CGSize(width: value.translation.width / k, height: value.translation.height / k)
+                if let next = shape(phase, moved) { model.setText(next) }
+            }
+            .onEnded { _ in
+                let finished = phase
+                phase = .idle
+                isUpright = false
+                switch finished {
+                case .moving, .turning:
+                    model.finishTextGesture()
+                case .idle, .pressing:
+                    tap()
+                case .cancelled:
+                    break
+                }
+            }
+    }
+}

@@ -8,11 +8,12 @@ extension EditorTool {
         case .crop: .mustard
         case .redact: .mint
         case .arrow: .blush
+        case .text: .sky
         }
     }
 }
 
-/// The four tools and auto-hide, as ink symbols on the bar. A tool the edit already uses sits on a dot of its pastel.
+/// The five tools and auto-hide, as ink symbols on the bar. A tool the edit already uses sits on a dot of its pastel.
 /// A tap opens the tool. A hold shows its name and a short demo.
 struct EditorTools: View {
     let model: EditorModel

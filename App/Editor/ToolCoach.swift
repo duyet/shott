@@ -94,6 +94,16 @@ private struct CoachDemo: View {
             ArrowGlyph(
                 style: .bold, color: Theme.accent, canvas: CGSize(width: 120, height: 76),
                 progress: CGFloat(ease(phase / 0.6)))
+        case .text:
+            // The words type themselves into a label.
+            let words = "Look here"
+            let shown = Int((ease(phase / 0.6) * Double(words.count)).rounded(.down))
+            Text(verbatim: String(words.prefix(shown)))
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 28, minHeight: 40)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 

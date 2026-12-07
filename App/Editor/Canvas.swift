@@ -124,35 +124,44 @@ struct EditorCanvas: View {
         }
     }
 
-    /// Boxes and arrows on the image. Hide draws and picks boxes, the Arrow tool draws and picks arrows, and with no
-    /// panel open a drag draws a box while a touch on an arrow picks or moves that arrow.
+    /// Boxes, arrows and text on the image. Hide draws and picks boxes, the Arrow tool draws and picks arrows, the Text
+    /// tool adds and picks notes, and with no panel open a drag draws a box while a touch on an arrow or a note picks
+    /// or moves it.
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
         let frame = imageFrame(in: fitted)
         let hasSecondFinger = zoomAtGestureStart != nil || isTwoFingerPanning
         ZStack {
-            if model.panel != .arrow {
+            if model.panel == nil || model.panel == .redact {
                 SelectionOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
-            if model.panel != .redact {
+            if model.panel == nil || model.panel == .arrow {
                 ArrowOverlay(
+                    model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
+                    hasSecondFinger: hasSecondFinger)
+            }
+            // Text is drawn over arrows, so a touch on a note reaches it first.
+            if model.panel == nil || model.panel == .text {
+                NoteOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
         }
     }
 
-    /// What VoiceOver reads for the picture: the size it will export at, how many areas are hidden and how many
-    /// arrows it has.
+    /// What VoiceOver reads for the picture: the size it will export at, how many areas are hidden, and how many
+    /// arrows and notes it has.
     private var canvasLabel: String {
         let size = model.outputSize
         let hidden = model.document.redactions.count
         let areas = hidden == 0 ? "no hidden areas" : hidden == 1 ? "1 hidden area" : "\(hidden) hidden areas"
         let drawn = model.document.arrows.count
         let arrows = drawn == 0 ? "" : drawn == 1 ? ", 1 arrow" : ", \(drawn) arrows"
-        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(arrows)"
+        let written = model.document.texts.count
+        let notes = written == 0 ? "" : written == 1 ? ", 1 text" : ", \(written) texts"
+        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(arrows)\(notes)"
     }
 
     /// Zoom without a pinch, for VoiceOver.
@@ -185,7 +194,7 @@ struct EditorCanvas: View {
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
 
-    /// The picked box's bar, or the picked arrow's, outside the zoomed and panned view so a pinch, a pan or a double
+    /// The picked box's bar, the picked arrow's or the picked note's, outside the zoomed and panned view so a pinch, a pan or a double
     /// tap on it never moves the picture. It sits next to what is picked, and its handle drags it out of the way.
     @ViewBuilder
     private func redactionBar(area: CGSize) -> some View {
@@ -197,13 +206,22 @@ struct EditorCanvas: View {
             } else if let arrow = model.selectedArrow {
                 let box = boxFrame(pixelBounds(of: arrow), fitted: fitted, area: area)
                 floatingBar(ArrowBar(model: model), box: box, area: area, handleID: "arrow.bar.handle")
+            } else if let note = model.selectedText, !model.isEditingText {
+                let size = model.document.orientedSize
+                let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds
+                let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
+                floatingBar(NoteBar(model: model), box: box, area: area, handleID: "note.bar.handle")
             }
         }
     }
 
     /// The whole pixels an arrow's curve spans, for placing its bar.
     private func pixelBounds(of arrow: Arrow) -> PixelRect {
-        let bounds = arrow.bounds
+        pixelRect(arrow.bounds)
+    }
+
+    /// The whole pixels a rectangle in image pixels covers.
+    private func pixelRect(_ bounds: CGRect) -> PixelRect {
         let x = Int(bounds.minX.rounded(.down))
         let y = Int(bounds.minY.rounded(.down))
         return PixelRect(
