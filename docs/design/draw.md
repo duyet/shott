@@ -1,0 +1,32 @@
+# Free drawing (Markup)
+
+Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, next to adding text".
+
+## Where it lives
+- The bar cannot take a sixth tool on a phone (measured: 5 tools + wand + icon-only Copy just fit 331 pt). So Arrow becomes Draw: one tool (symbol "pencil.tip.crop.circle" or "scribble.variable"), title "Draw", pastel .blush (Arrow's). Its palette, like the iOS Markup tool row: Pen, Marker, Arrow, Eraser. Arrow keeps every behavior it has today as a mode of Draw. Bar: Backdrop, Draw, Text, Hide, Crop, wand, Copy.
+- The palette is a row of nib drawings in our pastel style (not PKToolPicker, which is system UI), the current one raised and filled ink, then color dots and a width slider (shared controls: RedactTintSwatches, RedactColorGrid, the width slider shape).
+
+## Data shape (Models.swift)
+- enum StrokeKind: String, Codable, CaseIterable { case pen, marker }
+- struct Stroke: Identifiable, Codable, Hashable, Sendable { id, kind, points: [PixelPoint] (turned frame, simplified with Ramer-Douglas-Peucker at about 0.75 px), width 0...1 (share of the short side, pen 0.3% to 3%, marker 1.5% to 8%), tint: RedactTint }
+- DocumentState.strokes, decodeIfPresent ?? []. Selection gains .stroke(UUID).
+- Not PencilKit: PKDrawing adapts ink to dark mode, renders through UIKit, and its tool picker is system UI; a stroke list keeps one render pipeline in ShottKit, testable, and the same in preview and Copy.
+
+## Render
+- StrokeGeometry: Catmull-Rom smoothing to a CGPath (pure, shared by renderer, live preview and hit test).
+- StrokeRenderer: pen = opaque round-capped stroke with the arrows' thin contrast edge off (pens look like ink); marker = flat caps, 40% alpha, multiply blend, so text under it stays readable. Order: turn, crop, redactions, marker strokes, pen strokes, arrows, text, backdrop. A turn rotates points; crop shifts and clips; a smaller decode scales them.
+- While the finger moves, the canvas draws the stroke in progress with StrokeGeometry as a SwiftUI Path over the image (same geometry), and commits it to the document on lift (one undo step). No full render per touch.
+
+## Gestures
+- Draw open, Pen or Marker: one finger draws, two fingers pan and pinch. A dot (tap) draws a dot.
+- Eraser: object eraser like iOS: a drag deletes every stroke it touches (one undo step per drag).
+- With no panel open or in Draw: a tap on a stroke picks it (dashed bounds, StrokeBar with colors, width, Delete); a drag moves it. Arrows pick as today.
+- Hold to copy text still works with no panel open.
+
+## Remembered
+- Last kind, color and width per kind in SharedContainer.defaults; Reset editor choices clears them. isInUse(.draw) = arrows or strokes.
+
+## Tests
+- Unit: stroke pixels inside bounds only, marker leaves text readable (alpha), simplification bounds point count, turn/crop/scale transforms, old saves decode, eraser removes touched strokes only.
+- UI: DrawFlowTests: open Draw, draw a pen squiggle, switch to Marker, highlight, erase one, captures "Draw-pen", "Draw-marker", "Draw-palette", dark, landscape, iPad. ArrowFlowTests move under Draw's Arrow mode.
+- SITE crop "draw" (+ GIF) in scripts/appstore_screens.py; docs/design/draw.md; arrows.md and AGENTS.md updated for the Draw tool.
