@@ -18,7 +18,8 @@ Every sentence in the listing traces to a row here.
 | Copy text, read QR codes; Join lines and Open link | `TextFinder.recognize`, `RecognizedCopy`, a hold in `SelectionOverlay.swift`, `EditorView.textResultBar` |
 | Arrows: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
 | Draw: pen, see-through marker, eraser, color and width, tap a line to move or delete it | `Stroke`, `StrokeKind` in `Models.swift`, `StrokeRenderer`, `DrawPanel`, `StrokeOverlay`, `StrokeBar`, `docs/design/draw.md` |
-| Text notes: a placeholder note to edit later, four looks, five fonts, left, center or right, five colors, a size as big as the picture, drag to move, a corner to size and turn | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
+| Text notes: a placeholder note to edit later, four looks, five fonts, left, center or right, five colors, a size as big as the picture, drag to move, a corner to size and turn freely | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
+| Several screenshots: up to six from + in the editor (Home's Photos opens one), row, column, grid or cascade, gap, align, same size, one backdrop, one copied picture, strip with replace, duplicate, delete and reorder | `ShotImage`, `ShotDocument.maxImages`, `Arrangement` in `Models.swift`, `ImageStrip.swift`, `LayoutControls.swift`, `docs/design/multi-image.md` |
 | iPhone upright and on its side, iPad in every orientation and window size | `TARGETED_DEVICE_FAMILY` and the orientation keys in `project.yml`, `LayoutStyle.swift` |
 | Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
 | Share sheet and Shortcuts "Edit in Shott" with the full editor | `ShottAction/`, `EditInShottIntent.swift` |
@@ -69,7 +70,7 @@ Count: 169/170
 ### Description (limit 4000)
 
 ```text
-Shott is a screenshot editor for iPhone and iPad that hides what is private and makes the rest look good. Open a screenshot, check what Shott hid, blur or redact anything else, add a backdrop, and copy. Everything happens on your device.
+Shott is a screenshot editor for iPhone and iPad that hides what is private and makes the rest look good. Open a screenshot, check what Shott hid, blur or redact anything else, add a backdrop, and copy. Put up to six screenshots in one edit if you want them side by side. Everything happens on your device.
 
 HIDE WHAT IS PRIVATE
 • When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap the wand to look again, or turn it off in Settings.
@@ -87,6 +88,11 @@ ADD TEXT
 • Tap Text and a note appears on the picture. Tap it to edit the words, or tap the image for another. What you see is what you copy.
 • Four looks: a label on a pill, plain words, an outline or a highlight. Pick one of five fonts, left, center or right, a color and a size.
 • Drag a note to move it, and drag its corner to size and turn it, as big as the picture.
+
+SEVERAL SCREENSHOTS
+• Tap + in the editor to add more screenshots to the edit, up to six. They sit together on one backdrop and copy as one picture.
+• Lay them out in a row, a column, a grid or a cascade. Set the gap, how they line up, and whether they share one size.
+• Tap a screenshot to work on it: its own crop, hidden details, arrows, drawing and text. Hold one in the strip to replace, duplicate or delete it, or drag it to change the order.
 
 BEAUTIFY
 • Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 12 wallpapers, or your own photo, with blur.
@@ -120,7 +126,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 3205/4000
+Count: 3724/4000
 
 ## Keywords
 
@@ -142,13 +148,11 @@ Not shown for a first version. `scripts/asc_metadata.json` (`version.localizatio
 
 ```text
 • New Draw tool: draw with a pen, highlight with a see-through marker, and erase a line. Arrows are in Draw now.
-• New Text tool: a note appears on the picture to edit later, then pick its look, font, color and size.
-• Shott now runs on iPad, in every orientation and window size.
-• Turn your iPhone on its side: the controls move to the sides, so the image keeps its height.
-• Auto-hide now finds API keys and secrets in terminal screenshots, where the text was read with look-alike letters.
+• Put up to six screenshots in one edit: tap + in the editor to add more, and lay them out on one backdrop in a row, column, grid or cascade. Copy them as one picture.
+• Text: a note now appears on the picture for you to edit later, and you can drag its corner to any size, as big as the picture.
 ```
 
-Count: 492/4000
+Count: 409/4000
 
 ## URLs and contact
 

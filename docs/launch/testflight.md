@@ -24,8 +24,9 @@ What works in this beta
 • Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.
 • Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
 • Drag on the image to hide something: Blur, Pixelate, Redact or Erase, just the words or the whole area, in the color and strength you pick.
-• Draw arrows in four styles, with a color, a width and a bend.
-• Add text notes in four looks, with a font, a color and a size.
+• Draw with a pen, a see-through marker or an eraser, and draw arrows in four styles, with a color, a width and a bend.
+• Add up to six screenshots to one edit with +, laid out on one backdrop as a row, column, grid or cascade, and copy them as one picture.
+• Add text notes in four looks, with a font and a color. A note starts as a placeholder to edit later, and its corner sizes it as big as the picture.
 • Hold on a word to copy the text around it, with Join lines and Open link, or on a QR code to read it.
 • Crop, zoom up to 16x, undo, and redo.
 • Copy a full-resolution PNG, save to Photos, or share it.
@@ -37,11 +38,11 @@ Your images never leave your device. There is no account and no tracking across 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1547/4000
+Count: 1826/4000
 
 ## What to Test
 
-For build 0.1.23 or later. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
+For build 0.1.24 or later. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
 
 ### What to Test (limit 4000)
 
@@ -54,25 +55,28 @@ Thanks for testing Shott. Please try these, in this order.
 4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
 5. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size, and that what you hid is hidden.
 6. Hold a finger on a word in the image to copy its text. Try a QR code.
-7. Tap Text, tap the note that appears and type, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it.
-8. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
-9. Use the export button at the top right to save to Photos and to share.
-10. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
-11. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
-12. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
-13. On an iPad, turn it and resize the window. Open the editor in each size.
+7. Tap Text. A note that says Text appears on the picture. Tap it, type, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it, as big as the picture.
+8. Tap Draw. Try the Pen, the Marker over some words, the Arrow and the Eraser. Tap a line to move, recolor or delete it.
+9. With a screenshot open, tap + beside the Recent stack and pick up to five more, six in all. Tap each in the strip and hide something on it. Try Row, Column, Grid and Cascade, the gap, and Same size. Copy and check that all of them are in one picture.
+10. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
+11. Use the export button at the top right to save to Photos and to share.
+12. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
+13. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
+14. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
+15. On an iPad, turn it and resize the window. Open the editor in each size.
 
 What I most want to know
 • Is anything slow, or does a slider stutter?
 • Where did you get stuck or guess what a control does?
 • Did Shott hide something it should not, or miss something private?
 • Which backdrop did you use most, and what is missing?
+• Did adding several screenshots, or drawing, feel slow or lose anything?
 • Did a screenshot ever fail to open from Photos or Files?
 
 Include your iPhone or iPad model and iOS version if something breaks.
 ```
 
-Count: 1954/4000
+Count: 2453/4000
 
 ## How testers send feedback
 
