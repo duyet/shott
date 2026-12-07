@@ -94,6 +94,25 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy goes back to Home")
     }
 
+    /// Several screenshots on its side: the strip is a column beside the tools, so the picture keeps the height.
+    func testSeveralScreenshotsOnItsSide() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixtureSeveral", "-uitest"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let thumbnail = app.descendants(matching: .any)["strip.image.2"].firstMatch
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 15), "The strip shows on its side")
+        app.buttons["tool.backdrop"].tap()
+        let gradient = app.buttons["gradient.2"]
+        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+        gradient.tap()
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 5), "The strip comes back when the panel closes")
+        XCTAssertTrue(thumbnail.isHittable, "The strip is in reach on its side")
+        XCTAssertTrue(app.buttons["export.copy"].isHittable)
+        attachScreenshot("Landscape Multi")
+    }
+
     /// The screen, not the app: an app screenshot on its side comes out cut to the upright frame. The screen's image is
     /// turned only by its orientation flag, which the saved PNG drops, so it is drawn upright first.
     private func attachScreenshot(_ name: String) {

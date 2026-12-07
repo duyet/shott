@@ -7,8 +7,44 @@ enum SampleScreenshot {
     static let privateDetailArgument = "-fixturePrivate"
     /// Puts one picked photo (and only that one) in the backdrop photo store, as if the owner had picked it.
     static let photoArgument = "-fixturePhoto"
+    /// Opens three screenshots as one edit, as several picked in Photos do.
+    static let severalArgument = "-fixtureSeveral"
 
     static func make(withPrivateDetail: Bool = false) -> CGImage {
+        var messages: [(String, Bool)] = [
+            ("Did the build go out?", false),
+            ("Yes, it's live now.", true),
+            ("Send me a screenshot of the new editor", false),
+            ("Here it is, with a backdrop and rounded corners.", true),
+            ("Looks great. Ship it!", false),
+        ]
+        if withPrivateDetail { messages.append(("Mail the invoice to sam.lee@example.com", true)) }
+        return make(title: "Messages", messages: messages)
+    }
+
+    /// Three chats that read apart at a glance, for an edit of several screenshots.
+    static func makeSeveral() -> [CGImage] {
+        [
+            make(),
+            make(
+                title: "Design",
+                messages: [
+                    ("Which layout reads best?", true),
+                    ("The row. Two screens side by side.", false),
+                    ("And the grid for four?", true),
+                    ("Yes, with a small gap.", false),
+                ]),
+            make(
+                title: "Launch",
+                messages: [
+                    ("Store screenshots are ready", false),
+                    ("One backdrop for all three", true),
+                    ("Copy and post it", false),
+                ]),
+        ]
+    }
+
+    private static func make(title: String, messages: [(String, Bool)]) -> CGImage {
         let size = CGSize(width: 1179, height: 2556)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -20,19 +56,11 @@ enum SampleScreenshot {
                 "9:41", in: CGRect(x: 110, y: 50, width: 300, height: 80),
                 font: .systemFont(ofSize: 50, weight: .semibold), color: .black)
             draw(
-                "Messages", in: CGRect(x: 60, y: 210, width: 1000, height: 140),
+                title, in: CGRect(x: 60, y: 210, width: 1000, height: 140),
                 font: .systemFont(ofSize: 100, weight: .bold), color: .black)
 
             let blue = UIColor(red: 0.0, green: 0.48, blue: 1.0, alpha: 1)
             let gray = UIColor(white: 0.89, alpha: 1)
-            var messages: [(String, Bool)] = [
-                ("Did the build go out?", false),
-                ("Yes, it's live now.", true),
-                ("Send me a screenshot of the new editor", false),
-                ("Here it is, with a backdrop and rounded corners.", true),
-                ("Looks great. Ship it!", false),
-            ]
-            if withPrivateDetail { messages.append(("Mail the invoice to sam.lee@example.com", true)) }
             let font = UIFont.systemFont(ofSize: 52)
             var y: CGFloat = 420
             for (text, isMine) in messages {

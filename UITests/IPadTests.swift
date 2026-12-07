@@ -283,6 +283,28 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store dark")
     }
 
+    /// Several screenshots on an iPad: the strip and its layout controls sit above the bar, in light and dark.
+    func testSeveralScreenshots() {
+        let app = XCUIApplication()
+        for appearance in ["light", "dark"] {
+            app.launchArguments = ["-fixtureSeveral", "-uitest", "-appearance", appearance]
+            app.launch()
+            let thumbnail = app.descendants(matching: .any)["strip.image.2"].firstMatch
+            XCTAssertTrue(thumbnail.waitForExistence(timeout: 15), appearance)
+            app.buttons["tool.backdrop"].tap()
+            let gradient = app.buttons["gradient.2"]
+            XCTAssertTrue(gradient.waitForExistence(timeout: 5), appearance)
+            gradient.tap()
+            app.buttons["panel.done"].tap()
+            XCTAssertTrue(thumbnail.waitForExistence(timeout: 5), appearance)
+            app.buttons["strip.layout"].tap()
+            XCTAssertTrue(app.buttons["layout.style.grid"].waitForExistence(timeout: 5), appearance)
+            app.buttons["layout.style.grid"].tap()
+            attachScreenshot("iPad Multi \(appearance)")
+            app.terminate()
+        }
+    }
+
     /// Opens the fixture in the editor and waits until the scan on open is done, so the wand is idle.
     private func launchFixture(appearance: String = "light") -> XCUIApplication {
         let app = XCUIApplication()

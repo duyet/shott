@@ -1,0 +1,93 @@
+import XCTest
+
+/// Several screenshots in one edit: three open together on one backdrop, the strip picks the active one, the layout
+/// controls turn the row into a grid, and Copy keeps the edit. Captured in light and dark as "Multi-backdrop",
+/// "Multi-row", "Multi-strip" and "Multi-grid".
+@MainActor
+final class MultiImageFlowTests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "The iPad pass runs IPadTests")
+    }
+
+    func testSeveralScreenshotsOnOneBackdrop() {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-fixtureSeveral", "-uitest", "-appearance", appearance]
+            app.launch()
+            let suffix = appearance == "dark" ? " dark" : ""
+
+            let first = element(app, "strip.image.0")
+            XCTAssertTrue(first.waitForExistence(timeout: 15), "Three screenshots show a strip")
+            XCTAssertTrue(element(app, "strip.image.2").exists)
+            XCTAssertFalse(element(app, "strip.image.3").exists, "One thumbnail for each screenshot")
+            XCTAssertFalse(app.buttons["editor.addImages"].exists, "The strip's + takes the top bar's place")
+            waitForTheScanOnOpen(app)
+            XCTAssertTrue(first.isSelected, "The first screenshot starts active")
+
+            // One backdrop for all three. The Backdrop panel also holds the layout controls.
+            app.buttons["tool.backdrop"].tap()
+            let gradient = app.buttons["gradient.2"]
+            XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+            gradient.tap()
+            XCTAssertTrue(app.buttons["layout.style.grid"].exists, "The Backdrop panel lays out several screenshots")
+            attachScreenshot("Multi-backdrop\(suffix)", app)
+            app.buttons["panel.done"].tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 5), "The strip comes back when the panel closes")
+            attachScreenshot("Multi-row\(suffix)", app)
+
+            let second = element(app, "strip.image.1")
+            second.tap()
+            XCTAssertTrue(second.isSelected, "A tap on a thumbnail makes it active")
+            XCTAssertFalse(first.isSelected)
+
+            app.buttons["strip.layout"].tap()
+            let grid = app.buttons["layout.style.grid"]
+            XCTAssertTrue(grid.waitForExistence(timeout: 5), "The layout button opens the arrangements")
+            XCTAssertTrue(app.buttons["layout.style.row"].isSelected, "Several screenshots start in a row")
+            XCTAssertTrue(app.sliders["layout.gap"].exists)
+            attachScreenshot("Multi-strip\(suffix)", app)
+
+            grid.tap()
+            XCTAssertTrue(grid.isSelected)
+            XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "A new arrangement is a step Undo can take back")
+            app.buttons["strip.layout"].tap()
+            XCTAssertTrue(grid.waitForNonExistence(timeout: 5))
+            attachScreenshot("Multi-grid\(suffix)", app)
+
+            let copy = app.buttons["export.copy"]
+            XCTAssertTrue(copy.waitForExistence(timeout: 5))
+            copy.tap()
+            XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy keeps the edit in Recent")
+            app.terminate()
+        }
+    }
+
+    /// One screenshot has no strip, and "+" in the top bar adds more.
+    func testOneScreenshotOffersAdd() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        XCTAssertTrue(app.buttons["editor.addImages"].waitForExistence(timeout: 15), "One screenshot offers +")
+        XCTAssertFalse(element(app, "editor.strip").exists, "One screenshot has no strip")
+    }
+
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    /// Each new screenshot is read for private details on open. The wand is idle again when all are done.
+    private func waitForTheScanOnOpen(_ app: XCUIApplication) {
+        let wand = app.buttons["editor.autoHide"]
+        XCTAssertTrue(wand.waitForExistence(timeout: 5))
+        let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: wand)
+        wait(for: [idle], timeout: 60)
+    }
+
+    private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

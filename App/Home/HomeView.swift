@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 /// What the editor opens: a new image, or a Recent edit with every setting it was left with.
 struct OpenedShot: Identifiable {
     enum Content {
-        case new(SourceImage)
+        /// One to `ShotDocument.maxImages` new screenshots, in order.
+        case new([SourceImage])
         case recent(ShotDocument, id: UUID)
     }
 
@@ -34,10 +35,12 @@ final class HomeModel {
         }
     }
     private(set) var recents: [RecentEdit] = []
-    var pickerItem: PhotosPickerItem? {
+    /// Photos picked in order. Several open as one edit.
+    var pickerItems: [PhotosPickerItem] = [] {
         didSet {
-            guard let pickerItem else { return }
-            Task { await load(pickerItem) }
+            guard !pickerItems.isEmpty else { return }
+            let items = pickerItems
+            Task { await load(items) }
         }
     }
 
@@ -61,9 +64,13 @@ final class HomeModel {
                 preconditionFailure("The fixture photo could not be stored: \(error)")
             }
         }
+        if ProcessInfo.processInfo.arguments.contains(SampleScreenshot.severalArgument) {
+            open(SampleScreenshot.makeSeveral().map(SourceImage.init), from: .photos)
+            return
+        }
         guard ProcessInfo.processInfo.arguments.contains(SampleScreenshot.launchArgument) else { return }
         let withPrivateDetail = ProcessInfo.processInfo.arguments.contains(SampleScreenshot.privateDetailArgument)
-        open(SourceImage(SampleScreenshot.make(withPrivateDetail: withPrivateDetail)), from: .files)
+        open([SourceImage(SampleScreenshot.make(withPrivateDetail: withPrivateDetail))], from: .files)
     }
 
     func paste(_ providers: [NSItemProvider]) {
@@ -73,8 +80,9 @@ final class HomeModel {
         }
     }
 
-    func open(_ source: SourceImage, from origin: EditorSource) {
-        opened = OpenedShot(content: .new(source))
+    func open(_ sources: [SourceImage], from origin: EditorSource) {
+        guard !sources.isEmpty else { return }
+        opened = OpenedShot(content: .new(Array(sources.prefix(ShotDocument.maxImages))))
         analytics.track(.editorOpened(origin))
     }
 
@@ -164,14 +172,19 @@ final class HomeModel {
         }
     }
 
-    private func load(_ item: PhotosPickerItem) async {
+    private func load(_ items: [PhotosPickerItem]) async {
         isLoading = true
-        let data = try? await item.loadTransferable(type: Data.self)
-        let image = await Task.detached(priority: .userInitiated) {
-            data.flatMap { try? ImageLoader.decode($0) }
-        }.value
-        pickerItem = nil
-        finishLoading(image, from: .photos)
+        let sources = await PickedPhotos.load(
+            items, pixelBudget: ImageLoader.pixelBudget(among: min(items.count, ShotDocument.maxImages)))
+        pickerItems = []
+        isLoading = false
+        guard !sources.isEmpty else {
+            analytics.track(.openFailed(.photos))
+            loadError =
+                items.count == 1 ? "This image couldn't be read. Try another one." : "These images couldn't be read."
+            return
+        }
+        open(sources, from: .photos)
     }
 
     private func finishLoading(_ image: CGImage?, from origin: EditorSource) {
@@ -181,7 +194,7 @@ final class HomeModel {
             loadError = "This image couldn't be read. Try another one."
             return
         }
-        open(SourceImage(image), from: origin)
+        open([SourceImage(image)], from: origin)
     }
 }
 
@@ -247,7 +260,7 @@ struct HomeView: View {
                 Task { await model.reloadRecents() }
             }
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
-                if hasPending, let source = inbox.take() { model.open(source, from: .shortcut) }
+                if hasPending, let source = inbox.take() { model.open([source], from: .shortcut) }
             }
             // One preference for the whole window. Home and the editor both follow the system.
             .preferredColorScheme(Self.requestedColorScheme)
@@ -298,8 +311,8 @@ struct HomeView: View {
         if let shot = model.opened {
             Group {
                 switch shot.content {
-                case .new(let source):
-                    EditorView(source: source, onClose: closeEditor)
+                case .new(let sources):
+                    EditorView(sources: sources, onClose: closeEditor)
                 case .recent(let document, let id):
                     EditorView(document: document, recentID: id, onClose: closeEditor)
                 }
@@ -364,7 +377,11 @@ struct HomeView: View {
                     .transition(.opacity)
             }
             HStack(spacing: Theme.Space.gap) {
-                PhotosPicker(selection: $model.pickerItem, matching: .images, preferredItemEncoding: .current) {
+                PhotosPicker(
+                    selection: $model.pickerItems, maxSelectionCount: ShotDocument.maxImages,
+                    selectionBehavior: .ordered,
+                    matching: .images, preferredItemEncoding: .current
+                ) {
                     EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }
                 }
                 .accessibilityLabel("Choose from Photos")
