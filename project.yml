@@ -27,6 +27,9 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: 13.2.0
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios.git
+    from: 4.0.0
 targets:
   Shott:
     type: application
@@ -40,6 +43,7 @@ targets:
       - target: ShottAction
       - package: Firebase
         product: FirebaseAnalyticsCore
+      - package: PostHog
     # One App Group with the share extension: settings, Recent edits and backdrop photos.
     entitlements:
       path: App/Shott.entitlements

@@ -309,6 +309,8 @@ final class Analytics {
     func track(_ event: AnalyticsEvent) {
         if SharedContainer.isExtension { reloadAnswer() }
         guard isActive, isEnabled else { return }
+        // The app target sends through the configured SDK; the extension hands events back to the app.
+        if PostHogCapture.capture(event, context: context) { return }
         queue.append(event)
         if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
         mirror?.log(event)
@@ -329,6 +331,7 @@ final class Analytics {
         isEnabled = enabled
         hasAnswered = true
         defaults.set(enabled, forKey: Self.optOutKey)
+        PostHogCapture.setEnabled(enabled)
         if !enabled {
             queue.removeAll()
             defaults.removeObject(forKey: Self.distinctIDKey)
@@ -364,6 +367,8 @@ final class Analytics {
             guard isEnabled, let data = try? Data(contentsOf: url),
                 let events = try? JSONDecoder().decode([AnalyticsEvent].self, from: data)
             else { continue }
+            // In the app, extension events join the same configured SDK stream without changing their payloads.
+            if PostHogCapture.capture(events, context: context) { continue }
             queue.append(contentsOf: events)
             for event in events { mirror?.log(event) }
         }

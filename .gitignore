@@ -46,3 +46,7 @@ docs/launch/art/appstore-placeholder/
 
 # Design references with third-party screenshots: never commit
 design-refs/
+.env.local
+
+# PostHog wizard working files
+.posthog-wizard-cache/
