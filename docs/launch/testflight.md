@@ -41,7 +41,7 @@ Count: 1547/4000
 
 ## What to Test
 
-For build 0.1.12 or later. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
+For build 0.1.23 or later. The TestFlight workflow fills this field from the changelog. Replace that text with this block for the first external build.
 
 ### What to Test (limit 4000)
 
@@ -60,6 +60,7 @@ Thanks for testing Shott. Please try these, in this order.
 10. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
 11. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
 12. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
+13. On an iPad, turn it and resize the window. Open the editor in each size.
 
 What I most want to know
 • Is anything slow, or does a slider stutter?
@@ -68,10 +69,10 @@ What I most want to know
 • Which backdrop did you use most, and what is missing?
 • Did a screenshot ever fail to open from Photos or Files?
 
-Include your iPhone model and iOS version if something breaks.
+Include your iPhone or iPad model and iOS version if something breaks.
 ```
 
-Count: 1864/4000
+Count: 1949/4000
 
 ## How testers send feedback
 

@@ -58,7 +58,7 @@ You can change this at any time without a new build.
 ### Promotional text (limit 170)
 
 ```text
-Open a screenshot and Shott hides emails, phone and card numbers, codes and keys for you. Blur or redact the rest, add a backdrop, then copy. Images stay on your iPhone.
+Open a screenshot and Shott hides emails, phone and card numbers, codes and keys for you. Blur or redact the rest, add a backdrop, then copy. Images stay on your device.
 ```
 
 Count: 169/170
@@ -192,19 +192,19 @@ No account or sign-in is needed. Every feature is included in the paid download;
 
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
 2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
-3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
-4. Bottom bar, left to right: Backdrop, Arrow, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy.
+3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Use any screenshot that shows an email address or a phone number to see it. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
+4. Bottom bar, left to right: Backdrop, Arrow, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy. On a narrow phone Copy shows as a round button with no word.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
 - Hide: drag over text on the image. The bar next to the box has a Text or Area switch (tap to flip), then Blur, Pixelate, Redact and Erase as one row of buttons, then the colors and the strength slider where the style has them.
 - Arrow: drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
 - Text: tap the image to add a note and type it in the field above the keyboard, then tap the check mark. The note keeps a bar next to it with four looks, five fonts, left, center or right, colors and a size slider. Drag the note to move it, and drag its corner to size and turn it.
-- Copy text: hold a finger on a word in the image. The words around it are copied, a bar offers Join lines and Open link, and QR codes are read too.
+- Copy text (not the Text tool): with no tool open, hold a finger on a word in the image. The words around it are copied, a bar offers Join lines and Open link, and QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
 5. iPad: Shott runs on iPad in every orientation and window size. On an iPad in a wide window, and on an iPhone on its side, the controls sit beside the image and a tool's panel opens in a column next to it instead of a sheet.
 6. Share extension: take a screenshot, tap Share, then Edit in Shott (if missing, tap Edit Actions and enable it). The same editor opens in the sheet.
 7. Shortcuts: add the "Edit in Shott" action with an image input and run it.
 
-Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS; Settings, "Share anonymous usage" turns them off.
+Data: images, recognized text and anything you type never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS, only after the first-launch answer; Settings, "Share anonymous usage" turns them off. Shott does not read the advertising identifier, shows no tracking prompt and has no ads; Google Analytics ad storage and personalization are off.
 ```
 
-Count: 2463/4000
+Count: 2840/4000
