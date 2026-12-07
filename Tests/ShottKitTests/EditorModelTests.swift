@@ -806,7 +806,7 @@ struct EditorModelTests {
         let model = EditorModel(
             source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents(), analytics: analytics)
         model.open(.text)
-        #expect(model.document.texts.count == 1)
+        #expect(model.document.activeImage.texts.count == 1)
         model.trackExport(.copy)
         #expect(analytics.queue.filter { $0.name == .exported }.map { $0.properties["taps"] } == ["2"])
     }

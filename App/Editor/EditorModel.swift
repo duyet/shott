@@ -1514,8 +1514,8 @@ final class EditorModel {
     /// `size` held between the smallest note and the biggest that still fits the picture's visible part. A note that
     /// already overflows, with long words, may still shrink and is never forced smaller.
     func clampedTextSize(_ size: Double, for note: TextNote) -> Double {
-        let crop = Layout.effectiveCrop(document)
-        let oriented = document.orientedSize
+        let crop = Layout.effectiveCrop(document.activeImage)
+        let oriented = document.activeImage.orientedSize
         let largest = TextNoteLayout.largestSize(
             of: note, fitting: CGSize(width: crop.width, height: crop.height),
             shortSide: Double(min(oriented.width, oriented.height)))
