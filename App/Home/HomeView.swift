@@ -415,7 +415,7 @@ private struct UsageConsentCard: View {
             Text(
                 "Share anonymous counts of the tools you use, how you hide (the style) and the backdrop kind, with "
                     + "rough time bands, and crash reports. Never your screenshots, text or files. You can change "
-                    + "this in Settings."
+                    + "this in Settings. The counts and reports go to Google Analytics and PostHog."
             )
             .font(.subheadline)
             .opacity(Theme.mutedOpacity + 0.1)

@@ -62,7 +62,8 @@ struct SettingsView: View {
                     } footer: {
                         Text(
                             "Counts which tools you use, the hide style and the backdrop kind, with rough time bands, "
-                                + "and crash reports. Never your screenshots, text or files."
+                                + "and crash reports. They go to Google Analytics and PostHog. Never your screenshots, "
+                                + "text or files."
                         )
                         .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
                     }
