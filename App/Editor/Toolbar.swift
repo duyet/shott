@@ -7,7 +7,7 @@ extension EditorTool {
         case .backdrop: .lavender
         case .crop: .mustard
         case .redact: .mint
-        case .arrow: .blush
+        case .draw: .blush
         case .text: .sky
         }
     }

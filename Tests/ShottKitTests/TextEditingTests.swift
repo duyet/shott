@@ -178,7 +178,7 @@ struct TextEditingTests {
         let note = try #require(model.selectedText)
         model.panel = nil
         #expect(model.selectedText == note, "Its bar is there when the panel closes")
-        model.open(.arrow)
+        model.open(.draw)
         #expect(model.selectedText == nil)
     }
 

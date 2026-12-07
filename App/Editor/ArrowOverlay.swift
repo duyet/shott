@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Arrows on the image, with no panel open and in the Arrow tool. With the tool open a drag draws an arrow. A tap on
+/// Arrows on the image, with no panel open and in Draw's Arrow mode. In that mode a drag draws an arrow. A tap on
 /// an arrow picks it, and a drag on it moves it. The picked arrow has three handles: its ends aim it and its middle
 /// bends it. The render already shows the arrows, so this view draws only the handles.
 struct ArrowOverlay: View {
@@ -41,7 +41,7 @@ struct ArrowOverlay: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if model.panel == .arrow { drawingSurface }
+            if model.panel == .draw, model.drawMode == .arrow { drawingSurface }
             ForEach(model.document.arrows) { arrow in
                 shaft(arrow)
             }

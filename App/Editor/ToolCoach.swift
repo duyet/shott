@@ -50,6 +50,17 @@ struct ToolCoach: View {
     }
 }
 
+/// A hand-drawn loop for the Draw demo, built by `StrokeGeometry` as a drawn line is.
+private struct CoachScribble: Shape {
+    func path(in rect: CGRect) -> Path {
+        let marks: [(CGFloat, CGFloat)] = [
+            (0, 0.7), (0.18, 0.25), (0.32, 0.8), (0.42, 0.35), (0.55, 0.2), (0.62, 0.75), (0.8, 0.3), (1, 0.55),
+        ]
+        let points = marks.map { CGPoint(x: rect.minX + $0.0 * rect.width, y: rect.minY + $0.1 * rect.height) }
+        return Path(StrokeGeometry.path(points))
+    }
+}
+
 /// A 2.8 second loop of the gesture the tool expects.
 private struct CoachDemo: View {
     let tool: EditorTool
@@ -90,10 +101,12 @@ private struct CoachDemo: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 .frame(width: 120 * CGFloat(min(phase / 0.4, 1)), height: 36)
-        case .arrow:
-            ArrowGlyph(
-                style: .bold, color: Theme.accent, canvas: CGSize(width: 120, height: 76),
-                progress: CGFloat(ease(phase / 0.6)))
+        case .draw:
+            // A pen writes a loop, as a finger would.
+            CoachScribble()
+                .trim(from: 0, to: CGFloat(ease(phase / 0.6)))
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                .frame(width: 140, height: 64)
         case .text:
             // The words type themselves into a label.
             let words = "Look here"

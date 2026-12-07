@@ -14,6 +14,8 @@ enum SettingKey {
     static let arrowStyle = "arrowStyle"
     static let arrowTint = "arrowTint"
     static let arrowWidth = "arrowWidth"
+    /// What a drag does in the Draw tool: pen, marker, arrow or eraser.
+    static let drawMode = "drawMode"
     static let textStyle = "textStyle"
     static let textFont = "textFont"
     static let textAlign = "textAlign"
@@ -23,6 +25,9 @@ enum SettingKey {
     static let copySaves = "copySavesToPhotos"
     static let copyStays = "copyKeepsEditing"
     static let drawHint = "didShowDrawHint"
+    /// The color and the 0...1 width of new lines of a kind, such as "penTint" and "markerWidth".
+    static func strokeTint(_ kind: StrokeKind) -> String { "\(kind.rawValue)Tint" }
+    static func strokeWidth(_ kind: StrokeKind) -> String { "\(kind.rawValue)Width" }
     /// The pasteboard change count right after Shott copied its own picture. Home does not offer to paste that picture.
     static let ownCopyChangeCount = "ownCopyChangeCount"
     /// The wording of the usage question the stored answer (`Analytics.optOutKey`) was given under. A yes with no

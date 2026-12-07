@@ -124,9 +124,9 @@ struct EditorCanvas: View {
         }
     }
 
-    /// Boxes, arrows and text on the image. Hide draws and picks boxes, the Arrow tool draws and picks arrows, the Text
-    /// tool adds and picks notes, and with no panel open a drag draws a box while a touch on an arrow or a note picks
-    /// or moves it.
+    /// Boxes, lines, arrows and text on the image. Hide draws and picks boxes, the Draw tool draws lines or arrows and
+    /// erases, the Text tool adds and picks notes, and with no panel open a drag draws a box while a touch on a line,
+    /// an arrow or a note picks or moves it.
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
         let frame = imageFrame(in: fitted)
@@ -137,7 +137,13 @@ struct EditorCanvas: View {
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
-            if model.panel == nil || model.panel == .arrow {
+            // Lines are drawn under arrows, so a touch on an arrow reaches it first.
+            if model.panel == nil || model.panel == .draw {
+                StrokeOverlay(
+                    model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
+                    hasSecondFinger: hasSecondFinger)
+            }
+            if model.panel == nil || (model.panel == .draw && model.drawMode == .arrow) {
                 ArrowOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
@@ -161,7 +167,9 @@ struct EditorCanvas: View {
         let arrows = drawn == 0 ? "" : drawn == 1 ? ", 1 arrow" : ", \(drawn) arrows"
         let written = model.document.texts.count
         let notes = written == 0 ? "" : written == 1 ? ", 1 text" : ", \(written) texts"
-        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(arrows)\(notes)"
+        let lined = model.document.strokes.count
+        let lines = lined == 0 ? "" : lined == 1 ? ", 1 line" : ", \(lined) lines"
+        return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(lines)\(arrows)\(notes)"
     }
 
     /// Zoom without a pinch, for VoiceOver.
@@ -206,6 +214,11 @@ struct EditorCanvas: View {
             } else if let arrow = model.selectedArrow {
                 let box = boxFrame(pixelBounds(of: arrow), fitted: fitted, area: area)
                 floatingBar(ArrowBar(model: model), box: box, area: area, handleID: "arrow.bar.handle")
+            } else if let stroke = model.selectedStroke {
+                let size = model.document.orientedSize
+                let bounds = StrokeGeometry.bounds(of: stroke, shortSide: Double(min(size.width, size.height)))
+                let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
+                floatingBar(StrokeBar(model: model), box: box, area: area, handleID: "stroke.bar.handle")
             } else if let note = model.selectedText, !model.isEditingText {
                 let size = model.document.orientedSize
                 let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds

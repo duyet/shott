@@ -7,7 +7,7 @@ import XCTest
 final class AccessibilityAuditTests: XCTestCase {
     private static let panels = [
         ("tool.redact", "Hide panel"), ("tool.backdrop", "Backdrop panel"), ("tool.crop", "Crop panel"),
-        ("tool.arrow", "Arrow panel"), ("tool.text", "Text panel"),
+        ("tool.draw", "Draw panel"), ("tool.text", "Text panel"),
     ]
 
     /// Seen in run 47198674368: text clipped 16, contrast 7, Dynamic Type 3.

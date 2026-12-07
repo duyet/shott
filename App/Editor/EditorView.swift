@@ -497,8 +497,8 @@ struct EditorView: View {
             CropPanel(model: model)
         case .redact:
             RedactPanel(model: model, onCopy: copy)
-        case .arrow:
-            ArrowPanel(model: model)
+        case .draw:
+            DrawPanel(model: model)
         case .text:
             TextPanel(model: model)
         }

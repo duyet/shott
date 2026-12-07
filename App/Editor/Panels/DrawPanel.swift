@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Arrow: while it is open a drag on the image draws an arrow. How an arrow looks (style, color, width) uses the same
-/// inline controls as the arrow's own bar on the image.
-struct ArrowPanel: View {
+/// Draw: Pen, Marker, Arrow and Eraser in one row of nibs, then what the current one takes. While it is open a drag on
+/// the image draws a line or an arrow, or erases. How a line or an arrow looks uses the same inline controls as its
+/// own bar on the image.
+struct DrawPanel: View {
     let model: EditorModel
 
     @State private var showsColors = false
@@ -10,22 +11,33 @@ struct ArrowPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                PanelHeader(title: Theme.headline("Draw an ", bold: "arrow")) {
+                PanelHeader(title: Theme.headline("Draw ", bold: "on it")) {
                     if model.selectedArrow != nil {
                         PanelPillButton(title: "Delete", role: .destructive) { model.deleteSelectedArrow() }
                             .accessibilityIdentifier("arrow.delete")
+                    } else if model.selectedStroke != nil {
+                        PanelPillButton(title: "Delete", role: .destructive) { model.deleteSelectedStroke() }
+                            .accessibilityIdentifier("stroke.delete")
                     }
                     PanelDoneButton { model.panel = nil }
                 }
 
-                ArrowStyleOptions(model: model, showsColors: $showsColors)
+                DrawModeRow(model: model)
 
-                addButton
+                switch model.drawMode {
+                case .pen, .marker:
+                    StrokeStyleOptions(model: model, showsColors: $showsColors)
+                case .arrow:
+                    ArrowStyleOptions(model: model, showsColors: $showsColors)
+                    addArrowButton
+                case .eraser:
+                    EmptyView()
+                }
 
-                Text(Self.hint)
+                Text(model.drawMode.hint)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("arrow.hint")
+                    .accessibilityIdentifier(model.drawMode == .arrow ? "arrow.hint" : "draw.hint")
             }
             .padding(.horizontal, 16)
             .padding(.top, 20)
@@ -33,10 +45,13 @@ struct ArrowPanel: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .motion(.snappy, value: model.selectedArrowID)
+        .motion(.snappy, value: model.selectedStrokeID)
+        .motion(.snappy, value: model.drawMode)
         .motion(.snappy, value: showsColors)
+        .onChange(of: model.drawMode) { showsColors = false }
     }
 
-    private var addButton: some View {
+    private var addArrowButton: some View {
         Button {
             model.addArrow()
         } label: {
@@ -51,6 +66,4 @@ struct ArrowPanel: View {
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier("arrow.add")
     }
-
-    static let hint = "Drag on the image to draw an arrow. Drag its ends to aim it and its middle to bend it."
 }

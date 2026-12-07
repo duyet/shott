@@ -46,7 +46,7 @@ final class IPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
 
-        for tool in ["backdrop", "crop", "redact", "arrow", "text"] {
+        for tool in ["backdrop", "crop", "redact", "draw", "text"] {
             let button = app.buttons["tool.\(tool)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), tool)
             button.tap()
@@ -170,9 +170,10 @@ final class IPadTests: XCTestCase {
     /// Two arrows, one bent, with the picked one's bar next to it.
     func testStoreArrow() {
         let app = launchFixture()
-        app.buttons["tool.arrow"].tap()
+        app.buttons["tool.draw"].tap()
         let done = app.buttons["panel.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
+        app.buttons["draw.mode.arrow"].tap()
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         drag(app, in: surface.frame, from: CGVector(dx: 0.2, dy: 0.42), to: CGVector(dx: 0.62, dy: 0.28))
@@ -213,6 +214,22 @@ final class IPadTests: XCTestCase {
         app.buttons["panel.done"].tap()
         XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
         attachScreenshot("iPad Store text")
+    }
+
+    /// A pen line and a marker highlight, with Draw's palette beside the image.
+    func testStoreDraw() {
+        let app = launchFixture()
+        app.buttons["tool.draw"].tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        let surface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        drag(app, in: surface.frame, from: CGVector(dx: 0.1, dy: 0.47), to: CGVector(dx: 0.6, dy: 0.47))
+        app.buttons["draw.mode.marker"].tap()
+        drag(app, in: surface.frame, from: CGVector(dx: 0.08, dy: 0.3), to: CGVector(dx: 0.62, dy: 0.3))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["editor.stroke.1"].firstMatch.waitForExistence(timeout: 10),
+            "Each drag draws a line")
+        attachScreenshot("iPad Store draw")
     }
 
     /// Home with nothing in Recent: every way to open an image.

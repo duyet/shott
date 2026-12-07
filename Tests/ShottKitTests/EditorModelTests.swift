@@ -51,8 +51,8 @@ struct EditorModelTests {
     }
 
     /// The bar shows the tools in the order the owner chose: the ones most edits use first, Crop last.
-    @Test func theBarListsBackdropArrowTextHideThenCrop() {
-        #expect(EditorTool.allCases == [.backdrop, .arrow, .text, .redact, .crop])
+    @Test func theBarListsBackdropDrawTextHideThenCrop() {
+        #expect(EditorTool.allCases == [.backdrop, .draw, .text, .redact, .crop])
     }
 
     /// Issue #27: the bar marks each tool the edit already uses, so each one has to follow its own part of the
@@ -80,7 +80,11 @@ struct EditorModelTests {
         model.undo()
 
         model.apply { $0.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
-        #expect(inUse() == [.arrow])
+        #expect(inUse() == [.draw])
+        model.undo()
+
+        model.apply { $0.strokes = [Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 30, y: 60)])] }
+        #expect(inUse() == [.draw], "Draw is in use for a line as for an arrow")
         model.undo()
 
         model.apply { $0.texts = [TextNote(string: "Hi", center: PixelPoint(x: 20, y: 20))] }
@@ -961,7 +965,7 @@ struct EditorModelTests {
     /// Bug: drawing an arrow discarded the backdrop. The Arrow and Hide panels rendered the bare screenshot so a drag
     /// mapped straight to source pixels, so the backdrop vanished the moment either tool opened. Only Crop shows the
     /// whole bare source.
-    @Test(arguments: [EditorTool.arrow, .redact, .backdrop])
+    @Test(arguments: [EditorTool.draw, .redact, .backdrop])
     func theBackdropStaysWhileAToolIsOpen(tool: EditorTool) async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         model.open(.backdrop)
@@ -971,7 +975,7 @@ struct EditorModelTests {
         #expect(abs(withBackdrop - 0.5) > 0.05, "The backdrop must change the shape, or this test proves nothing")
 
         model.open(tool)
-        if tool == .arrow { model.addArrow() }
+        if tool == .draw { model.addArrow() }
         #expect(await previewAspect(of: model, matches: withBackdrop), "The \(tool) panel dropped the backdrop")
         model.panel = nil
         #expect(await previewAspect(of: model, matches: withBackdrop), "Done dropped the backdrop")

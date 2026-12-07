@@ -30,7 +30,7 @@ To watch events arrive, run a build with the `-FIRDebugEnabled` launch argument 
 | `app_opened` | | How many sessions |
 | `editor_opened` | `source` | Where edits start |
 | `private_scan` | `trigger` (open, wand), `outcome` (hidden, none, failed), `count`, `duration` | Does auto-hide work, and how long does Vision take |
-| `tool_opened` | `tool` | Which tools are used |
+| `tool_opened` | `tool` (backdrop, draw, text, redact, crop) | Which tools are used |
 | `redaction_added` | `style`, `scope` | How people hide things by hand |
 | `backdrop_chosen` | `kind` | Which backdrops are used |
 | `text_copied` | `lines` | Is hold-to-copy used |

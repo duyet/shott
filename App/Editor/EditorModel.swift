@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, arrow, text, redact, crop
+    case backdrop, draw, text, redact, crop
 
     var id: String { rawValue }
 
@@ -12,7 +12,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Backdrop"
         case .crop: "Crop"
         case .redact: "Hide"
-        case .arrow: "Arrow"
+        case .draw: "Draw"
         case .text: "Text"
         }
     }
@@ -22,7 +22,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
         case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
-        case .arrow: "Drag on the image to draw an arrow. Drag its middle to bend it."
+        case .draw: "Draw with a pen or a marker, or drag an arrow. The eraser takes away a line it touches."
         case .text: "Tap the image to add words. Drag them to move, and drag the corner to size and turn them."
         }
     }
@@ -32,7 +32,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "rectangle.center.inset.filled"
         case .crop: "crop"
         case .redact: "eye.slash"
-        case .arrow: "arrow.up.right"
+        case .draw: "pencil.tip.crop.circle"
         case .text: "textformat"
         }
     }
@@ -46,7 +46,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
             case .backdrop: 448
             case .crop: 150
             case .redact: 340
-            case .arrow: 312
+            case .draw: 368
             case .text: 356
             }
         return base * min(max(scale, 1), 1.3)
@@ -84,6 +84,47 @@ enum RedactScope: String, CaseIterable, Identifiable {
         switch self {
         case .text: "Text hides only the words Shott finds in the box."
         case .area: "Area hides the whole box."
+        }
+    }
+}
+
+/// What a drag does in the Draw tool: Pen and Marker draw lines, Arrow draws arrows, and Eraser takes away every
+/// line and arrow it touches.
+enum DrawMode: String, CaseIterable, Identifiable {
+    case pen, marker, arrow, eraser
+
+    var id: String { rawValue }
+
+    init(_ kind: StrokeKind) {
+        switch kind {
+        case .pen: self = .pen
+        case .marker: self = .marker
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .pen: "Pen"
+        case .marker: "Marker"
+        case .arrow: "Arrow"
+        case .eraser: "Eraser"
+        }
+    }
+
+    /// The kind of line this mode draws. Nil for Arrow and Eraser.
+    var strokeKind: StrokeKind? {
+        switch self {
+        case .pen: .pen
+        case .marker: .marker
+        case .arrow, .eraser: nil
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .pen, .marker: "Draw with one finger. Two fingers move and zoom the picture. Tap a line to change it."
+        case .arrow: "Drag on the image to draw an arrow. Drag its ends to aim it and its middle to bend it."
+        case .eraser: "Drag across a line or an arrow to take it away."
         }
     }
 }
@@ -177,12 +218,13 @@ final class EditorModel {
         case redaction(UUID)
         case arrow(UUID)
         case text(UUID)
+        case stroke(UUID)
 
         /// The tool whose panel keeps this pick while it is open, and when it closes.
         var tool: EditorTool {
             switch self {
             case .redaction: .redact
-            case .arrow: .arrow
+            case .arrow, .stroke: .draw
             case .text: .text
             }
         }
@@ -210,6 +252,11 @@ final class EditorModel {
         return id
     }
 
+    var selectedStrokeID: UUID? {
+        guard case .stroke(let id)? = selection else { return nil }
+        return id
+    }
+
     /// How new notes look. The last choices are remembered.
     private(set) var textStyle: TextStyle
     private(set) var textFont: TextFont
@@ -224,6 +271,10 @@ final class EditorModel {
     private(set) var arrowStyle: ArrowStyle
     private(set) var arrowTint: RedactTint
     private(set) var arrowWidth: Double
+    /// What a drag does in the Draw tool, and how new lines of each kind look. The last choices are remembered.
+    private(set) var drawMode: DrawMode
+    private(set) var strokeTints: [StrokeKind: RedactTint]
+    private(set) var strokeWidths: [StrokeKind: Double]
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
@@ -280,6 +331,18 @@ final class EditorModel {
         self.arrowTint = defaults.string(forKey: SettingKey.arrowTint).flatMap(RedactTint.init(storage:)) ?? .coral
         self.arrowWidth = Self.unitRange(
             defaults.object(forKey: SettingKey.arrowWidth) as? Double ?? Arrow.defaultWidth)
+        self.drawMode = defaults.string(forKey: SettingKey.drawMode).flatMap(DrawMode.init(rawValue:)) ?? .pen
+        var tints: [StrokeKind: RedactTint] = [:]
+        var widths: [StrokeKind: Double] = [:]
+        for kind in StrokeKind.allCases {
+            tints[kind] =
+                defaults.string(forKey: SettingKey.strokeTint(kind)).flatMap(RedactTint.init(storage:))
+                ?? RedactTint.strokePresets(kind)[0]
+            widths[kind] = Self.unitRange(
+                defaults.object(forKey: SettingKey.strokeWidth(kind)) as? Double ?? Stroke.defaultWidth)
+        }
+        self.strokeTints = tints
+        self.strokeWidths = widths
         self.textStyle = defaults.string(forKey: SettingKey.textStyle).flatMap(TextStyle.init(rawValue:)) ?? .label
         self.textFont = defaults.string(forKey: SettingKey.textFont).flatMap(TextFont.init(rawValue:)) ?? .rounded
         self.textAlign = defaults.string(forKey: SettingKey.textAlign).flatMap(TextAlign.init(rawValue:)) ?? .center
@@ -315,8 +378,8 @@ final class EditorModel {
     var canRedo: Bool { history.canRedo }
     var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.canvas(for: document).size) }
     var isCropping: Bool { panel == .crop }
-    /// The Hide, Arrow and Text tools take touches on the image.
-    var isSelecting: Bool { panel == .redact || panel == .arrow || panel == .text }
+    /// The Hide, Draw and Text tools take touches on the image.
+    var isSelecting: Bool { panel == .redact || panel == .draw || panel == .text }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
@@ -330,7 +393,7 @@ final class EditorModel {
         case .backdrop: document.backdrop != nil
         case .crop: isCropped || Orientation.normalized(document.quarters) != 0
         case .redact: !document.redactions.isEmpty
-        case .arrow: !document.arrows.isEmpty
+        case .draw: !document.arrows.isEmpty || !document.strokes.isEmpty
         case .text: !document.texts.isEmpty
         }
     }
@@ -499,13 +562,15 @@ final class EditorModel {
     /// blur text under a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the
     /// first-run hint shows again. Recent edits and the usage choice are not touched.
     static func resetChoices(in defaults: UserDefaults) {
-        let keys = [
-            SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
-            SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
-            SettingKey.copyStays, SettingKey.drawHint, SettingKey.arrowStyle, SettingKey.arrowTint,
-            SettingKey.arrowWidth, SettingKey.textStyle, SettingKey.textFont, SettingKey.textAlign, SettingKey.textTint,
-            SettingKey.textSize,
-        ]
+        let keys =
+            [
+                SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
+                SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
+                SettingKey.copyStays, SettingKey.drawHint, SettingKey.arrowStyle, SettingKey.arrowTint,
+                SettingKey.arrowWidth, SettingKey.textStyle, SettingKey.textFont, SettingKey.textAlign,
+                SettingKey.textTint,
+                SettingKey.textSize, SettingKey.drawMode,
+            ] + StrokeKind.allCases.flatMap { [SettingKey.strokeTint($0), SettingKey.strokeWidth($0)] }
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
@@ -997,6 +1062,167 @@ final class EditorModel {
         apply { document in
             guard let index = document.arrows.firstIndex(where: { $0.id == id }) else { return }
             change(&document.arrows[index])
+        }
+    }
+
+    // MARK: Drawing
+
+    var selectedStroke: Stroke? {
+        guard let id = selectedStrokeID else { return nil }
+        return document.strokes.first { $0.id == id }
+    }
+
+    /// How the picked line looks, or how the next line of the current mode's kind will look when none is picked.
+    var activeStroke: (kind: StrokeKind, tint: RedactTint, width: Double) {
+        if let stroke = selectedStroke { return (stroke.kind, stroke.tint, stroke.width) }
+        let kind = drawMode.strokeKind ?? .pen
+        return (kind, strokeTints[kind] ?? .coral, strokeWidths[kind] ?? Stroke.defaultWidth)
+    }
+
+    /// The short side of the whole turned picture, which sets how thick lines are.
+    private var shortSide: Double {
+        let size = document.orientedSize
+        return Double(min(size.width, size.height))
+    }
+
+    /// Switches what a drag does in the Draw tool. A pick lets go, since the new mode's controls are not for it.
+    func chooseDrawMode(_ mode: DrawMode) {
+        selection = nil
+        rememberDrawMode(mode)
+    }
+
+    private func rememberDrawMode(_ mode: DrawMode) {
+        drawMode = mode
+        defaults.set(mode.rawValue, forKey: SettingKey.drawMode)
+    }
+
+    /// Adds a line the finger drew through `points`, in image pixels, with the current mode's look, as one undo step.
+    /// The points are simplified first, so a saved edit stays small.
+    func addStroke(_ points: [PixelPoint]) {
+        guard let kind = drawMode.strokeKind, !points.isEmpty else { return }
+        let stroke = Stroke(
+            kind: kind, points: StrokeGeometry.simplified(points), width: strokeWidths[kind] ?? Stroke.defaultWidth,
+            tint: strokeTints[kind] ?? .coral)
+        selection = nil
+        apply { $0.strokes.append(stroke) }
+    }
+
+    /// Picks a line, or lets go of the picked one. The Draw tool switches to the line's kind, so its controls are the
+    /// line's.
+    func selectStroke(_ id: UUID?) {
+        guard let id else {
+            if selectedStrokeID != nil { selection = nil }
+            return
+        }
+        guard let stroke = document.strokes.first(where: { $0.id == id }) else { return }
+        selection = .stroke(id)
+        rememberDrawMode(DrawMode(stroke.kind))
+    }
+
+    /// A tap on the image in the Draw tool, at `point` in image pixels, `reach` pixels around it. On a line it picks
+    /// the line, on an arrow the arrow. Elsewhere it lets go of what is picked, or with nothing picked the pen and the
+    /// marker leave a dot. The eraser takes away what it touches.
+    func tapInDraw(at point: PixelPoint, reach: Double) {
+        if drawMode == .eraser {
+            beginErasing()
+            erase(at: point, reach: reach)
+            endGesture()
+            return
+        }
+        if let stroke = topStroke(at: point, reach: reach) {
+            selectStroke(stroke.id)
+        } else if let arrow = document.arrows.last(where: { touches($0, at: point, reach: reach) }) {
+            selection = .arrow(arrow.id)
+            rememberDrawMode(.arrow)
+        } else if selection != nil {
+            selection = nil
+        } else {
+            addStroke([point])
+        }
+    }
+
+    /// The line drawn on top at `point`: pens are drawn over markers, and later lines over earlier ones.
+    private func topStroke(at point: PixelPoint, reach: Double) -> Stroke? {
+        for kind in [StrokeKind.pen, .marker] {
+            if let stroke = document.strokes.last(where: {
+                $0.kind == kind && StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide)
+            }) {
+                return stroke
+            }
+        }
+        return nil
+    }
+
+    private func touches(_ arrow: Arrow, at point: PixelPoint, reach: Double) -> Bool {
+        let half = ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide) / 2
+        return Double(StrokeGeometry.distance(from: point.cgPoint, to: arrow.curve.samples(24))) <= half + reach
+    }
+
+    /// Starts an eraser drag. What `erase(at:reach:)` takes away until `endGesture` is one undo step.
+    func beginErasing() {
+        beginGesture()
+        selection = nil
+    }
+
+    /// Takes away every line and arrow within `reach` image pixels of `point`.
+    func erase(at point: PixelPoint, reach: Double) {
+        let strokes = Set(
+            document.strokes.filter { StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide) }
+                .map(\.id))
+        let arrows = Set(document.arrows.filter { touches($0, at: point, reach: reach) }.map(\.id))
+        guard !strokes.isEmpty || !arrows.isEmpty else { return }
+        apply { document in
+            document.strokes.removeAll { strokes.contains($0.id) }
+            document.arrows.removeAll { arrows.contains($0.id) }
+        }
+    }
+
+    /// Picks a line and starts moving it. Returns it as it is now, or nil when it is gone. `setStroke` follows as
+    /// the finger moves, then `endGesture`: the whole drag is one undo step.
+    @discardableResult
+    func beginStrokeMove(_ id: UUID) -> Stroke? {
+        guard let stroke = document.strokes.first(where: { $0.id == id }) else { return nil }
+        beginGesture()
+        selection = .stroke(id)
+        isReshaping = true
+        return stroke
+    }
+
+    /// Puts `stroke` in place of the one with its id.
+    func setStroke(_ stroke: Stroke) {
+        updateStroke(stroke.id) { $0 = stroke }
+    }
+
+    /// Sets the color for new lines of the current kind. When a line is picked, it recolors that line too, as one
+    /// undo step.
+    func chooseStrokeTint(_ tint: RedactTint) {
+        let kind = activeStroke.kind
+        strokeTints[kind] = tint
+        defaults.set(tint.storage, forKey: SettingKey.strokeTint(kind))
+        guard let selected = selectedStroke, selected.tint != tint else { return }
+        updateStroke(selected.id) { $0.tint = tint }
+    }
+
+    /// Sets how thick new lines of the current kind are, 0...1. When a line is picked, it changes that line too.
+    func chooseStrokeWidth(_ width: Double) {
+        let kind = activeStroke.kind
+        let clamped = Self.unitRange(width)
+        strokeWidths[kind] = clamped
+        defaults.set(clamped, forKey: SettingKey.strokeWidth(kind))
+        guard let selected = selectedStroke, selected.width != clamped else { return }
+        updateStroke(selected.id) { $0.width = clamped }
+    }
+
+    func deleteSelectedStroke() {
+        guard let id = selectedStrokeID else { return }
+        apply { $0.strokes.removeAll { $0.id == id } }
+        selection = nil
+    }
+
+    private func updateStroke(_ id: UUID, _ change: (inout Stroke) -> Void) {
+        apply { document in
+            guard let index = document.strokes.firstIndex(where: { $0.id == id }) else { return }
+            change(&document.strokes[index])
         }
     }
 

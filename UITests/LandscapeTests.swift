@@ -32,7 +32,7 @@ final class LandscapeTests: XCTestCase {
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
         for identifier in [
-            "tool.backdrop", "tool.crop", "tool.redact", "tool.arrow", "tool.text", "export.copy", "editor.done",
+            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.text", "export.copy", "editor.done",
         ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach on its side")
         }
@@ -47,6 +47,22 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(canvas.isHittable, "The Backdrop panel opens beside the image, not over it")
         attachScreenshot("Landscape Backdrop")
+        done.tap()
+
+        // The Draw palette sits beside the image, and one finger draws on it.
+        app.buttons["tool.draw"].tap()
+        let drawSurface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
+        XCTAssertTrue(drawSurface.waitForExistence(timeout: 5))
+        let frame = drawSurface.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: frame.minX + frame.width * 0.15, dy: frame.minY + frame.height * 0.47))
+            .press(
+                forDuration: 0.2,
+                thenDragTo: origin.withOffset(
+                    CGVector(dx: frame.minX + frame.width * 0.6, dy: frame.minY + frame.height * 0.47)))
+        XCTAssertTrue(app.descendants(matching: .any)["editor.stroke.0"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(canvas.isHittable, "The Draw panel opens beside the image, not over it")
+        attachScreenshot("Landscape Draw-pen")
         done.tap()
 
         // The words are typed in a field at the top of the panel beside the image, so the keyboard never covers it.

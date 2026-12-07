@@ -6,7 +6,7 @@ final class ArrowFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The Arrow tool draws an arrow with one drag. The panel restyles it, and when the panel closes the arrow keeps
+    /// Draw's Arrow mode draws an arrow with one drag. The panel restyles it, and when the panel closes the arrow keeps
     /// its bar next to it, where it can be bent, restyled and deleted. The tool bar marks Arrow as in use while the
     /// edit has an arrow (issue #27). Captured in light and in dark.
     func testDrawingAnArrowPickingAStyleAndBendingIt() throws {
@@ -16,12 +16,13 @@ final class ArrowFlowTests: XCTestCase {
             app.launch()
             let suffix = appearance == "dark" ? " dark" : ""
 
-            let tool = app.buttons["tool.arrow"]
-            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has an Arrow tool")
+            let tool = app.buttons["tool.draw"]
+            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has a Draw tool")
             XCTAssertNotEqual(tool.value as? String, "In use", "A new edit has no arrow")
             tool.tap()
             let done = app.buttons["panel.done"]
             XCTAssertTrue(done.waitForExistence(timeout: 5))
+            app.buttons["draw.mode.arrow"].tap()
             let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
             XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Arrow tool offers the image to draw on")
             // gif-* frames become the website's animations (scripts/appstore_screens.py). Light only.
@@ -76,9 +77,12 @@ final class ArrowFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let tool = app.buttons["tool.arrow"]
+        let tool = app.buttons["tool.draw"]
         XCTAssertTrue(tool.waitForExistence(timeout: 15))
         tool.tap()
+        let mode = app.buttons["draw.mode.arrow"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.tap()
         let add = app.buttons["arrow.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -105,7 +109,10 @@ final class ArrowFlowTests: XCTestCase {
         let shapeWithBackdrop = try outputShape(app)
         XCTAssertGreaterThan(shapeWithBackdrop, 0.47, "The output is wider than the bare screenshot: it has a backdrop")
 
-        app.buttons["tool.arrow"].tap()
+        app.buttons["tool.draw"].tap()
+        let mode = app.buttons["draw.mode.arrow"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.tap()
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         let arrowToolShape = settledShape(of: surface, at: shapeWithBackdrop)
