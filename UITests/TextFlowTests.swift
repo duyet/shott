@@ -74,7 +74,9 @@ final class TextFlowTests: XCTestCase {
             // Edit types in the note again. The words carry on from where they were.
             app.buttons["note.edit"].tap()
             XCTAssertTrue(field.waitForExistence(timeout: 5), "Edit opens the field again")
-            field.tap()
+            _ = keyboard.waitForExistence(timeout: 5)
+            // The field puts the caret after the last word a beat after it takes the focus.
+            Thread.sleep(forTimeInterval: 0.8)
             field.typeText(" now")
             app.buttons["note.doneTyping"].tap()
             XCTAssertTrue(delete.waitForExistence(timeout: 5))
@@ -140,7 +142,14 @@ final class TextFlowTests: XCTestCase {
         tool.tap()
         let note = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        let before = note.frame
+        // The canvas shrinks above the panel as it opens, so the note is measured once it stops moving.
+        var before = note.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = note.frame
+            if now == before { break }
+            before = now
+        }
         // The handle is on the note's bottom trailing corner.
         let origin = app.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: before.maxX, dy: before.maxY))

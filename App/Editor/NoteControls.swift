@@ -322,7 +322,8 @@ struct NoteTypingField: View {
     let model: EditorModel
     let onDone: () -> Void
     @FocusState private var isFocused: Bool
-    /// A note still holding the placeholder opens with all of it selected, so the first letter replaces it.
+    /// A note still holding the placeholder opens with all of it selected, so the first letter replaces it. Any other
+    /// note opens with the caret after its last word, so typing carries on from there.
     @State private var selection: TextSelection?
 
     private var words: Binding<String> {
@@ -359,10 +360,12 @@ struct NoteTypingField: View {
             // A beat after the field appears, so a sheet stepping aside does not take the focus back.
             try? await Task.sleep(for: .milliseconds(150))
             isFocused = true
-            guard model.isEditingPlaceholder else { return }
             try? await Task.sleep(for: .milliseconds(100))
             let text = words.wrappedValue
-            selection = TextSelection(range: text.startIndex..<text.endIndex)
+            selection =
+                model.isEditingPlaceholder
+                ? TextSelection(range: text.startIndex..<text.endIndex)
+                : TextSelection(insertionPoint: text.endIndex)
         }
         .onChange(of: isFocused) { wasFocused, focused in
             if wasFocused, !focused, model.isEditingText { onDone() }
