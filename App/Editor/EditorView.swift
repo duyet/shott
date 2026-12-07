@@ -105,8 +105,7 @@ struct EditorView: View {
             }
             .motion(.snappy, value: model.panel)
             .motion(.snappy, value: coach)
-            .motion(.snappy, value: model.selectedRedactionID)
-            .motion(.snappy, value: model.selectedArrowID)
+            .motion(.snappy, value: model.selection)
             .sheet(item: sheetPanel) { tool in
                 panel(for: tool)
                     .foregroundStyle(Theme.ink)

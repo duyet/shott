@@ -149,10 +149,7 @@ final class EditorModel {
             endGesture()
             // A box stays picked while Hide is open and when it closes, so its bar is there again.
             // Another tool clears the pick.
-            let stayingWithHide = panel == .redact || (oldValue == .redact && panel == nil)
-            if !stayingWithHide { selectedRedactionID = nil }
-            let stayingWithArrow = panel == .arrow || (oldValue == .arrow && panel == nil)
-            if !stayingWithArrow { selectedArrowID = nil }
+            if let tool = selection?.tool, panel != tool, !(oldValue == tool && panel == nil) { selection = nil }
             recognized = nil
             scheduleRender()
         }
@@ -170,17 +167,36 @@ final class EditorModel {
     private(set) var redactTint: RedactTint
     /// How far a new blur spreads, 0...1. Remembered with the other redact choices.
     private(set) var redactStrength: Double
-    /// One thing is picked at a time: picking a box lets go of an arrow, and picking an arrow lets go of a box.
-    private(set) var selectedRedactionID: UUID? {
-        didSet { if selectedRedactionID != nil { selectedArrowID = nil } }
+    /// What is picked on the image. One thing at a time, so one bar shows: picking a box lets go of an arrow, and
+    /// picking an arrow lets go of a box.
+    enum Selection: Equatable {
+        case redaction(UUID)
+        case arrow(UUID)
+
+        /// The tool whose panel keeps this pick while it is open, and when it closes.
+        var tool: EditorTool {
+            switch self {
+            case .redaction: .redact
+            case .arrow: .arrow
+            }
+        }
+    }
+
+    private(set) var selection: Selection?
+
+    var selectedRedactionID: UUID? {
+        guard case .redaction(let id)? = selection else { return nil }
+        return id
+    }
+
+    var selectedArrowID: UUID? {
+        guard case .arrow(let id)? = selection else { return nil }
+        return id
     }
     /// How new arrows look. The last choices are remembered.
     private(set) var arrowStyle: ArrowStyle
     private(set) var arrowTint: RedactTint
     private(set) var arrowWidth: Double
-    private(set) var selectedArrowID: UUID? {
-        didSet { if selectedArrowID != nil { selectedRedactionID = nil } }
-    }
     /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
@@ -575,7 +591,7 @@ final class EditorModel {
                 rect: fit, style: redactStyle, target: target, tint: redactTint,
                 strength: redactStrength, drawn: Self.drawnArea(rect, for: target))
             apply { $0.redactions.append(redaction) }
-            selectedRedactionID = redaction.id
+            selection = .redaction(redaction.id)
             analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
         }
     }
@@ -689,8 +705,7 @@ final class EditorModel {
 
     /// Selects the topmost redaction under a source-pixel point, or clears the selection.
     func selectRedaction(at point: CGPoint) {
-        selectedArrowID = nil
-        selectedRedactionID = document.redactions.last { $0.rect.cgRect.contains(point) }?.id
+        selection = document.redactions.last { $0.rect.cgRect.contains(point) }.map { .redaction($0.id) }
     }
 
     /// The stored target for a scope. Text asks Vision for the word boxes once, so rendering never runs it. With no
@@ -811,7 +826,7 @@ final class EditorModel {
     func deleteSelectedRedaction() {
         guard let id = selectedRedactionID else { return }
         apply { $0.redactions.removeAll { $0.id == id } }
-        selectedRedactionID = nil
+        selection = nil
     }
 
     // MARK: Arrow
@@ -829,7 +844,11 @@ final class EditorModel {
 
     /// Picks an arrow, or lets go of the picked one.
     func selectArrow(_ id: UUID?) {
-        selectedArrowID = id
+        if let id {
+            selection = .arrow(id)
+        } else if selectedArrowID != nil {
+            selection = nil
+        }
     }
 
     /// Starts drawing an arrow at `point`, in image pixels, with the current look. `setArrow` follows as the finger
@@ -839,7 +858,7 @@ final class EditorModel {
         beginGesture()
         let arrow = Arrow(start: point, end: point, style: arrowStyle, width: arrowWidth, tint: arrowTint)
         apply { $0.arrows.append(arrow) }
-        selectedArrowID = arrow.id
+        selection = .arrow(arrow.id)
         isReshaping = true
         return arrow
     }
@@ -849,7 +868,7 @@ final class EditorModel {
     func beginArrowReshape(_ id: UUID) -> Arrow? {
         guard let arrow = document.arrows.first(where: { $0.id == id }) else { return nil }
         beginGesture()
-        selectedArrowID = id
+        selection = .arrow(id)
         isReshaping = true
         return arrow
     }
@@ -864,7 +883,7 @@ final class EditorModel {
     func finishArrowGesture() {
         if let arrow = selectedArrow, arrow.length < ArrowGeometry.minimumLength {
             apply { $0.arrows.removeAll { $0.id == arrow.id } }
-            selectedArrowID = nil
+            selection = nil
         }
         endGesture()
     }
@@ -873,7 +892,7 @@ final class EditorModel {
     func cancelArrowDrawing() {
         if let id = selectedArrowID {
             apply { $0.arrows.removeAll { $0.id == id } }
-            selectedArrowID = nil
+            selection = nil
         }
         endGesture()
     }
@@ -897,7 +916,7 @@ final class EditorModel {
             end: PixelPoint(x: end.x + shift.width, y: end.y + shift.height),
             style: arrowStyle, width: arrowWidth, tint: arrowTint)
         apply { $0.arrows.append(arrow) }
-        selectedArrowID = arrow.id
+        selection = .arrow(arrow.id)
     }
 
     /// Sets the style for new arrows. When an arrow is picked, it switches that arrow too, as one undo step.
@@ -928,7 +947,7 @@ final class EditorModel {
     func deleteSelectedArrow() {
         guard let id = selectedArrowID else { return }
         apply { $0.arrows.removeAll { $0.id == id } }
-        selectedArrowID = nil
+        selection = nil
     }
 
     private func updateArrow(_ id: UUID, _ change: (inout Arrow) -> Void) {

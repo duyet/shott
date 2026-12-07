@@ -114,8 +114,7 @@ struct EditorCanvas: View {
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: area) { updatePreviewResolution(area) }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
-            .onChange(of: model.selectedRedactionID) { barOffset = .zero }
-            .onChange(of: model.selectedArrowID) { barOffset = .zero }
+            .onChange(of: model.selection) { barOffset = .zero }
         }
         .onChange(of: model.isCropping || model.isSelecting) {
             withAnimation(reduceMotion ? nil : .snappy) {
