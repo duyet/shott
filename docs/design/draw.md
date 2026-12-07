@@ -20,7 +20,9 @@ Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, nex
 ## Gestures
 - Draw open, Pen or Marker: one finger draws, two fingers pan and pinch. A dot (tap) draws a dot.
 - Eraser: object eraser like iOS: a drag deletes every stroke it touches (one undo step per drag).
-- With no panel open or in Draw: a tap on a stroke picks it (dashed bounds, StrokeBar with colors, width, Delete); a drag moves it. Arrows pick as today.
+- With no panel open: a tap on a stroke picks it (dashed bounds, StrokeBar with colors, width, Delete); a drag moves it. Arrows pick as today.
+- In Draw with Pen or Marker one surface takes every one-finger touch, so a drag across other lines draws over them. A tap on a line picks it and switches Draw to its kind; a tap on an arrow picks it and switches to Arrow. A tap on bare image lets go of the pick, and with nothing picked leaves a dot. Only the picked line takes a drag to move it.
+- The eraser also takes away arrows it touches, since Arrow is a mode of Draw.
 - Hold to copy text still works with no panel open.
 
 ## Remembered
