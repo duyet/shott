@@ -25,4 +25,7 @@ enum SettingKey {
     static let drawHint = "didShowDrawHint"
     /// The pasteboard change count right after Shott copied its own picture. Home does not offer to paste that picture.
     static let ownCopyChangeCount = "ownCopyChangeCount"
+    /// The wording of the usage question the stored answer (`Analytics.optOutKey`) was given under. A yes with no
+    /// version, or an older one, was given for other recipients and counts as unanswered.
+    static let analyticsConsentVersion = "analyticsConsentVersion"
 }

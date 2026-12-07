@@ -207,6 +207,9 @@ struct AnalyticsContext: Equatable, Sendable {
 @Observable @MainActor
 final class Analytics {
     static let optOutKey = "analyticsEnabled"
+    /// Bumped whenever the recipients of the data change. 1 was PostHog alone (no version stored), 2 adds Google
+    /// Analytics for Firebase.
+    static let consentVersion = 2
     nonisolated static let product = "shott"
     static let maxQueued = 100
     /// Files the extension may leave unread in the App Group. A write beyond this is dropped.
@@ -240,9 +243,18 @@ final class Analytics {
         self.defaults = defaults
         self.isActive = isActive
         self.outbox = outbox
-        let answer = defaults.object(forKey: Self.optOutKey) as? Bool
+        let answer = Self.storedAnswer(in: defaults)
         self.hasAnswered = answer != nil
         self.isEnabled = answer ?? false
+    }
+
+    /// The user's answer, or nil when there is none that counts. A yes given under an older consent version (or none)
+    /// was not given for every recipient, so it is nil: Home asks again and nothing is sent until then. A no stays a
+    /// no, whatever its version, because it needs no new permission.
+    static func storedAnswer(in defaults: UserDefaults) -> Bool? {
+        guard let answer = defaults.object(forKey: optOutKey) as? Bool else { return nil }
+        guard answer else { return false }
+        return defaults.integer(forKey: SettingKey.analyticsConsentVersion) >= consentVersion ? true : nil
     }
 
     /// Sends every event from now on to `destination`, under the user's answer. Call once per destination at launch.
@@ -269,7 +281,7 @@ final class Analytics {
     /// Reads the answer again, because the app and the share extension share it and either can change it while the
     /// other process is alive. An answer that is now off drops what is queued.
     func reloadAnswer() {
-        let answer = defaults.object(forKey: Self.optOutKey) as? Bool
+        let answer = Self.storedAnswer(in: defaults)
         hasAnswered = answer != nil
         isEnabled = answer ?? false
         if !isEnabled { queue.removeAll() }
@@ -281,6 +293,7 @@ final class Analytics {
         isEnabled = enabled
         hasAnswered = true
         defaults.set(enabled, forKey: Self.optOutKey)
+        defaults.set(Self.consentVersion, forKey: SettingKey.analyticsConsentVersion)
         if !enabled { queue.removeAll() }
         for destination in destinations { destination.setCollectionEnabled(enabled) }
     }

@@ -772,6 +772,7 @@ struct EditorModelTests {
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)
+        analyticsDefaults.set(Analytics.consentVersion, forKey: SettingKey.analyticsConsentVersion)
         let analytics = Analytics(defaults: analyticsDefaults, isActive: true)
         let model = EditorModel(
             source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents(), analytics: analytics)

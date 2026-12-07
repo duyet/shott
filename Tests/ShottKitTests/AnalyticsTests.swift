@@ -24,6 +24,7 @@ struct AnalyticsTests {
     ) -> Analytics {
         if answered, defaults.object(forKey: Analytics.optOutKey) == nil {
             defaults.set(true, forKey: Analytics.optOutKey)
+            defaults.set(Analytics.consentVersion, forKey: SettingKey.analyticsConsentVersion)
         }
         let analytics = Analytics(defaults: defaults, isActive: isActive, outbox: outbox ?? makeOutbox())
         if let destination { analytics.attach(destination) }
@@ -82,6 +83,79 @@ struct AnalyticsTests {
         analytics.setEnabled(true)
         #expect(!analytics.needsConsent)
         #expect(!makeAnalytics(defaults: defaults, answered: false).needsConsent)
+    }
+
+    /// A yes from 0.1.22 or earlier named PostHog only. It must not switch Google Analytics on: Home asks again, and
+    /// neither destination gets anything until the new answer.
+    @Test func anOldYesWithNoVersionAsksAgainAndSendsNothing() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: Analytics.optOutKey)
+        let destination = FakeDestination()
+        let analytics = makeAnalytics(defaults: defaults, answered: false, destination: destination)
+        #expect(analytics.needsConsent)
+        #expect(!analytics.isEnabled)
+        #expect(destination.collection == [false])
+        analytics.track(.appOpened())
+        #expect(destination.logged.isEmpty)
+        #expect(analytics.queue.isEmpty)
+
+        defaults.set(1, forKey: SettingKey.analyticsConsentVersion)
+        analytics.reloadAnswer()
+        #expect(analytics.needsConsent, "A yes under an older version still counts as unanswered")
+    }
+
+    @Test func aNewYesEnablesBothDestinationsAndIsStoredWithTheVersion() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: Analytics.optOutKey)
+        let posthog = FakeDestination()
+        let google = FakeDestination()
+        let analytics = makeAnalytics(defaults: defaults, answered: false, destination: posthog)
+        analytics.attach(google)
+
+        analytics.setEnabled(true)
+        #expect(!analytics.needsConsent)
+        #expect(posthog.collection.last == true)
+        #expect(google.collection.last == true)
+        analytics.track(.appOpened())
+        #expect(posthog.logged == [.appOpened])
+        #expect(google.logged == [.appOpened])
+        #expect(defaults.integer(forKey: SettingKey.analyticsConsentVersion) == Analytics.consentVersion)
+        #expect(makeAnalytics(defaults: defaults, answered: false).isEnabled, "The new yes survives a relaunch")
+    }
+
+    /// A no needs no new permission, so those users are not asked again.
+    @Test func anOldNoStaysNo() throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: Analytics.optOutKey)
+        let destination = FakeDestination()
+        let analytics = makeAnalytics(defaults: defaults, answered: false, destination: destination)
+        #expect(!analytics.needsConsent)
+        #expect(!analytics.isEnabled)
+        analytics.track(.appOpened())
+        #expect(destination.logged.isEmpty)
+    }
+
+    /// The share extension reads the answer the same way, and a yes it finds with no version sends and hands off
+    /// nothing.
+    @Test func anOldYesHandsOffNothingFromTheExtension() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: Analytics.optOutKey)
+        let outbox = makeOutbox()
+        let analytics = makeAnalytics(defaults: defaults, answered: false, outbox: outbox)
+        analytics.track(.appOpened())
+        analytics.handOff()
+        #expect(files(in: outbox).isEmpty)
+    }
+
+    /// Removing the stored answer (a reset, or UI tests wiping the domain) asks again, even with a version left over.
+    @Test func resettingTheAnswerAsksAgain() throws {
+        let defaults = try makeDefaults()
+        let analytics = makeAnalytics(defaults: defaults)
+        #expect(!analytics.needsConsent)
+        defaults.removeObject(forKey: Analytics.optOutKey)
+        analytics.reloadAnswer()
+        #expect(analytics.needsConsent)
+        #expect(!analytics.isEnabled)
     }
 
     @Test func theChoiceIsRemembered() throws {
