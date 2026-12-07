@@ -23,7 +23,7 @@ export const routes: RouteMeta[] = [
     path: "/privacy/",
     file: "privacy/index.html",
     title: "Shott privacy policy",
-    description: "Images stay on your iPhone. Shott counts only anonymous usage, and you can turn that off.",
+    description: "Images stay on your iPhone. Shott counts only anonymous usage, and you can turn that off. The website counts visits.",
   },
   {
     path: "/terms/",

@@ -38,6 +38,18 @@ test("the launch film plays with English captions, and phones get the vertical c
   assert.match(vtt, /^WEBVTT\n\n1\n00:00:\d\d\.\d{3} --> /);
 });
 
+test("every page loads Google Tag Manager after consent defaults with ads denied", async () => {
+  for (const file of ["index.html", "support/index.html", "privacy/index.html", "terms/index.html", "404.html"]) {
+    const html = await page(file);
+    const consent = html.indexOf('gtag("consent", "default"');
+    const tagManager = html.indexOf("googletagmanager.com/gtm.js");
+    assert.ok(consent > 0 && tagManager > consent, `${file}: consent defaults come before the container`);
+    assert.match(html, /analytics_storage: "denied", region: \[[^\]]*"DE"[^\]]*"GB"[^\]]*\]/, file);
+    assert.match(html, /ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"/, file);
+    assert.match(html, /"dataLayer", "GTM-MQ5C3FZF"/, file);
+  }
+});
+
 test("the QR asset encodes the listing url on a white background", async () => {
   const svg = await readFile(path.join(dist, "app-store-qr.svg"), "utf8");
   assert.match(svg, /<path fill="#ffffff" d="M0 0h37v37H0z"\/>/);

@@ -18,9 +18,35 @@
     <meta property="og:image:alt" content="Shott, a screenshot editor for iPhone: a screenshot on a pastel backdrop with private details blurred" />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Consent defaults run before Google Tag Manager: no ads storage anywhere, and no analytics cookies in the EEA, the UK and Switzerland (the site has no consent banner), so those visitors send cookieless pings only. -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      var noAds = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };
+      gtag("consent", "default", Object.assign({ analytics_storage: "denied", region: ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH"] }, noAds));
+      gtag("consent", "default", Object.assign({ analytics_storage: "granted" }, noAds));
+      document.addEventListener("click", function (e) {
+        var a = e.target.closest && e.target.closest('a[href^="https://apps.apple.com/"]');
+        if (a) dataLayer.push({ event: "app_store_click", link_url: a.href });
+      });
+      document.addEventListener("play", function (e) {
+        if (e.target.tagName === "VIDEO") dataLayer.push({ event: "video_start", video_file: (e.target.currentSrc || "").split("/").pop() });
+      }, true);
+    </script>
+    <script>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+        var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != "dataLayer" ? "&l=" + l : "";
+        j.async = true;
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, "script", "dataLayer", "GTM-MQ5C3FZF");
+    </script>
     <!--head-html-->
   </head>
   <body>
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MQ5C3FZF" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div id="root"><!--app-html--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
