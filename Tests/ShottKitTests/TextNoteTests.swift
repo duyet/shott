@@ -99,8 +99,8 @@ struct TextNoteLayoutTests {
             id: note.id, string: note.string, center: note.center,
             size: TextNoteLayout.largestSize(of: note, fitting: area, shortSide: 1000), rotation: note.rotation)
         let bounds = TextNoteLayout(grown, shortSide: 1000).bounds
-        #expect(bounds.width <= 800.5 && bounds.height <= 600.5)
-        #expect(bounds.width > 790 || bounds.height > 590, "It stops where a side meets the picture")
+        #expect(bounds.width <= 801 && bounds.height <= 601)
+        #expect(bounds.width > 797 || bounds.height > 597, "It stops where a side meets the picture")
     }
 
     @Test func theBoxIsCenteredOnTheNote() {

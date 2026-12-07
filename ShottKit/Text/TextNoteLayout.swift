@@ -45,12 +45,17 @@ struct TextNoteLayout {
     }
 
     /// The biggest size at which `note`, with its words and turn, still fits in `area` (picture pixels). The box
-    /// grows in step with the letters, so one layout at the current size gives the answer.
+    /// grows nearly in step with the letters, but a system font's width is not exactly proportional to its size, so
+    /// the first estimate is laid out again and rescaled until it settles.
     static func largestSize(of note: TextNote, fitting area: CGSize, shortSide: Double) -> Double {
-        let bounds = TextNoteLayout(note, shortSide: shortSide).bounds
-        guard bounds.width > 0, bounds.height > 0 else { return maxSize }
-        let grow = min(area.width / bounds.width, area.height / bounds.height)
-        return size(forFontSize: fontSize(note.size, shortSide: shortSide) * grow, shortSide: shortSide)
+        var probe = note
+        for _ in 0..<4 {
+            let bounds = TextNoteLayout(probe, shortSide: shortSide).bounds
+            guard bounds.width > 0, bounds.height > 0 else { return maxSize }
+            let grow = min(area.width / bounds.width, area.height / bounds.height)
+            probe.size = size(forFontSize: fontSize(probe.size, shortSide: shortSide) * grow, shortSide: shortSide)
+        }
+        return probe.size
     }
 
     init(_ note: TextNote, shortSide: Double) {

@@ -545,7 +545,12 @@ final class EditorModel {
         panel = tool
         // Text opens with a note already on the picture, to move, style and edit. A note that is picked stays the
         // one the panel works on.
-        if tool == .text, selectedTextID == nil { addTextInView() }
+        // Shott's own step, not one of the user's taps.
+        if tool == .text, selectedTextID == nil {
+            isAutomatic = true
+            addTextInView()
+            isAutomatic = false
+        }
         analytics.track(.toolOpened(tool))
     }
 

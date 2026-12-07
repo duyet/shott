@@ -317,7 +317,7 @@ struct TextEditingTests {
         var big = note
         big.size = size
         let bounds = TextNoteLayout(big, shortSide: 200).bounds
-        #expect(bounds.width <= 200.5 && bounds.width > 190, "As wide as the picture: \(bounds)")
+        #expect(bounds.width <= 201 && bounds.width > 197, "As wide as the picture: \(bounds)")
         #expect(model.clampedTextSize(-3, for: note) == 0, "The small minimum")
 
         model.chooseTextSize(1)

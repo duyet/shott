@@ -797,6 +797,20 @@ struct EditorModelTests {
         #expect(analytics.queue.last?.properties["taps"] == "0")
     }
 
+    /// Opening Text puts a note on the picture itself, which is not one of the user's taps.
+    @Test func theNoteTheTextToolOpensWithIsNotATap() async throws {
+        let analyticsDefaults = try makeDefaults()
+        analyticsDefaults.set(true, forKey: Analytics.optOutKey)
+        analyticsDefaults.set(Analytics.consentVersion, forKey: SettingKey.analyticsConsentVersion)
+        let analytics = Analytics(defaults: analyticsDefaults, isActive: true)
+        let model = EditorModel(
+            source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents(), analytics: analytics)
+        model.open(.text)
+        #expect(model.document.texts.count == 1)
+        model.trackExport(.copy)
+        #expect(analytics.queue.filter { $0.name == .exported }.map { $0.properties["taps"] } == ["2"])
+    }
+
     /// A line Vision misses stays visible inside a text box, so a box that found far less than was drawn says so.
     @Test func aTextBoxThatFoundLittleSaysSo() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)

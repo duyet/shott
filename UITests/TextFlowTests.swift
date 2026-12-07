@@ -148,8 +148,8 @@ final class TextFlowTests: XCTestCase {
                 forDuration: 0.1,
                 thenDragTo: origin.withOffset(CGVector(dx: before.maxX + 140, dy: before.maxY + 80)))
         let expected = before.width * 2
-        let grew = NSPredicate { _, _ in note.frame.width > expected }
-        wait(for: [expectation(for: grew, evaluatedWith: nil)], timeout: 5)
+        let deadline = Date().addingTimeInterval(5)
+        while note.frame.width <= expected, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
         XCTAssertGreaterThan(note.frame.width, expected, "The handle made the note much bigger")
         attachScreenshot("Label-large", app)
     }
