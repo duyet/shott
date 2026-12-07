@@ -60,6 +60,7 @@ struct BackdropPanel: View {
                 }
 
                 sliders
+                if model.document.images.count > 1 { LayoutControls(model: model, isCard: false) }
                 recenter
                 if showsMore {
                     aspect

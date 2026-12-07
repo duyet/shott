@@ -16,6 +16,7 @@ struct EditorView: View {
     @State private var successCount = 0
     @State private var failureCount = 0
     @State private var coach: EditorTool?
+    @State private var showsLayout = false
     /// Back was tapped and the edit could not be kept. The next Back leaves without it.
     @State private var didFailToKeep = false
     @Environment(\.openURL) private var openURL
@@ -32,8 +33,8 @@ struct EditorView: View {
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
 
-    init(source: SourceImage, onClose: @escaping () -> Void) {
-        _model = State(initialValue: EditorModel(source: source))
+    init(sources: [SourceImage], onClose: @escaping () -> Void) {
+        _model = State(initialValue: EditorModel(sources: sources))
         self.onClose = onClose
         hidesPrivateDetailsOnOpen = true
     }
@@ -65,6 +66,7 @@ struct EditorView: View {
                 if panel != nil {
                     toast = nil
                     showsStack = false
+                    showsLayout = false
                 }
             }
             .onChange(of: isPhotosAccessDenied) { _, denied in
@@ -96,7 +98,8 @@ struct EditorView: View {
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
                 if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
-                    let hidden = await model.hidePrivateDetails()
+                    var hidden = 0
+                    for image in model.document.images { hidden += await model.hidePrivateDetails(in: image.id) }
                     // "Hid 1 private detail" gets its time before the first-run hint takes its place.
                     if hidden > 0 { try? await Task.sleep(for: .seconds(2)) }
                 }
@@ -158,7 +161,21 @@ struct EditorView: View {
                 .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
                 .safeAreaInset(edge: .leading, spacing: 0) { controlRail }
                 .safeAreaInset(edge: .trailing, spacing: 0) {
-                    if hasSideContent { sidePanel } else { toolRail }
+                    if hasSideContent {
+                        sidePanel
+                    } else {
+                        HStack(spacing: 0) {
+                            if showsStrip {
+                                VStack(spacing: 8) {
+                                    if showsLayout { LayoutControls(model: model, axis: .vertical) }
+                                    ImageStrip(model: model, showsLayout: $showsLayout, axis: .vertical)
+                                }
+                                .frame(maxHeight: .infinity)
+                                .padding(.leading, 8)
+                            }
+                            toolRail
+                        }
+                    }
                 }
         case .wide:
             canvas
@@ -225,6 +242,7 @@ struct EditorView: View {
             backButton
 
             if model.hasOtherRecentEdits { stackButton }
+            if model.document.images.count == 1, model.canAddImages { addImagesButton }
 
             history(.horizontal)
 
@@ -245,6 +263,7 @@ struct EditorView: View {
         VStack(spacing: 8) {
             backButton
             if model.hasOtherRecentEdits { stackButton }
+            if model.document.images.count == 1, model.canAddImages { addImagesButton }
             history(.vertical)
             Spacer(minLength: 0)
             exportMenu
@@ -299,6 +318,16 @@ struct EditorView: View {
         .accessibilityLabel("Recent edits")
         .accessibilityIdentifier("editor.stack")
     }
+
+    /// With one screenshot, "+" beside the stack adds more. With two or more the strip takes its place.
+    private var addImagesButton: some View {
+        AddImagesButton(model: model, symbol: "photo.badge.plus")
+            .floatingCard(Circle())
+            .accessibilityIdentifier("editor.addImages")
+    }
+
+    /// The strip shows with two or more screenshots while no tool is open. The share extension edits one.
+    private var showsStrip: Bool { model.document.images.count > 1 && model.panel == nil && !model.isEditingText }
 
     private var sizeLabel: some View {
         let size = model.outputSize
@@ -424,26 +453,35 @@ struct EditorView: View {
                     .frame(height: panel.panelHeight(scale: textScale))
             }
         } else {
-            HStack(spacing: 0) {
-                EditorTools(model: model, coach: $coach)
-                Spacer(minLength: 8)
-                // Five tools, the wand and Copy with its word fit a wide phone and an iPad. A narrower phone gets the
-                // Copy symbol alone. Only Copy sits in ViewThatFits: with the tools inside it, SwiftUI's async renderer
-                // ran their main-actor ForEach off the main thread and the app trapped on iPad.
-                ViewThatFits(in: .horizontal) {
-                    copyButton(showsWord: true)
-                    copyButton(showsWord: false)
-                }
-                .layoutPriority(1)
+            VStack(spacing: 8) {
+                if showsLayout, showsStrip { LayoutControls(model: model) }
+                if showsStrip { ImageStrip(model: model, showsLayout: $showsLayout) }
+                toolBar
             }
-            .padding(.horizontal, 6)
-            .frame(minHeight: barHeight)
-            .frame(maxWidth: LayoutStyle.barWidth)
-            .floatingCard(Capsule())
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .motionTransition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    /// The tools and Copy in one capsule.
+    private var toolBar: some View {
+        HStack(spacing: 0) {
+            EditorTools(model: model, coach: $coach)
+            Spacer(minLength: 8)
+            // Five tools, the wand and Copy with its word fit a wide phone and an iPad. A narrower phone gets the
+            // Copy symbol alone. Only Copy sits in ViewThatFits: with the tools inside it, SwiftUI's async renderer
+            // ran their main-actor ForEach off the main thread and the app trapped on iPad.
+            ViewThatFits(in: .horizontal) {
+                copyButton(showsWord: true)
+                copyButton(showsWord: false)
+            }
+            .layoutPriority(1)
+        }
+        .padding(.horizontal, 6)
+        .frame(minHeight: barHeight)
+        .frame(maxWidth: LayoutStyle.barWidth)
+        .floatingCard(Capsule())
     }
 
     /// The bar's tools and Copy in a column, where the height is short.

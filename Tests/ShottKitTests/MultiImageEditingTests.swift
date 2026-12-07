@@ -94,4 +94,77 @@ struct MultiImageEditingTests {
         let onSecond = composition.placements[1].canvasPoint(of: CGPoint(x: 100, y: 200))
         #expect(composition.placement(at: onSecond)?.imageID == second.id, "Later screenshots are on top")
     }
+
+    @Test func addingScreenshotsIsOneStepAndStopsAtSix() async throws {
+        let model = try makeModel([shot(100, 200)])
+        let sources = (0..<7).map { _ in SourceImage(Fixtures.solid(width: 50, height: 100, (200, 200, 200))) }
+        await model.addImages(sources)
+        #expect(model.document.images.count == ShotDocument.maxImages)
+        #expect(model.document.activeImageID == model.document.images.last?.id, "The last one added is active")
+        #expect(!model.canAddImages)
+        model.undo()
+        #expect(model.document.images.count == 1, "One Undo takes back the whole pick")
+    }
+
+    @Test func deletingKeepsTheLastAndPicksANeighbor() throws {
+        let images = [shot(100, 200), shot(100, 200), shot(100, 200)]
+        let model = try makeModel(images)
+        model.activateImage(images[1].id)
+        model.removeImage(images[1].id)
+        #expect(model.document.images.map(\.id) == [images[0].id, images[2].id])
+        #expect(model.document.activeImageID == images[2].id)
+        model.removeImage(images[0].id)
+        model.removeImage(images[2].id)
+        #expect(model.document.images.map(\.id) == [images[2].id], "An edit keeps one screenshot")
+    }
+
+    @Test func movingChangesTheOrderTheyAreDrawnIn() throws {
+        let images = [shot(100, 200), shot(100, 200), shot(100, 200)]
+        let model = try makeModel(images)
+        model.moveImage(images[2].id, to: 0)
+        #expect(model.document.images.map(\.id) == [images[2].id, images[0].id, images[1].id])
+        model.undo()
+        #expect(model.document.images.map(\.id) == images.map(\.id))
+    }
+
+    @Test func aDuplicateKeepsItsMarksUnderANewID() throws {
+        var first = shot(100, 200)
+        first.arrows = [Arrow(start: PixelPoint(x: 1, y: 1), end: PixelPoint(x: 50, y: 50))]
+        let model = try makeModel([first, shot(100, 200)])
+        model.duplicateImage(first.id)
+        let copy = model.document.images[1]
+        #expect(copy.id != first.id)
+        #expect(copy.arrows == first.arrows)
+        #expect(copy.source === first.source, "The pixels are shared, never copied")
+        #expect(model.document.activeImageID == copy.id)
+    }
+
+    @Test func aReplacementStartsBareInThePlaceOfTheOld() async throws {
+        var first = shot(100, 200)
+        first.redactions = [Redaction(rect: PixelRect(x: 1, y: 1, width: 10, height: 10), style: .solid)]
+        let model = try makeModel([first, shot(100, 200)])
+        let source = SourceImage(Fixtures.solid(width: 80, height: 80, (10, 10, 10)))
+        await model.replaceImage(first.id, with: source)
+        let replaced = model.document.images[0]
+        #expect(replaced.source === source)
+        #expect(replaced.id != first.id, "A new id, so Recent stores the new pixels")
+        #expect(replaced.redactions.isEmpty)
+    }
+
+    /// A screenshot taken out of a saved edit takes its pixels with it.
+    @Test func aSaveRemovesThePixelsOfADeletedScreenshot() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-multi-save-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = RecentStore(directory: directory)
+        let images = [shot(100, 200), shot(100, 200)]
+        var doc = ShotDocument(images: images)
+        let saved = try await store.save(doc, id: nil)
+        doc.remove(images[0].id)
+        try await store.save(doc, id: saved.id)
+        let files = try FileManager.default.contentsOfDirectory(
+            atPath: directory.appending(path: saved.id.uuidString).path)
+        #expect(files.filter { $0.hasPrefix("source") } == ["source-\(images[1].id.uuidString).png"])
+        #expect(try await store.load(saved.id).images.map(\.id) == [images[1].id])
+    }
 }

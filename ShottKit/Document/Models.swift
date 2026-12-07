@@ -506,6 +506,13 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.strokes = state.strokes
     }
 
+    /// The same screenshot with every edit on it, under a new id. The pixels are shared, never copied.
+    func duplicated() -> ShotImage {
+        var copy = state
+        copy.id = UUID()
+        return ShotImage(source: source, state: copy)
+    }
+
     var state: ImageState {
         ImageState(
             id: id, crop: crop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
@@ -552,6 +559,40 @@ struct ShotDocument: Equatable, Sendable {
     mutating func activate(_ id: UUID) {
         guard images.contains(where: { $0.id == id }) else { return }
         activeImageID = id
+    }
+
+    /// Whether another screenshot fits in the edit.
+    var canAddImage: Bool { images.count < Self.maxImages }
+
+    /// Adds a screenshot after the others, or at `index`, and makes it active. Nothing changes when the edit is full.
+    @discardableResult
+    mutating func insert(_ image: ShotImage, at index: Int? = nil) -> Bool {
+        guard canAddImage, !images.contains(where: { $0.id == image.id }) else { return false }
+        images.insert(image, at: min(max(index ?? images.count, 0), images.count))
+        activeImageID = image.id
+        return true
+    }
+
+    /// Takes a screenshot out. The last one always stays. When the active one goes, its neighbor becomes active.
+    mutating func remove(_ id: UUID) {
+        guard images.count > 1, let index = images.firstIndex(where: { $0.id == id }) else { return }
+        images.remove(at: index)
+        if activeImageID == id { activeImageID = images[min(index, images.count - 1)].id }
+    }
+
+    /// Moves a screenshot to `index` in the drawing order, where later ones are drawn on top.
+    mutating func move(_ id: UUID, to index: Int) {
+        guard let from = images.firstIndex(where: { $0.id == id }) else { return }
+        let image = images.remove(at: from)
+        images.insert(image, at: min(max(index, 0), images.count))
+    }
+
+    /// Puts `image` in the place of the screenshot with this id, and makes it active.
+    mutating func replace(_ id: UUID, with image: ShotImage) {
+        guard let index = images.firstIndex(where: { $0.id == id }), !images.contains(where: { $0.id == image.id })
+        else { return }
+        images[index] = image
+        activeImageID = image.id
     }
 
     /// Changes the screenshot with this id, wherever it is and whichever is active. An id the edit no longer holds

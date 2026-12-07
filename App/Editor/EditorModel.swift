@@ -300,7 +300,7 @@ final class EditorModel {
     @ObservationIgnored private let renderCache = RenderCache()
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
-    @ObservationIgnored private var scan: Task<Int, Never>?
+    @ObservationIgnored private var scan: (imageID: UUID, task: Task<Int, Never>)?
     /// Box work that waits for Vision: a new box, a scope switch, the end of a move. Export and Recent wait for it, so
     /// a quick Copy never leaves out a box the user just drew.
     @ObservationIgnored private var placement: Task<Void, Never>?
@@ -359,7 +359,18 @@ final class EditorModel {
         recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
         self.init(
-            history: History(ShotDocument(source: source, backdrop: Self.newShotBackdrop(in: defaults))),
+            sources: [source], defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents,
+            analytics: analytics)
+    }
+
+    /// A new edit of one or more screenshots, in order, on the remembered backdrop.
+    convenience init(
+        sources: [SourceImage], defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
+        recents: RecentStore = .shared, analytics: Analytics = .shared
+    ) {
+        let images = sources.prefix(ShotDocument.maxImages).map { ShotImage(source: $0) }
+        self.init(
+            history: History(ShotDocument(images: images, backdrop: Self.newShotBackdrop(in: defaults))),
             recentID: nil, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents, analytics: analytics)
     }
 
@@ -435,6 +446,58 @@ final class EditorModel {
             guard !Task.isCancelled else { return }
             self?.endGesture()
         }
+    }
+
+    /// Whether another screenshot can join this edit. The share extension edits one screenshot.
+    var canAddImages: Bool { !SharedContainer.isExtension && document.canAddImage }
+
+    /// How many more screenshots fit in the edit.
+    var imageRoom: Int { ShotDocument.maxImages - document.images.count }
+
+    /// Adds screenshots after the others, in order, as one undo step, and makes the last one active. Each has its
+    /// private details hidden as its own undo step, as a new screenshot has on open.
+    func addImages(_ sources: [SourceImage]) async {
+        let added = sources.prefix(imageRoom).map { ShotImage(source: $0) }
+        guard !added.isEmpty else { return }
+        endGesture()
+        selection = nil
+        apply { doc in
+            for image in added { doc.insert(image) }
+        }
+        guard Self.autoHides(in: defaults) else { return }
+        for image in added { await hidePrivateDetails(in: image.id) }
+    }
+
+    /// Puts another picture in the place of a screenshot. Its boxes, marks and crop belonged to the old picture, so
+    /// the new one starts bare.
+    func replaceImage(_ id: UUID, with source: SourceImage) async {
+        let image = ShotImage(source: source)
+        endGesture()
+        selection = nil
+        apply { $0.replace(id, with: image) }
+        if Self.autoHides(in: defaults) { await hidePrivateDetails(in: image.id) }
+    }
+
+    /// A copy of a screenshot with everything on it, right after it.
+    func duplicateImage(_ id: UUID) {
+        guard document.canAddImage, let index = document.images.firstIndex(where: { $0.id == id }) else { return }
+        endGesture()
+        selection = nil
+        let copy = document.images[index].duplicated()
+        apply { $0.insert(copy, at: index + 1) }
+    }
+
+    func removeImage(_ id: UUID) {
+        guard document.images.count > 1 else { return }
+        endGesture()
+        selection = nil
+        apply { $0.remove(id) }
+    }
+
+    /// Moves a screenshot to `index` in the order, which is the order they are laid out and drawn in.
+    func moveImage(_ id: UUID, to index: Int) {
+        endGesture()
+        apply { $0.move(id, to: index) }
     }
 
     /// Makes another screenshot the one the tools act on. What was picked belongs to the screenshot before, so it is
@@ -681,7 +744,7 @@ final class EditorModel {
 
     /// Waits for the look for private details and for any box still being placed, so what leaves the editor has them.
     private func settle() async {
-        if let scan { _ = await scan.value }
+        if let scan { _ = await scan.task.value }
         while isPlacing { _ = await placement?.value }
     }
 
@@ -860,18 +923,24 @@ final class EditorModel {
     /// Auto-hidden boxes always use full strength, so a soft blur remembered from earlier never leaves a detail
     /// readable.
     @discardableResult
-    func hidePrivateDetails(reportsNone: Bool = false) async -> Int {
+    func hidePrivateDetails(reportsNone: Bool = false, in imageID: UUID? = nil) async -> Int {
         // The wand is a tap. The look on open is not.
         if reportsNone { taps += 1 }
-        if let scan { return await scan.value }
-        let task = Task { await scanForPrivateDetails(reportsNone: reportsNone) }
-        scan = task
+        let id = imageID ?? document.activeImageID
+        if let scan, scan.imageID == id { return await scan.task.value }
+        // One Vision pass at a time: another screenshot waits for the one being read.
+        while let running = scan {
+            _ = await running.task.value
+            if scan?.task == running.task { break }
+        }
+        let task = Task { await scanForPrivateDetails(reportsNone: reportsNone, in: id) }
+        scan = (id, task)
         let count = await task.value
-        scan = nil
+        if scan?.task == task { scan = nil }
         return count
     }
 
-    private func scanForPrivateDetails(reportsNone: Bool) async -> Int {
+    private func scanForPrivateDetails(reportsNone: Bool, in imageID: UUID) async -> Int {
         isScanning = true
         defer { isScanning = false }
         let started = ContinuousClock.now
@@ -881,7 +950,7 @@ final class EditorModel {
                     trigger: reportsNone ? .wand : .open, outcome: outcome, count: count,
                     took: started.duration(to: .now)))
         }
-        let shot = document.activeImage
+        guard let shot = document.images.first(where: { $0.id == imageID }) else { return 0 }
         let quarters = shot.quarters
         let scanned = shot.orientedSize
         let boxes: [PixelRect]
