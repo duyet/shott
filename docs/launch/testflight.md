@@ -13,28 +13,30 @@ Set once per app, under Test Information. `scripts/asc_metadata.json` (`testFlig
 ### Beta App Description (limit 4000)
 
 ```text
-Shott turns a raw iPhone screenshot into something you are happy to share. Pick a screenshot, add a backdrop, hide what is private, and copy it.
+Shott turns a raw screenshot into something you are happy to share. Pick a screenshot, add a backdrop, hide what is private, and copy it.
 
-I built Shott for myself because I wanted a quick, private screenshot editor on my iPhone. I would like your help making it good for you too.
+I built Shott for myself because I wanted a quick, private screenshot editor on my phone. I would like your help making it good for you too.
 
 What works in this beta
+• Runs on iPhone, upright or on its side, and on iPad in every orientation and window size.
 • Paste an image, or pick one from Photos or Files.
 • Add a backdrop: solid colors, 18 gradients (linear or mesh), 12 wallpapers, or your own photo.
 • Adjust padding, shadow, inset, and corner radius. Choose auto, square, 4:5, 9:16, or 16:9.
 • Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
 • Drag on the image to hide something: Blur, Pixelate, Redact or Erase, just the words or the whole area, in the color and strength you pick.
-• Copy text and read QR codes.
+• Draw arrows in four styles, with a color, a width and a bend.
+• Hold on a word to copy the text around it, with Join lines and Open link, or on a QR code to read it.
 • Crop, zoom up to 16x, undo, and redo.
 • Copy a full-resolution PNG, save to Photos, or share it.
 • Edit in Shott from the share sheet, with the full editor.
 
 Privacy
-Your images never leave your iPhone. There is no account and no tracking across apps. Shott asks before it sends anonymous usage counts and crash reports, and Settings changes the answer.
+Your images never leave your device. There is no account and no tracking across apps. Shott asks before it sends anonymous usage counts and crash reports, and Settings changes the answer.
 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1261/4000
+Count: 1482/4000
 
 ## What to Test
 
