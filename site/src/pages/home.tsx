@@ -45,6 +45,11 @@ const features: Feature[] = [
     shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles, colors and width slider" }],
   },
   {
+    light: "Add ", bold: "text", doodle: "sparkle", more: "note", ground: "bg-sky",
+    text: "Tap the image and type. Pick a label, plain words, an outline or a highlight, then a font, a color and a size. Drag the corner to size and turn it.",
+    shots: [{ name: "label", alt: "A note reading Look here on a screenshot, with its bar showing four looks, five fonts, colors and a size slider" }],
+  },
+  {
     light: "Crop and ", bold: "turn", doodle: "sparkle", more: "crop", ground: "bg-sage",
     text: "Drag the corners or lock an aspect, then turn the screenshot a quarter. Pinch to zoom in close.",
     shots: [{ name: "crop", alt: "The Crop panel with corner handles on a screenshot and aspect choices" }],
