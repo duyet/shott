@@ -25,7 +25,8 @@ with the picture.
   whole placeholder is selected, so the first letter replaces it), and a drag moves it. A double tap stays the canvas
   zoom.
 - The picked note shows its turned box in coral and one handle on its bottom trailing corner (white with a coral ring,
-  like a box's corners). The handle's distance from the center sets the size and its angle the turn, both at once.
+  like a box's corners). The dot stays small. Its touch area is 44 points and sits a little outward of the corner, so a small
+  note keeps its center free, and a tap on it edits the note. The handle's distance from the center sets the size and its angle the turn, both at once.
   The size follows the finger continuously, with no steps. Only the turn snaps: within 4 degrees of upright it snaps
   upright with a selection tap.
 - Size has two limits and nothing else: a small minimum (letters 2% of the picture's short side) and the picture

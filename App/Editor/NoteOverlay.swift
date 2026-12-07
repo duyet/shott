@@ -132,31 +132,45 @@ struct NoteOverlay: View {
     }
 
     /// One handle on the box's bottom trailing corner: how far it is from the center sizes the note, and its angle
-    /// turns it.
+    /// turns it. The dot stays small. Its touch area is 44 points and sits a little outward of the corner, so a small
+    /// note, such as the placeholder, keeps its center free for a tap and a drag. A tap on the handle edits the note,
+    /// as a tap on the note does.
     private func handle(_ note: TextNote) -> some View {
-        let corner = noteLayout(of: note).corners[2]
+        let corner = display(noteLayout(of: note).corners[2])
+        let center = display(note.center.cgPoint)
+        let away = CGVector(dx: corner.x - center.x, dy: corner.y - center.y)
+        let length = max(hypot(away.dx, away.dy), 0.0001)
+        let push = Self.handleReach / zoom / 2
+        let touch = CGPoint(x: corner.x + away.dx / length * push, y: corner.y + away.dy / length * push)
         let dot: CGFloat = 14 / zoom
         let reach: CGFloat = 2 * Self.handleReach / zoom
-        return Circle()
-            .fill(.white)
-            .overlay { Circle().strokeBorder(Theme.accent, lineWidth: 2 / zoom) }
-            .frame(width: dot, height: dot)
-            .shadow(color: .black.opacity(0.3), radius: 1.5)
-            .frame(width: reach, height: reach)
-            .contentShape(Circle())
-            .position(display(corner))
-            .gesture(
-                drag(
-                    begin: {
-                        model.beginTextReshape(note.id).map { Phase.turning($0, handle: noteLayout(of: $0).corners[2]) }
-                    },
-                    shape: { phase, moved in
-                        guard case .turning(let from, let corner) = phase else { return nil }
-                        return turned(from, handle: corner, by: moved)
-                    },
-                    tap: {})
-            )
-            .accessibilityHidden(true)
+        return ZStack(alignment: .topLeading) {
+            Circle()
+                .fill(.white)
+                .overlay { Circle().strokeBorder(Theme.accent, lineWidth: 2 / zoom) }
+                .frame(width: dot, height: dot)
+                .shadow(color: .black.opacity(0.3), radius: 1.5)
+                .position(corner)
+                .allowsHitTesting(false)
+            Color.clear
+                .frame(width: reach, height: reach)
+                .contentShape(Circle())
+                .position(touch)
+                .gesture(
+                    drag(
+                        begin: {
+                            model.beginTextReshape(note.id).map {
+                                Phase.turning($0, handle: noteLayout(of: $0).corners[2])
+                            }
+                        },
+                        shape: { phase, moved in
+                            guard case .turning(let from, let corner) = phase else { return nil }
+                            return turned(from, handle: corner, by: moved)
+                        },
+                        tap: { tapped(note) })
+                )
+        }
+        .accessibilityHidden(true)
     }
 
     private func tapped(_ note: TextNote) {
@@ -186,7 +200,8 @@ struct NoteOverlay: View {
         let label: String = "Text \(index + 1) of \(count): \(note.string)"
         let value: String = "\(note.style.title), \(note.tint.title)"
         return Color.clear
-            .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+            // At least 44 points each way, so a small note is still a target.
+            .frame(width: max(frame.width, 44), height: max(frame.height, 44))
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityValue(value)
