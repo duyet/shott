@@ -17,6 +17,7 @@ Every sentence in the listing traces to a row here.
 | Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
 | Copy text, read QR codes; Join lines and Open link | `TextFinder.recognize`, `RecognizedCopy`, a hold in `SelectionOverlay.swift`, `EditorView.textResultBar` |
 | Arrows: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
+| Draw: pen, see-through marker, eraser, color and width, tap a line to move or delete it | `Stroke`, `StrokeKind` in `Models.swift`, `StrokeRenderer`, `DrawPanel`, `StrokeOverlay`, `StrokeBar`, `docs/design/draw.md` |
 | Text notes: tap the image and type, four looks, five fonts, left, center or right, five colors, a size, drag to move, a corner to size and turn | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
 | iPhone upright and on its side, iPad in every orientation and window size | `TARGETED_DEVICE_FAMILY` and the orientation keys in `project.yml`, `LayoutStyle.swift` |
 | Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
@@ -77,7 +78,8 @@ HIDE WHAT IS PRIVATE
 • Pick the color and set how strong the blur or how coarse the blocks are.
 • Move a box by dragging it, and resize it from its corners.
 
-POINT AT THINGS
+DRAW AND POINT
+• Draw with a pen, or mark words with a see-through marker that leaves them readable. The eraser takes a line away.
 • Draw an arrow on the image in four styles: bold, outline, line or double.
 • Pick its color and width, and drag its middle to bend it.
 
@@ -118,7 +120,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 3037/4000
+Count: 3152/4000
 
 ## Keywords
 
@@ -139,13 +141,14 @@ Not shown for a first version. `scripts/asc_metadata.json` (`version.localizatio
 ### What's New (limit 4000)
 
 ```text
+• New Draw tool: draw with a pen, highlight with a see-through marker, and erase a line. Arrows are in Draw now.
 • New Text tool: tap the image and type a note, then pick its look, font, color and size.
 • Shott now runs on iPad, in every orientation and window size.
 • Turn your iPhone on its side: the controls move to the sides, so the image keeps its height.
 • Auto-hide now finds API keys and secrets in terminal screenshots, where the text was read with look-alike letters.
 ```
 
-Count: 365/4000
+Count: 478/4000
 
 ## URLs and contact
 
@@ -193,10 +196,11 @@ No account or sign-in is needed. Every feature is included in the paid download;
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
 2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Use any screenshot that shows an email address or a phone number to see it. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
-4. Bottom bar, left to right: Backdrop, Arrow, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy. On a narrow phone Copy shows as a round button with no word.
+4. Bottom bar, left to right: Backdrop, Draw, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy. On a narrow phone Copy shows as a round button with no word.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
 - Hide: drag over text on the image. The bar next to the box has a Text or Area switch (tap to flip), then Blur, Pixelate, Redact and Erase as one row of buttons, then the colors and the strength slider where the style has them.
-- Arrow: drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
+- Draw: pick the Pen or the Marker and draw with one finger; two fingers move the picture. The Eraser removes a line it crosses. With no tool open, tap a line to move it, recolor it or delete it.
+- Arrow (in Draw, the Arrow nib): drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
 - Text: tap the image to add a note and type it in the field above the keyboard, then tap the check mark. The note keeps a bar next to it with four looks, five fonts, left, center or right, colors and a size slider. Drag the note to move it, and drag its corner to size and turn it.
 - Copy text (not the Text tool): with no tool open, hold a finger on a word in the image. The words around it are copied, a bar offers Join lines and Open link, and QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
@@ -207,4 +211,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images, recognized text and anything you type never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS, only after the first-launch answer; Settings, "Share anonymous usage" turns them off. Shott does not read the advertising identifier, shows no tracking prompt and has no ads; Google Analytics ad storage and personalization are off.
 ```
 
-Count: 2840/4000
+Count: 3060/4000

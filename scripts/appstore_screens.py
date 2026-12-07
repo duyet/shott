@@ -145,6 +145,10 @@ SLIDES = [
     # the dark capture ("2 Label added dark") is never taken.
     Slide("text", ("Add *text*", "right on it"), "Tap the image, type, then pick a look, font and color.",
           ("*2-label-added", "*2-label-added*"), ("ipad-store-text",), "mustard"),
+    # The light Draw capture: pen lines and a marker highlight with the palette open. The exact pattern comes first so
+    # the dark capture ("Draw-marker dark") is never taken.
+    Slide("draw", ("*Draw* and", "highlight"), "A pen, a see-through marker and an eraser.",
+          ("*draw-marker", "*draw-marker*"), ("ipad-store-draw",), "sky"),
     Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
           ("*home-empty-light*",), ("ipad-store-open",), "sky"),
     Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
