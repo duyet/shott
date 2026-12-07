@@ -38,6 +38,13 @@ enum Orientation {
         return turned
     }
 
+    /// A note's center turns with the frame. Its words stay upright.
+    static func rotateCW(_ note: TextNote, in size: PixelSize) -> TextNote {
+        var turned = note
+        turned.center = rotateCW(note.center, in: size)
+        return turned
+    }
+
     /// The boxes after `quarters` clockwise quarter turns of a frame that was `size` before the first one.
     static func rotateCW(_ redactions: [Redaction], in size: PixelSize, quarters: Int) -> [Redaction] {
         var redactions = redactions

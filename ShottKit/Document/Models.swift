@@ -271,6 +271,66 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// How a text note is drawn.
+enum TextStyle: String, Codable, CaseIterable, Sendable {
+    /// A rounded pill in the tint, with the words in ink or white, whichever reads on it. Reads on any screenshot.
+    case label
+    /// The words in the tint, over a thin contrasting edge and a soft shadow, as arrows are.
+    case plain
+    /// Tinted letters inside a heavy contrasting edge, like a sticker.
+    case outline
+    /// A marker band in the tint behind each line, with the words in ink.
+    case highlight
+}
+
+/// The typeface of a text note. Apple's own: SF Rounded, SF, New York and SF Mono, and Noteworthy for hand.
+enum TextFont: String, Codable, CaseIterable, Sendable {
+    case rounded, sans, serif, mono, hand
+}
+
+/// How the lines of a text note line up with each other.
+enum TextAlign: String, Codable, CaseIterable, Sendable {
+    case leading, center, trailing
+}
+
+/// Words placed on the screenshot. The center is in the turned frame, as arrow points are. A turn of the picture
+/// moves the center and keeps the words upright.
+struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
+    let id: UUID
+    var string: String
+    var center: PixelPoint
+    /// How big, 0...1. `TextNoteLayout.fontSize` maps it to a share of the picture's short side, so a note scales
+    /// with the picture.
+    var size: Double
+    /// Clockwise, in radians.
+    var rotation: Double
+    var style: TextStyle
+    var font: TextFont
+    var align: TextAlign
+    var tint: RedactTint
+
+    static let defaultSize = 0.35
+
+    init(
+        id: UUID = UUID(), string: String, center: PixelPoint, size: Double = TextNote.defaultSize,
+        rotation: Double = 0, style: TextStyle = .label, font: TextFont = .rounded, align: TextAlign = .center,
+        tint: RedactTint = .coral
+    ) {
+        self.id = id
+        self.string = string
+        self.center = center
+        self.size = min(max(size, 0), 1)
+        self.rotation = rotation
+        self.style = style
+        self.font = font
+        self.align = align
+        self.tint = tint
+    }
+
+    /// Whether the note has any words to draw. An empty note is drawn as nothing.
+    var isBlank: Bool { string.allSatisfy(\.isWhitespace) }
+}
+
 /// The editable part of a document. The source image is stored once beside it, so this is all a saved edit needs to encode.
 struct DocumentState: Codable, Equatable, Sendable {
     var crop: PixelRect
@@ -280,16 +340,22 @@ struct DocumentState: Codable, Equatable, Sendable {
     var quarters: Int
     /// Drawn on top of the redacted screenshot. Edits saved before arrows existed omit it.
     var arrows: [Arrow]
+    /// Drawn over the arrows. Edits saved before text existed omit it.
+    var texts: [TextNote]
 
-    init(crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = []) {
+    init(
+        crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
+        texts: [TextNote] = []
+    ) {
         self.crop = crop
         self.backdrop = backdrop
         self.redactions = redactions
         self.quarters = quarters
         self.arrows = arrows
+        self.texts = texts
     }
 
-    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows }
+    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows, texts }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -298,10 +364,11 @@ struct DocumentState: Codable, Equatable, Sendable {
         redactions = try c.decode([Redaction].self, forKey: .redactions)
         quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
         arrows = try c.decodeIfPresent([Arrow].self, forKey: .arrows) ?? []
+        texts = try c.decodeIfPresent([TextNote].self, forKey: .texts) ?? []
     }
 }
 
-/// The whole edit. A value: undo is a stack of these. Redactions and arrows are drawn only at render time.
+/// The whole edit. A value: undo is a stack of these. Redactions, arrows and text are drawn only at render time.
 struct ShotDocument: Equatable, Sendable {
     let source: SourceImage
     var crop: PixelRect
@@ -309,6 +376,7 @@ struct ShotDocument: Equatable, Sendable {
     var redactions: [Redaction]
     var quarters: Int
     var arrows: [Arrow]
+    var texts: [TextNote]
 
     init(source: SourceImage, backdrop: Backdrop? = nil) {
         self.source = source
@@ -317,6 +385,7 @@ struct ShotDocument: Equatable, Sendable {
         self.redactions = []
         self.quarters = 0
         self.arrows = []
+        self.texts = []
     }
 
     init(source: SourceImage, state: DocumentState) {
@@ -326,9 +395,11 @@ struct ShotDocument: Equatable, Sendable {
         self.redactions = state.redactions
         self.quarters = state.quarters
         self.arrows = state.arrows
+        self.texts = state.texts
     }
 
     var state: DocumentState {
-        DocumentState(crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows)
+        DocumentState(
+            crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts)
     }
 }

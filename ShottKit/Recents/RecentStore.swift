@@ -179,6 +179,11 @@ actor RecentStore {
             scaled.end = PixelPoint(x: arrow.end.x * sx, y: arrow.end.y * sy)
             return scaled
         }
+        result.texts = state.texts.map { note in
+            var scaled = note
+            scaled.center = PixelPoint(x: note.center.x * sx, y: note.center.y * sy)
+            return scaled
+        }
         return result
     }
 
