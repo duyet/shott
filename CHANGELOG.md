@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.24](https://github.com/duyet/shott/compare/v0.1.23...v0.1.24) (2026-12-07)
+
+
+### Features
+
+* **draw:** add free strokes to the document and the render pipeline ([b850f76](https://github.com/duyet/shott/commit/b850f7610f422b1170e7ed4490ba4b4a4da5ad22))
+* **draw:** turn Arrow into Draw with pen, marker, arrow and eraser ([b52b624](https://github.com/duyet/shott/commit/b52b6241cc7a7d9b82b6a9e0b1d994c0b3f1da0a))
+* **editor:** act on the active screenshot of several ([91171f2](https://github.com/duyet/shott/commit/91171f2e52c6dc3d0b09e2bd55b7169d8d988c23))
+* **editor:** add, pick, order and lay out several screenshots ([e270792](https://github.com/duyet/shott/commit/e2707922fd5c613099fa1bd788b8834bf79447b3))
+* **home:** open up to six photos as one edit ([76218ae](https://github.com/duyet/shott/commit/76218aec300314c3e49d757218614dc7bf10249f))
+* **render:** lay several screenshots out on one backdrop ([6008377](https://github.com/duyet/shott/commit/6008377aee9419b6ed666421865739cdfc2d61fd))
+* **screens:** add a Draw slide and the Draw tool to the store listing ([2f1fad7](https://github.com/duyet/shott/commit/2f1fad7259172b514db91458e9b1e443100bcc61))
+* **text:** add a placeholder note to edit later ([c65945a](https://github.com/duyet/shott/commit/c65945a58f870007d6e4209447fc3c3d0ef4c730))
+
+
+### Bug Fixes
+
+* **asc:** reuse the App Review contact App Store Connect already has ([182b7f7](https://github.com/duyet/shott/commit/182b7f77bc5108db771ab2e55e61b07392990433))
+* **draw:** let a hold on a line copy the words under it ([daab4e0](https://github.com/duyet/shott/commit/daab4e09bf7bb881f1460f71fc06d0fc480233d7))
+* **editor:** keep boxes and scans on the right screenshot of several ([8f6b110](https://github.com/duyet/shott/commit/8f6b110ce07c36f653c5bc90f79063927518079e))
+* **text:** carry on typing after the last word, and measure the note once it settles ([c5c0f9d](https://github.com/duyet/shott/commit/c5c0f9df55bed740170bac843632444c2f2ff99d))
+* **text:** keep a tap on a small note from landing on its size handle ([3bd3cef](https://github.com/duyet/shott/commit/3bd3cef4d4c1545d51f0addd89ec54066a17e7c7))
+* **text:** keep the placeholder out of the tap count and settle the fit ([9a9e464](https://github.com/duyet/shott/commit/9a9e46424e43e33fea7c90f275530ee66cecf944))
+* **text:** size notes against the active image of several screenshots ([0e51906](https://github.com/duyet/shott/commit/0e5190675175fd93776cec98bdc4589fa1fda088))
+
+
+### Refactoring
+
+* **document:** hold the screenshot in ShotImage inside ShotDocument ([acc7f41](https://github.com/duyet/shott/commit/acc7f41a8f9976ed44c851471f03e2e6ac147419))
+
 ## [0.1.23](https://github.com/duyet/shott/compare/v0.1.22...v0.1.23) (2026-12-07)
 
 
