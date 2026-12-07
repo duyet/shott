@@ -47,7 +47,8 @@ README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
 # The website's phone screens (site/public/screens), so shott.duyet.net always shows the current app.
 # The website shows demos, not whole phone screens: each capture is cropped to the part that shows its feature.
 # A crop is (left, top, right, bottom) as fractions of the capture, so it follows the app's layout on every CI run.
-# Each still is (patterns, crop), in the order the page shows them. text is the hold on a word that copies its text.
+# Each still is (patterns, crop), in the order the page shows them. text is the hold on a word that copies its text;
+# label is a note added with the Text tool.
 CANVAS = (0, 0.15, 1, 0.97)  # the editor below its top bar: the picture, its panel or bar
 SITE = {
     "home": (("*home-empty-light*",), (0, 0.12, 1, 0.70)),
@@ -56,6 +57,7 @@ SITE = {
     "redact": (("*2-box-drawn*",), (0, 0.15, 1, 0.57)),
     "hidden": (("*2-auto-hidden*",), (0, 0.13, 1, 0.58)),
     "arrow": (("*2-arrow-drawn",), (0, 0.28, 1, 0.74)),
+    "label": (("*2-label-added",), (0, 0.15, 1, 0.55)),
     "crop": (("*2-crop-panel*",), (0, 0.14, 1, 0.97)),
     "text": (("*2-text-copied*",), (0, 0.13, 1, 0.55)),
     "recent": (("*home-recent*",), (0, 0.46, 1, 0.83)),
@@ -73,6 +75,8 @@ ANIMATIONS = {
     "backdrop": ((("*3-backdrop-panel*",), ("*4-third-gradient*",), ("*5-shadow-raised*",), ("*image-backdrops*",)), (0, 0.14, 1, 0.72)),
     "redact": ((("*2-box-drawn*",), ("*3-box-blurred*",), ("*3-box-pixelated*",), ("*3-box-redacted*",)), (0, 0.15, 1, 0.57)),
     "arrow": (("gif-arrow-*",), (0, 0.12, 1, 0.80)),
+    # Frames 01 and 02 show the panel and the keyboard, with the picture smaller, so the GIF keeps the four styles.
+    "label": ((("gif-label-03",), ("gif-label-04",), ("gif-label-05",), ("gif-label-06",)), (0, 0.15, 1, 0.55)),
     # Frames 03 and 04 catch the turn mid-animation, so the GIF keeps the shot and its first quarter turn.
     "crop": ((("gif-crop-01",), ("gif-crop-02",)), (0, 0.14, 1, 0.97)),
     "editor": ((("*6-ready-to-copy*",), ("*7-copied-frame-2*",), ("*7-copied-frame-4*",), ("*8-back-home*",)), CANVAS),

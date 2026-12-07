@@ -1,0 +1,82 @@
+# Text
+
+A text note puts words on a screenshot: a label that says what to look at. It is drawn over the arrows and exported
+with the picture.
+
+## Where it lives
+
+- Text is the third tool on the bar, after Arrow and before Hide: Backdrop, Arrow, Text, Hide, Crop, then the wand and
+  Copy. Its pastel is sky, the one no other tool used.
+- Five tools, the wand and Copy with its word do not fit a 375 to 402 point phone upright. The bar picks with
+  `ViewThatFits`: Copy with its word where there is room (a Pro Max, an iPad), the ink circle with the symbol alone
+  otherwise. Its label stays "Copy".
+- Copying words out of the picture stays a hold on a word with no panel open. A hold on a note picks the note instead.
+- The loop with a note is open, Text, tap, type, Done, Copy: five taps and the typing.
+
+## Gestures
+
+- Text tool open: a tap on the bare image adds a note there and starts typing. "Add text" in the panel adds one in the
+  middle of the picture for people who do not tap the image.
+- With the tool open or with no panel open, a tap on a note picks it, a tap on the picked note types in it, and a drag
+  moves it. A double tap stays the canvas zoom.
+- The picked note shows its turned box in coral and one handle on its bottom trailing corner (white with a coral ring,
+  like a box's corners). The handle's distance from the center sets the size and its angle the turn, both at once.
+  Within 4 degrees of upright it snaps upright with a selection tap.
+- The center stays inside the crop, so the note stays in reach. Two fingers pan and pinch.
+
+## Typing
+
+- The words are never typed on the zoomed canvas. Under the image (an iPhone upright) the field takes the bar's
+  place and rides above the keyboard, and the Text panel's sheet steps aside while it shows, so the picture stays in
+  view. Beside the image (an iPhone on its side, an iPad) the field sits at the top of the Text panel, which opens if
+  it was closed.
+- The picture follows each letter through the renderer, so what is typed is what Copy exports.
+- Done, a tap away from the note, picking anything else, another tool, Undo and Copy all end the typing. Under the
+  image, Done shows the note with its bar, where it is styled.
+- Adding a note and typing in it are one undo step. A note left empty is removed, so an abandoned tap leaves no note
+  and no step. Typing in a note again is one more step.
+
+## Controls
+
+- `NoteBar` floats next to the picked note when no panel is open, placed with the same code as `RedactionBar` and
+  `ArrowBar`, with the same grab handle. It hides while the note moves and while it is typed in.
+- Row one: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit and Delete. Row two: the
+  five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one.
+  Row three: five color dots (coral, yellow, blue, black, white); a hold opens `RedactPalette`. Row four: a size
+  slider with a small and a large letter at its ends.
+- The Text panel is a single-detent sheet on `Theme.page` with the same controls (`NoteStyleOptions`), "Add text",
+  Delete for the picked note and an ink Done.
+- Picking a note lets go of a box or an arrow, and the other way round, so one bar shows at a time.
+
+## Styles
+
+- Label (default): a rounded pill in the tint with the words in ink or white, whichever reads on it. Reads on any
+  screenshot.
+- Plain: the words in the tint over a thin contrasting edge and a soft shadow, as arrows are drawn.
+- Outline: tinted letters inside a heavy contrasting edge, like a sticker.
+- Highlight: a marker band in the tint at 45% behind each line, the words in ink (white on a dark band).
+- Fonts are Apple's own: SF Rounded heavy, SF bold, New York bold, SF Mono bold and Noteworthy bold for hand. No font is
+  bundled.
+- The size is 0...1 and maps to letters 2% to 12% of the picture's short side, so a note scales with the image. Lines
+  break only where the words have a new line.
+
+## Data and render
+
+- `TextNote` in `Models.swift`: id, the words, a center in image pixels in the turned frame, a size, a turn in radians,
+  a style, a font, an alignment and a `RedactTint`. `ShotDocument.texts` defaults to empty for older Recents.
+- `TextNoteLayout` places the lines, the pill or bands and the box, and turns the box's corners into the picture. The
+  renderer, the hit test, the outline, the handle and the bar's placement all read it, so they cannot disagree.
+- `TextNoteRenderer` draws a note with CoreText, so emoji keep their colors. `MarkRenderer` draws arrows then text in
+  one bitmap, so `Renderer.render` is turn, crop, redactions, arrows, text, then backdrop. The crop shifts and clips a
+  note, and a smaller decode scales its center.
+- A turn of the picture moves the center and keeps the words upright.
+- The last style, font, alignment, color and size are kept in `SharedContainer.defaults` (`SettingKey.textStyle`,
+  `textFont`, `textAlign`, `textTint`, `textSize`). Reset editor choices clears them.
+
+## Accessibility
+
+- Every control is a 44 point target with a label. Style and font buttons read their name and the selected trait.
+- Each note is one VoiceOver element ("Text 1 of 2: Look here", its style and color). A swipe up or down sizes it, its
+  actions move it, Edit types in it and Delete removes it. "Add text" adds one with no tap on the image.
+- The slider's end marks are symbols at a fixed size, so Dynamic Type cannot clip them. The panel scrolls at large
+  sizes.

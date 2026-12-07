@@ -4,8 +4,8 @@ An arrow points at one thing in a screenshot. It is drawn over the redacted pict
 
 ## Where it lives
 
-- Arrow is the fourth tool on the bar, in the slot the Text tool had (a hold on a word still copies text). The bar
-  keeps four tools, the wand and Copy, so it stays one 56 point card.
+- Arrow is the second tool on the bar, after Backdrop. The bar has five tools (Backdrop, Arrow, Text, Hide, Crop),
+  the wand and Copy in one 56 point card. A hold on a word still copies text.
 - It sits next to Hide because both mark the image by a drag. It is not a mode inside Hide: hiding is about privacy,
   and arrows would be lost on people who never open that panel.
 - With no panel open a drag still draws a hide box, the fastest path of the core loop.
