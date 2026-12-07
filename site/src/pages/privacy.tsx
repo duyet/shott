@@ -5,7 +5,7 @@ export function Privacy() {
     <DocPage
       title="Privacy policy"
       meta="Last updated 7 December 2026"
-      intro="Shott edits screenshots on your iPhone. It never uploads your images. If you agree, it sends anonymous usage counts and crash reports to Google Analytics and PostHog, and you can change that in Settings at any time. This website counts visits with Google Analytics."
+      intro="Shott edits screenshots on your iPhone and iPad. It never uploads your images. If you agree, it sends anonymous usage counts and crash reports to Google Analytics and PostHog, and you can change that in Settings at any time. This website counts visits with Google Analytics."
     >
       <DocSection title="What Shott can access">
         <ul>
@@ -16,7 +16,7 @@ export function Privacy() {
             <strong>Pasteboard.</strong> Shott reads the pasteboard when you tap Paste and writes to it when you tap Copy.
           </li>
           <li>
-            <strong>Preferences.</strong> Shott stores your settings, your recent edits and the photos you pick as backdrops in its own folder on your iPhone. Shott never uploads them, and it keeps recent edits and backdrop photos out of iCloud and computer backups. A recent edit keeps the screenshot as it was before you hid anything, so you can change the edit later. Clear recent edits in Settings removes them all, along with the backdrop photos you picked, and deleting the app removes everything.
+            <strong>Preferences.</strong> Shott stores your settings, your recent edits and the photos you pick as backdrops in its own folder on your iPhone or iPad. Shott never uploads them, and it keeps recent edits and backdrop photos out of iCloud and computer backups. A recent edit keeps the screenshot as it was before you hid anything, so you can change the edit later. Clear recent edits in Settings removes them all, along with the backdrop photos you picked, and deleting the app removes everything.
           </li>
         </ul>
       </DocSection>
@@ -33,7 +33,7 @@ export function Privacy() {
             <strong>With every event.</strong> PostHog gets the app version and build, the iOS version, the device family (iPhone or iPad) and the SDK's name and version. Google Analytics records its own standard details, such as the app version, iOS version and device model, and its own automatic events, such as the first open.
           </li>
           <li>
-            <strong>Identifiers.</strong> Google Analytics for Firebase keeps an app instance ID, and PostHog keeps a random ID. Each is made on your iPhone, is not linked to your name or your Apple Account, and is reset when you turn sharing off. Shott does not read the advertising identifier, Google Analytics collection of the vendor identifier is off, and there is no tracking prompt.
+            <strong>Identifiers.</strong> Google Analytics for Firebase keeps an app instance ID, and PostHog keeps a random ID. Each is made on your device, is not linked to your name or your Apple Account, and is reset when you turn sharing off. Shott does not read the advertising identifier, Google Analytics collection of the vendor identifier is off, and there is no tracking prompt.
           </li>
           <li>
             <strong>Google Analytics settings.</strong> Ad storage, ad user data and ad personalization are off.
@@ -51,7 +51,7 @@ export function Privacy() {
         <p>Shott has no account, no ads, no tracking across apps, and no advertising identifier. The only third-party code in the app is the two analytics services above, and they send nothing until you say yes. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
       </DocSection>
       <DocSection title="Retention and deletion">
-        <p>Shott holds no account or personal data on any server. The anonymous events are not linked to you, so they cannot be looked up or deleted by person. PostHog keeps events for at most 12 months, then deletes them. Google keeps event data under the retention setting of its Google Analytics property. Turn sharing off to stop them, and delete the app to remove its preferences and the identifiers from your iPhone.</p>
+        <p>Shott holds no account or personal data on any server. The anonymous events are not linked to you, so they cannot be looked up or deleted by person. PostHog keeps events for at most 12 months, then deletes them. Google keeps event data under the retention setting of its Google Analytics property. Turn sharing off to stop them, and delete the app to remove its preferences and the identifiers from your device.</p>
       </DocSection>
       <DocSection title="Children">
         <p>Shott collects only the anonymous usage and crash data above, and nothing that identifies anyone, including children.</p>
