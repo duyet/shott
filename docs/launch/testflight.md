@@ -54,7 +54,7 @@ Thanks for testing Shott. Please try these, in this order.
 4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
 5. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size, and that what you hid is hidden.
 6. Hold a finger on a word in the image to copy its text. Try a QR code.
-7. Tap Text, tap the image and type a note, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it.
+7. Tap Text, tap the note that appears and type, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it.
 8. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
 9. Use the export button at the top right to save to Photos and to share.
 10. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
@@ -72,7 +72,7 @@ What I most want to know
 Include your iPhone or iPad model and iOS version if something breaks.
 ```
 
-Count: 1949/4000
+Count: 1954/4000
 
 ## How testers send feedback
 

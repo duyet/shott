@@ -11,30 +11,40 @@ with the picture.
   `ViewThatFits`: Copy with its word where there is room (a Pro Max, an iPad), the ink circle with the symbol alone
   otherwise. Its label stays "Copy".
 - Copying words out of the picture stays a hold on a word with no panel open. A hold on a note picks the note instead.
-- The loop with a note is open, Text, tap, type, Done, Copy: five taps and the typing.
+- The loop with a note is open, Text (a placeholder note appears), tap the note, type, Done, Copy: five taps and the
+  typing. A note nobody edits keeps its placeholder and is exported.
 
 ## Gestures
 
-- Text tool open: a tap on the bare image adds a note there and starts typing. "Add text" in the panel adds one in the
-  middle of the picture for people who do not tap the image.
-- With the tool open or with no panel open, a tap on a note picks it, a tap on the picked note types in it, and a drag
-  moves it. A double tap stays the canvas zoom.
+- Opening the Text tool adds a note whose words are the placeholder "Text" at the center of the visible picture, in the
+  last remembered look. It is picked and no keyboard opens, so it can be moved and styled first. One undo step.
+  Opening the tool again while a note is picked adds nothing.
+- Text tool open: a tap on the bare image adds another placeholder note there, picked, with no keyboard. "Add text"
+  in the panel adds one in the middle of the picture for people who do not tap the image.
+- With the tool open or with no panel open, a tap on a note picks it, a tap on the picked note edits its words (the
+  whole placeholder is selected, so the first letter replaces it), and a drag moves it. A double tap stays the canvas
+  zoom.
 - The picked note shows its turned box in coral and one handle on its bottom trailing corner (white with a coral ring,
   like a box's corners). The handle's distance from the center sets the size and its angle the turn, both at once.
-  Within 4 degrees of upright it snaps upright with a selection tap.
+  The size follows the finger continuously, with no steps. Only the turn snaps: within 4 degrees of upright it snaps
+  upright with a selection tap.
+- Size has two limits and nothing else: a small minimum (letters 2% of the picture's short side) and the picture
+  (the turned box never grows past the visible picture, `TextNoteLayout.largestSize`; the hard ceiling is letters as
+  tall as the short side, `TextNoteLayout.maxSize`). Pinching the picked note is not used, so a pinch stays the canvas
+  zoom.
 - The center stays inside the crop, so the note stays in reach. Two fingers pan and pinch.
 
 ## Typing
 
-- The words are never typed on the zoomed canvas. Under the image (an iPhone upright) the field takes the bar's
+- The words are never typed on the zoomed canvas, and only after a tap on a note (or Edit). Under the image (an iPhone upright) the field takes the bar's
   place and rides above the keyboard, and the Text panel's sheet steps aside while it shows, so the picture stays in
   view. Beside the image (an iPhone on its side, an iPad) the field sits at the top of the Text panel, which opens if
   it was closed.
 - The picture follows each letter through the renderer, so what is typed is what Copy exports.
 - Done, a tap away from the note, picking anything else, another tool, Undo and Copy all end the typing. Under the
   image, Done shows the note with its bar, where it is styled.
-- Adding a note and typing in it are one undo step. A note left empty is removed, so an abandoned tap leaves no note
-  and no step. Typing in a note again is one more step.
+- Adding a note is one undo step. Editing its words is one more, however many letters. Clearing all the words while
+  editing removes the note as that step, so no empty note is left, and Undo brings the words back.
 
 ## Controls
 
@@ -43,7 +53,8 @@ with the picture.
 - Row one: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit and Delete. Row two: the
   five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one.
   Row three: five color dots (coral, yellow, blue, black, white); a hold opens `RedactPalette`. Row four: a size
-  slider with a small and a large letter at its ends.
+  slider with a small and a large letter at its ends, for quick sizes. A note the handle made bigger than the slider's
+  top shows the slider at its top and keeps its size until the slider is moved.
 - The Text panel is a single-detent sheet on `Theme.page` with the same controls (`NoteStyleOptions`), "Add text",
   Delete for the picked note and an ink Done.
 - Picking a note lets go of a box or an arrow, and the other way round, so one bar shows at a time.
@@ -57,12 +68,13 @@ with the picture.
 - Highlight: a marker band in the tint at 45% behind each line, the words in ink (white on a dark band).
 - Fonts are Apple's own: SF Rounded heavy, SF bold, New York bold, SF Mono bold and Noteworthy bold for hand. No font is
   bundled.
-- The size is 0...1 and maps to letters 2% to 12% of the picture's short side, so a note scales with the image. Lines
-  break only where the words have a new line.
+- The size maps to a share of the picture's short side, so a note scales with the image and survives a crop: 0...1 is
+  letters 2% to 12% of it (the slider's span), and a bigger size keeps growing the same way, up to 100%. Lines break
+  only where the words have a new line.
 
 ## Data and render
 
-- `TextNote` in `Models.swift`: id, the words, a center in image pixels in the turned frame, a size, a turn in radians,
+- `TextNote` in `Models.swift`: id, the words, a center in image pixels in the turned frame, a size (above 1 when the handle made it bigger than the slider), a turn in radians,
   a style, a font, an alignment and a `RedactTint`. `ShotDocument.texts` defaults to empty for older Recents.
 - `TextNoteLayout` places the lines, the pill or bands and the box, and turns the box's corners into the picture. The
   renderer, the hit test, the outline, the handle and the bar's placement all read it, so they cannot disagree.
@@ -72,6 +84,12 @@ with the picture.
 - A turn of the picture moves the center and keeps the words upright.
 - The last style, font, alignment, color and size are kept in `SharedContainer.defaults` (`SettingKey.textStyle`,
   `textFont`, `textAlign`, `textTint`, `textSize`). Reset editor choices clears them.
+
+## Captures
+
+The UI tests (`UITests/TextFlowTests.swift`) attach `1 Label panel` (the placeholder just after Text opens),
+`Label typing`, `2 Label added` (the store slide and site crop), `Label style ...`, the `gif-label-NN` frames and
+`Label-large`, a placeholder dragged by its corner handle to well past the slider's top.
 
 ## Accessibility
 

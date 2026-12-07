@@ -269,7 +269,8 @@ struct NoteOverlay: View {
         let ratio = hypot(now.dx, now.dy) / startLength
         var next = note
         let fontSize = TextNoteLayout.fontSize(note.size, shortSide: shortSide) * Double(ratio)
-        next.size = TextNoteLayout.size(forFontSize: fontSize, shortSide: shortSide)
+        next.size = model.clampedTextSize(
+            TextNoteLayout.size(forFontSize: fontSize, shortSide: shortSide), for: note)
         let angle = note.rotation + Double(atan2(now.dy, now.dx) - atan2(start.dy, start.dx))
         let rotation = remainder(angle, 2 * Double.pi)
         let upright = abs(rotation) < Self.snapAngle

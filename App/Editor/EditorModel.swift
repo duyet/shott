@@ -543,6 +543,9 @@ final class EditorModel {
             isAutomatic = false
         }
         panel = tool
+        // Text opens with a note already on the picture, to move, style and edit. A note that is picked stays the
+        // one the panel works on.
+        if tool == .text, selectedTextID == nil { addTextInView() }
         analytics.track(.toolOpened(tool))
     }
 
@@ -1377,23 +1380,27 @@ final class EditorModel {
         }
     }
 
-    /// Adds an empty note at `point`, in image pixels, with the current look, and starts typing in it. Adding and
-    /// typing are one undo step, and a note left empty leaves no step at all.
+    /// Adds a note holding the placeholder at `point`, in image pixels, with the current look, and picks it. Nothing is
+    /// typed yet and no keyboard opens: the words are edited later (`editText`). One undo step.
     @discardableResult
     func addText(at point: PixelPoint) -> TextNote {
         endGesture()
-        beginGesture()
         let note = TextNote(
-            string: "", center: point, size: textSize, style: textStyle, font: textFont, align: textAlign,
-            tint: textTint)
+            string: TextNote.placeholder, center: point, size: textSize, style: textStyle, font: textFont,
+            align: textAlign, tint: textTint)
         apply { $0.activeImage.texts.append(note) }
         selection = .text(note.id)
-        editingTextID = note.id
         return note
     }
 
-    /// For people who don't tap the image: adds a note in the middle of the picture and starts typing in it. A note
-    /// added exactly over another would hide it, so it steps down and to the right until it no longer does.
+    /// Whether the note being typed in still holds the placeholder, so the field selects it and typing replaces it.
+    var isEditingPlaceholder: Bool {
+        guard let id = editingTextID else { return false }
+        return document.activeImage.texts.first { $0.id == id }?.string == TextNote.placeholder
+    }
+
+    /// For people who don't tap the image: adds a note in the middle of the picture. A note added exactly over
+    /// another would hide it, so it steps down and to the right until it no longer does.
     func addTextInView() {
         let crop = Layout.effectiveCrop(document.activeImage).cgRect
         let center = CGPoint(x: crop.midX, y: crop.midY)
@@ -1487,13 +1494,27 @@ final class EditorModel {
         updateText(selected.id) { $0.tint = tint }
     }
 
-    /// Sets how big new notes are, 0...1. When a note is picked, it changes that note too.
+    /// Sets how big new notes are, 0...1. When a note is picked, it changes that note too, up to the size where it
+    /// still fits the picture.
     func chooseTextSize(_ size: Double) {
-        let clamped = Self.unitRange(size)
-        textSize = clamped
-        defaults.set(clamped, forKey: SettingKey.textSize)
-        guard let selected = selectedText, selected.size != clamped else { return }
-        updateText(selected.id) { $0.size = clamped }
+        let remembered = Self.unitRange(size)
+        textSize = remembered
+        defaults.set(remembered, forKey: SettingKey.textSize)
+        guard let selected = selectedText else { return }
+        let fitted = clampedTextSize(size, for: selected)
+        guard selected.size != fitted else { return }
+        updateText(selected.id) { $0.size = fitted }
+    }
+
+    /// `size` held between the smallest note and the biggest that still fits the picture's visible part. A note that
+    /// already overflows, with long words, may still shrink and is never forced smaller.
+    func clampedTextSize(_ size: Double, for note: TextNote) -> Double {
+        let crop = Layout.effectiveCrop(document)
+        let oriented = document.orientedSize
+        let largest = TextNoteLayout.largestSize(
+            of: note, fitting: CGSize(width: crop.width, height: crop.height),
+            shortSide: Double(min(oriented.width, oriented.height)))
+        return min(max(size, 0), max(largest, note.size))
     }
 
     /// Removes the picked note as one undo step. Typing in it ends first.

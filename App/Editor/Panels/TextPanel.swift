@@ -61,5 +61,5 @@ struct TextPanel: View {
     }
 
     static let hint =
-        "Tap the image to add words. Tap a note again to type, drag it to move, and drag its corner to size and turn it."
+        "Tap the image to add a note. Tap a note again to edit its words, drag it to move, and drag its corner to size and turn it."
 }

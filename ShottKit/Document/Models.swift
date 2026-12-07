@@ -332,8 +332,8 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var string: String
     var center: PixelPoint
-    /// How big, 0...1. `TextNoteLayout.fontSize` maps it to a share of the picture's short side, so a note scales
-    /// with the picture.
+    /// How big. 0...1 is the size slider's span; the corner handle can take it higher, up to `TextNoteLayout.maxSize`.
+    /// `TextNoteLayout.fontSize` maps it to a share of the picture's short side, so a note scales with the picture.
     var size: Double
     /// Clockwise, in radians.
     var rotation: Double
@@ -343,6 +343,8 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
     var tint: RedactTint
 
     static let defaultSize = 0.35
+    /// The words a new note holds until they are edited, so a note is on the picture before anything is typed.
+    static let placeholder = "Text"
 
     init(
         id: UUID = UUID(), string: String, center: PixelPoint, size: Double = TextNote.defaultSize,
@@ -352,7 +354,7 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.id = id
         self.string = string
         self.center = center
-        self.size = min(max(size, 0), 1)
+        self.size = min(max(size, 0), TextNoteLayout.maxSize)
         self.rotation = rotation
         self.style = style
         self.font = font

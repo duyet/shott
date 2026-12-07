@@ -32,9 +32,20 @@ struct TextNoteModelTests {
         #expect(reopened.texts == document.activeImage.texts)
     }
 
+    /// The slider spans 0...1, and a note can grow past it up to letters as tall as the picture.
     @Test func aNewNoteKeepsItsSizeInRange() {
-        #expect(TextNote(string: "a", center: PixelPoint(x: 0, y: 0), size: 4).size == 1)
+        #expect(TextNote(string: "a", center: PixelPoint(x: 0, y: 0), size: 4).size == 4)
+        #expect(TextNote(string: "a", center: PixelPoint(x: 0, y: 0), size: 400).size == TextNoteLayout.maxSize)
         #expect(TextNote(string: "a", center: PixelPoint(x: 0, y: 0), size: -1).size == 0)
+    }
+
+    /// A size above the slider's top comes back from a save exactly as it was.
+    @Test func aSizeAboveTheSliderSurvivesTheRoundTrip() throws {
+        let note = TextNote(string: "Big", center: PixelPoint(x: 40, y: 40), size: 3.25)
+        let state = DocumentState(
+            crop: PixelRect(x: 0, y: 0, width: 100, height: 100), backdrop: nil, redactions: [], texts: [note])
+        let decoded = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(state))
+        #expect(decoded.texts.first?.size == 3.25)
     }
 
     /// A quarter turn moves the center with the picture and keeps the words upright: `(x, y)` in a 100 by 200
@@ -73,7 +84,23 @@ struct TextNoteLayoutTests {
         #expect(abs(TextNoteLayout.fontSize(1, shortSide: 1000) - 120) < 1e-9)
         let size = TextNoteLayout.fontSize(0.35, shortSide: 1000)
         #expect(abs(TextNoteLayout.size(forFontSize: size, shortSide: 1000) - 0.35) < 1e-9)
-        #expect(TextNoteLayout.size(forFontSize: 5000, shortSide: 1000) == 1)
+        #expect(TextNoteLayout.size(forFontSize: 5000, shortSide: 1000) == TextNoteLayout.maxSize)
+        #expect(abs(TextNoteLayout.fontSize(TextNoteLayout.maxSize, shortSide: 1000) - 1000) < 1e-9)
+        let big = TextNoteLayout.fontSize(4, shortSide: 1000)
+        #expect(abs(big - 420) < 1e-9, "A size above 1 keeps growing")
+        #expect(abs(TextNoteLayout.size(forFontSize: big, shortSide: 1000) - 4) < 1e-9)
+    }
+
+    /// The largest size is where the turned box just fills the area, whichever side meets it first.
+    @Test func theLargestSizeFillsTheArea() {
+        let note = TextNote(string: "Look here", center: PixelPoint(x: 500, y: 500), rotation: 0.4)
+        let area = CGSize(width: 800, height: 600)
+        let grown = TextNote(
+            id: note.id, string: note.string, center: note.center,
+            size: TextNoteLayout.largestSize(of: note, fitting: area, shortSide: 1000), rotation: note.rotation)
+        let bounds = TextNoteLayout(grown, shortSide: 1000).bounds
+        #expect(bounds.width <= 800.5 && bounds.height <= 600.5)
+        #expect(bounds.width > 790 || bounds.height > 590, "It stops where a side meets the picture")
     }
 
     @Test func theBoxIsCenteredOnTheNote() {
@@ -227,6 +254,19 @@ struct TextNoteRenderTests {
                 against: PixelGrid(try Renderer.render(makeDocument(), maxPixel: 200))))
         #expect(abs(half.width * 2 - full.width) < 8)
         #expect(abs(half.midX * 2 - full.midX) < 4)
+    }
+
+    /// A size above the slider's top draws, and draws bigger than the slider's top does.
+    @Test func aSizeAboveTheSliderRenders() throws {
+        let base = PixelGrid(try Renderer.render(makeDocument()))
+        func ink(_ size: Double) throws -> CGRect {
+            let note = TextNote(string: "Hi", center: PixelPoint(x: 200, y: 200), size: size, style: .plain, tint: .blue)
+            let grid = PixelGrid(try Renderer.render(makeDocument([note])))
+            return try #require(inkBounds(grid, against: base))
+        }
+        let top = try ink(1)
+        let above = try ink(2)
+        #expect(above.height > top.height * 1.5)
     }
 
     @Test func anEmptyNoteDrawsNothing() throws {

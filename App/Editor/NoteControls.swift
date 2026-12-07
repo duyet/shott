@@ -185,7 +185,8 @@ struct NoteSizeSlider: View {
 
     private var size: Binding<Double> {
         Binding(
-            get: { model.activeText.size },
+            // A note the corner handle made bigger than the slider's top shows the slider at its top, and stays as big.
+            get: { min(model.activeText.size, 1) },
             set: { model.chooseTextSize($0) }
         )
     }
@@ -321,6 +322,8 @@ struct NoteTypingField: View {
     let model: EditorModel
     let onDone: () -> Void
     @FocusState private var isFocused: Bool
+    /// A note still holding the placeholder opens with all of it selected, so the first letter replaces it.
+    @State private var selection: TextSelection?
 
     private var words: Binding<String> {
         Binding(
@@ -331,7 +334,7 @@ struct NoteTypingField: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Type your text", text: words, axis: .vertical)
+            TextField("Type your text", text: words, selection: $selection, axis: .vertical)
                 .lineLimit(1...4)
                 .font(.body.weight(.semibold))
                 .focused($isFocused)
@@ -356,6 +359,10 @@ struct NoteTypingField: View {
             // A beat after the field appears, so a sheet stepping aside does not take the focus back.
             try? await Task.sleep(for: .milliseconds(150))
             isFocused = true
+            guard model.isEditingPlaceholder else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            let text = words.wrappedValue
+            selection = TextSelection(range: text.startIndex..<text.endIndex)
         }
         .onChange(of: isFocused) { wasFocused, focused in
             if wasFocused, !focused, model.isEditingText { onDone() }

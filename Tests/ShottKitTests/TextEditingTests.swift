@@ -19,59 +19,111 @@ struct TextEditingTests {
         try #require(UserDefaults(suiteName: "TextEditingTests.\(UUID().uuidString)"))
     }
 
-    /// Types words the way the field does: one change per letter, then Done.
+    /// Types words the way the field does: it starts editing the picked note, then one change per letter, then Done.
     private func type(_ words: String, in model: EditorModel) {
+        if !model.isEditingText, let id = model.selectedTextID { model.editText(id) }
         for end in words.indices.dropFirst() + [words.endIndex] {
             model.setTextString(String(words[..<end]))
         }
         model.finishEditingText()
     }
 
-    /// A tap adds a note and starts typing. However many letters are typed, adding and typing are one undo step.
-    @Test func addingAndTypingIsOneUndoStep() throws {
+    /// Opening Text puts a placeholder note on the picture at once, picked, with no typing and no keyboard. It is one
+    /// undo step, and opening the tool again does not add a second note.
+    @Test func openingTextAddsAPlaceholderNote() throws {
         let model = try makeModel()
         model.open(.text)
         #expect(model.isSelecting, "The Text tool takes touches on the image")
-        model.addText(at: PixelPoint(x: 100, y: 120))
-        #expect(model.isEditingText)
-        type("Look here", in: model)
-        #expect(!model.isEditingText)
         let note = try #require(model.selectedText)
         #expect(model.document.activeImage.texts == [note])
-        #expect(note.string == "Look here" && note.center == PixelPoint(x: 100, y: 120))
+        #expect(note.string == TextNote.placeholder && note.center == PixelPoint(x: 100, y: 200))
+        #expect(!model.isEditingText, "No keyboard opens for the placeholder")
+
+        model.open(.text)
+        #expect(model.document.activeImage.texts == [note], "A note that is picked stays the one the panel works on")
 
         model.undo()
         #expect(model.document.activeImage.texts.isEmpty)
-        #expect(!model.canUndo, "The add and the letters were one step")
+        #expect(!model.canUndo, "The placeholder was one step")
         model.redo()
         #expect(model.document.activeImage.texts == [note])
     }
 
-    /// A tap that adds a note and is left with no words leaves nothing: no note, no step for Undo.
-    @Test func aNoteLeftEmptyLeavesNothing() throws {
+    /// A tap on the image with Text open adds the placeholder there, in the last look.
+    @Test func aTapAddsAPlaceholderAtThePoint() throws {
+        let model = try makeModel()
+        model.chooseTextStyle(.outline)
+        model.open(.text)
+        model.addText(at: PixelPoint(x: 100, y: 120))
+        #expect(model.document.activeImage.texts.count == 2)
+        let note = try #require(model.selectedText)
+        #expect(note.string == TextNote.placeholder && note.center == PixelPoint(x: 100, y: 120))
+        #expect(note.style == .outline && !model.isEditingText)
+        model.undo()
+        #expect(model.document.activeImage.texts.count == 1, "The tap was one step")
+    }
+
+    /// Editing starts on the placeholder, which the field selects, and typing replaces it as one more step.
+    @Test func editingReplacesThePlaceholder() throws {
+        let model = try makeModel()
+        model.addText(at: PixelPoint(x: 100, y: 120))
+        let id = try #require(model.selectedTextID)
+        model.editText(id)
+        #expect(model.isEditingText && model.isEditingPlaceholder)
+        type("Look here", in: model)
+        #expect(!model.isEditingText)
+        #expect(model.selectedText?.string == "Look here")
+        #expect(model.selectedText?.center == PixelPoint(x: 100, y: 120))
+
+        model.undo()
+        #expect(model.selectedText?.string == TextNote.placeholder, "The words were one step")
+        model.undo()
+        #expect(model.document.activeImage.texts.isEmpty)
+    }
+
+    /// A note nobody edits keeps the placeholder and exports like any note.
+    @Test func aNoteNeverEditedKeepsThePlaceholder() async throws {
+        let model = try makeModel()
+        model.open(.text)
+        let png = try await model.exportPNG()
+        #expect(!png.isEmpty)
+        #expect(model.document.activeImage.texts.map(\.string) == [TextNote.placeholder])
+    }
+
+    /// Clearing all the words while editing deletes the note, as one step Undo brings back.
+    @Test func clearingTheWordsDeletesTheNote() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 50, y: 50))
+        let id = try #require(model.selectedTextID)
+        model.editText(id)
         model.setTextString("  ")
         model.finishEditingText()
         #expect(model.document.activeImage.texts.isEmpty)
         #expect(model.selectedText == nil)
-        #expect(!model.canUndo)
+        model.undo()
+        #expect(model.document.activeImage.texts.first?.string == TextNote.placeholder)
     }
 
     /// Typing ends on every way out of it: picking something else, another tool, Undo and Copy. An empty note never
     /// survives one, or the bar would mark Text in use for nothing.
     @Test func everyWayOutOfTypingEndsIt() async throws {
         let model = try makeModel()
-        model.addText(at: PixelPoint(x: 50, y: 50))
+        func emptyEdit(at point: PixelPoint) {
+            model.addText(at: point)
+            if let id = model.selectedTextID { model.editText(id) }
+            model.setTextString("")
+        }
+        emptyEdit(at: PixelPoint(x: 50, y: 50))
         model.selectArrow(nil)
         model.addArrow()
         #expect(!model.isEditingText && model.document.activeImage.texts.isEmpty, "Picking an arrow ends the typing")
 
-        model.addText(at: PixelPoint(x: 50, y: 50))
+        emptyEdit(at: PixelPoint(x: 50, y: 50))
         model.open(.crop)
         #expect(!model.isEditingText && !model.isInUse(.text), "Another tool ends the typing")
 
         model.addText(at: PixelPoint(x: 50, y: 50))
+        if let id = model.selectedTextID { model.editText(id) }
         model.setTextString("Hi")
         _ = try await model.exportPNG()
         #expect(!model.isEditingText && model.document.activeImage.texts.count == 1, "Copy keeps the typed words")
@@ -84,7 +136,6 @@ struct TextEditingTests {
         type("Hi", in: model)
         let note = try #require(model.selectedText)
 
-        model.editText(note.id)
         type("Hello", in: model)
         #expect(model.selectedText?.string == "Hello")
         model.undo()
@@ -173,7 +224,6 @@ struct TextEditingTests {
     @Test func thePickedNoteStaysPickedWhenTheTextToolCloses() throws {
         let model = try makeModel()
         model.open(.text)
-        model.addTextInView()
         type("Hi", in: model)
         let note = try #require(model.selectedText)
         model.panel = nil
@@ -230,5 +280,50 @@ struct TextEditingTests {
         // Inside the pill, between its edge and the words.
         let pixel = PixelGrid(image).pixel(Int(box.minX) + 3, 200)
         #expect(abs(pixel.r - 0x3B) <= 3 && abs(pixel.g - 0x82) <= 3 && abs(pixel.b - 0xF6) <= 3)
+    }
+
+    /// A drag on the corner handle sizes a note past the slider's top, with no snapping on the way, and the whole
+    /// drag is one undo step.
+    @Test func theHandleSizesPastTheSliderInOneStep() throws {
+        let model = try makeModel()
+        model.addText(at: PixelPoint(x: 100, y: 200))
+        let id = try #require(model.selectedTextID)
+        let origin = try #require(model.beginTextReshape(id))
+        var sizes: [Double] = []
+        for ratio in [1.3, 1.8, 2.4, 3] {
+            var next = origin
+            let fontSize = TextNoteLayout.fontSize(origin.size, shortSide: 200) * ratio
+            next.size = model.clampedTextSize(TextNoteLayout.size(forFontSize: fontSize, shortSide: 200), for: origin)
+            model.setText(next)
+            sizes.append(next.size)
+        }
+        model.finishTextGesture()
+        #expect(sizes == sizes.sorted() && Set(sizes).count == sizes.count, "Each step is a size of its own")
+        let grown = try #require(model.selectedText)
+        #expect(grown.size > 1, "The note is bigger than the slider's top")
+        model.undo()
+        #expect(model.selectedText?.size == origin.size)
+        #expect(model.document.activeImage.texts.count == 1, "The drag was one step, and the add is still there")
+    }
+
+    /// The only top limit is the picture: a request for a huge note stops where the note's box fills the visible
+    /// picture, and a crop makes that limit smaller.
+    @Test func aNoteCanGrowUntilItFillsThePicture() throws {
+        let model = try makeModel()
+        model.addText(at: PixelPoint(x: 100, y: 200))
+        let note = try #require(model.selectedText)
+        let size = model.clampedTextSize(TextNoteLayout.maxSize, for: note)
+        #expect(size > 1 && size < TextNoteLayout.maxSize)
+        var big = note
+        big.size = size
+        let bounds = TextNoteLayout(big, shortSide: 200).bounds
+        #expect(bounds.width <= 200.5 && bounds.width > 190, "As wide as the picture: \(bounds)")
+        #expect(model.clampedTextSize(-3, for: note) == 0, "The small minimum")
+
+        model.chooseTextSize(1)
+        #expect(model.selectedText?.size == 1)
+        model.chooseTextSize(TextNoteLayout.maxSize)
+        #expect(abs((model.selectedText?.size ?? 0) - size) < 1e-6)
+        #expect(model.textSize == 1, "The next note starts at a slider size")
     }
 }

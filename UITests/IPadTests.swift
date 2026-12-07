@@ -88,12 +88,14 @@ final class IPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
         app.buttons["tool.text"].tap()
-        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
-        XCTAssertTrue(surface.waitForExistence(timeout: 5))
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
+        XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
+        placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the image starts typing")
-        field.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
+        // The field selects the placeholder a beat after it takes the focus, so typing replaces it.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 0.8)
         field.typeText("Look here")
         let keyboard = app.keyboards.firstMatch
         if keyboard.exists {
@@ -199,12 +201,14 @@ final class IPadTests: XCTestCase {
     func testStoreText() {
         let app = launchFixture()
         app.buttons["tool.text"].tap()
-        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
-        XCTAssertTrue(surface.waitForExistence(timeout: 5))
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
+        XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
+        placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the image starts typing")
-        field.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
+        // The field selects the placeholder a beat after it takes the focus, so typing replaces it.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 0.8)
         field.typeText("Look here")
         // The simulator's first keyboard shows a slide-to-type tip over the screen.
         let tip = app.buttons["Continue"]

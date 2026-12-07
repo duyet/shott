@@ -24,20 +24,33 @@ struct TextNoteLayout {
     /// Local space to picture pixels: the turn, then the move to the center.
     let transform: CGAffineTransform
 
-    /// The smallest and the largest letters, as shares of the picture's short side.
+    /// The letters' share of the picture's short side that the size slider's 0...1 spans. The smallest share is also
+    /// the smallest a note can be.
     static let sizeRange: ClosedRange<Double> = 0.02...0.12
 
-    /// The font size in picture pixels for a 0...1 size, so a note keeps its weight on any size of picture.
+    /// The biggest size a note can have: letters as tall as the picture's short side. The corner handle reaches it.
+    static let maxSize = (1 - sizeRange.lowerBound) / (sizeRange.upperBound - sizeRange.lowerBound)
+
+    /// The font size in picture pixels for a size, so a note keeps its weight on any size of picture.
     static func fontSize(_ size: Double, shortSide: Double) -> Double {
-        let share = sizeRange.lowerBound + min(max(size, 0), 1) * (sizeRange.upperBound - sizeRange.lowerBound)
+        let share = sizeRange.lowerBound + min(max(size, 0), maxSize) * (sizeRange.upperBound - sizeRange.lowerBound)
         return max(share * shortSide, 4)
     }
 
-    /// The 0...1 size that gives `fontSize` pixels, for a handle that sizes a note by dragging.
+    /// The size that gives `fontSize` pixels, for a handle that sizes a note by dragging.
     static func size(forFontSize fontSize: Double, shortSide: Double) -> Double {
         let share = fontSize / max(shortSide, 1)
         let size = (share - sizeRange.lowerBound) / (sizeRange.upperBound - sizeRange.lowerBound)
-        return min(max(size, 0), 1)
+        return min(max(size, 0), maxSize)
+    }
+
+    /// The biggest size at which `note`, with its words and turn, still fits in `area` (picture pixels). The box
+    /// grows in step with the letters, so one layout at the current size gives the answer.
+    static func largestSize(of note: TextNote, fitting area: CGSize, shortSide: Double) -> Double {
+        let bounds = TextNoteLayout(note, shortSide: shortSide).bounds
+        guard bounds.width > 0, bounds.height > 0 else { return maxSize }
+        let grow = min(area.width / bounds.width, area.height / bounds.height)
+        return size(forFontSize: fontSize(note.size, shortSide: shortSide) * grow, shortSide: shortSide)
     }
 
     init(_ note: TextNote, shortSide: Double) {
