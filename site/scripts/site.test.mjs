@@ -30,6 +30,14 @@ test("no page presents the app as a beta", async () => {
   }
 });
 
+test("the launch film plays with English captions, and phones get the vertical cut", async () => {
+  const html = await page("index.html");
+  assert.match(html, /<video[^>]*poster="\/film\/poster-16x9.jpg"[^>]*><source src="\/film\/shott-launch-16x9.mp4" type="video\/mp4"\/?><track kind="captions" src="\/film\/shott-launch-16x9.vtt"/);
+  assert.match(html, /sm:hidden"><video[^>]*poster="\/film\/poster-9x16.jpg"[^>]*><source src="\/film\/shott-launch-9x16.mp4"/);
+  const vtt = await readFile(path.join(dist, "film", "shott-launch-16x9.vtt"), "utf8");
+  assert.match(vtt, /^WEBVTT\n\n1\n00:00:\d\d\.\d{3} --> /);
+});
+
 test("the QR asset encodes the listing url on a white background", async () => {
   const svg = await readFile(path.join(dist, "app-store-qr.svg"), "utf8");
   assert.match(svg, /<path fill="#ffffff" d="M0 0h37v37H0z"\/>/);

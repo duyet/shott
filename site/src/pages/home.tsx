@@ -186,6 +186,25 @@ export function Home() {
         </ol>
       </section>
 
+<section id="film" aria-label="Launch film" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
+        <h2 className="text-4xl tracking-tight sm:text-5xl">
+          <Headline light="See it in " bold="action" />
+        </h2>
+        <p className="mt-3 max-w-xl text-lg text-muted-foreground">Before you send a screenshot: hide what is private, add a backdrop, copy.</p>
+        <div className="mt-8 overflow-hidden rounded-[2rem] shadow-xl shadow-black/15 max-sm:hidden">
+          <video controls playsInline preload="none" poster="/film/poster-16x9.jpg" className="block aspect-video w-full">
+            <source src="/film/shott-launch-16x9.mp4" type="video/mp4" />
+            <track kind="captions" src="/film/shott-launch-16x9.vtt" srcLang="en" label="English" default />
+          </video>
+        </div>
+        {/* Phones get the vertical cut, with captions burned in for muted autoplay feeds. */}
+        <div className="mx-auto mt-8 w-full max-w-sm overflow-hidden rounded-[2rem] shadow-xl shadow-black/15 sm:hidden">
+          <video controls playsInline preload="none" poster="/film/poster-9x16.jpg" className="block aspect-[9/16] w-full">
+            <source src="/film/shott-launch-9x16.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </section>
+
       <section id="features" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
         <h2 className="text-4xl tracking-tight sm:text-5xl">
           <Headline light="What Shott " bold="does" />
