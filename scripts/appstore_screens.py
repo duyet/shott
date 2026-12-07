@@ -58,7 +58,7 @@ SITE = {
     "hidden": (("*2-auto-hidden*",), (0, 0.13, 1, 0.58)),
     "arrow": (("*2-arrow-drawn",), (0, 0.28, 1, 0.74)),
     "draw": (("*draw-marker",), (0, 0.14, 1, 0.84)),
-    "multi": (("*Multi-grid",), (0, 0.12, 1, 0.97)),
+    "multi": (("*multi-grid",), (0, 0.12, 1, 0.97)),
     "label": (("*2-label-added",), (0, 0.15, 1, 0.55)),
     "crop": (("*2-crop-panel*",), (0, 0.14, 1, 0.97)),
     "text": (("*2-text-copied*",), (0, 0.13, 1, 0.55)),
