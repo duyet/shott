@@ -42,10 +42,11 @@ struct TextNoteModelTests {
     /// A size above the slider's top comes back from a save exactly as it was.
     @Test func aSizeAboveTheSliderSurvivesTheRoundTrip() throws {
         let note = TextNote(string: "Big", center: PixelPoint(x: 40, y: 40), size: 3.25)
-        let state = DocumentState(
-            crop: PixelRect(x: 0, y: 0, width: 100, height: 100), backdrop: nil, redactions: [], texts: [note])
+        let image = ImageState(
+            id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100), redactions: [], texts: [note])
+        let state = DocumentState(images: [image], backdrop: nil)
         let decoded = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(state))
-        #expect(decoded.texts.first?.size == 3.25)
+        #expect(decoded.images.first?.texts.first?.size == 3.25)
     }
 
     /// A quarter turn moves the center with the picture and keeps the words upright: `(x, y)` in a 100 by 200
