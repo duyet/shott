@@ -232,7 +232,8 @@ struct TextNoteRenderTests {
     @Test func anEmptyNoteDrawsNothing() throws {
         let plain = RenderFixture.document(width: 200, height: 200)
         let image = try MarkRenderer.marked(
-            plain.source.cgImage, arrows: [], notes: [TextNote(string: "  ", center: PixelPoint(x: 100, y: 100))],
+            plain.source.cgImage, strokes: [], arrows: [],
+            notes: [TextNote(string: "  ", center: PixelPoint(x: 100, y: 100))],
             crop: plain.crop, shortSide: 200, size: PixelSize(width: 200, height: 200))
         #expect(image === plain.source.cgImage, "With nothing to draw the pixels are not copied")
     }

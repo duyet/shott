@@ -271,6 +271,39 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// What a free stroke is drawn with.
+enum StrokeKind: String, Codable, CaseIterable, Sendable {
+    /// Opaque ink with round ends.
+    case pen
+    /// A see-through highlighter that darkens what is under it, so the words under it stay readable.
+    case marker
+}
+
+/// A line drawn with a finger. Its points are in image pixels in the turned frame, as arrow points are. They are
+/// simplified once, when the finger lifts (`StrokeGeometry.simplified`).
+struct Stroke: Identifiable, Codable, Equatable, Hashable, Sendable {
+    let id: UUID
+    var kind: StrokeKind
+    var points: [PixelPoint]
+    /// How thick, 0...1. `StrokeGeometry.lineWidth` maps it to a share of the picture's short side for the kind, so
+    /// a stroke scales with the picture.
+    var width: Double
+    var tint: RedactTint
+
+    static let defaultWidth = 0.3
+
+    init(
+        id: UUID = UUID(), kind: StrokeKind = .pen, points: [PixelPoint], width: Double = Stroke.defaultWidth,
+        tint: RedactTint = .coral
+    ) {
+        self.id = id
+        self.kind = kind
+        self.points = points
+        self.width = min(max(width, 0), 1)
+        self.tint = tint
+    }
+}
+
 /// How a text note is drawn.
 enum TextStyle: String, Codable, CaseIterable, Sendable {
     /// A rounded pill in the tint, with the words in ink or white, whichever reads on it. Reads on any screenshot.
@@ -342,10 +375,12 @@ struct DocumentState: Codable, Equatable, Sendable {
     var arrows: [Arrow]
     /// Drawn over the arrows. Edits saved before text existed omit it.
     var texts: [TextNote]
+    /// Drawn under the arrows, markers first. Edits saved before drawing existed omit it.
+    var strokes: [Stroke]
 
     init(
         crop: PixelRect, backdrop: Backdrop?, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
-        texts: [TextNote] = []
+        texts: [TextNote] = [], strokes: [Stroke] = []
     ) {
         self.crop = crop
         self.backdrop = backdrop
@@ -353,9 +388,10 @@ struct DocumentState: Codable, Equatable, Sendable {
         self.quarters = quarters
         self.arrows = arrows
         self.texts = texts
+        self.strokes = strokes
     }
 
-    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows, texts }
+    private enum CodingKeys: String, CodingKey { case crop, backdrop, redactions, quarters, arrows, texts, strokes }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -365,10 +401,12 @@ struct DocumentState: Codable, Equatable, Sendable {
         quarters = try c.decodeIfPresent(Int.self, forKey: .quarters) ?? 0
         arrows = try c.decodeIfPresent([Arrow].self, forKey: .arrows) ?? []
         texts = try c.decodeIfPresent([TextNote].self, forKey: .texts) ?? []
+        strokes = try c.decodeIfPresent([Stroke].self, forKey: .strokes) ?? []
     }
 }
 
-/// The whole edit. A value: undo is a stack of these. Redactions, arrows and text are drawn only at render time.
+/// The whole edit. A value: undo is a stack of these. Redactions, strokes, arrows and text are drawn only at render
+/// time.
 struct ShotDocument: Equatable, Sendable {
     let source: SourceImage
     var crop: PixelRect
@@ -377,6 +415,7 @@ struct ShotDocument: Equatable, Sendable {
     var quarters: Int
     var arrows: [Arrow]
     var texts: [TextNote]
+    var strokes: [Stroke]
 
     init(source: SourceImage, backdrop: Backdrop? = nil) {
         self.source = source
@@ -386,6 +425,7 @@ struct ShotDocument: Equatable, Sendable {
         self.quarters = 0
         self.arrows = []
         self.texts = []
+        self.strokes = []
     }
 
     init(source: SourceImage, state: DocumentState) {
@@ -396,10 +436,12 @@ struct ShotDocument: Equatable, Sendable {
         self.quarters = state.quarters
         self.arrows = state.arrows
         self.texts = state.texts
+        self.strokes = state.strokes
     }
 
     var state: DocumentState {
         DocumentState(
-            crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts)
+            crop: crop, backdrop: backdrop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
+            strokes: strokes)
     }
 }

@@ -290,7 +290,7 @@ struct ArrowRenderTests {
     @Test func aShotWithNoArrowsIsRenderedAsBefore() throws {
         let plain = RenderFixture.document(width: 200, height: 200)
         let image = try MarkRenderer.marked(
-            plain.source.cgImage, arrows: [], notes: [], crop: plain.crop, shortSide: 200,
+            plain.source.cgImage, strokes: [], arrows: [], notes: [], crop: plain.crop, shortSide: 200,
             size: PixelSize(width: 50, height: 50))
         #expect(image === plain.source.cgImage, "With nothing to draw the pixels are not copied")
     }

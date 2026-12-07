@@ -538,6 +538,7 @@ final class EditorModel {
             doc.crop = Orientation.rotateCW(doc.crop, in: size)
             doc.redactions = doc.redactions.map { Orientation.rotateCW($0, in: size) }
             doc.arrows = doc.arrows.map { Orientation.rotateCW($0, in: size) }
+            doc.strokes = doc.strokes.map { Orientation.rotateCW($0, in: size) }
             doc.texts = doc.texts.map { Orientation.rotateCW($0, in: size) }
             doc.quarters = (Orientation.normalized(doc.quarters) + 1) % 4
         }

@@ -38,6 +38,12 @@ enum Orientation {
         return turned
     }
 
+    static func rotateCW(_ stroke: Stroke, in size: PixelSize) -> Stroke {
+        var turned = stroke
+        turned.points = stroke.points.map { rotateCW($0, in: size) }
+        return turned
+    }
+
     /// A note's center turns with the frame. Its words stay upright.
     static func rotateCW(_ note: TextNote, in size: PixelSize) -> TextNote {
         var turned = note
