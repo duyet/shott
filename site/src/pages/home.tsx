@@ -41,7 +41,7 @@ const features: Feature[] = [
   },
   {
     light: "Several on ", bold: "one backdrop", doodle: "plantFrame", more: "several", ground: "bg-lavender",
-    text: "Pick up to six screenshots, or add more with +. Lay them out in a row, a column, a grid or a cascade, and tap one to edit it.",
+    text: "Open one screenshot, then add up to five more with +. Lay them out in a row, a column, a grid or a cascade, and tap one to edit it.",
   },
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",

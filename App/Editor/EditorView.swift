@@ -98,8 +98,8 @@ struct EditorView: View {
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
                 if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
-                    var hidden = 0
-                    for image in model.document.images { hidden += await model.hidePrivateDetails(in: image.id) }
+                    // Queued together, so a quick Back waits for every screenshot, not only the first.
+                    let hidden = await model.hidePrivateDetails(inEach: model.document.images.map(\.id))
                     // "Hid 1 private detail" gets its time before the first-run hint takes its place.
                     if hidden > 0 { try? await Task.sleep(for: .seconds(2)) }
                 }

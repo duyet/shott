@@ -140,8 +140,6 @@ struct CompositionTests {
         #expect(ImageLoader.pixelBudget(among: 1) == ImageLoader.maxPixelCount)
         #expect(ImageLoader.pixelBudget(among: 6) == ImageLoader.maxPixelCount / 6)
         #expect(ImageLoader.pixelBudget(among: 20) == ImageLoader.sharedPixelFloor, "Words stay readable")
-        #expect(
-            ImageLoader.pixelBudget(sharing: ImageLoader.extensionPixelCount, among: 3) == ImageLoader.sharedPixelFloor)
         #expect(ImageLoader.pixelBudget(sharing: 1_000_000, among: 2) == 1_000_000, "Never over the whole budget")
     }
 
@@ -162,6 +160,32 @@ struct CompositionTests {
         let files = try FileManager.default.contentsOfDirectory(
             atPath: directory.appending(path: saved.id.uuidString).path)
         #expect(files.filter { $0.hasPrefix("source") }.count == 2)
+    }
+
+    /// The share extension edits one screenshot. Three at the shared floor would decode 10 MP in a process that iOS
+    /// ends at about 120 MB, so its stack lists only edits of one.
+    @Test func theExtensionsRecentListLeavesOutEditsOfSeveralScreenshots() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-multi-list-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = RecentStore(directory: directory)
+        let one = try await store.save(document([shot(100, 200)]), id: nil)
+        let three = try await store.save(document([shot(100, 200), shot(100, 200), shot(100, 200)]), id: nil)
+        #expect(Set(await store.list().map(\.id)) == [one.id, three.id])
+        #expect(await store.list(maxImages: 1).map(\.id) == [one.id])
+    }
+
+    /// The crop view renders one screenshot. That must not evict the others, which burn in again after the crop.
+    @Test func renderingPartOfAnEditLeavesTheOtherScreenshotsCached() throws {
+        let doc = document([shot(100, 200), shot(100, 200)], backdrop: Backdrop())
+        let cache = RenderCache()
+        _ = try Renderer.render(doc, maxPixel: 300, cache: cache)
+        #expect(cache.burns == 2)
+        var one = doc
+        one.remove(doc.images[1].id)
+        _ = try Renderer.render(one, maxPixel: 300, cache: cache, prunesCache: false)
+        _ = try Renderer.render(doc, maxPixel: 300, cache: cache)
+        #expect(cache.burns == 2, "Nothing burned in twice")
     }
 
     @Test func aRenderCacheKeepsEveryScreenshot() throws {

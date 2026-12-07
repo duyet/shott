@@ -175,7 +175,7 @@ final class HomeModel {
     private func load(_ items: [PhotosPickerItem]) async {
         isLoading = true
         let sources = await PickedPhotos.load(
-            items, pixelBudget: ImageLoader.pixelBudget(among: min(items.count, ShotDocument.maxImages)))
+            items, pixelBudget: ImageLoader.pixelBudget(among: items.count))
         pickerItems = []
         isLoading = false
         guard !sources.isEmpty else {
@@ -378,8 +378,7 @@ struct HomeView: View {
             }
             HStack(spacing: Theme.Space.gap) {
                 PhotosPicker(
-                    selection: $model.pickerItems, maxSelectionCount: ShotDocument.maxImages,
-                    selectionBehavior: .ordered,
+                    selection: $model.pickerItems, maxSelectionCount: 1,
                     matching: .images, preferredItemEncoding: .current
                 ) {
                     EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }

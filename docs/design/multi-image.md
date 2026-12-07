@@ -20,13 +20,13 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - A drag on the backdrop moves the whole group (per-image positions later).
 - Image strip: with 2+ images, a row of small thumbnails above the tool bar (rounded squares, not the Recent stack's fanned cards), the active one ringed, "+" at the end, a hold to reorder by drag, a context menu with Replace, Duplicate, Delete. The layout button sits at the strip's start and opens the layout controls inline: four arrangement icons, gap slider, align, match sizes. With 1 image: a "+" (photo.badge.plus) in the top bar next to the Recent stack.
 - Backdrop panel also shows the layout row when 2+ images, so a backdrop and its layout tune together.
-- Adding images: PhotosPicker up to 6 (ordered). Auto-hide runs once per added image, one undo step each. Home's Photos picks up to 6 and opens them as one edit; Paste and Files stay single.
+- Adding images: PhotosPicker up to 6 (ordered). Auto-hide runs once per added image, one undo step each. Home's Photos, Paste and Files open one image, so the core loop stays within 5 taps; more come from the editor's +.
 - Hold to copy text reads the image under the finger.
 - No new tool on the bar (it is full at five tools).
 
 ## v1 limits (told to the owner)
 - Arrows and text belong to one image, so an arrow cannot point from screen 1 to screen 2.
-- The share extension edits one image.
+- The share extension edits one image, and its Recent stack hides edits of several so it never decodes them.
 
 ## Units, each green on CI
 1. Golden renders on main for fixture documents (backdrop, crop, turn, boxes, arrows, text); then split the model and migrate saves; goldens byte-identical; old document.json loads.

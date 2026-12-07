@@ -300,7 +300,11 @@ final class EditorModel {
     @ObservationIgnored private let renderCache = RenderCache()
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
-    @ObservationIgnored private var scan: (imageID: UUID, task: Task<Int, Never>)?
+    @ObservationIgnored private var scans: [(imageID: UUID, task: Task<Int, Never>)] = []
+    /// The last look queued. Each one waits for the one before it: one Vision pass at a time.
+    @ObservationIgnored private var scanTail: Task<Int, Never>?
+    /// How many looks are running or queued. Export and Recent wait until it is zero.
+    private var scansPending = 0
     /// Box work that waits for Vision: a new box, a scope switch, the end of a move. Export and Recent wait for it, so
     /// a quick Copy never leaves out a box the user just drew.
     @ObservationIgnored private var placement: Task<Void, Never>?
@@ -465,7 +469,7 @@ final class EditorModel {
             for image in added { doc.insert(image) }
         }
         guard Self.autoHides(in: defaults) else { return }
-        for image in added { await hidePrivateDetails(in: image.id) }
+        await hidePrivateDetails(inEach: added.map(\.id))
     }
 
     /// Puts another picture in the place of a screenshot. Its boxes, marks and crop belonged to the old picture, so
@@ -743,9 +747,14 @@ final class EditorModel {
     }
 
     /// Waits for the look for private details and for any box still being placed, so what leaves the editor has them.
-    private func settle() async {
-        if let scan { _ = await scan.task.value }
-        while isPlacing { _ = await placement?.value }
+    func settle() async {
+        while scansPending > 0 || isPlacing {
+            if scansPending > 0 {
+                _ = await scanTail?.value
+            } else {
+                _ = await placement?.value
+            }
+        }
     }
 
     /// A text box shrinks to the words Vision found. When they cover less than this share of the drawn box, a line
@@ -765,15 +774,17 @@ final class EditorModel {
 
     /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
+        // The box belongs to the screenshot it was drawn on, whichever one is active when Vision answers.
+        let imageID = document.activeImageID
         await placing { [self] in
-            let target = await target(for: redactScope, over: rect)
-            let fit = fitted(rect, to: target)
+            let target = await target(for: redactScope, over: rect, in: imageID)
+            let fit = fitted(rect, to: target, in: imageID)
             warnIfSparse(fit, in: rect)
             let redaction = Redaction(
                 rect: fit, style: redactStyle, target: target, tint: redactTint,
                 strength: redactStrength, drawn: Self.drawnArea(rect, for: target))
-            apply { $0.activeImage.redactions.append(redaction) }
-            selection = .redaction(redaction.id)
+            apply { $0.updateImage(imageID) { $0.redactions.append(redaction) } }
+            if document.activeImageID == imageID { selection = .redaction(redaction.id) }
             analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
         }
     }
@@ -834,11 +845,14 @@ final class EditorModel {
         defaults.set(scope.rawValue, forKey: SettingKey.redactScope)
         await placing { [self] in
             guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
+            // The screenshot the box is on, fixed before Vision runs: a touch on another card meanwhile changes
+            // the active one, not where this result goes.
+            let imageID = document.activeImageID
             let whole = selected.drawn ?? selected.rect
-            let target = await target(for: scope, over: whole)
-            let rect = fitted(whole, to: target)
+            let target = await target(for: scope, over: whole, in: imageID)
+            let rect = fitted(whole, to: target, in: imageID)
             warnIfSparse(rect, in: whole)
-            update(selected.id) {
+            update(selected.id, in: imageID) {
                 $0.target = target
                 $0.rect = rect
                 $0.drawn = Self.drawnArea(whole, for: target)
@@ -870,12 +884,13 @@ final class EditorModel {
             return
         }
         let id = selected.id
+        let imageID = document.activeImageID
         await placing { [self] in
-            if let current = document.activeImage.redactions.first(where: { $0.id == id }) {
+            if let current = redaction(id, in: imageID) {
                 let shaped = current.rect
-                let target = await target(for: .text, over: shaped)
-                let rect = fitted(shaped, to: target)
-                update(id) {
+                let target = await target(for: .text, over: shaped, in: imageID)
+                let rect = fitted(shaped, to: target, in: imageID)
+                update(id, in: imageID) {
                     $0.target = target
                     $0.rect = rect
                     $0.drawn = Self.drawnArea(shaped, for: target)
@@ -892,9 +907,9 @@ final class EditorModel {
 
     /// The stored target for a scope. Text asks Vision for the word boxes once, so rendering never runs it. With no
     /// words in the box it covers the whole box, so a drag always hides what it was drawn over.
-    private func target(for scope: RedactScope, over rect: PixelRect) async -> RedactTarget {
+    private func target(for scope: RedactScope, over rect: PixelRect, in imageID: UUID) async -> RedactTarget {
         guard scope == .text else { return .area }
-        guard let boxes = await wordBoxes(in: rect) else {
+        guard let boxes = await wordBoxes(in: rect, of: imageID) else {
             notice = EditorNotice(message: "No text found, so the whole box is hidden.")
             return .area
         }
@@ -909,9 +924,10 @@ final class EditorModel {
 
     /// A text box's outline hugs the words it found, so a box drawn loosely around a line fits that line. An area box
     /// keeps the rect it was drawn with.
-    private func fitted(_ rect: PixelRect, to target: RedactTarget) -> PixelRect {
+    private func fitted(_ rect: PixelRect, to target: RedactTarget, in imageID: UUID) -> PixelRect {
         guard case .text(let boxes) = target,
-            let outline = Redactor.outline(of: boxes, in: document.activeImage.orientedSize)
+            let size = document.images.first(where: { $0.id == imageID })?.orientedSize,
+            let outline = Redactor.outline(of: boxes, in: size)
         else { return rect }
         return outline
     }
@@ -926,18 +942,39 @@ final class EditorModel {
     func hidePrivateDetails(reportsNone: Bool = false, in imageID: UUID? = nil) async -> Int {
         // The wand is a tap. The look on open is not.
         if reportsNone { taps += 1 }
-        let id = imageID ?? document.activeImageID
-        if let scan, scan.imageID == id { return await scan.task.value }
-        // One Vision pass at a time: another screenshot waits for the one being read.
-        while let running = scan {
-            _ = await running.task.value
-            if scan?.task == running.task { break }
+        return await queueScan(reportsNone: reportsNone, in: imageID ?? document.activeImageID).value
+    }
+
+    /// Looks in each of these screenshots in order. All are queued before the first finishes, so Copy, Back or a
+    /// switch to another Recent waits for every one, not just the first. Returns how many details it hid.
+    @discardableResult
+    func hidePrivateDetails(inEach imageIDs: [UUID]) async -> Int {
+        let queued = imageIDs.map { queueScan(reportsNone: false, in: $0) }
+        var hidden = 0
+        for task in queued { hidden += await task.value }
+        return hidden
+    }
+
+    /// Queues a look at one screenshot behind the looks already queued, and returns at once. A screenshot already
+    /// waiting for a look shares it.
+    private func queueScan(reportsNone: Bool, in id: UUID) -> Task<Int, Never> {
+        if let queued = scans.last(where: { $0.imageID == id }) { return queued.task }
+        let earlier = scanTail
+        scansPending += 1
+        let task = Task { @MainActor [self] in
+            _ = await earlier?.value
+            let count = await scanForPrivateDetails(reportsNone: reportsNone, in: id)
+            scansPending -= 1
+            return count
         }
-        let task = Task { await scanForPrivateDetails(reportsNone: reportsNone, in: id) }
-        scan = (id, task)
-        let count = await task.value
-        if scan?.task == task { scan = nil }
-        return count
+        scans.append((id, task))
+        scanTail = task
+        Task { @MainActor [self] in
+            _ = await task.value
+            scans.removeAll { $0.task == task }
+            if scanTail == task { scanTail = nil }
+        }
+        return task
     }
 
     private func scanForPrivateDetails(reportsNone: Bool, in imageID: UUID) async -> Int {
@@ -994,10 +1031,10 @@ final class EditorModel {
         return added.count
     }
 
-    private func wordBoxes(in rect: PixelRect) async -> [PixelRect]? {
+    private func wordBoxes(in rect: PixelRect, of imageID: UUID) async -> [PixelRect]? {
         pendingSelection = rect
         defer { pendingSelection = nil }
-        let shot = document.activeImage
+        guard let shot = document.images.first(where: { $0.id == imageID }) else { return nil }
         let cache = renderCache
         let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
         guard let image = turned else { return nil }
@@ -1006,10 +1043,18 @@ final class EditorModel {
         return boxes
     }
 
-    private func update(_ id: UUID, _ change: (inout Redaction) -> Void) {
+    /// The box with this id on the screenshot with this id.
+    private func redaction(_ id: UUID, in imageID: UUID) -> Redaction? {
+        document.images.first(where: { $0.id == imageID })?.redactions.first { $0.id == id }
+    }
+
+    /// Changes a box on the active screenshot, or on the one named by `imageID`.
+    private func update(_ id: UUID, in imageID: UUID? = nil, _ change: (inout Redaction) -> Void) {
         apply { document in
-            guard let index = document.activeImage.redactions.firstIndex(where: { $0.id == id }) else { return }
-            change(&document.activeImage.redactions[index])
+            document.updateImage(imageID ?? document.activeImageID) { image in
+                guard let index = image.redactions.firstIndex(where: { $0.id == id }) else { return }
+                change(&image.redactions[index])
+            }
         }
     }
 
@@ -1503,18 +1548,32 @@ final class EditorModel {
         }
     }
 
-    /// Reads a small patch around a point in the active screenshot's turned frame. A long press on the picture uses
-    /// this. A hold over another screenshot of the edit makes that one active and reads it.
-    func copyText(at point: CGPoint) async {
-        var point = point
-        let composition = Layout.composition(for: document)
-        if let active = composition.placement(of: document.activeImageID) {
-            let canvasPoint = active.canvasPoint(of: point)
-            if let under = composition.placement(at: canvasPoint), under.imageID != active.imageID {
-                activateImage(under.imageID)
-                point = under.imagePoint(of: canvasPoint)
-            }
+    /// Where a point of the active screenshot's turned frame lands on the canvas. A press takes this when it starts,
+    /// so a screenshot made active before the hold ends cannot change what the press meant.
+    func canvasPoint(ofActiveImagePoint point: CGPoint) -> CGPoint {
+        Layout.composition(for: document).placement(of: document.activeImageID)?.canvasPoint(of: point) ?? point
+    }
+
+    /// The screenshot under a canvas point and the point in its turned frame. The topmost card wins. Off every
+    /// card, it is the active screenshot, which then clamps the point into its crop.
+    static func holdTarget(
+        at canvasPoint: CGPoint, in composition: Composition, active: UUID
+    ) -> (imageID: UUID, point: CGPoint)? {
+        guard let placement = composition.placement(at: canvasPoint) ?? composition.placement(of: active) else {
+            return nil
         }
+        return (placement.imageID, placement.imagePoint(of: canvasPoint))
+    }
+
+    /// Reads a small patch around a canvas point. A long press on the picture uses this. A hold over another
+    /// screenshot of the edit makes that one active and reads it.
+    func copyText(atCanvas canvasPoint: CGPoint) async {
+        guard
+            let target = Self.holdTarget(
+                at: canvasPoint, in: Layout.composition(for: document), active: document.activeImageID)
+        else { return }
+        if target.imageID != document.activeImageID { activateImage(target.imageID) }
+        let point = target.point
         let crop = Layout.effectiveCrop(document.activeImage)
         let width = max(min(crop.width / 3, crop.width), 1)
         let height = max(min(crop.height / 6, crop.height), 1)
@@ -1589,7 +1648,8 @@ final class EditorModel {
     private(set) var recentEdits: [RecentEdit] = []
 
     func reloadRecentEdits() async {
-        recentEdits = await recents.list()
+        // The share extension edits one screenshot: an edit of several would decode past its memory limit.
+        recentEdits = await recents.list(maxImages: SharedContainer.isExtension ? 1 : nil)
     }
 
     var hasOtherRecentEdits: Bool { recentEdits.contains { $0.id != recentID } }
@@ -1634,8 +1694,10 @@ final class EditorModel {
             let maxPixel = previewMaxPixel
             if let lastRender, lastRender.document == input, lastRender.maxPixel == maxPixel { break }
             let cache = renderCache
+            // The crop view shows one screenshot of the edit. Pruning to it would drop the others' burned-in shots.
+            let prunes = input.images.count == document.images.count
             let image = await Task.detached(priority: .userInitiated) {
-                try? Renderer.render(input, maxPixel: maxPixel, cache: cache)
+                try? Renderer.render(input, maxPixel: maxPixel, cache: cache, prunesCache: prunes)
             }.value
             lastRender = (input, maxPixel)
             // A failed render keeps the last good preview. Export fails with its own error.

@@ -151,6 +151,54 @@ struct MultiImageEditingTests {
         #expect(replaced.redactions.isEmpty)
     }
 
+    private func textShot(_ lines: [String]) -> ShotImage {
+        ShotImage(source: SourceImage(Fixtures.text(lines, width: 1100, height: 320, fontSize: 64)))
+    }
+
+    /// Vision answers after a touch on another card: the box still goes on the screenshot it was drawn on.
+    @Test func aBoxStaysOnTheScreenshotItWasDrawnOnWhenAnotherIsPickedMeanwhile() async throws {
+        let images = [textShot(["Hello Shott 123"]), shot(1100, 320)]
+        let model = try makeModel(images)
+        let drawn = Task { await model.redact(PixelRect(x: 0, y: 0, width: 1100, height: 320)) }
+        for _ in 0..<100_000 where model.pendingSelection == nil { await Task.yield() }
+        #expect(model.pendingSelection != nil, "Vision is reading")
+        model.activateImage(images[1].id)
+        await drawn.value
+        #expect(model.document.images[0].redactions.count == 1)
+        #expect(model.document.images[1].redactions.isEmpty)
+        #expect(model.selectedRedactionID == nil, "The pick belongs to a screenshot that is no longer active")
+    }
+
+    /// Back, a Recent switch and the background all wait on settle: every queued look must be done by then.
+    @Test func settleWaitsForEveryScreenshotsLook() async throws {
+        let lines = ["Mail jane@example.com"]
+        let images = [textShot(lines), textShot(lines), textShot(lines)]
+        let model = try makeModel(images)
+        let looking = Task { await model.hidePrivateDetails(inEach: images.map(\.id)) }
+        for _ in 0..<100_000 where !model.isScanning { await Task.yield() }
+        #expect(model.isScanning)
+        await model.settle()
+        #expect(model.document.images.map(\.redactions.count) == [1, 1, 1], "Nothing is left unlooked at")
+        #expect(await looking.value == 3)
+    }
+
+    /// A hold is resolved against the canvas when it ends, so the screenshot made active since cannot skew it.
+    @Test func aHoldResolvesToTheScreenshotUnderTheCanvasPoint() {
+        let doc = ShotDocument(
+            images: [shot(100, 200), shot(100, 200)], backdrop: Backdrop(), arrangement: Arrangement(gap: 0.3))
+        let composition = Layout.composition(for: doc)
+        let second = composition.placements[1]
+        let canvasPoint = second.canvasPoint(of: CGPoint(x: 30, y: 50))
+        for active in doc.images.map(\.id) {
+            let target = EditorModel.holdTarget(at: canvasPoint, in: composition, active: active)
+            #expect(target?.imageID == second.imageID)
+            #expect(abs((target?.point.x ?? 0) - 30) < 0.001 && abs((target?.point.y ?? 0) - 50) < 0.001)
+        }
+        let corner = CGPoint(x: -50, y: -50)
+        let off = EditorModel.holdTarget(at: corner, in: composition, active: doc.images[0].id)
+        #expect(off?.imageID == doc.images[0].id, "Off every card, the active screenshot reads it")
+    }
+
     /// A screenshot taken out of a saved edit takes its pixels with it.
     @Test func aSaveRemovesThePixelsOfADeletedScreenshot() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(

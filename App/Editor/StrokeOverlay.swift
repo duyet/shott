@@ -240,13 +240,13 @@ struct StrokeOverlay: View {
     /// After half a second of a still finger, copies the words under it, as a hold on bare image does.
     private func armHold(at start: CGPoint) {
         guard hold == nil, !hasSecondFinger else { return }
-        let point = pixel(start)
         let model = model
+        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
         hold = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             didHold = true
-            await model.copyText(at: point)
+            await model.copyText(atCanvas: point)
         }
     }
 

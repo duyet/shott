@@ -5,11 +5,13 @@ enum Renderer {
     /// Preview and export both call this, so they cannot drift. maxPixel caps the longest output side; everything is
     /// laid out at that size rather than downscaled afterwards. Throws when a redaction cannot be burned in, so a
     /// caller can never export the unredacted pixels. `cache` lets renders of one edit share the burned-in shots. It
-    /// never changes the picture.
+    /// never changes the picture. The cache forgets the screenshots `doc` no longer holds, unless `prunesCache` is
+    /// false, for a render of part of the edit, such as the crop view's one screenshot.
     static func render(
-        _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil
+        _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil,
+        prunesCache: Bool = true
     ) throws -> CGImage {
-        cache?.keep(Set(doc.images.map(\.id)))
+        if prunesCache { cache?.keep(Set(doc.images.map(\.id))) }
         let composition = Layout.composition(for: doc)
         let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel)
         if doc.images.count == 1, doc.backdrop == nil {

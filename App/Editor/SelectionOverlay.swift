@@ -158,16 +158,17 @@ struct SelectionOverlay: View {
     /// Never while a second finger is down, or after one cancelled the gesture: a still finger of a pinch is no hold.
     private func armHold(at start: CGPoint) {
         guard hold.task == nil, !hold.moved, !hold.didHold, !hasSecondFinger, action != Action.cancelled else { return }
-        let point = SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop)
+        let model = model
+        let point = model.canvasPoint(
+            ofActiveImagePoint: SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop))
         // A press on a handle resizes; finishReshape re-reads the words when it ends, so no hold copies here.
         if case .reshape? = action { return }
-        let model = model
         let hold = hold
         hold.task = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             hold.didHold = true
-            await model.copyText(at: point)
+            await model.copyText(atCanvas: point)
         }
     }
 

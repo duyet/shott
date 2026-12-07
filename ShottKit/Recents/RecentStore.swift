@@ -138,8 +138,10 @@ actor RecentStore {
         return total
     }
 
-    func list() async -> [RecentEdit] {
-        scan()
+    /// Recent edits, newest first. `maxImages` leaves out edits holding more screenshots than that, for the share
+    /// extension, which edits one screenshot and is ended by iOS at about 120 MB.
+    func list(maxImages: Int? = nil) async -> [RecentEdit] {
+        scanEntries().filter { $0.images <= (maxImages ?? .max) }.map(\.edit)
     }
 
     /// `keeping` names backdrop photos that must stay in the photo store when this edit's photo is put back there,
@@ -297,11 +299,15 @@ actor RecentStore {
     /// no document at all and no save in flight. A document this version cannot read is not listed but kept. It may
     /// come from another version of the app, and deleting it would lose the user's edit for good.
     private func scan() -> [RecentEdit] {
+        scanEntries().map(\.edit)
+    }
+
+    private func scanEntries() -> [(edit: RecentEdit, images: Int)] {
         let manager = FileManager.default
         guard let folders = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
             return []
         }
-        var edits: [RecentEdit] = []
+        var edits: [(edit: RecentEdit, images: Int)] = []
         for folder in folders {
             guard let id = UUID(uuidString: folder.lastPathComponent) else { continue }
             guard manager.fileExists(atPath: folder.appending(path: "document.json").path) else {
@@ -314,12 +320,12 @@ actor RecentStore {
                 hasEverySource = false
             }
             if hasEverySource {
-                edits.append(stored.edit)
+                edits.append((stored.edit, stored.state.images.count))
             } else {
                 try? manager.removeItem(at: folder)
             }
         }
-        return edits.sorted { ($0.updatedAt, $0.id.uuidString) > ($1.updatedAt, $1.id.uuidString) }
+        return edits.sorted { ($0.edit.updatedAt, $0.edit.id.uuidString) > ($1.edit.updatedAt, $1.edit.id.uuidString) }
     }
 
     /// The document is written last, so a folder without one that changed a moment ago is being saved right now.
