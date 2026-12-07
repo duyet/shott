@@ -50,6 +50,16 @@ test("every page loads Google Tag Manager after consent defaults with ads denied
   }
 });
 
+test("every page loads PostHog with no cookies and tags website events", async () => {
+  for (const file of ["index.html", "support/index.html", "privacy/index.html", "terms/index.html", "404.html"]) {
+    const html = await page(file);
+    assert.match(html, /posthog.init\("phc_[A-Za-z0-9]+", \{[^}]*persistence: "memory"[^}]*disable_session_recording: true/, file);
+    assert.match(html, /posthog.register\(\{ product: "shott", surface: "website" \}\)/, file);
+    assert.match(html, /posthog.capture\("app_store_click"/, file);
+    assert.match(html, /posthog.capture\("video_start"/, file);
+  }
+});
+
 test("the QR asset encodes the listing url on a white background", async () => {
   const svg = await readFile(path.join(dist, "app-store-qr.svg"), "utf8");
   assert.match(svg, /<path fill="#ffffff" d="M0 0h37v37H0z"\/>/);

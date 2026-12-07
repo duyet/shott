@@ -36,7 +36,7 @@ export function Privacy() {
         <p>Shott never sends your images, the text in them, file names, or anything you type. Events travel over HTTPS to PostHog's US servers. Like any web request, they arrive from your network's IP address; Shott asks PostHog not to look up a location from it. Shott does not use this data to track you across other apps or sites.</p>
       </DocSection>
       <DocSection title="This website">
-        <p>shott.duyet.net uses Google Tag Manager and Google Analytics to count visits, which pages are read, App Store link clicks and video plays. Google sets analytics cookies and derives a rough location from your IP address. Advertising storage and personalization are off for everyone. In the EEA, the UK and Switzerland the site sets no analytics cookies and sends only cookieless pings. A content blocker or Google's opt-out browser add-on stops it. The app's own analytics are described above.</p>
+        <p>shott.duyet.net uses PostHog, Google Tag Manager and Google Analytics to count visits, which pages are read, App Store link clicks and video plays. PostHog stores nothing on your device and records no sessions. Google sets analytics cookies and derives a rough location from your IP address. Advertising storage and personalization are off for everyone. In the EEA, the UK and Switzerland the site sets no analytics cookies and sends only cookieless pings. A content blocker or Google's opt-out browser add-on stops it. The app's own analytics are described above.</p>
       </DocSection>
       <DocSection title="What Shott does not do">
         <p>Shott has no account, no advertising, no tracking across apps, and no third-party code. If a photo lives in iCloud, iOS may download it for Shott. Shott sends nothing back.</p>
