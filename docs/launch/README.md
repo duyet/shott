@@ -1,13 +1,13 @@
 # Launch kit
 
-Copy and art for the first public beta of Shott. Written against `main` at `d4c86a1`.
+Copy and art for the launch of Shott on the App Store: https://apps.apple.com/app/id6841496062 (version 0.1.20 went live on 2026-12-05).
 
 | File | What it is |
 | --- | --- |
 | `app-store.md` | App Store listing, a claim ledger, and what to trim if a feature is missing |
-| `testflight.md` | Beta App Description, What to Test, feedback steps, public link setup |
+| `testflight.md` | The TestFlight beta program, kept for reference: Beta App Description, What to Test, feedback steps |
 | `posts.md` | Launch posts for X, Threads, LinkedIn, Reddit, Show HN, and Product Hunt |
-| `art/` | Hero, social card, Instagram card, and "Join the beta" card |
+| `art/` | Hero, social card, Instagram card, and "On the App Store" card |
 | `appstore/` | Product page header, search results asset, and screenshots |
 | `readme/` | Captures for the repository README |
 

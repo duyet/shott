@@ -7,7 +7,7 @@ Four images, all deterministic (no clock, seeded noise):
     hero-1600x900.png          README, Product Hunt gallery, Open Graph
     social-card-1200x630.png   link previews
     instagram-1080x1350.png    Instagram and Threads
-    join-beta-1080.png         square "Join the beta" card with the TestFlight link
+    app-store-1080.png         square "Get it on the App Store" card with the App Store link
 
 Headline options considered:
     A  "Beautiful screenshots in three taps"  rejected, it is four taps on main
@@ -28,7 +28,7 @@ from PIL import Image, ImageDraw
 import launch_common as c
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "launch" / "art"
-LINK = "testflight.apple.com/join/6Abrt6K6"
+LINK = "apps.apple.com/app/id6841496062"
 SS = 2  # supersampling
 
 
@@ -100,8 +100,8 @@ def hero(w: int, h: int, seed: int) -> Image.Image:
     wordmark(img, margin + 30 * s, 112 * s, 44 * s)
     headline(img, margin, 360 * s, 84 * s)
     c.draw_text(img, (margin, 560 * s), "Add a backdrop, crop, and copy.", c.font("regular", 34 * s), c.MUTED)
-    c.draw_text(img, (margin, 608 * s), "Free and private, on your iPhone.", c.font("regular", 34 * s), c.MUTED)
-    c.pill(img, (margin, 724 * s), "Join the TestFlight beta", c.font("semibold", 30 * s), c.IRIS + (255,), pad=(34 * s, 20 * s))
+    c.draw_text(img, (margin, 608 * s), "Private by design, on your iPhone.", c.font("regular", 34 * s), c.MUTED)
+    c.pill(img, (margin, 724 * s), "Get it on the App Store", c.font("semibold", 30 * s), c.IRIS + (255,), pad=(34 * s, 20 * s))
     device_group(img, w * SS - 300 * s, h * SS * 0.5, 800 * s, ui=s * 0.9, before_dx=-0.95, before_dy=0.2)
     return c.finish(img, (w, h))
 
@@ -112,24 +112,24 @@ def instagram(w: int, h: int, seed: int) -> Image.Image:
                                (1.0, 0.45, 0.35, c.INDIGO, 0.35), (0.5, 0.05, 0.35, c.DEEP, 0.45)])
     c.sparkles(img, [(0.9, 0.34, 28 * s), (0.93, 0.62, 20 * s), (0.07, 0.5, 18 * s)])
     wordmark(img, 100 * s, 118 * s, 46 * s)
-    t = c.chip("TestFlight beta", c.font("semibold", 28 * s), (255, 255, 255, 40), pad=(26 * s, 12 * s))
+    t = c.chip("On the App Store", c.font("semibold", 28 * s), (255, 255, 255, 40), pad=(26 * s, 12 * s))
     img.alpha_composite(t, (round(w * s - 90 * s - t.width), round(118 * s - t.height * 0.8)))
     headline(img, 90 * s, 330 * s, 92 * s)
-    c.draw_text(img, (92 * s, 540 * s), "Add a backdrop, crop, and copy. Free and private.", c.font("regular", 33 * s), c.MUTED)
+    c.draw_text(img, (92 * s, 540 * s), "Add a backdrop, crop, and copy. Private by design.", c.font("regular", 33 * s), c.MUTED)
     device_group(img, w * s * 0.6, h * s * 0.84, 900 * s, ui=s * 1.0, angle=4, before_dx=-0.93, before_dy=0.16)
     return c.finish(img, (w, h))
 
 
-def join_beta(w: int, h: int, seed: int) -> Image.Image:
+def app_store_card(w: int, h: int, seed: int) -> Image.Image:
     s = SS
     img = night((w, h), seed, [(0.85, 0.78, 0.55, c.IRIS, 0.55), (1.0, 1.0, 0.4, c.CYAN, 0.32),
                                (0.2, 0.0, 0.4, c.INDIGO, 0.35), (0.0, 0.7, 0.3, c.DEEP, 0.4)])
     c.sparkles(img, [(0.55, 0.1, 30 * s), (0.62, 0.52, 18 * s), (0.97, 0.08, 24 * s)])
     wordmark(img, 90 * s, 110 * s, 42 * s)
-    f = c.font("bold", 140 * s)
-    c.draw_text(img, (84 * s, 330 * s), "Join the", f, c.WHITE)
-    c.draw_gradient_text(img, (84 * s, 330 * s + 140 * s * 1.02), "beta", f, [c.IRIS_LIGHT, (112, 140, 255), c.CYAN])
-    for i, line in enumerate(["Try Shott on your iPhone", "and tell me what to fix.", "Free. Needs iOS 26."]):
+    f = c.font("bold", 116 * s)
+    c.draw_text(img, (84 * s, 330 * s), "On the", f, c.WHITE)
+    c.draw_gradient_text(img, (84 * s, 330 * s + 116 * s * 1.02), "App Store", f, [c.IRIS_LIGHT, (112, 140, 255), c.CYAN])
+    for i, line in enumerate(["Hide what is private, add a", "backdrop, and copy.", "Needs iOS 26."]):
         c.draw_text(img, (90 * s, (620 + i * 48) * s), line, c.font("regular", 34 * s), c.MUTED)
     c.pill(img, (90 * s, 800 * s), LINK, c.font("semibold", 28 * s), (255, 255, 255, 34),
            pad=(30 * s, 19 * s), outline=c.IRIS_LIGHT + (255,))
@@ -141,7 +141,7 @@ CARDS = [
     ("hero-1600x900.png", lambda: hero(1600, 900, 11), (1600, 900)),
     ("social-card-1200x630.png", lambda: hero(1200, 630, 12), (1200, 630)),
     ("instagram-1080x1350.png", lambda: instagram(1080, 1350, 13), (1080, 1350)),
-    ("join-beta-1080.png", lambda: join_beta(1080, 1080, 14), (1080, 1080)),
+    ("app-store-1080.png", lambda: app_store_card(1080, 1080, 14), (1080, 1080)),
 ]
 
 

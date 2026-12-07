@@ -121,7 +121,7 @@ Count: 97/100
 
 ## What's New
 
-Not shown for a first version. Use it as TestFlight "What to Test" until then.
+Not shown for a first version. Use it as the What's New text of the next update.
 
 ```text
 • Private details are hidden as soon as a screenshot opens: emails, phone and card numbers, codes and keys. Tap the wand to look again, or turn it off in Settings.

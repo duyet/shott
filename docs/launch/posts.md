@@ -1,10 +1,10 @@
 # Launch posts for Shott
 
-These are my own posts, so they are written in first person. Every post has the TestFlight link and asks for feedback. In the X thread, that means posts 1 and 5. The link goes live after Apple approves the first external build. Post nothing before it opens in a browser.
+These are my own posts, so they are written in first person. Every post has the App Store link and asks for feedback. In the X thread, that means posts 1 and 5. Shott is live on the App Store (version 0.1.20), so open the link once in a browser before you post.
 
 Run `python3 scripts/launch_copy_check.py` after you edit a block. X counts every URL as 23 characters, and the checker does the same.
 
-The posts only claim what is on `main` at `d4c86a1`. When a feature ships or changes, update the "what works" lines before you post.
+The posts only claim what is in the shipped app. When a feature ships or changes, update the "what works" lines before you post.
 
 ## Art to attach
 
@@ -12,7 +12,7 @@ The posts only claim what is on `main` at `d4c86a1`. When a feature ships or cha
 | --- | --- |
 | X post 1 | `docs/launch/art/social-card-1200x630.png` |
 | X post 2 | `docs/launch/art/hero-1600x900.png` |
-| X post 5, Reddit, Threads | `docs/launch/art/join-beta-1080.png` |
+| X post 5, Reddit, Threads | `docs/launch/art/app-store-1080.png` |
 | Instagram or Threads image post | `docs/launch/art/instagram-1080x1350.png` |
 | LinkedIn, Show HN, Product Hunt gallery | `docs/launch/art/hero-1600x900.png` |
 
@@ -23,9 +23,9 @@ Five posts. The link is in posts 1 and 5.
 ### X post 1 (limit 280, x)
 
 ```text
-I wanted a quick, private screenshot editor on my iPhone. So I built one for myself. It is called Shott, and the beta is open. Join me to test it and tell me what to fix.
+I wanted a quick, private screenshot editor on my iPhone. So I built one for myself. It is called Shott, and it is on the App Store today. Try it and tell me what to fix.
 
-https://testflight.apple.com/join/6Abrt6K6
+https://apps.apple.com/app/id6841496062
 ```
 
 Count: 195/280
@@ -61,12 +61,12 @@ Count: 233/280
 ### X post 5 (limit 280, x)
 
 ```text
-Beta needs iOS 26. It is free, and the code is public at github.com/duyet/shott. Tell me what feels slow, confusing, or missing. A reply here works, or send feedback from TestFlight.
+Shott needs iOS 26, and the code is public at github.com/duyet/shott. Tell me what feels slow, confusing, or missing. A reply here works.
 
-https://testflight.apple.com/join/6Abrt6K6
+https://apps.apple.com/app/id6841496062
 ```
 
-Count: 207/280
+Count: 162/280
 
 ## Threads
 
@@ -77,19 +77,19 @@ I wanted a quick, private screenshot editor on my iPhone, so I built Shott for m
 
 Pick a screenshot, add a backdrop, hide what is private, copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. All on device, no account.
 
-The beta is open on TestFlight (iOS 26). Join me, try it, and tell me what to fix.
+It is on the App Store now (iOS 26). Try it and tell me what to fix.
 
-https://testflight.apple.com/join/6Abrt6K6
+https://apps.apple.com/app/id6841496062
 ```
 
-Count: 372/500
+Count: 355/500
 
 ## LinkedIn
 
 ### LinkedIn post (limit 3000)
 
 ```text
-I built an iPhone app for myself, and now I need testers.
+I built an iPhone app for myself, and it is on the App Store today.
 
 I wanted to make a raw screenshot presentable in seconds. I could not find that speed on iOS, so I built Shott.
 
@@ -100,20 +100,20 @@ Some choices I made on purpose.
 • It never asks to read your photos.
 • It uses Apple frameworks only, with no third-party code. The repo is public: github.com/duyet/shott
 
-It is free during the beta. The beta needs iOS 26.
+It is a one-time paid download, with no subscription and no in-app purchase. It needs iOS 26.
 
-Join me to test it and tell me what to fix. I read every message.
+Try it and tell me what to fix. I read every message.
 
-https://testflight.apple.com/join/6Abrt6K6
+https://apps.apple.com/app/id6841496062
 ```
 
-Count: 941/3000
+Count: 979/3000
 
 ## Reddit
 
 Check each subreddit's sidebar before you post. I could not open Reddit from this machine, so the rules below come from third-party summaries and need a check.
 
-- r/iOSApps. Reported rules: one app post per developer every 30 days, the developer flair, say that you made the app, and use an App Store or TestFlight link only. Posts with a free tier do better than paywalled ones.
+- r/iOSApps. Reported rules: one app post per developer every 30 days, the developer flair, say that you made the app, and use an App Store link only. Posts with a free tier do better than paywalled ones.
 - r/apple. Reported rule: developers may promote an app only in a self-post on Sunday (California time). Read the wiki rules first and message the mods if you are unsure.
 
 Join both subreddits and comment on other people's posts for a while before you post.
@@ -121,17 +121,17 @@ Join both subreddits and comment on other people's posts for a while before you 
 ### r/iOSApps title (limit 300)
 
 ```text
-I built Shott, a free iPhone screenshot beautifier, and I am looking for beta testers
+I built Shott, an iPhone screenshot beautifier that hides private details, and it is out today
 ```
 
-Count: 85/300
+Count: 94/300
 
 ### r/iOSApps post (limit 6000)
 
 ```text
 Disclosure: I am the developer.
 
-I wanted a quick, private screenshot editor on my iPhone, so I built Shott for myself. It is in TestFlight now and I would like your feedback.
+I wanted a quick, private screenshot editor on my iPhone, so I built Shott for myself. It is on the App Store today and I would like your feedback.
 
 What works today:
 • Paste an image, or pick one from Photos or Files.
@@ -145,24 +145,24 @@ What works today:
 
 Privacy: everything runs on the device. No account, no tracking across apps, anonymous usage stats you can turn off. It never asks to read your photos.
 
-The beta is free and has every feature. The release will be a one-time paid download, with no subscription and no in-app purchase.
+Every feature is in the app. It is a one-time paid download, with no subscription and no in-app purchase.
 
 It needs iOS 26. The code is public: github.com/duyet/shott
 
-TestFlight: https://testflight.apple.com/join/6Abrt6K6
+App Store: https://apps.apple.com/app/id6841496062
 
 What would make you use this over the share sheet and Markup? I read every reply.
 ```
 
-Count: 1183/6000
+Count: 1159/6000
 
 ### r/apple title (limit 300)
 
 ```text
-I built Shott, an iPhone screenshot beautifier, because I missed a Mac tool on iOS. Beta testers welcome.
+I built Shott, an iPhone screenshot beautifier, because I missed a Mac tool on iOS. It is on the App Store today.
 ```
 
-Count: 105/300
+Count: 113/300
 
 ### r/apple post (limit 6000)
 
@@ -175,22 +175,22 @@ You pick a screenshot, add a backdrop (gradient, mesh, wallpaper, or a solid col
 
 It is built with SwiftUI and Apple frameworks only, for iOS 26. Everything runs on device, and there is no account and no tracking across apps. The repo is public: github.com/duyet/shott
 
-The beta is free on TestFlight: https://testflight.apple.com/join/6Abrt6K6
+It is on the App Store: https://apps.apple.com/app/id6841496062
 
-I would like to know what feels slow, confusing, or missing. Reply here or send feedback from TestFlight.
+I would like to know what feels slow, confusing, or missing. Reply here and I will read it.
 ```
 
-Count: 797/6000
+Count: 772/6000
 
 ## Show HN
 
 ### Show HN title (limit 80)
 
 ```text
-Show HN: Shott, a screenshot beautifier for iPhone (TestFlight beta)
+Show HN: Shott, a screenshot beautifier for iPhone
 ```
 
-Count: 68/80
+Count: 50/80
 
 ### Show HN first comment (limit 2000)
 
@@ -199,19 +199,19 @@ Hi HN. I wanted a quick, private screenshot editor on my iPhone. I could not fin
 
 You pick a screenshot, put it on a backdrop, and copy a full-resolution PNG. The backdrop has solid, linear, and mesh fills, wallpapers with blur, shadow, inset, two corner radii, and five aspect ratios. There is crop, 16x zoom, and undo.
 
-Some details that may interest you. It is Swift 6 and SwiftUI with Apple frameworks only, so no dependencies. One renderer produces both the preview and the export, so they cannot drift. The document is a value type, and undo is a stack of snapshots that share one source image. I do not own a Mac. GitHub Actions macOS runners compile it and ship it to TestFlight.
+Some details that may interest you. It is Swift 6 and SwiftUI with Apple frameworks only, so no dependencies. One renderer produces both the preview and the export, so they cannot drift. The document is a value type, and undo is a stack of snapshots that share one source image. I do not own a Mac. GitHub Actions macOS runners compile it and upload every build.
 
 Redaction and OCR are in. Shott hides private details when a screenshot opens, using Vision on device. A redaction is burned in when you export, and erase fills from the edges, so the hidden pixels are not in the file.
 
 Everything runs on device. There is no account and no tracking across apps. The only network traffic is anonymous usage stats and crash reports, which Settings turns off. It needs iOS 26.
 
 Source: https://github.com/duyet/shott
-TestFlight: https://testflight.apple.com/join/6Abrt6K6
+App Store: https://apps.apple.com/app/id6841496062
 
 I would like feedback on the first minute of use, and on what you reach for that is missing.
 ```
 
-Count: 1320/2000
+Count: 1313/2000
 
 ## Product Hunt
 
@@ -226,10 +226,10 @@ Count: 42/60
 ### Product Hunt description (limit 260)
 
 ```text
-Pick a screenshot, add a backdrop, and copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. Everything runs on your iPhone, with no account and no tracking across apps. Try the beta and tell me what to fix.
+Pick a screenshot, add a backdrop, and copy it. Gradients, wallpapers, shadow, crop, and a full-resolution PNG. Everything runs on your iPhone, with no account and no tracking across apps. Try it and tell me what to fix.
 ```
 
-Count: 226/260
+Count: 220/260
 
 ### Product Hunt first comment (limit 1500)
 
@@ -238,11 +238,11 @@ Hi, I am the maker. I wanted a quick, private screenshot editor on my iPhone. So
 
 Today it can paste an image, or open one from Photos or Files. You add a backdrop (solid, gradient, mesh, or wallpaper), adjust shadow and corner radius, crop, and copy a full-resolution PNG. It hides private details when a screenshot opens, blurs or erases anything else, and copies text and QR codes. It also has a Shortcuts action and a share sheet action.
 
-Everything runs on device. No account, no tracking across apps, anonymous usage stats you can turn off. The beta is free and has every feature. The release will be a one-time paid download. The beta needs iOS 26, and the code is public at github.com/duyet/shott.
+Everything runs on device. No account, no tracking across apps, anonymous usage stats you can turn off. Every feature is in the app. It is a one-time paid download, with no subscription and no in-app purchase. It needs iOS 26, and the code is public at github.com/duyet/shott.
 
-Join the beta: https://testflight.apple.com/join/6Abrt6K6
+Get it on the App Store: https://apps.apple.com/app/id6841496062
 
 What is the first thing you would change?
 ```
 
-Count: 833/1500
+Count: 854/1500

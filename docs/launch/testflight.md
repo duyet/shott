@@ -1,3 +1,5 @@
+> Shott is now on the App Store: https://apps.apple.com/app/id6841496062. This page is about the beta program that ran before launch.
+
 # TestFlight copy for Shott
 
 Paste each block into App Store Connect, under the app's TestFlight tab. Run `python3 scripts/launch_copy_check.py` after you edit a block.
