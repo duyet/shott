@@ -321,12 +321,16 @@ jobs:
             fi
             if [ ! -f "$BUNDLE/PrivacyInfo.xcprivacy" ]; then echo "::error::$BUNDLE has no PrivacyInfo.xcprivacy"; status=1; fi
           done
-          # Firebase is in the app and never in the share extension, which iOS ends near 120 MB.
-          if ! grep -rlq FIRAnalytics --exclude-dir=PlugIns "$APP"; then
-            echo "::error::Firebase Analytics is not linked into the app"; status=1
-          fi
-          if grep -rlq FIRAnalytics "$APPEX"; then
-            echo "::error::Firebase Analytics is linked into the share extension"; status=1
+          # Firebase and PostHog are in the app and never in the share extension, which iOS ends near 120 MB.
+          for SDK in FIRAnalytics PostHogSDK; do
+            if ! grep -rlq "$SDK" --exclude-dir=PlugIns "$APP"; then echo "::error::$SDK is not linked into the app"; status=1; fi
+            if grep -rlq "$SDK" "$APPEX"; then echo "::error::$SDK is linked into the share extension"; status=1; fi
+          done
+          # Nothing may read the advertising identifier or ask for tracking: no AdSupport, no AppTrackingTransparency.
+          linked=$(find "$APP" -type f -perm -u+x -exec otool -L {} \; 2>/dev/null | grep -E "AdSupport|AppTrackingTransparency" || true)
+          if [ -n "$linked" ]; then echo "::error::An ad or tracking framework is linked: $linked"; status=1; fi
+          if grep -rlqE "ASIdentifierManager|ATTrackingManager" "$APP"; then
+            echo "::error::The app references ASIdentifierManager or ATTrackingManager"; status=1
           fi
           exit $status
 

@@ -2,51 +2,32 @@ import Foundation
 import Testing
 @testable import Shott
 
-private actor FakeSender: AnalyticsSender {
-    private(set) var bodies: [Data] = []
+@MainActor
+final class FakeDestination: AnalyticsDestination {
+    private(set) var collection: [Bool] = []
+    private(set) var logged: [AnalyticsEvent.Name] = []
 
-    func send(_ body: Data) async -> Bool {
-        bodies.append(body)
-        return true
-    }
-}
-
-private actor FlakySender: AnalyticsSender {
-    private(set) var bodies: [Data] = []
-    private var failures: Int
-
-    init(failing failures: Int) { self.failures = failures }
-
-    func send(_ body: Data) async -> Bool {
-        if failures > 0 {
-            failures -= 1
-            return false
-        }
-        bodies.append(body)
-        return true
-    }
+    func setCollectionEnabled(_ enabled: Bool) { collection.append(enabled) }
+    func log(_ event: AnalyticsEvent) { logged.append(event.name) }
 }
 
 @MainActor
 struct AnalyticsTests {
-    private let context = AnalyticsContext(appVersion: "1.2.3", build: "45", osVersion: "26.0", device: "iPhone")
-
     private func makeDefaults() throws -> UserDefaults {
         try #require(UserDefaults(suiteName: "AnalyticsTests.\(UUID().uuidString)"))
     }
 
     /// An instance the user has already said yes to, unless `answered` is false.
     private func makeAnalytics(
-        sender: any AnalyticsSender = FakeSender(), defaults: UserDefaults, isActive: Bool = true,
-        answered: Bool = true, outbox: URL? = nil
+        defaults: UserDefaults, isActive: Bool = true, answered: Bool = true, outbox: URL? = nil,
+        destination: FakeDestination? = nil
     ) -> Analytics {
         if answered, defaults.object(forKey: Analytics.optOutKey) == nil {
             defaults.set(true, forKey: Analytics.optOutKey)
         }
-        guard let outbox else {
-            return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive)
-        }
-        return Analytics(defaults: defaults, sender: sender, context: context, isActive: isActive, outbox: outbox)
+        let analytics = Analytics(defaults: defaults, isActive: isActive, outbox: outbox ?? makeOutbox())
+        if let destination { analytics.attach(destination) }
+        return analytics
     }
 
     private func makeOutbox() -> URL {
@@ -57,15 +38,8 @@ struct AnalyticsTests {
         (try? FileManager.default.contentsOfDirectory(atPath: outbox.path)) ?? []
     }
 
-    private func distinctID(in body: Data) throws -> String {
-        let root = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        let batch = try #require(root["batch"] as? [[String: Any]])
-        return try #require(batch.first?["distinct_id"] as? String)
-    }
-
-    @Test func optingOutClearsTheQueueAndSendsNothing() async throws {
-        let sender = FakeSender()
-        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
+    @Test func optingOutClearsTheQueue() throws {
+        let analytics = makeAnalytics(defaults: try makeDefaults())
         analytics.track(.appOpened())
         analytics.track(.toolOpened(.crop))
         #expect(analytics.queue.count == 2)
@@ -74,8 +48,26 @@ struct AnalyticsTests {
         #expect(analytics.queue.isEmpty)
         analytics.track(.appOpened())
         #expect(analytics.queue.isEmpty)
-        await analytics.flush()
-        #expect(await sender.bodies.isEmpty)
+    }
+
+    /// PostHog and GA4 must send nothing before a yes and stop on a no.
+    @Test func theDestinationsFollowTheAnswer() throws {
+        let destination = FakeDestination()
+        let analytics = makeAnalytics(defaults: try makeDefaults(), answered: false, destination: destination)
+        #expect(destination.collection == [false])
+        analytics.track(.appOpened())
+        #expect(destination.logged.isEmpty)
+
+        analytics.setEnabled(true)
+        analytics.track(.toolOpened(.crop))
+        #expect(destination.collection.last == true)
+        #expect(destination.logged == [.toolOpened])
+        #expect(analytics.queue.isEmpty)
+
+        analytics.setEnabled(false)
+        analytics.track(.appOpened())
+        #expect(destination.collection.last == false)
+        #expect(destination.logged == [.toolOpened])
     }
 
     /// Guideline 5.1.1(ii): nothing is collected until the user says yes, and Home asks exactly once.
@@ -112,7 +104,7 @@ struct AnalyticsTests {
     }
 
     /// The share sheet must not wait for the network: the extension writes its events to a file and the app sends them.
-    @Test func eventsQueuedInTheExtensionAreSentByTheApp() async throws {
+    @Test func eventsQueuedInTheExtensionAreSentByTheApp() throws {
         let defaults = try makeDefaults()
         let outbox = makeOutbox()
         let extensionSide = makeAnalytics(defaults: defaults, outbox: outbox)
@@ -122,14 +114,12 @@ struct AnalyticsTests {
         #expect(extensionSide.queue.isEmpty)
         #expect(files(in: outbox).count == 1)
 
-        let sender = FakeSender()
-        let app = makeAnalytics(sender: sender, defaults: defaults, outbox: outbox)
+        let destination = FakeDestination()
+        let app = makeAnalytics(defaults: defaults, outbox: outbox, destination: destination)
         app.appDidBecomeActive()
-        #expect(app.queue.map(\.name) == [.editorOpened, .toolOpened, .appOpened])
-        #expect(app.queue.first?.properties == ["source": "share"])
+        #expect(destination.logged == [.editorOpened, .toolOpened, .appOpened])
+        #expect(app.queue.isEmpty)
         #expect(files(in: outbox).isEmpty)
-        await app.flush()
-        #expect(await sender.bodies.count == 1)
     }
 
     @Test func nothingIsHandedOffWithoutConsent() throws {
@@ -142,7 +132,7 @@ struct AnalyticsTests {
     }
 
     /// The user can say no in Settings after the extension wrote its file and before the app reads it.
-    @Test func handedOffEventsAreDroppedWhenTheAnswerTurnedOff() async throws {
+    @Test func handedOffEventsAreDroppedWhenTheAnswerTurnedOff() throws {
         let defaults = try makeDefaults()
         let outbox = makeOutbox()
         let extensionSide = makeAnalytics(defaults: defaults, outbox: outbox)
@@ -150,14 +140,14 @@ struct AnalyticsTests {
         extensionSide.handOff()
         #expect(files(in: outbox).count == 1)
 
-        let sender = FakeSender()
-        let app = makeAnalytics(sender: sender, defaults: defaults, outbox: outbox)
+        let destination = FakeDestination()
+        let app = makeAnalytics(defaults: defaults, outbox: outbox, destination: destination)
         defaults.set(false, forKey: Analytics.optOutKey)
         app.drainHandedOff()
         #expect(app.queue.isEmpty)
         #expect(files(in: outbox).isEmpty)
-        await app.flush()
-        #expect(await sender.bodies.isEmpty)
+        #expect(destination.logged.isEmpty)
+        #expect(destination.collection.last == false)
     }
 
     @Test func theHandedOffFilesAndTheAppQueueStayBounded() throws {
@@ -187,107 +177,27 @@ struct AnalyticsTests {
 
     /// The app and the share extension share one answer, so a process that read "yes" earlier must stop when the
     /// other one says "no".
-    @Test func anOptOutMadeElsewhereStopsTrackingAfterReloadAnswer() async throws {
-        let sender = FakeSender()
+    @Test func anOptOutMadeElsewhereStopsTrackingAfterReloadAnswer() throws {
+        let destination = FakeDestination()
         let defaults = try makeDefaults()
-        let analytics = makeAnalytics(sender: sender, defaults: defaults)
+        let analytics = makeAnalytics(defaults: defaults, destination: destination)
+        #expect(destination.collection == [true])
         analytics.track(.appOpened())
         defaults.set(false, forKey: Analytics.optOutKey)
         analytics.reloadAnswer()
         #expect(!analytics.isEnabled)
-        #expect(analytics.queue.isEmpty)
+        #expect(destination.collection.last == false)
         analytics.track(.appOpened())
-        await analytics.flush()
-        #expect(analytics.queue.isEmpty)
-        #expect(await sender.bodies.isEmpty)
+        #expect(destination.logged == [.appOpened])
     }
 
-    @Test func aFailedSendKeepsTheBatchForTheNextFlush() async throws {
-        let sender = FlakySender(failing: 1)
-        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
-        analytics.track(.editorOpened(.photos))
-        analytics.track(.toolOpened(.redact))
-        await analytics.flush()
-        #expect(analytics.queue.count == 2)
-        #expect(await sender.bodies.isEmpty)
-
+    @Test func nothingIsSentWhenInactive() throws {
+        let destination = FakeDestination()
+        let analytics = makeAnalytics(defaults: try makeDefaults(), isActive: false, destination: destination)
         analytics.track(.appOpened())
-        await analytics.flush()
         #expect(analytics.queue.isEmpty)
-        let body = try #require(await sender.bodies.first)
-        let root = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        let batch = try #require(root["batch"] as? [[String: Any]])
-        #expect(batch.map { $0["event"] as? String } == ["editor_opened", "tool_opened", "app_opened"])
-        #expect(await sender.bodies.count == 1)
-    }
-
-    @Test func aFlushSendsOneBatchAndEmptiesTheQueue() async throws {
-        let sender = FakeSender()
-        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
-        analytics.track(.editorOpened(.photos))
-        analytics.track(.toolOpened(.redact))
-        await analytics.flush()
-        #expect(analytics.queue.isEmpty)
-        #expect(await sender.bodies.count == 1)
-
-        await analytics.flush()
-        #expect(await sender.bodies.count == 1)
-    }
-
-    @Test func thePayloadIsPostHogsBatchShapeWithOnlyAnonymousProperties() throws {
-        let event = AnalyticsEvent.redactionAdded(style: .erase, scope: .area)
-        let data = try Analytics.payload([event], distinctID: "abc", context: context)
-        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(root["api_key"] as? String == Analytics.projectKey)
-
-        let batch = try #require(root["batch"] as? [[String: Any]])
-        let sent = try #require(batch.first)
-        #expect(sent["event"] as? String == "redaction_added")
-        #expect(sent["distinct_id"] as? String == "abc")
-        #expect(sent["timestamp"] is String)
-
-        let properties = try #require(sent["properties"] as? [String: Any])
-        #expect(
-            Set(properties.keys) == [
-                "style", "scope", "product", "app_version", "build", "os_version", "device", "$lib",
-                "$process_person_profile", "$geoip_disable",
-            ])
-        #expect(properties["style"] as? String == "erase")
-        #expect(properties["scope"] as? String == "area")
-        #expect(properties["product"] as? String == "shott")
-        #expect(properties["app_version"] as? String == "1.2.3")
-        #expect(properties["build"] as? String == "45")
-        #expect(properties["os_version"] as? String == "26.0")
-        #expect(properties["device"] as? String == "iPhone")
-        #expect(properties["$process_person_profile"] as? Bool == false)
-    }
-
-    @Test func theRandomIDStaysTheSameUntilOptOut() async throws {
-        let sender = FakeSender()
-        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults())
-
-        analytics.track(.appOpened())
-        await analytics.flush()
-        analytics.track(.appOpened())
-        await analytics.flush()
-        let first = try distinctID(in: await sender.bodies[0])
-        #expect(UUID(uuidString: first) != nil)
-        #expect(try distinctID(in: await sender.bodies[1]) == first)
-
-        analytics.setEnabled(false)
-        analytics.setEnabled(true)
-        analytics.track(.appOpened())
-        await analytics.flush()
-        #expect(try distinctID(in: await sender.bodies[2]) != first)
-    }
-
-    @Test func nothingIsSentWhenInactive() async throws {
-        let sender = FakeSender()
-        let analytics = makeAnalytics(sender: sender, defaults: try makeDefaults(), isActive: false)
-        analytics.track(.appOpened())
-        await analytics.flush()
-        #expect(analytics.queue.isEmpty)
-        #expect(await sender.bodies.isEmpty)
+        #expect(destination.logged.isEmpty)
+        #expect(destination.collection.isEmpty)
     }
 
     @Test func appOpenedFiresOncePerForeground() throws {

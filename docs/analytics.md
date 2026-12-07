@@ -6,14 +6,16 @@ Shott sends a few anonymous events to PostHog and to Google Analytics 4 after th
 
 | | PostHog | GA4 |
 | --- | --- | --- |
-| How | `PostHogSender`, plain URLSession, batched every 30 seconds | Firebase Analytics (`FirebaseAnalyticsCore`, no IDFA) through `GoogleAnalytics`, the `AnalyticsMirror` |
-| Where | App and share extension (the extension hands its events to the app) | App only. Events from the share extension reach GA4 when the app queues them |
-| Events | Every event below | The same events, logged as each is queued, with the same names and properties |
-| Id | A random id, replaced on opt-out | Firebase's app instance id, reset on opt-out (`resetAnalyticsData`) |
-| Extra fields | `product`, `app_version`, `build`, `os_version`, `device` | None added. GA4 records the app version, OS and device model itself |
-| Location | Off (`$geoip_disable`) | GA4 derives a coarse location from the IP address |
+| How | posthog-ios 4.2.9 through `PostHogAnalytics` | Firebase Analytics 13.2.0 (`FirebaseAnalyticsCore`, no IDFA) through `GoogleAnalytics` |
+| Where | App only | App only |
+| Events | Every event below | The same events, with the same names and properties |
+| Id | The SDK's anonymous id, reset on opt-out (`reset`). No person profiles | Firebase's app instance id, reset on opt-out (`resetAnalyticsData`) |
+| Extra fields | `product`, `app_version`, `build`, `os_version`, `device`, `$lib`, `$lib_version` | None added. GA4 records the app version, OS and device model itself |
+| Location | Off (`disableGeoIp`, `$geoip_disable`) | GA4 derives a coarse location from the IP address |
 
-Consent covers both. Info.plist sets `FIREBASE_ANALYTICS_COLLECTION_ENABLED` to NO, so Firebase sends nothing before the first-launch answer. `Analytics` passes the answer to Firebase at launch, on the Settings switch and when the share extension changes it (`reloadAnswer`). The ad consent defaults (`GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE`, `_AD_USER_DATA`, `_AD_PERSONALIZATION_SIGNALS`) and `GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED` are NO.
+Both are `AnalyticsDestination`s: `Analytics` passes each event to them as it is tracked, and the SDKs batch and send, also when the app goes to the background. The share extension links neither SDK. It writes its events to a file in the App Group when it closes, and the app passes them on when it comes to the front (`drainHandedOff`).
+
+Consent covers both. PostHog's SDK is set up only on the first yes, so nothing reaches PostHog before one. Its automatic captures are off (lifecycle events, screen views, autocapture, session replay, surveys, feature flags, error tracking, logs), and a `beforeSend` filter sends only `AnalyticsEvent.Name` events and drops the SDK's device, network, locale and session properties. Info.plist sets `FIREBASE_ANALYTICS_COLLECTION_ENABLED` to NO, so Firebase sends nothing before the first-launch answer. `Analytics` passes the answer to both at launch, on the Settings switch and when the share extension changes it (`reloadAnswer`). The ad consent defaults (`GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE`, `_AD_USER_DATA`, `_AD_PERSONALIZATION_SIGNALS`) and `GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED` are NO.
 
 GA4 takes each name as it is: every `AnalyticsEvent.Name` is letters, digits and underscores, at most 40 characters, with no reserved name or prefix. `GoogleAnalyticsTests` checks every name, so a new one that breaks the rules fails CI. A parameter value is cut to 100 characters, and a parameter GA4 refuses is dropped (`googleAnalyticsParameters`).
 

@@ -12,11 +12,9 @@ struct ShottApp: App {
             }
             SharedContainer.resetDefaults()
         }
-        PostHogConfiguration.setup()
-        Analytics.shared.start()
+        if let postHog = PostHogAnalytics.make() { Analytics.shared.attach(postHog) }
         if let googleAnalytics = GoogleAnalytics.configure() { Analytics.shared.attach(googleAnalytics) }
         CrashReporter.shared.start()
-        PostHogLog.applicationReady()
     }
 
     var body: some Scene {
@@ -33,14 +31,8 @@ struct ShottApp: App {
             Analytics.shared.reloadAnswer()
             Analytics.shared.appDidBecomeActive()
         case .background:
+            // Both SDKs send what they hold when the app goes to the background.
             Analytics.shared.appDidEnterBackground()
-            PostHogLog.applicationEnteredBackground()
-            // The request gets a few seconds of background time, so the batch is not lost with the suspend.
-            let task = UIApplication.shared.beginBackgroundTask(withName: "analytics-flush")
-            Task {
-                await Analytics.shared.flush()
-                UIApplication.shared.endBackgroundTask(task)
-            }
         default:
             break
         }

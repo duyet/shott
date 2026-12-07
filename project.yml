@@ -20,16 +20,16 @@ settings:
       SWIFT_OPTIMIZATION_LEVEL: -O
       STRIP_INSTALLED_PRODUCT: YES
       ENABLE_TESTABILITY: NO
-# One package: Firebase Analytics for GA4, in the app only (the owner's choice, 2026-12-07). FirebaseAnalyticsCore is the
-# product with no IDFA support, so nothing reads the advertising identifier and no tracking prompt is needed. The share
-# extension links no package: iOS ends it near 120 MB.
+# Two packages, in the app only (the owner's choice, 2026-12-07): Firebase Analytics for GA4 and posthog-ios for
+# PostHog. FirebaseAnalyticsCore is the product with no IDFA support, so nothing reads the advertising identifier and no
+# tracking prompt is needed. The share extension links no package: iOS ends it near 120 MB.
 packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: 13.2.0
   PostHog:
-    url: https://github.com/PostHog/posthog-ios.git
-    from: 4.0.0
+    url: https://github.com/PostHog/posthog-ios
+    exactVersion: 4.2.9
 targets:
   Shott:
     type: application
@@ -44,6 +44,7 @@ targets:
       - package: Firebase
         product: FirebaseAnalyticsCore
       - package: PostHog
+        product: PostHog
     # One App Group with the share extension: settings, Recent edits and backdrop photos.
     entitlements:
       path: App/Shott.entitlements

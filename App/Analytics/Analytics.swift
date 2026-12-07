@@ -187,56 +187,28 @@ struct AnalyticsContext: Equatable, Sendable {
     }
 }
 
-/// Sends one encoded batch and says whether it arrived, so a failed batch can wait for the next flush.
-protocol AnalyticsSender: Sendable {
-    func send(_ body: Data) async -> Bool
-}
-
-/// A second place each event goes as it is queued: GA4 in the app (`GoogleAnalytics`). The share extension has none;
-/// its events reach the mirror when the app queues what it handed off.
-@MainActor protocol AnalyticsMirror: AnyObject {
-    /// Follows the user's answer, from launch and on every change. Nothing is sent while it is false.
+/// Where events go once the user says yes: PostHog (`PostHogAnalytics`) and GA4 (`GoogleAnalytics`), both SDKs in the
+/// app only. The share extension has none.
+@MainActor protocol AnalyticsDestination: AnyObject {
+    /// Follows the user's answer, from launch and on every change. Nothing is sent while it is false, and a change to
+    /// false forgets the SDK's anonymous id.
     func setCollectionEnabled(_ enabled: Bool)
     func log(_ event: AnalyticsEvent)
-}
-
-/// PostHog's capture API over plain URLSession. No SDK.
-struct PostHogSender: AnalyticsSender {
-    static let endpoint = URL(string: "https://us.i.posthog.com/batch/")!
-
-    private let session: URLSession
-
-    init(session: URLSession = URLSession(configuration: .ephemeral)) {
-        self.session = session
-    }
-
-    func send(_ body: Data) async -> Bool {
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 10)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-        guard let (_, response) = try? await session.data(for: request) else { return false }
-        return (response as? HTTPURLResponse)?.statusCode == 200
-    }
 }
 
 /// Anonymous usage counts and crash reports. Off until the user says yes on Home's first-launch card, and switched
 /// any time in Settings.
 ///
-/// Events queue in memory (at most `maxQueued`, oldest dropped first) and go out in one batch every 30 seconds and when
-/// the app goes to the background. A failed send goes back in the queue for the next flush. Turning the switch off
-/// clears the queue and stops everything. It does nothing in UI tests and unit tests. The share extension reads the same
-/// opt-out and id from the App Group. It never sends: when it closes it writes its queue to a file in the App Group
-/// (`handOff`) and the app queues that file's events when it comes to the front (`drainHandedOff`), so the share
-/// sheet never waits for the network.
+/// In the app each event goes straight to the destinations, whose SDKs batch and send it. With no destination (the
+/// share extension, and tests) events wait in `queue`, at most `maxQueued`, oldest dropped first. The share extension
+/// never sends: when it closes it writes its queue to a file in the App Group (`handOff`), and the app passes that
+/// file's events on when it comes to the front (`drainHandedOff`), so the share sheet never waits for the network.
+/// Turning the switch off clears the queue and stops every destination. It does nothing in UI tests and unit tests.
 @Observable @MainActor
 final class Analytics {
     static let optOutKey = "analyticsEnabled"
-    static let distinctIDKey = "analyticsDistinctID"
-    nonisolated static let projectKey = "phc_zDtvVmy8TQ257DSQ9kRm54s4bmUw8PvUnXCa9LhmhYNZ"
     nonisolated static let product = "shott"
     static let maxQueued = 100
-    static let flushInterval: Duration = .seconds(30)
     /// Files the extension may leave unread in the App Group. A write beyond this is dropped.
     static let maxHandedOff = 20
 
@@ -256,23 +228,16 @@ final class Analytics {
 
     @ObservationIgnored private(set) var queue: [AnalyticsEvent] = []
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let sender: any AnalyticsSender
-    @ObservationIgnored private let context: AnalyticsContext
     @ObservationIgnored private let isActive: Bool
     @ObservationIgnored private let outbox: URL
-    @ObservationIgnored private var isFlushing = false
     @ObservationIgnored private var needsOpenEvent = true
-    @ObservationIgnored private var timer: Task<Void, Never>?
-    @ObservationIgnored private var mirror: (any AnalyticsMirror)?
+    @ObservationIgnored private var destinations: [any AnalyticsDestination] = []
 
     init(
-        defaults: UserDefaults = SharedContainer.defaults, sender: any AnalyticsSender = PostHogSender(),
-        context: AnalyticsContext = .current(), isActive: Bool = true,
+        defaults: UserDefaults = SharedContainer.defaults, isActive: Bool = true,
         outbox: URL = SharedContainer.directory.appending(path: "AnalyticsOutbox", directoryHint: .isDirectory)
     ) {
         self.defaults = defaults
-        self.sender = sender
-        self.context = context
         self.isActive = isActive
         self.outbox = outbox
         let answer = defaults.object(forKey: Self.optOutKey) as? Bool
@@ -280,22 +245,11 @@ final class Analytics {
         self.isEnabled = answer ?? false
     }
 
-    /// Starts the 30 second flush. Call once at launch, in the app. The share extension has no timer and hands its events off when it closes.
-    func start() {
-        guard isActive, timer == nil else { return }
-        timer = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.flushInterval)
-                await self?.flush()
-            }
-        }
-    }
-
-    /// Sends every event that is queued from now on to `mirror` too, under the same answer. Call once at launch.
-    func attach(_ mirror: any AnalyticsMirror) {
+    /// Sends every event from now on to `destination`, under the user's answer. Call once per destination at launch.
+    func attach(_ destination: any AnalyticsDestination) {
         guard isActive else { return }
-        self.mirror = mirror
-        mirror.setCollectionEnabled(isEnabled)
+        destinations.append(destination)
+        destination.setCollectionEnabled(isEnabled)
     }
 
     /// UI tests launch with `-show-consent` to capture the card. Nothing is sent: `track` still needs `isActive`.
@@ -309,11 +263,7 @@ final class Analytics {
     func track(_ event: AnalyticsEvent) {
         if SharedContainer.isExtension { reloadAnswer() }
         guard isActive, isEnabled else { return }
-        // The app target sends through the configured SDK; the extension hands events back to the app.
-        if PostHogCapture.capture(event, context: context) { return }
-        queue.append(event)
-        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
-        mirror?.log(event)
+        deliver([event])
     }
 
     /// Reads the answer again, because the app and the share extension share it and either can change it while the
@@ -323,20 +273,16 @@ final class Analytics {
         hasAnswered = answer != nil
         isEnabled = answer ?? false
         if !isEnabled { queue.removeAll() }
-        mirror?.setCollectionEnabled(isEnabled)
+        for destination in destinations { destination.setCollectionEnabled(isEnabled) }
     }
 
-    /// The switch in Settings. Off clears the queue and forgets the random id, so nothing already collected is sent.
+    /// The switch in Settings. Off clears the queue and stops every destination, which forgets its anonymous id.
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         hasAnswered = true
         defaults.set(enabled, forKey: Self.optOutKey)
-        PostHogCapture.setEnabled(enabled)
-        if !enabled {
-            queue.removeAll()
-            defaults.removeObject(forKey: Self.distinctIDKey)
-        }
-        mirror?.setCollectionEnabled(enabled)
+        if !enabled { queue.removeAll() }
+        for destination in destinations { destination.setCollectionEnabled(enabled) }
     }
 
     /// Writes what the share extension has queued to a file in the App Group and empties the queue, so closing the
@@ -355,8 +301,8 @@ final class Analytics {
         try? data.write(to: outbox.appending(path: name), options: .atomic)
     }
 
-    /// Queues the events the share extension left in the App Group and deletes the files. Under the same consent as
-    /// `track`: with the answer off, the files are deleted and nothing is queued.
+    /// Passes on the events the share extension left in the App Group and deletes the files. Under the same consent as
+    /// `track`: with the answer off, the files are deleted and nothing is sent.
     func drainHandedOff() {
         guard isActive else { return }
         reloadAnswer()
@@ -367,15 +313,11 @@ final class Analytics {
             guard isEnabled, let data = try? Data(contentsOf: url),
                 let events = try? JSONDecoder().decode([AnalyticsEvent].self, from: data)
             else { continue }
-            // In the app, extension events join the same configured SDK stream without changing their payloads.
-            if PostHogCapture.capture(events, context: context) { continue }
-            queue.append(contentsOf: events)
-            for event in events { mirror?.log(event) }
+            deliver(events)
         }
-        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
     }
 
-    /// One app_opened for the launch, and one each time the app comes back from the background. It also queues what
+    /// One app_opened for the launch, and one each time the app comes back from the background. It also passes on what
     /// the share extension handed off.
     func appDidBecomeActive() {
         drainHandedOff()
@@ -388,48 +330,14 @@ final class Analytics {
         needsOpenEvent = true
     }
 
-    func flush() async {
-        guard isActive, isEnabled, !isFlushing, !queue.isEmpty else { return }
-        isFlushing = true
-        defer { isFlushing = false }
-        let batch = queue
-        queue.removeAll()
-        guard let body = try? Self.payload(batch, distinctID: distinctID, context: context) else { return }
-        guard !(await sender.send(body)), isEnabled else { return }
-        queue.insert(contentsOf: batch, at: 0)
-        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
-    }
-
-    /// A random id made on first use. It is linked to nothing and replaced after an opt-out.
-    private var distinctID: String {
-        if let id = defaults.string(forKey: Self.distinctIDKey) { return id }
-        let id = UUID().uuidString
-        defaults.set(id, forKey: Self.distinctIDKey)
-        return id
-    }
-
-    /// PostHog's batch format. `$process_person_profile` false keeps events anonymous, with no person profile made.
-    nonisolated static func payload(
-        _ events: [AnalyticsEvent], distinctID: String, context: AnalyticsContext
-    ) throws -> Data {
-        let batch: [[String: Any]] = events.map { event in
-            var properties: [String: Any] = event.properties
-            properties["product"] = product
-            properties["app_version"] = context.appVersion
-            properties["build"] = context.build
-            properties["os_version"] = context.osVersion
-            properties["device"] = context.device
-            properties["$lib"] = "shott-ios"
-            properties["$process_person_profile"] = false
-            properties["$geoip_disable"] = true
-            return [
-                "event": event.name.rawValue,
-                "distinct_id": distinctID,
-                "timestamp": event.date.formatted(.iso8601),
-                "properties": properties,
-            ]
+    private func deliver(_ events: [AnalyticsEvent]) {
+        guard destinations.isEmpty else {
+            for event in events {
+                for destination in destinations { destination.log(event) }
+            }
+            return
         }
-        return try JSONSerialization.data(
-            withJSONObject: ["api_key": projectKey, "batch": batch], options: [.sortedKeys])
+        queue.append(contentsOf: events)
+        if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
     }
 }
