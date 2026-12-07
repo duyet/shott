@@ -18,6 +18,10 @@ struct StrokeOverlay: View {
     @State private var phase = Phase.idle
     /// The line being drawn, in this view's points.
     @State private var live: [CGPoint] = []
+    /// A still press on a line with no panel open copies the words under it, as it does on bare image, so a
+    /// highlight never hides the words it marks from a hold.
+    @State private var hold: Task<Void, Never>?
+    @State private var didHold = false
 
     private enum Phase: Equatable {
         case idle
@@ -74,6 +78,7 @@ struct StrokeOverlay: View {
             if phase == .cancelled { phase = .idle }
             return
         }
+        cancelHold()
         switch phase {
         case .drawing:
             live = []
@@ -186,6 +191,7 @@ struct StrokeOverlay: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        guard !didHold else { return }
                         let origin: Stroke
                         switch phase {
                         case .cancelled, .drawing, .erasing:
@@ -193,9 +199,13 @@ struct StrokeOverlay: View {
                         case .moving(let stroke):
                             origin = stroke
                         case .idle, .pressing:
-                            guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
-                                let stroke = model.beginStrokeMove(stroke.id)
-                            else {
+                            guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger else {
+                                if phase == .idle, model.panel == nil { armHold(at: value.startLocation) }
+                                phase = .pressing
+                                return
+                            }
+                            cancelHold()
+                            guard let stroke = model.beginStrokeMove(stroke.id) else {
                                 phase = .pressing
                                 return
                             }
@@ -209,6 +219,11 @@ struct StrokeOverlay: View {
                     .onEnded { _ in
                         let finished = phase
                         phase = .idle
+                        cancelHold()
+                        if didHold {
+                            didHold = false
+                            return
+                        }
                         switch finished {
                         case .moving:
                             model.endGesture()
@@ -220,6 +235,24 @@ struct StrokeOverlay: View {
                     }
             )
             .accessibilityHidden(true)
+    }
+
+    /// After half a second of a still finger, copies the words under it, as a hold on bare image does.
+    private func armHold(at start: CGPoint) {
+        guard hold == nil, !hasSecondFinger else { return }
+        let point = pixel(start)
+        let model = model
+        hold = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            didHold = true
+            await model.copyText(at: point)
+        }
+    }
+
+    private func cancelHold() {
+        hold?.cancel()
+        hold = nil
     }
 
     /// A dashed frame around the picked line, so it reads as picked.

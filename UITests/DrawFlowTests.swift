@@ -79,6 +79,34 @@ final class DrawFlowTests: XCTestCase {
         }
     }
 
+    /// A highlight sits on words, so a hold on a highlighted word still copies it, as a hold on bare image does.
+    func testAHoldOnAHighlightedWordStillCopiesIt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        let tool = app.buttons["tool.draw"]
+        XCTAssertTrue(tool.waitForExistence(timeout: 15))
+        tool.tap()
+        let marker = app.buttons["draw.mode.marker"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 5))
+        marker.tap()
+        let surface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        // Over the second bubble, "Yes, it's live now.", about y 24% and x 53-95% of the image.
+        drag(app, in: surface.frame, from: CGVector(dx: 0.55, dy: 0.24), to: CGVector(dx: 0.93, dy: 0.24))
+        XCTAssertTrue(stroke(app, 0).waitForExistence(timeout: 10))
+        app.buttons["panel.done"].tap()
+
+        let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.24)).press(forDuration: 1.2)
+        let result = app.descendants(matching: .any)["text.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "A hold on a highlighted word copies it")
+        let recognized = try XCTUnwrap(result.value as? String).lowercased()
+        XCTAssertTrue(recognized.contains("live now"), "The highlighted bubble is read: \(recognized)")
+        attachScreenshot("Draw hold copies", app)
+    }
+
     private func stroke(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
         app.descendants(matching: .any)["editor.stroke.\(index)"].firstMatch
     }
