@@ -77,9 +77,11 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Recent menu", app)
         // The grid is lazy: with more edits below the screen the tile count stays put after a delete, so the first
         // tile's label ("Recent edit 1 of 12") tells the delete happened.
-        let before = newest.label
+        // While a delete animates, the leaving tile and the one taking its place can both answer to "recent.0".
+        let first = newest.firstMatch
+        let before = first.label
         delete.tap()
-        XCTAssertTrue(waitUntil { !newest.exists || newest.label != before }, "Delete should remove the card")
+        XCTAssertTrue(waitUntil { !first.exists || first.label != before }, "Delete should remove the card")
     }
 
     /// Two copied edits, one reopened: the stack button lists both, and a tap on the other one switches to it.
