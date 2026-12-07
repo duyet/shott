@@ -25,6 +25,7 @@ What works in this beta
 • Private details (emails, phone and card numbers, codes, keys) are hidden as soon as a screenshot opens.
 • Drag on the image to hide something: Blur, Pixelate, Redact or Erase, just the words or the whole area, in the color and strength you pick.
 • Draw arrows in four styles, with a color, a width and a bend.
+• Add text notes in four looks, with a font, a color and a size.
 • Hold on a word to copy the text around it, with Join lines and Open link, or on a QR code to read it.
 • Crop, zoom up to 16x, undo, and redo.
 • Copy a full-resolution PNG, save to Photos, or share it.
@@ -36,7 +37,7 @@ Your images never leave your device. There is no account and no tracking across 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1482/4000
+Count: 1547/4000
 
 ## What to Test
 
@@ -52,12 +53,13 @@ Thanks for testing Shott. Please try these, in this order.
 3. Drag over something on the image to hide it. On the bar next to the box, switch Text or Area. Tap the button beside the switch for Blur, Pixelate, Redact or Erase, a color and the strength. Hold a color for more colors.
 4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
 5. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size, and that what you hid is hidden.
-6. Tap Text and drag over a line to copy its text. Try a QR code.
-7. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
-8. Use the export button at the top right to save to Photos and to share.
-9. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
-10. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
-11. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
+6. Hold a finger on a word in the image to copy its text. Try a QR code.
+7. Tap Text, tap the image and type a note, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it.
+8. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
+9. Use the export button at the top right to save to Photos and to share.
+10. In Photos, share an image and choose Edit in Shott. The full editor should open in the sheet.
+11. In the Shortcuts app, add the Edit in Shott action to a shortcut and run it with an image.
+12. In Settings (the gear on Home), try Save to Photos on Copy and Keep editing after Copy.
 
 What I most want to know
 • Is anything slow, or does a slider stutter?
@@ -69,7 +71,7 @@ What I most want to know
 Include your iPhone model and iOS version if something breaks.
 ```
 
-Count: 1695/4000
+Count: 1864/4000
 
 ## How testers send feedback
 

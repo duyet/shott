@@ -17,6 +17,7 @@ Every sentence in the listing traces to a row here.
 | Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
 | Copy text, read QR codes; Join lines and Open link | `TextFinder.recognize`, `RecognizedCopy`, a hold in `SelectionOverlay.swift`, `EditorView.textResultBar` |
 | Arrows: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
+| Text notes: tap the image and type, four looks, five fonts, left, center or right, five colors, a size, drag to move, a corner to size and turn | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
 | iPhone upright and on its side, iPad in every orientation and window size | `TARGETED_DEVICE_FAMILY` and the orientation keys in `project.yml`, `LayoutStyle.swift` |
 | Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
 | Share sheet and Shortcuts "Edit in Shott" with the full editor | `ShottAction/`, `EditInShottIntent.swift` |
@@ -80,6 +81,11 @@ POINT AT THINGS
 • Draw an arrow on the image in four styles: bold, outline, line or double.
 • Pick its color and width, and drag its middle to bend it.
 
+ADD TEXT
+• Tap Text, tap the image, and type. The words stay on the picture, so what you type is what you copy.
+• Four looks: a label on a pill, plain words, an outline or a highlight. Pick one of five fonts, left, center or right, a color and a size.
+• Drag a note to move it, and drag its corner to size and turn it.
+
 BEAUTIFY
 • Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 12 wallpapers, or your own photo, with blur.
 • Set padding, shadow, inset and corner radius. Drag the screenshot to place it.
@@ -112,7 +118,7 @@ EVERYTHING INCLUDED
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 2717/4000
+Count: 3037/4000
 
 ## Keywords
 
@@ -133,12 +139,13 @@ Not shown for a first version. `scripts/asc_metadata.json` (`version.localizatio
 ### What's New (limit 4000)
 
 ```text
+• New Text tool: tap the image and type a note, then pick its look, font, color and size.
 • Shott now runs on iPad, in every orientation and window size.
 • Turn your iPhone on its side: the controls move to the sides, so the image keeps its height.
 • Auto-hide now finds API keys and secrets in terminal screenshots, where the text was read with look-alike letters.
 ```
 
-Count: 275/4000
+Count: 365/4000
 
 ## URLs and contact
 
@@ -186,10 +193,11 @@ No account or sign-in is needed. Every feature is included in the paid download;
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
 2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
 3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
-4. Bottom bar, left to right: Backdrop, Arrow, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy.
+4. Bottom bar, left to right: Backdrop, Arrow, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
 - Hide: drag over text on the image. The bar next to the box has a Text or Area switch (tap to flip), then Blur, Pixelate, Redact and Erase as one row of buttons, then the colors and the strength slider where the style has them.
 - Arrow: drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
+- Text: tap the image to add a note and type it in the field above the keyboard, then tap the check mark. The note keeps a bar next to it with four looks, five fonts, left, center or right, colors and a size slider. Drag the note to move it, and drag its corner to size and turn it.
 - Copy text: hold a finger on a word in the image. The words around it are copied, a bar offers Join lines and Open link, and QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
 5. iPad: Shott runs on iPad in every orientation and window size. On an iPad in a wide window, and on an iPhone on its side, the controls sit beside the image and a tool's panel opens in a column next to it instead of a sheet.
@@ -199,4 +207,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
-Count: 2174/4000
+Count: 2463/4000
