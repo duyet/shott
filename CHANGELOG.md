@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.23](https://github.com/duyet/shott/compare/v0.1.22...v0.1.23) (2026-12-07)
+
+
+### Features
+
+* **analytics:** add the PostHog iOS SDK from the PostHog wizard ([33e48a1](https://github.com/duyet/shott/commit/33e48a1293c1f1bddeb007760b01284a89cb1067))
+* **analytics:** send every event to GA4 through Firebase Analytics in the app ([b9eb3e4](https://github.com/duyet/shott/commit/b9eb3e47240d74c8cfa5f84464cff08a1017e80d))
+* **appstore:** add the 13-inch iPad screenshot set ([49d060b](https://github.com/duyet/shott/commit/49d060bb85ccc9f52e748edc9c84adde8b349668))
+* **asc:** submit the waiting version for review when the submit step is named ([637cc62](https://github.com/duyet/shott/commit/637cc62e0feba681a951456657b0dfe50f0fb8c9))
+* **screens:** add a Text slide to the iPhone and iPad store sets ([8569030](https://github.com/duyet/shott/commit/856903061eee38b525c95e390f06e11089248675))
+* **site:** add Google Tag Manager with consent defaults ([6de50a2](https://github.com/duyet/shott/commit/6de50a2cdd843ec0290de9bc0f53556d7a16caa2))
+* **site:** link the live App Store listing with badge and QR code ([a957bf4](https://github.com/duyet/shott/commit/a957bf487f0baa7ebaca361524037147ebb32bb9))
+* **site:** send website analytics to PostHog ([e00e2ef](https://github.com/duyet/shott/commit/e00e2ef0c807090b979e596dc2fe95189f79d123))
+* **site:** show the launch film on the home page ([211bcde](https://github.com/duyet/shott/commit/211bcdee50df019fbfb273c2100dc699cf7301b6))
+* **site:** show the Text tool on the home page ([808a57b](https://github.com/duyet/shott/commit/808a57b904f7ab0619bc54279465b0b7ef2abce3))
+* **text:** add the Text tool ([890634d](https://github.com/duyet/shott/commit/890634ddfb4f6f99f7c92b3ac4eec91d239a8318))
+* **text:** draw text notes in the render pipeline ([7bd2036](https://github.com/duyet/shott/commit/7bd2036b7965d3acb4143ba4fbbc7e042c5c620a))
+
+
+### Bug Fixes
+
+* **analytics:** ask again before sending to Google Analytics ([99df825](https://github.com/duyet/shott/commit/99df825d2dfb4c01b10783d2484f54187c4912f6))
+* **analytics:** name Google Analytics and PostHog on the consent card and in Settings ([212299f](https://github.com/duyet/shott/commit/212299fd2c1ae829be487616e07b1705720aa471))
+* **analytics:** send PostHog through its SDK only after consent, with nothing new ([8f0d832](https://github.com/duyet/shott/commit/8f0d832f70fcf1ac6edbf1bc61f6522119858340))
+* **asc:** print App Store Connect's associated errors ([752deff](https://github.com/duyet/shott/commit/752defff2801ef8892ea90fe0a49cb17efe208ef))
+* **privacy:** declare the system boot time API the analytics SDKs use ([2225459](https://github.com/duyet/shott/commit/2225459980cc4a2e982e760cff589cbc98048215))
+
+
+### Refactoring
+
+* **editor:** keep the pick in one Selection enum ([216de1c](https://github.com/duyet/shott/commit/216de1c894d35bc2021038642907853022b946a9))
+
 ## [0.1.22](https://github.com/duyet/shott/compare/v0.1.21...v0.1.22) (2026-12-05)
 
 
