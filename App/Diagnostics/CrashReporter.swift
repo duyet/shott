@@ -26,7 +26,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber, @unchecked Senda
         if let binary = topBinaryName(in: crash.callStackTree.jsonRepresentation()) {
             properties["top_binary"] = binary
         }
-        return AnalyticsEvent("crash_reported", properties)
+        return AnalyticsEvent(.crashReported, properties)
     }
 
     /// The binary name of the innermost frame of the crashed thread's stack. No symbols, no addresses.

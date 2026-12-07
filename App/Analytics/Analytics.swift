@@ -37,34 +37,51 @@ enum ScanOutcome: String, Sendable {
 /// One anonymous event. Every property is a short label chosen in code. Nothing typed, recognized or read from an
 /// image goes in here.
 struct AnalyticsEvent: Equatable, Sendable, Codable {
-    let name: String
+    /// Every event the app sends, as PostHog and GA4 name it.
+    enum Name: String, CaseIterable, Codable, Sendable {
+        case appOpened = "app_opened"
+        case editorOpened = "editor_opened"
+        case toolOpened = "tool_opened"
+        case redactionAdded = "redaction_added"
+        case privateScan = "private_scan"
+        case backdropChosen = "backdrop_chosen"
+        case exported
+        case exportFailed = "export_failed"
+        case openFailed = "open_failed"
+        case previewFailed = "preview_failed"
+        case editorClosed = "editor_closed"
+        case textCopied = "text_copied"
+        case crashReported = "crash_reported"
+    }
+
+    let name: Name
     let properties: [String: String]
     let date: Date
 
-    init(_ name: String, _ properties: [String: String] = [:], date: Date = .now) {
+    init(_ name: Name, _ properties: [String: String] = [:], date: Date = .now) {
         self.name = name
         self.properties = properties
         self.date = date
     }
 
-    static func appOpened() -> Self { Self("app_opened") }
-    static func editorOpened(_ source: EditorSource) -> Self { Self("editor_opened", ["source": source.rawValue]) }
-    static func toolOpened(_ tool: EditorTool) -> Self { Self("tool_opened", ["tool": tool.rawValue]) }
+    static func appOpened() -> Self { Self(.appOpened) }
+    static func editorOpened(_ source: EditorSource) -> Self { Self(.editorOpened, ["source": source.rawValue]) }
+    static func toolOpened(_ tool: EditorTool) -> Self { Self(.toolOpened, ["tool": tool.rawValue]) }
     static func redactionAdded(style: RedactStyle, scope: RedactScope) -> Self {
-        Self("redaction_added", ["style": style.rawValue, "scope": scope.rawValue])
+        Self(.redactionAdded, ["style": style.rawValue, "scope": scope.rawValue])
     }
     /// One look for private details: what started it, how it ended, a coarse bucket of how many details were hidden
     /// (never what they were) and a band for how long Vision took.
     static func privateScan(trigger: ScanTrigger, outcome: ScanOutcome, count: Int, took: Duration) -> Self {
         Self(
-            "private_scan",
+            .privateScan,
             [
                 "trigger": trigger.rawValue, "outcome": outcome.rawValue, "count": countBucket(count),
                 "duration": scanBucket(took),
             ])
     }
     /// `kind` is solid, gradient or wallpaper.
-    static func backdropChosen(kind: String) -> Self { Self("backdrop_chosen", ["kind": kind]) }
+    static func backdropChosen(kind: String) -> Self { Self(.backdropChosen, ["kind": kind]) }
     /// The end of the core loop. It says whether the picture left with a backdrop, a bucket for its hidden boxes and
     /// a band for the time since the editor opened (none for a share from Home, where no editor was open). Nothing
     /// of the picture itself.
@@ -78,16 +95,16 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
         ]
         if let elapsed { properties["seconds"] = secondsBucket(elapsed) }
         if let taps { properties["taps"] = tapBucket(taps) }
-        return Self("exported", properties)
+        return Self(.exported, properties)
     }
     static func exportFailed(_ method: ExportMethod, reason: ExportFailure) -> Self {
-        Self("export_failed", ["method": method.rawValue, "reason": reason.rawValue])
+        Self(.exportFailed, ["method": method.rawValue, "reason": reason.rawValue])
     }
     /// An image or a Recent edit could not be opened, by where it came from. A failed open is where a user gives up
     /// before the editor.
-    static func openFailed(_ source: EditorSource) -> Self { Self("open_failed", ["source": source.rawValue]) }
+    static func openFailed(_ source: EditorSource) -> Self { Self(.openFailed, ["source": source.rawValue]) }
     /// The preview could not be rendered. Sent at most once per edit.
-    static func previewFailed() -> Self { Self("preview_failed") }
+    static func previewFailed() -> Self { Self(.previewFailed) }
     /// How an edit ended. One with no export is where the user dropped off.
     /// `taps` is how many steps the last loop had taken when the editor closed.
     static func editorClosed(exports: Int, edited: Bool, after elapsed: Duration, taps: Int? = nil) -> Self {
@@ -96,10 +113,10 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
             "seconds": secondsBucket(elapsed),
         ]
         if let taps { properties["taps"] = tapBucket(taps) }
-        return Self("editor_closed", properties)
+        return Self(.editorClosed, properties)
     }
     /// Only a coarse bucket of the line count, never the text.
-    static func textCopied(lineCount: Int) -> Self { Self("text_copied", ["lines": lineBucket(lineCount)]) }
+    static func textCopied(lineCount: Int) -> Self { Self(.textCopied, ["lines": lineBucket(lineCount)]) }
 
     static func lineBucket(_ count: Int) -> String {
         switch count {
@@ -175,6 +192,14 @@ protocol AnalyticsSender: Sendable {
     func send(_ body: Data) async -> Bool
 }
 
+/// A second place each event goes as it is queued: GA4 in the app (`GoogleAnalytics`). The share extension has none;
+/// its events reach the mirror when the app queues what it handed off.
+@MainActor protocol AnalyticsMirror: AnyObject {
+    /// Follows the user's answer, from launch and on every change. Nothing is sent while it is false.
+    func setCollectionEnabled(_ enabled: Bool)
+    func log(_ event: AnalyticsEvent)
+}
+
 /// PostHog's capture API over plain URLSession. No SDK.
 struct PostHogSender: AnalyticsSender {
     static let endpoint = URL(string: "https://us.i.posthog.com/batch/")!
@@ -218,7 +243,7 @@ final class Analytics {
     static let shared = Analytics(isActive: !isDisabledByEnvironment)
 
     /// UI tests (`-uitest`) and unit tests hosted in the app.
-    private static var isDisabledByEnvironment: Bool {
+    static var isDisabledByEnvironment: Bool {
         let info = ProcessInfo.processInfo
         return info.arguments.contains("-uitest")
             || info.environment["XCTestConfigurationFilePath"] != nil
@@ -238,6 +263,7 @@ final class Analytics {
     @ObservationIgnored private var isFlushing = false
     @ObservationIgnored private var needsOpenEvent = true
     @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private var mirror: (any AnalyticsMirror)?
 
     init(
         defaults: UserDefaults = SharedContainer.defaults, sender: any AnalyticsSender = PostHogSender(),
@@ -265,6 +291,13 @@ final class Analytics {
         }
     }
 
+    /// Sends every event that is queued from now on to `mirror` too, under the same answer. Call once at launch.
+    func attach(_ mirror: any AnalyticsMirror) {
+        guard isActive else { return }
+        self.mirror = mirror
+        mirror.setCollectionEnabled(isEnabled)
+    }
+
     /// UI tests launch with `-show-consent` to capture the card. Nothing is sent: `track` still needs `isActive`.
     nonisolated static var showsConsentForCapture: Bool {
         ProcessInfo.processInfo.arguments.contains("-show-consent")
@@ -278,6 +311,7 @@ final class Analytics {
         guard isActive, isEnabled else { return }
         queue.append(event)
         if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
+        mirror?.log(event)
     }
 
     /// Reads the answer again, because the app and the share extension share it and either can change it while the
@@ -287,6 +321,7 @@ final class Analytics {
         hasAnswered = answer != nil
         isEnabled = answer ?? false
         if !isEnabled { queue.removeAll() }
+        mirror?.setCollectionEnabled(isEnabled)
     }
 
     /// The switch in Settings. Off clears the queue and forgets the random id, so nothing already collected is sent.
@@ -298,6 +333,7 @@ final class Analytics {
             queue.removeAll()
             defaults.removeObject(forKey: Self.distinctIDKey)
         }
+        mirror?.setCollectionEnabled(enabled)
     }
 
     /// Writes what the share extension has queued to a file in the App Group and empties the queue, so closing the
@@ -329,6 +365,7 @@ final class Analytics {
                 let events = try? JSONDecoder().decode([AnalyticsEvent].self, from: data)
             else { continue }
             queue.append(contentsOf: events)
+            for event in events { mirror?.log(event) }
         }
         if queue.count > Self.maxQueued { queue.removeFirst(queue.count - Self.maxQueued) }
     }
@@ -381,7 +418,7 @@ final class Analytics {
             properties["$process_person_profile"] = false
             properties["$geoip_disable"] = true
             return [
-                "event": event.name,
+                "event": event.name.rawValue,
                 "distinct_id": distinctID,
                 "timestamp": event.date.formatted(.iso8601),
                 "properties": properties,

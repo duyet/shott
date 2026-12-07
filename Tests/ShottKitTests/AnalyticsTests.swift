@@ -107,7 +107,7 @@ struct AnalyticsTests {
         for _ in 0..<100_000 where model.loadError == nil { await Task.yield() }
 
         #expect(model.loadError != nil)
-        #expect(analytics.queue.map(\.name) == ["open_failed"])
+        #expect(analytics.queue.map(\.name) == [.openFailed])
         #expect(analytics.queue.first?.properties == ["source": "paste"])
     }
 
@@ -125,7 +125,7 @@ struct AnalyticsTests {
         let sender = FakeSender()
         let app = makeAnalytics(sender: sender, defaults: defaults, outbox: outbox)
         app.appDidBecomeActive()
-        #expect(app.queue.map(\.name) == ["editor_opened", "tool_opened", "app_opened"])
+        #expect(app.queue.map(\.name) == [.editorOpened, .toolOpened, .appOpened])
         #expect(app.queue.first?.properties == ["source": "share"])
         #expect(files(in: outbox).isEmpty)
         await app.flush()
@@ -179,7 +179,7 @@ struct AnalyticsTests {
 
     @Test func theQueueKeepsTheNewest100() throws {
         let analytics = makeAnalytics(defaults: try makeDefaults())
-        for index in 0..<150 { analytics.track(AnalyticsEvent("event", ["n": "\(index)"])) }
+        for index in 0..<150 { analytics.track(AnalyticsEvent(.appOpened, ["n": "\(index)"])) }
         #expect(analytics.queue.count == 100)
         #expect(analytics.queue.first?.properties["n"] == "50")
         #expect(analytics.queue.last?.properties["n"] == "149")
@@ -294,7 +294,7 @@ struct AnalyticsTests {
         let analytics = makeAnalytics(defaults: try makeDefaults())
         analytics.appDidBecomeActive()
         analytics.appDidBecomeActive()
-        #expect(analytics.queue.map(\.name) == ["app_opened"])
+        #expect(analytics.queue.map(\.name) == [.appOpened])
         analytics.appDidEnterBackground()
         analytics.appDidBecomeActive()
         #expect(analytics.queue.count == 2)

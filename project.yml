@@ -20,7 +20,13 @@ settings:
       SWIFT_OPTIMIZATION_LEVEL: -O
       STRIP_INSTALLED_PRODUCT: YES
       ENABLE_TESTABILITY: NO
-# No SPM packages: Apple frameworks only.
+# One package: Firebase Analytics for GA4, in the app only (the owner's choice, 2026-12-07). FirebaseAnalyticsCore is the
+# product with no IDFA support, so nothing reads the advertising identifier and no tracking prompt is needed. The share
+# extension links no package: iOS ends it near 120 MB.
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: 13.2.0
 targets:
   Shott:
     type: application
@@ -32,6 +38,8 @@ targets:
       - "**/.gitkeep"
     dependencies:
       - target: ShottAction
+      - package: Firebase
+        product: FirebaseAnalyticsCore
     # One App Group with the share extension: settings, Recent edits and backdrop photos.
     entitlements:
       path: App/Shott.entitlements
@@ -44,9 +52,17 @@ targets:
         NSPhotoLibraryAddUsageDescription: Shott saves edited screenshots to your Photos.
         UILaunchScreen:
           UIColorName: LaunchPage
+        # Firebase sends nothing until the user says yes (`GoogleAnalytics` follows the answer), and never feeds ads.
+        FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
+        GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Firebase Analytics needs -ObjC (firebase-ios-sdk SwiftPackageManager.md).
+        OTHER_LDFLAGS: ["$(inherited)", "-ObjC"]
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

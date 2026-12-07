@@ -149,8 +149,9 @@ Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: 
 | Diagnostics, Crash Data | App Functionality, Analytics | No | No |
 | Diagnostics, Performance Data (a time band for the look for private details) | Analytics | No | No |
 | Identifiers, Device ID (a random id made by the app, replaced on opt-out) | Analytics | No | No |
+| Location, Coarse Location (GA4 derives it from the IP address) | Analytics | No | No |
 
-These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data, performance data). `docs/analytics.md` lists every event. Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
+These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data, performance data). The app's manifest adds coarse location for GA4, which only the app sends. `docs/analytics.md` lists every event. Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
 
 ## Other fields
 
@@ -182,7 +183,7 @@ No account or sign-in is needed. Every feature is included in the paid download;
 5. Share extension: take a screenshot, tap Share, then Edit in Shott (if missing, tap Edit Actions and enable it). The same editor opens in the sheet.
 6. Shortcuts: add the "Edit in Shott" action with an image input and run it.
 
-Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog over HTTPS; Settings, "Share anonymous usage" turns them off.
+Data: images and recognized text never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS; Settings, "Share anonymous usage" turns them off.
 ```
 
 Count: 1887/4000

@@ -1,6 +1,25 @@
 # Analytics
 
-Shott sends a few anonymous events to PostHog after the user agrees (`App/Analytics/Analytics.swift`). The PostHog project is shared with other apps, so every query filters `properties.product = 'shott'` and a time range. Values are labels or bands chosen in code. Nothing typed, recognized or read from an image is sent.
+Shott sends a few anonymous events to PostHog and to Google Analytics 4 after the user agrees (`App/Analytics/Analytics.swift`). The PostHog project is shared with other apps, so every query filters `properties.product = 'shott'` and a time range. Values are labels or bands chosen in code. Nothing typed, recognized or read from an image is sent.
+
+## PostHog and GA4
+
+| | PostHog | GA4 |
+| --- | --- | --- |
+| How | `PostHogSender`, plain URLSession, batched every 30 seconds | Firebase Analytics (`FirebaseAnalyticsCore`, no IDFA) through `GoogleAnalytics`, the `AnalyticsMirror` |
+| Where | App and share extension (the extension hands its events to the app) | App only. Events from the share extension reach GA4 when the app queues them |
+| Events | Every event below | The same events, logged as each is queued, with the same names and properties |
+| Id | A random id, replaced on opt-out | Firebase's app instance id, reset on opt-out (`resetAnalyticsData`) |
+| Extra fields | `product`, `app_version`, `build`, `os_version`, `device` | None added. GA4 records the app version, OS and device model itself |
+| Location | Off (`$geoip_disable`) | GA4 derives a coarse location from the IP address |
+
+Consent covers both. Info.plist sets `FIREBASE_ANALYTICS_COLLECTION_ENABLED` to NO, so Firebase sends nothing before the first-launch answer. `Analytics` passes the answer to Firebase at launch, on the Settings switch and when the share extension changes it (`reloadAnswer`). The ad consent defaults (`GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE`, `_AD_USER_DATA`, `_AD_PERSONALIZATION_SIGNALS`) and `GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED` are NO.
+
+GA4 takes each name as it is: every `AnalyticsEvent.Name` is letters, digits and underscores, at most 40 characters, with no reserved name or prefix. `GoogleAnalyticsTests` checks every name, so a new one that breaks the rules fails CI. A parameter value is cut to 100 characters, and a parameter GA4 refuses is dropped (`googleAnalyticsParameters`).
+
+Firebase reads `GoogleService-Info.plist` from the app bundle. The file is not in the repo: it is the `GOOGLE_SERVICE_INFO_PLIST_BASE64` secret (`base64 -i GoogleService-Info.plist | gh secret set GOOGLE_SERVICE_INFO_PLIST_BASE64`). `testflight.yml` writes it into `App/Resources` before generating the project and fails without it. `ci.yml` writes it when the secret is there. A build without it, a fork for example, configures no Firebase and still sends to PostHog. UI tests and unit tests configure nothing.
+
+To watch events arrive, run a build with the `-FIRDebugEnabled` launch argument and open DebugView in GA4. A GA4 report shows a parameter only after it is registered as a custom dimension.
 
 ## Events
 
@@ -57,4 +76,5 @@ GROUP BY event, trigger, outcome, duration, reason ORDER BY n DESC
 
 - It must answer a question about the core loop or a failure. Write the question in the table above.
 - Send labels and bands only (`countBucket`, `secondsBucket`). Never text, file names, sizes or exact times.
+- Add its name to `AnalyticsEvent.Name`. `GoogleAnalyticsTests` checks it against GA4's rules.
 - If it collects a new kind of data, update both `PrivacyInfo.xcprivacy` files, the App Privacy table in `docs/launch/app-store.md` and `site/src/pages/privacy.tsx`, and tell the owner to change the answers in App Store Connect.

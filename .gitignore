@@ -19,6 +19,7 @@ build/
 ExportOptions.local.plist
 
 # Local config and secrets
+GoogleService-Info.plist
 .env
 .env.*
 !.env.example

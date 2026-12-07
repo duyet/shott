@@ -13,6 +13,7 @@ struct ShottApp: App {
             SharedContainer.resetDefaults()
         }
         Analytics.shared.start()
+        if let googleAnalytics = GoogleAnalytics.configure() { Analytics.shared.attach(googleAnalytics) }
         CrashReporter.shared.start()
     }
 
