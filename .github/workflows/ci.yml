@@ -110,6 +110,19 @@ jobs:
 
       - uses: ./.github/actions/setup-xcodegen
 
+      # With the secret the app carries GA4's config, so this build compiles and bundles it as TestFlight does. Forks
+      # and PR runs have no secret and build without it. Tests configure nothing either way.
+      - name: Write GoogleService-Info.plist
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
+            echo "No GOOGLE_SERVICE_INFO_PLIST_BASE64 secret: building without GA4's config"
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > App/Resources/GoogleService-Info.plist
+          plutil -lint App/Resources/GoogleService-Info.plist
+
       - name: Generate project
         run: xcodegen generate
 
@@ -308,6 +321,13 @@ jobs:
             fi
             if [ ! -f "$BUNDLE/PrivacyInfo.xcprivacy" ]; then echo "::error::$BUNDLE has no PrivacyInfo.xcprivacy"; status=1; fi
           done
+          # Firebase is in the app and never in the share extension, which iOS ends near 120 MB.
+          if ! grep -rlq FIRAnalytics --exclude-dir=PlugIns "$APP"; then
+            echo "::error::Firebase Analytics is not linked into the app"; status=1
+          fi
+          if grep -rlq FIRAnalytics "$APPEX"; then
+            echo "::error::Firebase Analytics is linked into the share extension"; status=1
+          fi
           exit $status
 
       - name: Device build errors
