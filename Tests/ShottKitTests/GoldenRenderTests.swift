@@ -64,9 +64,17 @@ struct GoldenRenderTests {
         return doc
     }
 
+    /// Marks with no backdrop, scaled down: the marks are drawn at the output size.
+    static func bare() -> ShotDocument {
+        var doc = marked()
+        doc.backdrop = nil
+        return doc
+    }
+
     static var cases: [(name: String, doc: ShotDocument, maxPixel: Int?)] {
         [
             ("plain", plain(), nil),
+            ("bare-small", bare(), 200),
             ("marked", marked(), nil),
             ("marked-small", marked(), 180),
             ("solid", solid(), nil),
@@ -93,5 +101,88 @@ struct GoldenRenderTests {
             Swift.print("golden \(golden.name)=\(print)")
             #expect(Self.expected[golden.name] == print, "golden \(golden.name)=\(print)")
         }
+    }
+
+    /// The editor always renders through a cache. A cached render, and the second one that reuses it, match the
+    /// uncached one.
+    @Test func cachedRendersMatchUncached() throws {
+        for golden in Self.cases {
+            let cache = RenderCache()
+            let plain = Self.fingerprint(try Renderer.render(golden.doc, maxPixel: golden.maxPixel))
+            for _ in 0..<2 {
+                let cached = try Renderer.render(golden.doc, maxPixel: golden.maxPixel, cache: cache)
+                #expect(Self.fingerprint(cached) == plain, "\(golden.name)")
+            }
+        }
+    }
+
+    private static func folder() throws -> (store: RecentStore, directory: URL, id: UUID) {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "shott-golden-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let id = UUID(uuidString: "6F1C2B8E-0F5A-4B8E-9C1D-2A3B4C5D6E7F")!
+        let folder = directory.appending(path: id.uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Exporter.pngData(Fixtures.noise(width: 100, height: 200)).write(to: folder.appending(path: "source.png"))
+        return (RecentStore(directory: directory), directory, id)
+    }
+
+    private static func write(_ json: String, in directory: URL, id: UUID) throws {
+        try Data(json.utf8).write(to: directory.appending(path: id.uuidString).appending(path: "document.json"))
+    }
+
+    /// An edit saved by 0.1.23, before drawing: one screenshot, its fields at the top of the state.
+    static let savedBy0123 = """
+        {"edit":{"id":"6F1C2B8E-0F5A-4B8E-9C1D-2A3B4C5D6E7F","createdAt":0,"updatedAt":1,\
+        "pixelSize":{"width":100,"height":200}},\
+        "state":{"crop":{"x":10,"y":20,"width":60,"height":120},\
+        "backdrop":{"padding":0.2,"shadow":0.3,"inset":0,"outerRadius":0,"innerRadius":0.5,"aspect":"auto",\
+        "offsetX":0,"offsetY":0,"fill":{"gradient":{"presetID":"ocean","style":"linear","swapped":false,"angle":0}}},\
+        "redactions":[{"id":"0B0C0D0E-1111-2222-3333-444455556666","rect":{"x":12,"y":30,"width":20,"height":10},\
+        "style":"pixelate","target":{"text":{"boxes":[{"x":12,"y":30,"width":8,"height":10}]}},"tint":"#12AB34",\
+        "strength":0.5}],"quarters":1,\
+        "arrows":[{"id":"1B0C0D0E-1111-2222-3333-444455556666","start":{"x":5,"y":6},"control":{"x":20,"y":30},\
+        "end":{"x":40,"y":50},"style":"line","width":0.4,"tint":"coral"}],\
+        "texts":[{"id":"2B0C0D0E-1111-2222-3333-444455556666","string":"Hi","center":{"x":30,"y":40},"size":0.35,\
+        "rotation":0,"style":"label","font":"rounded","align":"center","tint":"ink"}]},\
+        "sourceSize":{"width":100,"height":200}}
+        """
+
+    /// An edit saved before arrows, text, turns or a recorded source size.
+    static let savedBeforeArrows = """
+        {"edit":{"id":"6F1C2B8E-0F5A-4B8E-9C1D-2A3B4C5D6E7F","createdAt":0,"updatedAt":1,\
+        "pixelSize":{"width":100,"height":200}},\
+        "state":{"crop":{"x":0,"y":0,"width":100,"height":200},\
+        "redactions":[{"id":"0B0C0D0E-1111-2222-3333-444455556666","rect":{"x":12,"y":30,"width":20,"height":10},\
+        "style":"blur","target":{"area":{}}}]}}
+        """
+
+    @Test func anEditSavedBy0123Opens() async throws {
+        let (store, directory, id) = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Self.write(Self.savedBy0123, in: directory, id: id)
+        #expect(await store.list().map(\.id) == [id])
+        let doc = try await store.load(id)
+        #expect(doc.source.pixelSize == PixelSize(width: 100, height: 200))
+        #expect(doc.quarters == 1)
+        #expect(doc.crop == PixelRect(x: 10, y: 20, width: 60, height: 120))
+        #expect(doc.redactions.first?.tint == .custom(rgb: 0x12AB34))
+        #expect(doc.redactions.first?.target == .text(boxes: [PixelRect(x: 12, y: 30, width: 8, height: 10)]))
+        #expect(doc.arrows.map(\.style) == [.line])
+        #expect(doc.texts.map(\.string) == ["Hi"])
+        #expect(doc.strokes.isEmpty)
+        #expect(doc.backdrop?.padding == 0.2)
+        _ = try Renderer.render(doc)
+    }
+
+    @Test func anEditSavedBeforeArrowsOpens() async throws {
+        let (store, directory, id) = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Self.write(Self.savedBeforeArrows, in: directory, id: id)
+        let doc = try await store.load(id)
+        #expect(doc.backdrop == nil)
+        #expect(doc.quarters == 0)
+        #expect(doc.redactions.map(\.style) == [.blur])
+        #expect(doc.redactions.first?.tint == .gray && doc.redactions.first?.strength == 1)
+        #expect(doc.arrows.isEmpty && doc.texts.isEmpty && doc.strokes.isEmpty)
     }
 }
