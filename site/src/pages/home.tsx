@@ -40,8 +40,13 @@ const features: Feature[] = [
     shots: [{ name: "redact", alt: "A redaction box on a screenshot with Text and Area, four styles, colors and a strength slider" }],
   },
   {
+    light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
+    text: "Pick the pen or the marker and draw with one finger. The marker is see-through, so the words under it stay readable. The eraser takes a line away.",
+    shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the Draw panel with pen, marker, arrow and eraser" }],
+  },
+  {
     light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
-    text: "Drag to draw an arrow at what matters. Bend it, and pick from four styles, any color and any width.",
+    text: "In Draw, pick the arrow and drag at what matters. Bend it, and pick from four styles, any color and any width.",
     shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles, colors and width slider" }],
   },
   {
