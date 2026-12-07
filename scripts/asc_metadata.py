@@ -108,7 +108,7 @@ CONTACT = ("contactFirstName", "contactLastName", "contactPhone")
 def missing_contact(attrs):
     """Apple rejects review details without name and phone (+country code). Skip instead of failing."""
     miss = [k for k in CONTACT if not attrs.get(k)]
-    return ("SKIPPED, Apple requires " + ", ".join(miss) + " (set them in asc_metadata.json)") if miss else None
+    return ("SKIPPED, Apple requires " + ", ".join(miss) + " (none in asc_metadata.json or App Store Connect)") if miss else None
 
 
 def one(items, **match):
@@ -206,13 +206,34 @@ def step_version():
     return res
 
 
+def known_contact(attrs, *sources):
+    """Fills the contact fields asc_metadata.json leaves out (the repo is public) from App Store Connect itself."""
+    a = dict(attrs)
+    for src in sources:
+        for k in CONTACT:
+            if not a.get(k) and src and src["attributes"].get(k):
+                a[k] = src["attributes"][k]
+    return a
+
+
+def previous_review_detail(vid):
+    """The review detail of the newest other version, so a new version keeps the contact App Review already has."""
+    vs = get_all(f"/v1/apps/{APP}/appStoreVersions?filter[platform]={CFG['platform']}&limit=50")
+    for v in sorted(vs, key=lambda v: v["attributes"].get("createdDate") or "", reverse=True):
+        if v["id"] != vid:
+            r = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail").get("data")
+            if r:
+                return r
+    return None
+
+
 def step_review():
     vid, _ = editable_version()
-    a = dict(CFG["version"]["reviewDetail"])
+    r = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail").get("data")
+    a = known_contact(CFG["version"]["reviewDetail"], r, previous_review_detail(vid))
     skip = missing_contact(a)
     if skip:
         return ["appStoreReviewDetail: " + skip]
-    r = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail").get("data")
     return ["appStoreReviewDetail: " + upsert("appStoreReviewDetails", r, a, {"data": {
         "type": "appStoreReviewDetails", "attributes": a,
         "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})]
@@ -225,13 +246,10 @@ def step_testflight():
     res = ["betaAppLocalization: " + upsert("betaAppLocalizations", one(locs, locale=LOCALE), a, {"data": {
         "type": "betaAppLocalizations", "attributes": {"locale": LOCALE, **a},
         "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})]
-    rd = dict(c["reviewDetail"])
+    d = call("GET", f"/v1/apps/{APP}/betaAppReviewDetail")["data"]
+    rd = known_contact(c["reviewDetail"], d)
     skip = missing_contact(rd)
-    if skip:
-        res.append("betaAppReviewDetail: " + skip)
-    else:
-        d = call("GET", f"/v1/apps/{APP}/betaAppReviewDetail")["data"]
-        res.append("betaAppReviewDetail: " + upsert("betaAppReviewDetails", d, rd, None))
+    res.append("betaAppReviewDetail: " + (skip or upsert("betaAppReviewDetails", d, rd, None)))
     return res
 
 
