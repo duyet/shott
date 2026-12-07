@@ -260,7 +260,8 @@ struct TextNoteRenderTests {
     @Test func aSizeAboveTheSliderRenders() throws {
         let base = PixelGrid(try Renderer.render(makeDocument()))
         func ink(_ size: Double) throws -> CGRect {
-            let note = TextNote(string: "Hi", center: PixelPoint(x: 200, y: 200), size: size, style: .plain, tint: .blue)
+            let note = TextNote(
+                string: "Hi", center: PixelPoint(x: 200, y: 200), size: size, style: .plain, tint: .blue)
             let grid = PixelGrid(try Renderer.render(makeDocument([note])))
             return try #require(inkBounds(grid, against: base))
         }
