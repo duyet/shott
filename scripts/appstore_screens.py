@@ -144,7 +144,7 @@ SLIDES = [
           ("*2-arrow-drawn", "*2-arrow-drawn*"), ("ipad-store-arrow",), "lavender"),
     # The light capture of the Text tool: a note typed, Done, and its bar next to it. The exact pattern comes first so
     # the dark capture ("2 Label added dark") is never taken.
-    Slide("text", ("Add *text*", "right on it"), "Tap the image, type, then pick a look, font and color.",
+    Slide("text", ("Add *text*", "right on it"), "Add a note, type over it, size it, pick its look.",
           ("*2-label-added", "*2-label-added*"), ("ipad-store-text",), "mustard"),
     # The light Draw capture: pen lines and a marker highlight with the palette open. The exact pattern comes first so
     # the dark capture ("Draw-marker dark") is never taken.
