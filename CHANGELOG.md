@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.25](https://github.com/duyet/shott/compare/v0.1.24...v0.1.25) (2026-12-08)
+
+
+### Bug Fixes
+
+* **privacy:** declare other diagnostic data the analytics SDKs report ([13e47ed](https://github.com/duyet/shott/commit/13e47ed260a57a88f792e9d48a8e4784da62362b))
+
 ## [0.1.24](https://github.com/duyet/shott/compare/v0.1.23...v0.1.24) (2026-12-07)
 
 
