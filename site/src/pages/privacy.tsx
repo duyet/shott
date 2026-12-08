@@ -36,6 +36,9 @@ export function Privacy() {
             <strong>Identifiers.</strong> Google Analytics for Firebase keeps an app instance ID, and PostHog keeps a random ID. Each is made on your device, is not linked to your name or your Apple Account, and is reset when you turn sharing off. Shott does not read the advertising identifier, Google Analytics collection of the vendor identifier is off, and there is no tracking prompt.
           </li>
           <li>
+            <strong>Diagnostics.</strong> The two analytics SDKs may also report diagnostic information about themselves, with nothing from your images.
+          </li>
+          <li>
             <strong>Google Analytics settings.</strong> Ad storage, ad user data and ad personalization are off.
           </li>
           <li>

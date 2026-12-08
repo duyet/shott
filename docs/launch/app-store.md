@@ -176,8 +176,9 @@ Answer: **Data Collected**, not linked to you, not used for tracking. Tracking: 
 | Identifiers, Device ID (Firebase's app instance id and PostHog's random id, each reset on opt-out) | Analytics | No | No |
 | Usage Data, Other Usage Data (Firebase and PostHog SDK usage records) | Analytics | No | No |
 | Location, Coarse Location (GA4 derives it from the IP address) | Analytics | No | No |
+| Diagnostics, Other Diagnostic Data (Firebase Installations and the crash library inside posthog-ios declare it in their own SDK manifests, so the answer matches them) | Analytics | No | No |
 
-These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data, performance data). The app's manifest adds other usage data and coarse location for the Firebase and PostHog SDKs, which only the app links. `docs/analytics.md` lists every event. Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
+These match both `PrivacyInfo.xcprivacy` manifests (product interaction, device ID, crash data, performance data). The app's manifest adds other usage data, other diagnostic data and coarse location for the Firebase and PostHog SDKs, which only the app links. `docs/analytics.md` lists every event. Images, recognized text and file names are never sent. Nothing is sent until the user agrees on first launch, and the share extension follows the same answer.
 
 ## Other fields
 
