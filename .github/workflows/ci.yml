@@ -73,7 +73,8 @@ jobs:
 
   build-test:
     runs-on: macos-26
-    timeout-minutes: 60
+    # The suite took 56 to 63 minutes once Draw, several screenshots and the Text placeholder landed.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
