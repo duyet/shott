@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Observation
+import os
 
 enum EditorTool: String, CaseIterable, Identifiable {
     case backdrop, draw, text, redact, crop
@@ -184,6 +185,7 @@ final class EditorModel {
             scheduleRender()
             if history.current != oldValue.current, !isAutomatic { taps += 1 }
             if history.current.backdrop != oldValue.current.backdrop, !isAutomatic { rememberBackdrop() }
+            if SharedContainer.isExtension, history.current != oldValue.current { scheduleAutosave() }
         }
     }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
@@ -319,6 +321,8 @@ final class EditorModel {
     @ObservationIgnored private var keptDocument: ShotDocument?
     /// The save to Recent in flight. The next one waits for it.
     @ObservationIgnored private var saving: Task<Bool, Never>?
+    /// The share extension's pending save: it keeps the edit in Recent a moment after each undo step.
+    @ObservationIgnored private var autosave: Task<Void, Never>?
 
     private init(
         history: History, recentID: UUID?, defaults: UserDefaults, previewMaxPixel: Int?, recents: RecentStore,
@@ -391,7 +395,10 @@ final class EditorModel {
     var document: ShotDocument { draft ?? history.current }
     var canUndo: Bool { history.canUndo }
     var canRedo: Bool { history.canRedo }
-    var outputSize: PixelSize { Renderer.outputSize(canvas: Layout.composition(for: document).size) }
+    var outputSize: PixelSize {
+        Renderer.outputSize(
+            canvas: Layout.composition(for: document).size, budget: Renderer.outputBudget(for: document))
+    }
     var isCropping: Bool { panel == .crop }
     /// The Hide, Draw and Text tools take touches on the image.
     var isSelecting: Bool { panel == .redact || panel == .draw || panel == .text }
@@ -468,7 +475,7 @@ final class EditorModel {
         apply { doc in
             for image in added { doc.insert(image) }
         }
-        guard Self.autoHides(in: defaults) else { return }
+        guard Self.shouldAutoHide(in: defaults) else { return }
         await hidePrivateDetails(inEach: added.map(\.id))
     }
 
@@ -479,7 +486,7 @@ final class EditorModel {
         endGesture()
         selection = nil
         apply { $0.replace(id, with: image) }
-        if Self.autoHides(in: defaults) { await hidePrivateDetails(in: image.id) }
+        if Self.shouldAutoHide(in: defaults) { await hidePrivateDetails(in: image.id) }
     }
 
     /// A copy of a screenshot with everything on it, right after it.
@@ -634,6 +641,27 @@ final class EditorModel {
         defaults.object(forKey: SettingKey.autoHide) as? Bool ?? true
     }
 
+    /// The share extension is ended by iOS at about 120 MB, and the look for private details reads the whole picture.
+    /// Below this much free memory it is not started.
+    static let lowMemoryBytes = 50 * 1_048_576
+
+    /// True in the share extension when little memory is left. Where iOS reports none (0), it is not low.
+    static var isMemoryLow: Bool {
+        guard SharedContainer.isExtension else { return false }
+        let available = os_proc_available_memory()
+        return available > 0 && available < lowMemoryBytes
+    }
+
+    /// Whether the look for private details runs on a new screenshot: the setting is on and there is memory for it.
+    static func shouldAutoHide(in defaults: UserDefaults) -> Bool {
+        autoHides(in: defaults) && !isMemoryLow
+    }
+
+    /// Tells the user the look for private details was left out for lack of memory, and where to run it.
+    func reportAutoHideSkipped() {
+        notice = EditorNotice(message: "Low on memory, so private details were not hidden. Tap the wand to hide them.")
+    }
+
     /// Whether Copy also saves the image to Photos. Off until turned on in Settings.
     static func copySavesToPhotos(in defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: SettingKey.copySaves)
@@ -717,15 +745,37 @@ final class EditorModel {
     func exportPNG() async throws -> Data {
         await settle()
         endGesture()
-        let document = document
+        return try await pngData(of: document)
+    }
+
+    /// The PNG of `document`, rendered from this editor's cache, so the burned-in shot is not made twice. In the share
+    /// extension (ended by iOS at about 120 MB) the preview and the cache are let go before the PNG is encoded, and
+    /// the preview is made again after.
+    func pngData(of document: ShotDocument) async throws -> Data {
         let cache = renderCache
-        let result = await Task.detached(priority: .userInitiated) {
-            Result { try Exporter.pngData(Renderer.render(document, cache: cache)) }
+        let trims = SharedContainer.isExtension
+        let result = await Task.detached(priority: .userInitiated) { [self] () -> Result<Data, any Error> in
+            do {
+                let image = try Renderer.render(document, cache: cache)
+                if trims { await freeMemoryForEncoding() }
+                return .success(try Exporter.pngData(image))
+            } catch {
+                return .failure(error)
+            }
         }.value
+        if trims {
+            lastRender = nil
+            scheduleRender()
+        }
         switch result {
         case .success(let png): return png
         case .failure(let error): throw ExportError(error)
         }
+    }
+
+    private func freeMemoryForEncoding() {
+        preview = nil
+        renderCache.removeAll()
     }
 
     // MARK: Redact
@@ -1547,16 +1597,22 @@ final class EditorModel {
         await settle()
         let shot = document.activeImage
         let cache = renderCache
+        // The picture shows the crop, so the text is read from the same burned-in crop the preview holds. Reading
+        // the whole turned picture would replace that cache entry, and the next render would burn it in again.
+        let crop = Layout.effectiveCrop(shot)
         let visible = await Task.detached(priority: .userInitiated) { () -> CGImage? in
-            let whole = PixelRect(shot.orientedSize)
-            return try? cache.image(for: shot, crop: whole) {
-                guard let turned = cache.orientedImage(of: shot) else { throw RedactorError.unreadablePixels }
-                return try Redactor.apply(Renderer.cropLocalRedactions(shot.redactions, crop: whole), to: turned)
-            }
+            try? Renderer.burned(shot, crop: crop, cache: cache)
         }.value
         var items: [RecognizedItem]?
-        // Never fall back to the original: a picture that could not be burned in reads as empty.
-        if let visible { items = try? await TextFinder.recognize(in: visible, rect: rect) }
+        // Never fall back to the original: a picture that could not be burned in reads as empty. Text outside the
+        // crop is not in the picture, so it is not read.
+        let local = CGRect(x: rect.x - crop.x, y: rect.y - crop.y, width: rect.width, height: rect.height)
+            .intersection(CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+        if let visible, !local.isNull, local.width >= 1, local.height >= 1 {
+            let inCrop = PixelRect(
+                x: Int(local.minX), y: Int(local.minY), width: Int(local.width), height: Int(local.height))
+            items = try? await TextFinder.recognize(in: visible, rect: inCrop)
+        }
         pendingSelection = nil
         guard let copy = RecognizedCopy(items ?? []) else {
             notice = EditorNotice(message: "No text or QR code found there.")
@@ -1626,6 +1682,18 @@ final class EditorModel {
         }
         saving = task
         return await task.value
+    }
+
+    /// The share extension can be ended by iOS at any time, and nothing is saved before Back or Copy. So a second after
+    /// the last undo step the edit is kept in Recent, and an ended extension loses at most a step. A drag or a note
+    /// being typed is left alone: its end is an undo step of its own.
+    private func scheduleAutosave() {
+        autosave?.cancel()
+        autosave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self, draft == nil, editingTextID == nil else { return }
+            await saveToRecents()
+        }
     }
 
     private func writeToRecents() async -> Bool {

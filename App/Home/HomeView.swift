@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// What the editor opens: a new image, or a Recent edit with every setting it was left with.
+@MainActor
 struct OpenedShot: Identifiable {
     enum Content {
         /// One to `ShotDocument.maxImages` new screenshots, in order.
@@ -12,6 +13,21 @@ struct OpenedShot: Identifiable {
 
     let id = UUID()
     let content: Content
+    /// Built once when the shot opens. A new screenshot has its private details hidden on open, a Recent does not.
+    let model: EditorModel
+    let hidesPrivateDetailsOnOpen: Bool
+
+    init(content: Content) {
+        self.content = content
+        switch content {
+        case .new(let sources):
+            model = EditorModel(sources: sources)
+            hidesPrivateDetailsOnOpen = true
+        case .recent(let document, let id):
+            model = EditorModel(document: document, recentID: id)
+            hidesPrivateDetailsOnOpen = false
+        }
+    }
 }
 
 struct SharedFile: Identifiable {
@@ -130,9 +146,7 @@ final class HomeModel {
 
     func duplicate(_ recent: RecentEdit) {
         Task {
-            if let document = try? await store.load(recent.id, keeping: keptPhotos),
-                (try? await store.save(document, id: nil)) != nil
-            {
+            if (try? await store.duplicate(recent.id)) != nil {
                 await reloadRecents()
             } else {
                 loadError = "This edit couldn't be duplicated."
@@ -309,14 +323,9 @@ struct HomeView: View {
     /// picker was still closing came up with no safe area, and its bars sat under the status bar.
     @ViewBuilder private var editor: some View {
         if let shot = model.opened {
-            Group {
-                switch shot.content {
-                case .new(let sources):
-                    EditorView(sources: sources, onClose: closeEditor)
-                case .recent(let document, let id):
-                    EditorView(document: document, recentID: id, onClose: closeEditor)
-                }
-            }
+            EditorView(
+                model: shot.model, hidesPrivateDetailsOnOpen: shot.hidesPrivateDetailsOnOpen, onClose: closeEditor
+            )
             .id(shot.id)
             .transition(.opacity)
         }

@@ -13,7 +13,7 @@ enum Renderer {
     ) throws -> CGImage {
         if prunesCache { cache?.keep(Set(doc.images.map(\.id))) }
         let composition = Layout.composition(for: doc)
-        let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel)
+        let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel, budget: outputBudget(for: doc))
         if doc.images.count == 1, doc.backdrop == nil {
             return try Raster.scaled(marked(doc.images[0], size: outSize, cache: cache), to: outSize)
         }
@@ -37,6 +37,16 @@ enum Renderer {
     /// One screenshot turned, cropped and redacted, then drawn at `size` with its strokes, arrows and text on top.
     private static func marked(_ image: ShotImage, size: PixelSize, cache: RenderCache?) throws -> CGImage {
         let crop = Layout.effectiveCrop(image)
+        let redacted = try burned(image, crop: crop, cache: cache)
+        let turned = image.orientedSize
+        return try MarkRenderer.marked(
+            redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
+            shortSide: Double(min(turned.width, turned.height)), size: size)
+    }
+
+    /// One screenshot turned, cropped to `crop` and redacted, from `cache` when it holds it. The preview, the
+    /// export and the text finder all take it from here, so they share the one cache entry.
+    static func burned(_ image: ShotImage, crop: PixelRect, cache: RenderCache?) throws -> CGImage {
         func burn() throws -> CGImage {
             let turned = cache == nil ? image.orientedImage : cache?.orientedImage(of: image)
             guard let turned else { throw RedactorError.unreadablePixels }
@@ -50,11 +60,7 @@ enum Renderer {
             }
             return try Redactor.apply(cropLocalRedactions(image.redactions, crop: crop), to: cropped)
         }
-        let redacted = try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
-        let turned = image.orientedSize
-        return try MarkRenderer.marked(
-            redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
-            shortSide: Double(min(turned.width, turned.height)), size: size)
+        return try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
     }
 
     /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)
@@ -64,6 +70,13 @@ enum Renderer {
     /// "Edit in Shott" is ended by iOS at about 120 MB, so its renders stay near 48 MB of bitmap.
     static let extensionOutputPixels = 12_000_000
     static var maxOutputPixels: Int { SharedContainer.isExtension ? extensionOutputPixels : appOutputPixels }
+    /// With a backdrop the canvas is a second bitmap beside the burned shot, so the extension makes it smaller still.
+    static let extensionBackdropOutputPixels = 8_000_000
+
+    /// The most pixels a render of `doc` makes.
+    static func outputBudget(for doc: ShotDocument) -> Int {
+        SharedContainer.isExtension && doc.backdrop != nil ? extensionBackdropOutputPixels : maxOutputPixels
+    }
 
     /// The size a render of this canvas comes out at: scaled down so the long side fits `maxPixel`, and so the area
     /// fits `budget`. The shape is kept.

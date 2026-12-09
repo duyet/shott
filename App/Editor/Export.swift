@@ -26,11 +26,13 @@ enum PhotoLibrary {
 /// Renders only when the share sheet asks for the data, at full resolution.
 struct ShotPNG: Transferable {
     let document: ShotDocument
+    /// Renders `document` to PNG data. The editor's own render, so Share uses its cache like Copy does.
+    let render: @Sendable (ShotDocument) async throws -> Data
     let onExport: @MainActor @Sendable () -> Void
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { shot in
-            let png = try Exporter.pngData(Renderer.render(shot.document))
+            let png = try await shot.render(shot.document)
             await shot.onExport()
             return png
         }

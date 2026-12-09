@@ -93,6 +93,7 @@ actor RecentStore {
         }
 
         keepBackdropPhoto(of: doc, in: folder)
+        let previous = readDocument(in: folder)
 
         let rendered = try Renderer.render(doc, maxPixel: Self.thumbnailMaxPixel, photos: photos, cache: cache)
         try Exporter.jpegData(rendered).write(to: folder.appending(path: "thumb.jpg"), options: .atomic)
@@ -100,17 +101,64 @@ actor RecentStore {
         let date = now()
         let edit = RecentEdit(
             id: id,
-            createdAt: readDocument(in: folder)?.edit.createdAt ?? date,
+            createdAt: previous?.edit.createdAt ?? date,
             updatedAt: date,
-            pixelSize: Renderer.outputSize(canvas: Layout.composition(for: doc).size)
+            pixelSize: Renderer.outputSize(
+                canvas: Layout.composition(for: doc).size, budget: Renderer.outputBudget(for: doc))
         )
+        let kept = geometry(of: doc, previous: previous, in: folder)
         let encoded = try JSONEncoder().encode(
-            StoredDocument(edit: edit, state: doc.state, sourceSizes: doc.images.map(\.source.pixelSize)))
+            StoredDocument(edit: edit, state: kept.state, sourceSizes: kept.sizes))
         try encoded.write(to: folder.appending(path: "document.json"), options: .atomic)
         removeSources(in: folder, keeping: Set(doc.images.map(\.id)))
 
         trim(keeping: id)
         return edit
+    }
+
+    /// The state and source sizes to store for `doc`. A screenshot decoded smaller than its stored picture (the share
+    /// extension opens one at 6 MP) has had its boxes and crop scaled to that size. When it was not edited since, the
+    /// stored geometry is kept as it was, so opening and closing in the app and the extension never rounds it again.
+    private func geometry(
+        of doc: ShotDocument, previous: StoredDocument?, in folder: URL
+    ) -> (state: DocumentState, sizes: [PixelSize]) {
+        var state = doc.state
+        var sizes = doc.images.map(\.source.pixelSize)
+        guard let previous else { return (state, sizes) }
+        for (index, image) in doc.images.enumerated() {
+            guard let old = previous.state.images.firstIndex(where: { $0.id == image.id }) else { continue }
+            var oldSize = previous.sourceSizes.indices.contains(old) ? previous.sourceSizes[old] : nil
+            if oldSize == nil { oldSize = try? Self.pixelSize(ofImageAt: sourceURL(image.id, in: folder)) }
+            guard let oldSize, Self.scaled(previous.state.images[old], from: oldSize, to: sizes[index]) == image.state
+            else { continue }
+            state.images[index] = previous.state.images[old]
+            sizes[index] = oldSize
+        }
+        return (state, sizes)
+    }
+
+    /// A copy of an edit under a new id, made by copying its files, so the copy keeps every source pixel and the
+    /// geometry as stored. Decoding and saving it again would re-encode the pixels at the shared budget.
+    @discardableResult
+    func duplicate(_ id: UUID) async throws -> RecentEdit {
+        let source = folder(for: id)
+        guard var stored = readDocument(in: source), stored.edit.id == id else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let copyID = UUID()
+        let target = folder(for: copyID)
+        try FileManager.default.copyItem(at: source, to: target)
+        do {
+            // The copied document names the old id, so the folder is not listed until the new one replaces it.
+            let date = now()
+            stored.edit = RecentEdit(id: copyID, createdAt: date, updatedAt: date, pixelSize: stored.edit.pixelSize)
+            try JSONEncoder().encode(stored).write(to: target.appending(path: "document.json"), options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: target)
+            throw error
+        }
+        trim(keeping: copyID)
+        return stored.edit
     }
 
     /// Removes the oldest edits past the count limit, then past the size limit. The edit just saved always stays.

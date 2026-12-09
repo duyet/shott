@@ -33,16 +33,12 @@ struct EditorView: View {
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
 
-    init(sources: [SourceImage], onClose: @escaping () -> Void) {
-        _model = State(initialValue: EditorModel(sources: sources))
+    /// The model is built once by whoever opens the shot (`OpenedShot`, the share extension). Building it here would
+    /// run its init again on every pass of the parent's body, and each run decodes settings and can start a render.
+    init(model: EditorModel, hidesPrivateDetailsOnOpen: Bool, onClose: @escaping () -> Void) {
+        _model = State(initialValue: model)
         self.onClose = onClose
-        hidesPrivateDetailsOnOpen = true
-    }
-
-    init(document: ShotDocument, recentID: UUID, onClose: @escaping () -> Void) {
-        _model = State(initialValue: EditorModel(document: document, recentID: recentID))
-        self.onClose = onClose
-        hidesPrivateDetailsOnOpen = false
+        self.hidesPrivateDetailsOnOpen = hidesPrivateDetailsOnOpen
     }
 
     var body: some View {
@@ -98,10 +94,14 @@ struct EditorView: View {
             .task(id: ObjectIdentifier(model)) { await model.reloadRecentEdits() }
             .task {
                 if hidesPrivateDetailsOnOpen, EditorModel.autoHides(in: SharedContainer.defaults) {
-                    // Queued together, so a quick Back waits for every screenshot, not only the first.
-                    let hidden = await model.hidePrivateDetails(inEach: model.document.images.map(\.id))
-                    // "Hid 1 private detail" gets its time before the first-run hint takes its place.
-                    if hidden > 0 { try? await Task.sleep(for: .seconds(2)) }
+                    if EditorModel.isMemoryLow {
+                        model.reportAutoHideSkipped()
+                    } else {
+                        // Queued together, so a quick Back waits for every screenshot, not only the first.
+                        let hidden = await model.hidePrivateDetails(inEach: model.document.images.map(\.id))
+                        // "Hid 1 private detail" gets its time before the first-run hint takes its place.
+                        if hidden > 0 { try? await Task.sleep(for: .seconds(2)) }
+                    }
                 }
                 guard !Task.isCancelled else { return }
                 showDrawHintOnce()
@@ -404,7 +404,10 @@ struct EditorView: View {
             // Share renders the document it was given. While the look for private details runs or a box is being
             // placed, that document does not have them hidden yet, so Share waits. Copy and Save wait inside
             // `exportPNG`.
-            let shot = ShotPNG(document: model.document) { [model] in model.trackExport(.share) }
+            let shot = ShotPNG(
+                document: model.document,
+                render: { [model] document in try await model.pngData(of: document) },
+                onExport: { [model] in model.trackExport(.share) })
             ShareLink(item: shot, preview: sharePreview) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }

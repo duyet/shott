@@ -107,6 +107,15 @@ final class RenderCache: @unchecked Sendable {
         return burned
     }
 
+    /// Forgets every remembered picture. The share extension calls it before it encodes a PNG, to give the memory back.
+    func removeAll() {
+        lock.withLock {
+            entries = [:]
+            turned = [:]
+            backdrop = nil
+        }
+    }
+
     /// Forgets the pictures of screenshots that are no longer in the edit.
     func keep(_ imageIDs: Set<UUID>) {
         lock.withLock {
