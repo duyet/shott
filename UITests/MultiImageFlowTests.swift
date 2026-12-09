@@ -86,6 +86,8 @@ final class MultiImageFlowTests: XCTestCase {
         wait(for: [idle], timeout: 60)
         app.buttons["panel.done"].tap()
         XCTAssertTrue(app.buttons["panel.done"].waitForNonExistence(timeout: 5))
+        // The bar comes back with the strip, in one piece.
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
     }
 
     private func attachScreenshot(_ name: String, _ app: XCUIApplication) {
