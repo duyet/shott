@@ -13,13 +13,26 @@ enum TextFinderError: Error, Equatable {
 }
 
 enum TextFinder {
-    /// Word boxes in pixels of `image` (origin top-left). Falls back to the line box when Vision gives no word box.
+    /// Whole word boxes in pixels of `image` (origin top-left) for every word that touches `rect`. Falls back to the
+    /// line box when Vision gives no word box. A word the rect cuts through is read whole: Vision looks at the rect
+    /// grown by about a line height above and below and about four line heights to each side, so the glyphs of a
+    /// word outside it are read too, and the word's box is kept
+    /// whole instead of cut at the edge of the rect.
     static func wordBoxes(in image: CGImage, rect: PixelRect) async throws -> [PixelRect] {
-        let region = try Region(image, rect)
+        _ = try Region(image, rect)
+        let across = min(max(rect.height * 4, 96), 480)
+        let down = min(max(rect.height, 24), 120)
+        let grown = PixelRect(
+            x: rect.x - across, y: rect.y - down, width: rect.width + 2 * across, height: rect.height + 2 * down)
+        let region = try Region(image, grown)
+        let target = rect.cgRect
         return try await Task.detached(priority: .userInitiated) {
             let request = textRequest(for: region)
             try VNImageRequestHandler(cgImage: region.image, options: [:]).perform([request])
-            return wordBoxes(from: request.results ?? [], in: region)
+            return wordBoxes(from: request.results ?? [], in: region).filter { word in
+                let overlap = word.cgRect.intersection(target)
+                return !overlap.isNull && overlap.width > 0 && overlap.height > 0
+            }
         }.value
     }
 

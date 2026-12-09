@@ -20,6 +20,11 @@ struct History {
         redoStack.removeAll()
     }
 
+    /// Changes the current document without a new undo step, for a result that belongs to the step just made.
+    mutating func amend(_ change: (inout ShotDocument) -> Void) {
+        change(&current)
+    }
+
     /// Makes another screenshot the active one. Not an edit, so it adds no undo step. Undo goes back to the
     /// screenshot that was active when the step was made.
     mutating func activate(_ imageID: UUID) {

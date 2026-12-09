@@ -329,6 +329,8 @@ final class EditorModel {
     @ObservationIgnored private var placement: Task<Void, Never>?
     /// How many boxes are being placed. Share is unavailable until it is zero.
     private var placements = 0
+    /// Counts Undo and Redo. A placement that started before one of them drops its result.
+    @ObservationIgnored private var placementEpoch = 0
     /// For the usage events: when this edit opened, how often it was exported, and what was already reported.
     @ObservationIgnored private let openedAt = ContinuousClock.now
     @ObservationIgnored private var exportCount = 0
@@ -544,12 +546,14 @@ final class EditorModel {
 
     func undo() {
         endGesture()
+        placementEpoch += 1
         history.undo()
         dropStaleCropAspect()
     }
 
     func redo() {
         endGesture()
+        placementEpoch += 1
         history.redo()
         dropStaleCropAspect()
     }
@@ -823,16 +827,31 @@ final class EditorModel {
     }
 
     /// Runs box work after any earlier box work, so placements finish in the order they were asked for.
-    private func placing(_ work: @escaping @MainActor @Sendable () async -> Void) async {
+    /// `work` gets `isStale`, true once Undo or Redo ran after the placement was asked for: the result of Vision then
+    /// belongs to a document that is gone, so it is dropped (a box would come back after Undo).
+    private func placing(
+        _ work: @escaping @MainActor @Sendable (_ isStale: @MainActor () -> Bool) async -> Void
+    ) async {
         let earlier = placement
         placements += 1
+        let epoch = placementEpoch
         let task = Task {
             _ = await earlier?.value
-            await work()
+            await work { [self] in epoch != placementEpoch }
             placements -= 1
         }
         placement = task
         await task.value
+    }
+
+    /// A look for private details is running or queued. Share waits for it.
+    var hasPendingScans: Bool { scansPending > 0 }
+
+    /// The document with every look and box placement finished and no drag open, for an export that renders it later.
+    func settledDocument() async -> ShotDocument {
+        await settle()
+        endGesture()
+        return document
     }
 
     /// Waits for the look for private details and for any box still being placed, so what leaves the editor has them.
@@ -865,8 +884,9 @@ final class EditorModel {
     func redact(_ rect: PixelRect) async {
         // The box belongs to the screenshot it was drawn on, whichever one is active when Vision answers.
         let imageID = document.activeImageID
-        await placing { [self] in
+        await placing { [self] isStale in
             let target = await target(for: redactScope, over: rect, in: imageID)
+            guard !isStale() else { return }
             let fit = fitted(rect, to: target, in: imageID)
             warnIfSparse(fit, in: rect)
             let redaction = Redaction(
@@ -932,13 +952,14 @@ final class EditorModel {
     func chooseRedactScope(_ scope: RedactScope) async {
         redactScope = scope
         defaults.set(scope.rawValue, forKey: SettingKey.redactScope)
-        await placing { [self] in
+        await placing { [self] isStale in
             guard let selected = selectedRedaction, RedactScope(selected.target) != scope else { return }
             // The screenshot the box is on, fixed before Vision runs: a touch on another card meanwhile changes
             // the active one, not where this result goes.
             let imageID = document.activeImageID
             let whole = selected.drawn ?? selected.rect
             let target = await target(for: scope, over: whole, in: imageID)
+            guard !isStale() else { return }
             let rect = fitted(whole, to: target, in: imageID)
             warnIfSparse(rect, in: whole)
             update(selected.id, in: imageID) {
@@ -974,18 +995,32 @@ final class EditorModel {
         }
         let id = selected.id
         let imageID = document.activeImageID
-        await placing { [self] in
-            if let current = redaction(id, in: imageID) {
-                let shaped = current.rect
-                let target = await target(for: .text, over: shaped, in: imageID)
-                let rect = fitted(shaped, to: target, in: imageID)
-                update(id, in: imageID) {
-                    $0.target = target
-                    $0.rect = rect
-                    $0.drawn = Self.drawnArea(shaped, for: target)
+        // Where this move left the box, read now: the placement may run after a later drag has moved it again.
+        let shaped = selected.rect
+        // The move is one undo step now. A drag that starts while Vision reads opens its own draft, which this call
+        // must never commit.
+        endGesture()
+        await placing { [self] isStale in
+            let target = await target(for: .text, over: shaped, in: imageID)
+            // The box moved again meanwhile: that drag ends with its own look.
+            guard !isStale(), redaction(id, in: imageID)?.rect == shaped else { return }
+            let rect = fitted(shaped, to: target, in: imageID)
+            let refit: (inout ShotDocument) -> Void = { document in
+                document.updateImage(imageID) { image in
+                    guard let index = image.redactions.firstIndex(where: { $0.id == id }),
+                        image.redactions[index].rect == shaped
+                    else { return }
+                    image.redactions[index].target = target
+                    image.redactions[index].rect = rect
+                    image.redactions[index].drawn = Self.drawnArea(shaped, for: target)
                 }
             }
-            endGesture()
+            // The same step as the move, and not a tap of its own. A draft opened meanwhile that left the box alone
+            // gets it too, so undoing that draft never brings back the old words.
+            isAutomatic = true
+            history.amend(refit)
+            isAutomatic = false
+            if draft != nil { refit(&draft!) }
         }
     }
 

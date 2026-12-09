@@ -47,6 +47,20 @@ struct OCRTests {
         }
     }
 
+    /// A Hide box that ends in the middle of a word used to read only the half inside it, so the other half stayed
+    /// legible after the burn. The word's box is kept whole.
+    @Test func aRectThatCutsAWordGetsTheWholeWord() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 96)
+        let all = try await TextFinder.wordBoxes(
+            in: image, rect: PixelRect(x: 0, y: 0, width: image.width, height: image.height))
+        let word = try #require(all.sorted { $0.x < $1.x }.dropFirst().first)
+        let cut = PixelRect(x: word.x - 40, y: word.y, width: 40 + word.width / 2, height: word.height)
+        let boxes = try await TextFinder.wordBoxes(in: image, rect: cut)
+        print("ocr cut word=\(word) cut=\(cut) boxes=\(boxes)")
+        let found = try #require(boxes.first { abs($0.x - word.x) <= 16 })
+        #expect(found.x + found.width >= word.x + word.width - 16, "The half outside the rect is covered too")
+    }
+
     /// Vision read en-US only, so a text box over a line of Japanese with a number in it found the number alone and
     /// shrank to it. With the language detected, the box covers the whole line.
     @Test func aTextBoxOverMixedScriptCoversTheWholeLine() async throws {

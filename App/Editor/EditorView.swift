@@ -446,17 +446,16 @@ struct EditorView: View {
 
     private var exportMenu: some View {
         Menu {
-            // Share renders the document it was given. While the look for private details runs or a box is being
-            // placed, that document does not have them hidden yet, so Share waits. Copy and Save wait inside
-            // `exportPNG`.
+            // Share settles the edit before it renders, and stays off while the look for private details runs or a box
+            // is being placed, since the edit does not have them hidden yet. Copy and Save wait inside `exportPNG`.
             let shot = ShotPNG(
-                document: model.document,
+                settledDocument: { [model] in await model.settledDocument() },
                 render: { [model] document in try await model.pngData(of: document) },
                 onExport: { [model] in model.trackExport(.share) })
             ShareLink(item: shot, preview: sharePreview) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
-            .disabled(model.isScanning || model.isPlacing)
+            .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
             Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
                 .accessibilityIdentifier("export.save")
             Button("Copy", systemImage: "doc.on.doc") { copy() }

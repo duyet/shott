@@ -504,6 +504,31 @@ struct EditorModelTests {
         #expect(next.redactStrength == 0.4)
     }
 
+    /// A drag that starts while Vision reads the words of the last move opens its own draft. The earlier look must not
+    /// commit it, or one drag turns into many undo steps.
+    @Test func aDragDuringTheLookAfterAMoveKeepsItsOwnDraft() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 96)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 300))
+        guard case .text? = model.selectedRedaction?.target else { return }
+        let first = PixelRect(x: 0, y: 10, width: 900, height: 280)
+        let second = PixelRect(x: 0, y: 20, width: 900, height: 260)
+
+        model.beginReshape()
+        model.reshapeSelectedRedaction(first)
+        let pending = Task { @MainActor in await model.finishReshape() }
+        while !model.isPlacing { await Task.yield() }
+        model.beginReshape()
+        model.reshapeSelectedRedaction(second)
+        await pending.value
+        #expect(model.isReshaping, "The second drag is still open")
+        #expect(model.selectedRedaction?.rect == second)
+
+        model.endGesture()
+        model.undo()
+        #expect(model.selectedRedaction?.rect == first, "The second drag was one undo step")
+    }
+
     @Test func movingABoxIsOneUndoStep() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.area)
