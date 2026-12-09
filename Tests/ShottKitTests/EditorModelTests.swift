@@ -1036,7 +1036,7 @@ struct EditorModelTests {
         #expect(turned.document.activeImage.orientedSize == PixelSize(width: 300, height: 900))
         let expected = Orientation.rotateCW(before.rect, in: PixelSize(width: 900, height: 300))
         #expect(
-            after.rect.cgRect.contains(CGPoint(x: expected.midX, y: expected.midY)),
+            after.rect.cgRect.contains(CGPoint(x: expected.cgRect.midX, y: expected.cgRect.midY)),
             "The box is where the words are after the turn, not in the old frame")
     }
 
