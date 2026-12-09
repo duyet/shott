@@ -7,7 +7,7 @@ import UIKit
 @testable import Shott
 
 /// Where a whole render spends its time, printed as "perf name=value" lines that the CI perf report lists.
-/// plans/027-render-perf.md holds the numbers. The ceilings are loose: they catch a render that became several times
+/// plans/033-render-perf.md holds the numbers. The ceilings are loose: they catch a render that became several times
 /// slower, not the speed of the runner.
 struct RenderPipelinePerfTests {
     /// The editor's preview size before the canvas reports the screen's.
