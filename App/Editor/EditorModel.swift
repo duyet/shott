@@ -302,7 +302,7 @@ final class EditorModel {
     @ObservationIgnored private let renderCache = RenderCache()
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
     /// The look for private details in flight. Export waits for it, so a quick Copy never leaks what it would hide.
-    @ObservationIgnored private var scans: [(imageID: UUID, task: Task<Int, Never>)] = []
+    @ObservationIgnored private var scans: [(token: UUID, imageID: UUID, task: Task<Int, Never>)] = []
     /// The last look queued. Each one waits for the one before it: one Vision pass at a time.
     @ObservationIgnored private var scanTail: Task<Int, Never>?
     /// How many looks are running or queued. Export and Recent wait until it is zero.
@@ -1018,20 +1018,19 @@ final class EditorModel {
     private func queueScan(reportsNone: Bool, in id: UUID) -> Task<Int, Never> {
         if let queued = scans.last(where: { $0.imageID == id }) { return queued.task }
         let earlier = scanTail
+        let token = UUID()
         scansPending += 1
         let task = Task { @MainActor [self] in
             _ = await earlier?.value
             let count = await scanForPrivateDetails(reportsNone: reportsNone, in: id)
             scansPending -= 1
+            // Leaves the queue in the same step it finishes, so a look asked for right after never shares a done one.
+            scans.removeAll { $0.token == token }
+            if scans.isEmpty { scanTail = nil }
             return count
         }
-        scans.append((id, task))
+        scans.append((token, id, task))
         scanTail = task
-        Task { @MainActor [self] in
-            _ = await task.value
-            scans.removeAll { $0.task == task }
-            if scanTail == task { scanTail = nil }
-        }
         return task
     }
 
