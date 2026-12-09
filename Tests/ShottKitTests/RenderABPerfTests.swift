@@ -9,8 +9,9 @@ import Testing
 /// after one untimed round of each, and prints the median of each as "perf name_old_ms=… name_new_ms=…". Whatever
 /// the runner is doing, it does to both. The old way lives in the test target (`LegacyBackdrop`) or is the whole
 /// work the app still does when it has nothing kept. A win that comes from not doing the work at all is held to
-/// 0.8 of the old time. plans/033-render-perf.md holds the numbers.
-@Suite(.serialized)
+/// 0.8 of the old time. plans/033-render-perf.md holds the numbers. It takes minutes, so it runs only in a perf run
+/// (`Trait.perfRun`); `IncrementalBurnTests` and `BackdropTests` hold the exactness in every run.
+@Suite(.serialized, .perfRun)
 struct RenderABPerfTests {
     private static func milliseconds(_ duration: Duration) -> Double {
         Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15

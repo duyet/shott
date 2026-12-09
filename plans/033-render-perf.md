@@ -87,6 +87,10 @@ canvas rounds across a step: 5% of sigma.
 
 From the CI run on this branch. Each is the median of the rounds, old and new in turn.
 
+To run them again: `gh workflow run ci.yml --ref main -f perf=true`, then read the "Perf report" step. The everyday
+run skips `RenderABPerfTests`, `RenderPipelinePerfTests` and `theScanAgainstCheaperAsks` (they doubled the unit test
+step), so without `perf=true` these lines are not printed.
+
 | Line | What | old ms | new ms | Held |
 |------|------|--------|--------|------|
 | `backdrop_step` | a padding step over a blurred 2048 px photo, two preview canvases | run | run | new under 0.8 of old |

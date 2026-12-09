@@ -79,8 +79,9 @@ struct SensitivePerfTests {
     /// the screenshot drawn down to half its size. Printed, not held, and the app is not changed by it: a cheaper
     /// ask may only replace the app's when it is faster here and finds the same details ("same" is 1), and then
     /// only after it finds the same boxes on the fixtures of `SensitiveTextHidesTests` and
-    /// `SensitiveTerminalOCRTests`. Hiding less is never a trade for speed.
-    @Test func theScanAgainstCheaperAsks() throws {
+    /// `SensitiveTerminalOCRTests`. Hiding less is never a trade for speed. Ten scans take 30 to 45 seconds, so it
+    /// runs only in a perf run.
+    @Test(.perfRun) func theScanAgainstCheaperAsks() throws {
         let lines: [String] = (0..<24).map { index in
             switch index {
             case 3: "Reach me at jane@example.com"

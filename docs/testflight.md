@@ -35,6 +35,7 @@ Then install the TestFlight app on the iPhone, sign in with the same Apple ID, a
 ## How CI runs
 
 - `ci.yml` caches the SwiftPM checkouts (`SourcePackages`, keyed on the Xcode and `project.yml`; the device build and the archive use the newest Xcode and their own key) and the XcodeGen binary. The iPad simulator boots only after the iPhone tests: booting it alongside made the iPhone boot take 19 minutes and the UI tests a third slower. A failed run still saves the package cache. Each run's summary has Build timing and App size sections.
+- The slow perf tests that only print numbers (`RenderABPerfTests`, `RenderPipelinePerfTests`, `SensitivePerfTests.theScanAgainstCheaperAsks`) are skipped in the everyday unit run. `gh workflow run ci.yml --ref main -f perf=true` runs them (it sets `TEST_RUNNER_SHOTT_PERF=1`) and the Perf report step lists their lines.
 - The release PR is opened by `github-actions[bot]`, so its own `pull_request` run waits as `action_required` for approval. `release-please.yml` dispatches `ci.yml` on the PR branch instead. To get the normal PR run too, set Settings > Actions > General > "Approval for running fork pull request workflows" to the least strict option, or give release-please a PAT or GitHub App token (not done).
 
 ## Tester feedback

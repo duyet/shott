@@ -8,7 +8,9 @@ import UIKit
 
 /// Where a whole render spends its time, printed as "perf name=value" lines that the CI perf report lists.
 /// plans/033-render-perf.md holds the numbers. The ceilings are loose: they catch a render that became several times
-/// slower, not the speed of the runner.
+/// slower, not the speed of the runner. It runs only in a perf run (`Trait.perfRun`); `RenderPerfTests` holds the
+/// everyday budgets.
+@Suite(.perfRun)
 struct RenderPipelinePerfTests {
     /// The editor's preview size before the canvas reports the screen's.
     static let previewPixel = 1600
