@@ -173,28 +173,6 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Boots the iPad now, while the iPhone suites run (it took 3.5 minutes when done after them). A booted
-      # simulator that sits idle costs memory, not CPU; the iPad step below waits for it and shuts the iPhone down.
-      - name: Start the iPad simulator
-        id: ipadboot
-        continue-on-error: true
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
-          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
-          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
-          for runtime in preferred + runtimes:
-              pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
-              # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
-              pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
-              if pads:
-                  print(pads[0]["udid"], pads[0]["name"], file=sys.stderr)
-                  print(pads[0]["udid"]); sys.exit(0)
-          sys.exit(1)')
-          echo "PAD_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" || true
-
       - name: Boot the simulator
         run: |
           xcrun simctl bootstatus "$SIM_UDID" -b
@@ -216,6 +194,29 @@ jobs:
             -resultBundlePath TestResults-unit.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
+
+      # Boot the iPad only once the iPhone is up and the unit tests are done: booting both at once made the iPhone's
+      # boot take 19 min (run 48225144677). It boots while the iPhone UI tests run.
+      - name: Start the iPad simulator
+        id: ipadboot
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
+          for runtime in preferred + runtimes:
+              pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
+              # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
+              pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
+              if pads:
+                  print(pads[0]["udid"], pads[0]["name"], file=sys.stderr)
+                  print(pads[0]["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "PAD_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
 
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
