@@ -448,6 +448,13 @@ struct EditorCanvas: View {
             }
         return SimultaneousGesture(SimultaneousGesture(magnify, drag), doubleTap)
     }
+
+    /// A tap for a tool on the canvas. It waits for a double tap to fail, so the double tap that zooms leaves no note
+    /// or dot behind. The wait is the system's own double-tap window, the same one `zoomGestures` uses.
+    static func singleTap(_ action: @escaping (CGPoint) -> Void) -> some Gesture {
+        SpatialTapGesture(count: 2).onEnded { _ in }
+            .exclusively(before: SpatialTapGesture().onEnded { action($0.location) })
+    }
 }
 
 extension View {

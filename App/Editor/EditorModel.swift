@@ -688,7 +688,8 @@ final class EditorModel {
 
     /// Tells the user the look for private details was left out for lack of memory, and where to run it.
     func reportAutoHideSkipped() {
-        notice = EditorNotice(message: "Low on memory, so private details were not hidden. Tap the wand to hide them.")
+        notice = EditorNotice(
+            message: "Low on memory, so private details were not hidden. Open Hide and tap Find private to hide them.")
     }
 
     /// Whether Copy also saves the image to Photos. Off until turned on in Settings.
@@ -1084,7 +1085,8 @@ final class EditorModel {
             guard let image = turned else { throw ImageLoadError.undecodable }
             boxes = try await TextFinder.sensitiveBoxes(in: image)
         } catch {
-            notice = EditorNotice(message: "Couldn't look for private details. Tap the wand to try again.")
+            notice = EditorNotice(
+                message: "Couldn't look for private details. Open Hide and tap Find private to try again.")
             track(.failed)
             return 0
         }

@@ -18,6 +18,9 @@ struct NoteOverlay: View {
     @State private var phase = Phase.idle
     /// The turn sits on upright, which the handle snaps to.
     @State private var isUpright = false
+    /// The last touch on a note or its handle lifted inside the tap slop. Its tap comes after the double-tap window,
+    /// once the drag has ended, so a press that moved the note never also counts as a tap.
+    @State private var lastTouchWasTap = false
 
     private enum Phase: Equatable {
         case idle
@@ -94,8 +97,8 @@ struct NoteOverlay: View {
         Color.clear
             .contentShape(Rectangle())
             .gesture(
-                SpatialTapGesture().onEnded { value in
-                    model.addText(at: PixelPoint(clamped(pixel(value.location))))
+                EditorCanvas.singleTap { location in
+                    model.addText(at: PixelPoint(clamped(pixel(location))))
                 }
             )
             .accessibilityElement()
@@ -118,9 +121,9 @@ struct NoteOverlay: View {
                         next.center = PixelPoint(
                             clamped(CGPoint(x: from.center.x + moved.width, y: from.center.y + moved.height)))
                         return next
-                    },
-                    tap: { tapped(note) })
+                    })
             )
+            .simultaneousGesture(EditorCanvas.singleTap { _ in tapped(note) })
             .accessibilityHidden(true)
     }
 
@@ -166,14 +169,16 @@ struct NoteOverlay: View {
                         shape: { phase, moved in
                             guard case .turning(let from, let corner) = phase else { return nil }
                             return turned(from, handle: corner, by: moved)
-                        },
-                        tap: { tapped(note) })
+                        })
                 )
+                .simultaneousGesture(EditorCanvas.singleTap { _ in tapped(note) })
         }
         .accessibilityHidden(true)
     }
 
     private func tapped(_ note: TextNote) {
+        guard lastTouchWasTap else { return }
+        lastTouchWasTap = false
         if model.editingTextID == note.id { return }
         if model.selectedTextID == note.id {
             model.editText(note.id, inPanel: layoutStyle.panelsBeside)
@@ -294,12 +299,11 @@ struct NoteOverlay: View {
 
     // MARK: Gesture
 
-    /// The one drag the notes and the handle use. A press that stays inside the tap slop is a tap. Past it, `begin`
-    /// starts the change and gives the phase it runs in, and `shape` gives the note for how far the finger has moved
-    /// since, in image pixels. The whole drag is one undo step.
-    private func drag(
-        begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?, tap: @escaping () -> Void
-    ) -> some Gesture {
+    /// The one drag the notes and the handle use. A press that stays inside the tap slop is a tap, which `tapped`
+    /// takes once the double-tap window has passed. Past it, `begin` starts the change and gives the phase it runs in,
+    /// and `shape` gives the note for how far the finger has moved since, in image pixels. The whole drag is one undo
+    /// step.
+    private func drag(begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 switch phase {
@@ -324,12 +328,11 @@ struct NoteOverlay: View {
                 let finished = phase
                 phase = .idle
                 isUpright = false
+                lastTouchWasTap = finished == .idle || finished == .pressing
                 switch finished {
                 case .moving, .turning:
                     model.finishTextGesture()
-                case .idle, .pressing:
-                    tap()
-                case .cancelled:
+                case .idle, .pressing, .cancelled:
                     break
                 }
             }

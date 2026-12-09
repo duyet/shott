@@ -20,7 +20,7 @@ Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, nex
 - While the finger moves, the canvas draws the stroke in progress with StrokeGeometry as a SwiftUI Path over the image (same geometry), and commits it to the document on lift (one undo step). No full render per touch.
 
 ## Gestures
-- Draw open, Pen or Marker: one finger draws, two fingers pan and pinch. A dot (tap) draws a dot.
+- Draw open, Pen or Marker: one finger draws, two fingers pan and pinch. A dot (tap) draws a dot. A tap waits out the double-tap window, so a double tap only zooms and leaves no dot.
 - Eraser: object eraser like iOS: a drag deletes every stroke it touches (one undo step per drag).
 - With no panel open: a tap on a stroke picks it (dashed bounds, StrokeBar with colors, width, Delete); a drag moves it. Arrows pick as today.
 - In Draw with Pen or Marker one surface takes every one-finger touch, so a drag across other lines draws over them. A tap on a line picks it and switches Draw to its kind; a tap on an arrow picks it and switches to Arrow. A tap on bare image lets go of the pick, and with nothing picked leaves a dot. Only the picked line takes a drag to move it.

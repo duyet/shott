@@ -23,6 +23,9 @@ struct StrokeOverlay: View {
     /// highlight never hides the words it marks from a hold.
     @State private var hold: Task<Void, Never>?
     @State private var didHold = false
+    /// The last touch on the drawing surface lifted inside the tap slop. Its tap comes after the double-tap window,
+    /// once the drag has ended, so a line drawn never also counts as a tap.
+    @State private var lastTouchWasTap = false
 
     private enum Phase: Equatable {
         case idle
@@ -106,6 +109,7 @@ struct StrokeOverlay: View {
                     .onChanged(surfaceChanged)
                     .onEnded(surfaceEnded)
             )
+            .simultaneousGesture(EditorCanvas.singleTap(surfaceTapped))
     }
 
     private func surfaceChanged(_ value: DragGesture.Value) {
@@ -139,17 +143,23 @@ struct StrokeOverlay: View {
     private func surfaceEnded(_ value: DragGesture.Value) {
         let finished = phase
         phase = .idle
+        lastTouchWasTap = finished == .idle || finished == .pressing
         switch finished {
         case .drawing:
             model.addStroke(live.map { PixelPoint(pixel($0)) })
             live = []
         case .erasing:
             model.endGesture()
-        case .idle, .pressing:
-            model.tapInDraw(at: PixelPoint(pixel(value.startLocation)), reach: reachPixels)
-        case .moving, .cancelled:
+        case .idle, .pressing, .moving, .cancelled:
             break
         }
+    }
+
+    /// A tap that was no double tap: it picks a line or an arrow, lets go of the pick, or leaves a dot.
+    private func surfaceTapped(at location: CGPoint) {
+        guard lastTouchWasTap else { return }
+        lastTouchWasTap = false
+        model.tapInDraw(at: PixelPoint(pixel(location)), reach: reachPixels)
     }
 
     /// Erases along the finger's path, a step at a time, so a quick swipe still meets a thin line.
