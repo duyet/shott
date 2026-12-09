@@ -434,7 +434,7 @@ struct BackdropPanel: View {
         } label: {
             imageTile(isSelected: isSelected) {
                 // The small copy: a full wallpaper per tile would not fit the share extension's memory.
-                if let image = UIImage(named: "\(id)-thumb") {
+                if let image = Wallpaper.image(named: "\(id)-thumb") {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()

@@ -46,7 +46,7 @@ enum Fill: Codable, Equatable, Hashable, Sendable {
     case solid(RGBA)
     /// presetID indexes BackdropPresets.gradients. angle in degrees.
     case gradient(presetID: String, style: GradientStyle, swapped: Bool, angle: Double)
-    /// wallpaperID names an asset in Wallpapers/. blur 0...1.
+    /// wallpaperID names an asset in Wallpapers.xcassets. blur 0...1.
     case wallpaper(wallpaperID: String, blur: Double)
     /// photoID names a photo in PhotoBackdropStore. The document holds the id, never the pixels. blur 0...1.
     case photo(photoID: String, blur: Double)

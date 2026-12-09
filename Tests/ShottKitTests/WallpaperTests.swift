@@ -10,13 +10,13 @@ struct WallpaperTests {
 
     @Test(arguments: names)
     func wallpaperResolvesToAnAsset(name: String) {
-        #expect(UIImage(named: name) != nil)
+        #expect(Wallpaper.image(named: name) != nil)
     }
 
     /// The Backdrop panel's tiles use these, so the share extension never decodes twelve 2048 px wallpapers at once.
     @Test(arguments: names)
     func eachWallpaperHasASmallThumbnail(name: String) throws {
-        let thumb = try #require(UIImage(named: "\(name)-thumb")?.cgImage)
+        let thumb = try #require(Wallpaper.image(named: "\(name)-thumb")?.cgImage)
         #expect(max(thumb.width, thumb.height) <= 200)
     }
 }

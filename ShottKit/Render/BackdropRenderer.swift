@@ -85,7 +85,7 @@ enum BackdropRenderer {
             case .mesh: ctx.draw(try meshImage(colors, angle: angle), in: bounds)
             }
         case .wallpaper(let wallpaperID, let blur):
-            guard let wallpaper = UIImage(named: wallpaperID)?.cgImage else {
+            guard let wallpaper = Wallpaper.image(named: wallpaperID)?.cgImage else {
                 drawDefaultFill(in: ctx, bounds: bounds)
                 return
             }

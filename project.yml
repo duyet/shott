@@ -90,7 +90,8 @@ targets:
       - path: App/Analytics
       - path: App/Editor
         optional: true
-      # The editor's wallpapers, line art and accent, so the extension looks and renders as the app does.
+      # The editor's line art and accent. The wallpapers stay in the app's own catalog (Wallpapers.xcassets), which the
+      # extension reads from its containing app (ShottKit/Presets/Wallpaper.swift), so they ship once.
       - path: App/Resources/Assets.xcassets
     excludes:
       - "**/.gitkeep"

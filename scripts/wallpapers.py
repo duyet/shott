@@ -1,4 +1,4 @@
-"""Imports Shott's wallpapers into the asset catalog.
+"""Imports Shott's wallpapers into App/Resources/Wallpapers.xcassets, the catalog only the app compiles.
 
 The wallpapers are generated art: design/wallpapers/prompts.md holds the prompt for each one. Generate each image at
 2048 x 2048, save it as <id>.png in one folder, then run:
@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "App/Resources/Assets.xcassets"
+ASSETS = ROOT / "App/Resources/Wallpapers.xcassets"
 IDS = ["meadow", "sorbet", "launch", "holo", "dune", "lagoon", "bloom", "pixel-sky", "mist", "mint", "canyon", "aurora"]
 # Smooth color fields turned into coarse halftone pixels by an ordered dither, like a riso print.
 DITHERED = {"sorbet", "lagoon", "mint", "canyon"}
@@ -31,11 +31,18 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
-def write_image(img, name, size):
-    folder = ASSETS / f"Wallpapers/{name}.imageset"
+def write_image(img, name, size, lossless=False):
+    folder = ASSETS / f"{name}.imageset"
     folder.mkdir(parents=True, exist_ok=True)
-    img.resize((size, size), Image.LANCZOS).save(folder / f"{name}.jpg", "JPEG", quality=85, optimize=True)
-    write_json(folder / "Contents.json", {"images": [{"filename": f"{name}.jpg", "idiom": "universal"}], **INFO})
+    img = img.resize((size, size), Image.LANCZOS)
+    if lossless:
+        # Five levels per channel in 4 px cells: a PNG is exact and about 90 KB, where a JPEG is over 1 MB.
+        filename = f"{name}.png"
+        img.save(folder / filename, "PNG", optimize=True)
+    else:
+        filename = f"{name}.jpg"
+        img.save(folder / filename, "JPEG", quality=85, optimize=True, progressive=True)
+    write_json(folder / "Contents.json", {"images": [{"filename": filename, "idiom": "universal"}], **INFO})
 
 
 def square(img):
@@ -65,14 +72,14 @@ def pixelate(img, grid=128):
 
 
 def build_wallpapers(source):
-    write_json(ASSETS / "Wallpapers/Contents.json", {**INFO, "properties": {"provides-namespace": False}})
+    write_json(ASSETS / "Contents.json", {**INFO, "properties": {"provides-namespace": False}})
     for name in IDS:
         img = square(Image.open(source / f"{name}.png")).resize((N, N), Image.LANCZOS)
         if name in DITHERED:
             img = dither(img)
         elif name in PIXELATED:
             img = pixelate(img)
-        write_image(img, name, N)
+        write_image(img, name, N, lossless=name in DITHERED)
         # A small copy for the panel's tiles. Eight full 2048 px decodes would not fit the share extension's memory.
         write_image(img, f"{name}-thumb", THUMB)
 

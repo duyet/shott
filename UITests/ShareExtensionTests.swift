@@ -57,6 +57,20 @@ final class ShareExtensionTests: XCTestCase {
         }
         attach("4 Editor in the share sheet", photos)
 
+        // The wallpapers live in the app's bundle only; the extension reads them from its containing app.
+        let element = { (id: String) in photos.descendants(matching: .any)[id].firstMatch }
+        element("tool.backdrop").tap()
+        let imageTab = photos.buttons["Image"]
+        XCTAssertTrue(imageTab.waitForExistence(timeout: 10), "The Backdrop panel has no Image tab")
+        imageTab.tap()
+        let wallpaper = photos.buttons["wallpaper.sorbet"]
+        XCTAssertTrue(wallpaper.waitForExistence(timeout: 10), "The extension lists no wallpapers")
+        wallpaper.tap()
+        XCTAssertTrue(wallpaper.isSelected, "The wallpaper was not picked in the extension")
+        attach("Share-sheet-wallpaper", photos)
+        element("panel.done").tap()
+        XCTAssertTrue(element("export.copy").waitForExistence(timeout: 10), "The editor did not return after the panel")
+
         photos.descendants(matching: .any)["export.copy"].firstMatch.tap()
         XCTAssertTrue(redact.waitForNonExistence(timeout: 15), "Edit in Shott did not close after Copy")
         attach("5 Copied from the share sheet", photos)
