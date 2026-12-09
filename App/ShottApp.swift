@@ -15,6 +15,7 @@ struct ShottApp: App {
         if let postHog = PostHogAnalytics.make() { Analytics.shared.attach(postHog) }
         if let googleAnalytics = GoogleAnalytics.configure() { Analytics.shared.attach(googleAnalytics) }
         CrashReporter.shared.start()
+        Task.detached(priority: .utility) { Raster.warmUp() }
     }
 
     var body: some Scene {

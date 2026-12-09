@@ -16,6 +16,9 @@ enum BackdropRenderer {
     static let meshSide = 96
     /// A blurred wallpaper is blurred at this size and drawn up, so the blur never holds a canvas-size copy.
     static let blurLayerSide = 1024.0
+    /// The most pixels of a blur source: its short side is at most `blurLayerSide`, and a stored photo's long side
+    /// is at most twice its short side once it is over that.
+    static let blurSourcePixels = 2_200_000
 
     /// One screenshot to draw: its marked pixels, where they land and the card around them, in canvas pixels with a
     /// top-left origin, and the card's clockwise tilt about its center.
@@ -56,7 +59,8 @@ enum BackdropRenderer {
                 ctx.translateBy(x: -cardRect.midX, y: -cardRect.midY)
             }
             if let backdrop {
-                try drawSubject(card.image, backdrop: backdrop, imageRect: imageRect, cardRect: cardRect, in: ctx)
+                try drawSubject(
+                    card.image, backdrop: backdrop, imageRect: imageRect, cardRect: cardRect, cache: cache, in: ctx)
             } else {
                 ctx.draw(card.image, in: imageRect)
             }
@@ -132,36 +136,70 @@ enum BackdropRenderer {
     }
 
     /// The blurred layer is the costly part, so `cache` keeps the last one for the same picture, blur and canvas.
-    /// A hit is the layer a miss would make, so the cache never changes the picture.
+    /// A hit is the layer a miss would make, so the cache never changes the picture. The layer is drawn from the
+    /// picture's blur source, which `cache` keeps too, so a new canvas does not read the full-size picture again.
     private static func drawWallpaper(
         _ wallpaper: CGImage, id: String, blur: Double, cache: RenderCache?, in ctx: CGContext, bounds: CGRect
     ) throws {
-        let fill = max(bounds.width / Double(wallpaper.width), bounds.height / Double(wallpaper.height))
-        let size = CGSize(width: Double(wallpaper.width) * fill, height: Double(wallpaper.height) * fill)
-        let rect = CGRect(
-            x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
-
         let sigma = Layout.clamp(blur, 0, 1) * wallpaperBlurFraction * Double(min(bounds.width, bounds.height))
         guard sigma > 0.3 else {
-            ctx.draw(wallpaper, in: rect)
+            ctx.draw(wallpaper, in: fillRect(of: wallpaper, in: bounds))
             return
         }
-        func blurredLayer() throws -> CGImage {
-            let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
-            let width = max(1, Int((bounds.width * scale).rounded()))
-            let height = max(1, Int((bounds.height * scale).rounded()))
-            let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
-            let layer = try Raster.makeContext(width: width, height: height)
-            layer.draw(
-                wallpaper,
-                in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
-            return Raster.blurred(try Raster.finish(layer), sigma: sigma * scale)
+        let source = PixelSize(width: wallpaper.width, height: wallpaper.height)
+        func layer() throws -> CGImage {
+            // A picture that is its own blur source is not kept a second time: the photo store already holds it.
+            guard Double(min(source.width, source.height)) > blurLayerSide else {
+                return try blurredLayer(of: wallpaper, sigma: sigma, bounds: bounds)
+            }
+            let sourceKey = RenderCache.BlurSourceKey(fillID: id, source: source)
+            func small() throws -> CGImage { try blurSource(of: wallpaper) }
+            let picture = try cache?.blurSource(for: sourceKey, make: small) ?? small()
+            return try blurredLayer(of: picture, sigma: sigma, bounds: bounds)
         }
         let key = RenderCache.BackdropKey(
-            fillID: id, blur: blur, source: PixelSize(width: wallpaper.width, height: wallpaper.height),
+            fillID: id, blur: blur, source: source,
             canvas: PixelSize(width: Int(bounds.width), height: Int(bounds.height)))
-        let blurred = try cache?.blurredBackdrop(for: key, blur: blurredLayer) ?? blurredLayer()
+        let blurred = try cache?.blurredBackdrop(for: key, blur: layer) ?? layer()
         ctx.draw(blurred, in: bounds)
+    }
+
+    /// Where `picture` lands when it fills `bounds`, centered and cut on its longer axis.
+    static func fillRect(of picture: CGImage, in bounds: CGRect) -> CGRect {
+        let fill = max(bounds.width / Double(picture.width), bounds.height / Double(picture.height))
+        let size = CGSize(width: Double(picture.width) * fill, height: Double(picture.height) * fill)
+        return CGRect(
+            x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// The picture a blurred layer is drawn from: `wallpaper` drawn down so its short side is `blurLayerSide`, or
+    /// `wallpaper` itself when it is no larger. A picture that fills a layer lands with its short side at most the
+    /// layer's long side, which is at most `blurLayerSide`, so the layer never needs more pixels than this, and it
+    /// is made from a quarter of the pixels of a 2048 px picture. A render with no cache draws it down too, so the
+    /// cache never changes the picture.
+    static func blurSource(of wallpaper: CGImage) throws -> CGImage {
+        let short = Double(min(wallpaper.width, wallpaper.height))
+        guard short > blurLayerSide else { return wallpaper }
+        let scale = blurLayerSide / short
+        return try Raster.scaled(
+            wallpaper,
+            to: PixelSize(
+                width: max(1, Int((Double(wallpaper.width) * scale).rounded())),
+                height: max(1, Int((Double(wallpaper.height) * scale).rounded()))))
+    }
+
+    /// `picture` filling a canvas of `bounds`, blurred by `sigma` canvas pixels, at most `blurLayerSide` on a side.
+    static func blurredLayer(of picture: CGImage, sigma: Double, bounds: CGRect) throws -> CGImage {
+        let rect = fillRect(of: picture, in: bounds)
+        let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
+        let width = max(1, Int((bounds.width * scale).rounded()))
+        let height = max(1, Int((bounds.height * scale).rounded()))
+        let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
+        let layer = try Raster.makeContext(width: width, height: height)
+        layer.draw(
+            picture,
+            in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
+        return Raster.blurred(try Raster.finish(layer), sigma: sigma * scale)
     }
 
     // MARK: Mesh
@@ -234,7 +272,8 @@ enum BackdropRenderer {
     /// The card casts the shadow. It is the screenshot with a margin of its edge color, and the Corners radius
     /// rounds it. The screenshot inside takes a smaller radius that stays concentric with the card's.
     private static func drawSubject(
-        _ image: CGImage, backdrop: Backdrop, imageRect: CGRect, cardRect: CGRect, in ctx: CGContext
+        _ image: CGImage, backdrop: Backdrop, imageRect: CGRect, cardRect: CGRect, cache: RenderCache?,
+        in ctx: CGContext
     ) throws {
         let shortSide = Double(min(cardRect.width, cardRect.height))
         let cardRadius = Layout.clamp(backdrop.innerRadius, 0, 1) * radiusFraction * shortSide
@@ -252,7 +291,9 @@ enum BackdropRenderer {
         }
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         if margin > 0 {
-            let edge = try edgeColor(of: image)
+            // Reading the color draws the whole shot down, so `cache` keeps it with the shot.
+            func sampled() throws -> CGColor { try edgeColor(of: image) }
+            let edge = try cache?.edgeColor(of: image, sample: sampled) ?? sampled()
             ctx.setFillColor(edge)
             ctx.addPath(Raster.roundedPath(cardRect, radius: cardRadius))
             ctx.fillPath()
