@@ -190,6 +190,10 @@ jobs:
           xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           # A screenshot in Photos, so the share sheet test can send it to "Edit in Shott".
           xcrun simctl addmedia "$SIM_UDID" docs/launch/readme/editor.png
+          # The keyboard's first-run "slide to type" tip takes focus from a note's field, so a tap that should start
+          # typing ends it (TextFlowTests, LandscapeTests). Mark the tip as seen.
+          xcrun simctl spawn "$SIM_UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl spawn "$SIM_UDID" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true || true
 
       - name: Unit tests
         timeout-minutes: 10
@@ -246,6 +250,10 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+          # The keyboard's first-run "slide to type" tip takes focus from a note's field, so a tap that should start
+          # typing ends it (TextFlowTests, LandscapeTests). Mark the tip as seen.
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true || true
 
       - name: iPad UI tests
         if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
