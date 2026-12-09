@@ -95,8 +95,11 @@ jobs:
       # SwiftPM checkouts (Firebase is large) are cloned into SourcePackages and cached, keyed on the Xcode and the
       # package pins in project.yml (there is no Package.resolved: the project is generated). Every xcodebuild below
       # passes -clonedSourcePackagesDirPath, so none of them fetches packages again.
-      - name: Cache Swift packages
-        uses: actions/cache@v4
+      # Restore and save are split: actions/cache saves only when the whole job passes, and a failed test would
+      # then leave the next run with nothing.
+      - name: Restore Swift packages
+        id: spm
+        uses: actions/cache/restore@v4
         with:
           path: SourcePackages
           key: spm-${{ runner.os }}-${{ env.XCODE_VER }}-${{ hashFiles('project.yml') }}
@@ -152,6 +155,13 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -n 80
 
+      - name: Save Swift packages
+        if: ${{ steps.build.outcome == 'success' && steps.spm.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ env.XCODE_VER }}-${{ hashFiles('project.yml') }}
+
       # Not a gate: where the build spent its time, for the next speed pass.
       - name: Build timing
         if: ${{ !cancelled() }}
@@ -195,29 +205,6 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
 
-      # Boot the iPad only once the iPhone is up and the unit tests are done: booting both at once made the iPhone's
-      # boot take 19 min (run 48225144677). It boots while the iPhone UI tests run.
-      - name: Start the iPad simulator
-        id: ipadboot
-        continue-on-error: true
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
-          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
-          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
-          for runtime in preferred + runtimes:
-              pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
-              # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
-              pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
-              if pads:
-                  print(pads[0]["udid"], pads[0]["name"], file=sys.stderr)
-                  print(pads[0]["udid"]); sys.exit(0)
-          sys.exit(1)')
-          echo "PAD_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" || true
-
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 30
@@ -236,16 +223,29 @@ jobs:
 
       # The same build on an iPad: IPadTests opens Home, the editor and each tool, and copies, in light and dark.
       # The other classes skip there or only run on iPhone, so only this class runs.
-      - name: Wait for the iPad simulator
+      - name: Pick an iPad simulator
         id: ipad
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          if [ -z "$PAD_UDID" ]; then echo "::error::No iPad simulator was started"; exit 1; fi
-          # One simulator at a time under test: the iPhone is done, so shut it down.
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
+          for runtime in preferred + runtimes:
+              pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
+              # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
+              pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
+              if pads:
+                  print(pads[0]["udid"], pads[0]["name"], file=sys.stderr)
+                  print(pads[0]["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "PAD_UDID=$UDID" >> "$GITHUB_ENV"
+          # One simulator at a time on the runner.
           xcrun simctl shutdown "$SIM_UDID" || true
-          xcrun simctl boot "$PAD_UDID" || true
-          xcrun simctl bootstatus "$PAD_UDID" -b
-          xcrun simctl status_bar "$PAD_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100
 
       - name: iPad UI tests
         if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
