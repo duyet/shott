@@ -25,6 +25,96 @@ enum Redactor {
         return output
     }
 
+    /// A burn kept from an earlier render: `image` is `apply(redactions, to:)` of one picture.
+    struct Burn {
+        let image: CGImage
+        let redactions: [Redaction]
+    }
+
+    /// `apply(redactions, to: image)`, made from `kept`, an earlier burn of the same `image` with other boxes. The
+    /// pixels are the ones a whole burn gives, but only a part of the picture is burned: the boxes that differ, and
+    /// every box that reaches one of those, and so on. A box reads no further than `regionMargin` past what it
+    /// writes, so a box that is not near any of them has the pixels it had. That part is read from `image` again,
+    /// its boxes are burned in order, and it replaces the same part of `kept`.
+    static func apply(_ redactions: [Redaction], to image: CGImage, from kept: Burn) throws -> CGImage {
+        guard !redactions.isEmpty, image.width > 0, image.height > 0 else { return image }
+        guard kept.image.width == image.width, kept.image.height == image.height else {
+            return try apply(redactions, to: image)
+        }
+        let full = PixelRect(PixelSize(width: image.width, height: image.height))
+        let old = kept.redactions
+        let shared = min(old.count, redactions.count)
+        var head = 0
+        while head < shared, old[head] == redactions[head] { head += 1 }
+        var tail = 0
+        while tail < shared - head, old[old.count - 1 - tail] == redactions[redactions.count - 1 - tail] {
+            tail += 1
+        }
+        let changed = head..<(redactions.count - tail)
+        let reaches = redactions.map { reach(of: $0, in: full) }
+
+        // Every part of the picture to make again: where a changed box was, where it is now, then each box near one.
+        var dirty = old[head..<(old.count - tail)].compactMap { reach(of: $0, in: full) }
+        dirty += changed.compactMap { reaches[$0] }
+        guard !dirty.isEmpty else { return kept.image }
+        var burnsAgain = redactions.indices.map { changed.contains($0) && reaches[$0] != nil }
+        var grew = true
+        while grew {
+            grew = false
+            for index in redactions.indices where !burnsAgain[index] {
+                guard let own = reaches[index] else { continue }
+                let near = grown(own)
+                guard dirty.contains(where: { touches(grown($0), near) }) else { continue }
+                burnsAgain[index] = true
+                dirty.append(own)
+                grew = true
+            }
+        }
+
+        let around = dirty.dropFirst().reduce(grown(dirty[0])) { union($0, grown($1)) }
+        guard let region = clipped(around, to: full), let part = image.cropping(to: region.cgRect),
+            var buffer = PixelBuffer(part)
+        else { throw RedactorError.unreadablePixels }
+        let again = redactions.indices.filter { burnsAgain[$0] }.map {
+            shifted(redactions[$0], dx: -region.x, dy: -region.y)
+        }
+        burn(again, into: &buffer)
+        guard let patch = buffer.makeImage(),
+            let output = PixelBuffer.composite(patch, over: kept.image, at: region, only: dirty)
+        else { throw RedactorError.unbuildableImage }
+        return output
+    }
+
+    /// The part of an image of `bounds` that `redaction` can write: its area, or its padded word boxes together.
+    /// Nil when it reaches no pixel.
+    static func reach(of redaction: Redaction, in bounds: PixelRect) -> PixelRect? {
+        switch redaction.target {
+        case .area:
+            return clipped(redaction.rect, to: bounds)
+        case .text(let boxes):
+            guard let first = boxes.first else { return nil }
+            return clipped(boxes.dropFirst().reduce(padded(first)) { union($0, padded($1)) }, to: bounds)
+        }
+    }
+
+    private static func grown(_ rect: PixelRect) -> PixelRect {
+        PixelRect(
+            x: rect.x - regionMargin, y: rect.y - regionMargin, width: rect.width + 2 * regionMargin,
+            height: rect.height + 2 * regionMargin)
+    }
+
+    private static func touches(_ a: PixelRect, _ b: PixelRect) -> Bool {
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    }
+
+    private static func clipped(_ rect: PixelRect, to bounds: PixelRect) -> PixelRect? {
+        let x0 = max(rect.x, bounds.x), y0 = max(rect.y, bounds.y)
+        let x1 = min(rect.x + rect.width, bounds.x + bounds.width)
+        let y1 = min(rect.y + rect.height, bounds.y + bounds.height)
+        guard x1 > x0, y1 > y0 else { return nil }
+        return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
     /// Pixels read just outside a box: erase samples a ring 3 pixels wide, and round corners one pixel. The region
     /// keeps that much around the boxes, so an edit sees the same neighbors it would in the whole image.
     static let regionMargin = 4

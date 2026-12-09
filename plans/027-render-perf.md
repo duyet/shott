@@ -6,126 +6,145 @@ Owner's ask (2026-12-09): "improve performance, hardware acceleration".
 
 - **Category**: perf
 - **Branch**: `perf/gpu-render`
-- **Baseline run**: CI run 48302520533 on `perf/gpu-render-baseline` (commit `9438136`: the new perf tests on
-  `origin/main` at `939dfeb`, no app change).
-- **After run**: the CI run on `perf/gpu-render` (id in the commit report).
-- **Not done yet**: the new numbers below are marked "run". Nobody had read either run when this file was written,
-  because the agent that wrote it does not wait on CI. Copy them from each run's "Perf report" step.
+- **First pass**: an explicit Metal context, a warm-up, a 1024 px blur source and a kept edge color. CI run
+  48303238493 against baseline run 48302520533 showed no win, and one test failed (see "What the first pass
+  taught").
+- **Second pass** (this file): the two real causes are fixed, and every change is measured old against new in one
+  process.
+- **Not done yet**: the "A/B" table below has no numbers. The agent that wrote it does not wait on CI. Copy them
+  from the "Perf report" step of the CI run on this branch (the `name_old_ms` and `name_new_ms` lines).
 
 There is no Mac and no device here. Every number is from the iOS Simulator on a GitHub runner, in a debug build.
-The simulator's GPU is the runner's virtual one, so a Core Image number says little about an iPhone. Read
-`metal_device`, `blur_ci_ms`, `blur_ci_software_ms` and `blur_ci_metal_ms` in the report before trusting a blur
-number.
+The simulator's Core Image is slow whatever the context (about 500 ms for one 0.5 MP blur, on "Metal" and in
+software alike), so a blur number says little about an iPhone. Debug Swift loops are slow too, so a burn-in number
+is an upper bound.
 
-## How to read the numbers
+## What the first pass taught
 
-The unit test step prints `perf name=value` lines, and the "Perf report" step lists them. Each is the fastest of
-several runs. `RenderPipelinePerfTests` renders one 1179x2556 screenshot through one `RenderCache`, as the editor
-does, at a 1600 px preview and at export size:
+| Line | Baseline run | First pass run |
+|------|--------------|----------------|
+| `photo_backdrop_step_ms` | 459 | 543 |
+| `redact_burn_ms` | 392 | 496 |
+| `wallpaper_blur_preview_ms` | 51 | 36 |
+| `sensitive_scan_ms` (code not touched) | 2717 | 4489 |
+| `blur_ci_ms` (one 512 x 1024 blur) | 527 | 590 |
+| `blur_layer_draw_ms` | 12.6 | 12.4 |
 
-| Line | What it times |
-|------|---------------|
-| `bare_*` | no backdrop |
-| `gradient_*`, `mesh_*` | the default backdrop (shadow 0.3) with a linear or mesh gradient |
-| `shadow_off_*`, `shadow_full_*` | the same with shadow 0 and 1; the difference is the shadow |
-| `inset_*` | inset 0.5, which reads the screenshot's edge color |
-| `wallpaper_*`, `photo_*` | a 2048 px wallpaper or picked photo, not blurred |
-| `wallpaper_blur_*`, `photo_blur_*` | the same at blur 0.6, with the blurred layer already kept |
-| `redact_burn_ms`, `redacted_*` | burning five blur and pixelate boxes in, then a render that reuses them |
-| `six_*` | six screenshots in a grid |
-| `open_decode_ms`, `first_preview_ms` | decoding the PNG, and decode plus the first preview with nothing kept |
-| `png_encode_ms` | encoding the export as a PNG (Copy and Share do this after the render) |
-| `blur_layer_draw_ms`, `blur_ci_*` | the two parts of one blurred layer: the Core Graphics draw, the Core Image blur |
-| `blur_source_ms`, `blur_layer_from_source_ms` | making the blur source once, and the draw from it (after only) |
-
-`RenderPerfTests` has the older lines. `photo_backdrop_step_ms` is a padding step over a blurred photo, which blurs
-again on every step.
-
-## Baseline
-
-From CI run 48279837217 (main at `e17c75a`), the lines that existed before this plan:
-
-| Line | ms |
-|------|----|
-| `preview_ms` (1200 px, mesh) | 22.1 |
-| `export_ms` | 84.7 |
-| `cached_preview_ms` / `uncached_preview_ms` | 22 / 80 |
-| `photo_shadow_step_ms` | 21 |
-| `photo_backdrop_step_ms` | 595 |
-| `zoomed_box_move_ms` | 137 |
-| `sensitive_scan_ms` | 3455 |
-
-New lines, from run 48302520533: **run** (not read yet).
-
-## What the code already did
-
-The pipeline was already lean, and this plan found no wasted work in the common path:
-
-- Sources are decoded once, at a pixel budget, with `CGImageSourceCreateThumbnailAtIndex` and
-  `kCGImageSourceShouldCacheImmediately` (`ImageLoader`).
-- `RenderCache` keeps the turned picture, the burned-in shot and the last blurred layer.
-- Redactions use vImage (vector code on the CPU) and touch only the part of the picture the boxes reach.
-- The backdrop blur already ran through one shared `CIContext`, which uses Metal by default.
-- A preview at 22 ms and an export at 85 ms leave one clear outlier: 595 ms for a padding step over a blurred photo.
+- Code nobody touched moved by 65% between the two runs. **Two CI runs cannot be compared.** A change is now
+  measured against the old way in the same process (`RenderABPerfTests`).
+- The blur itself is the cost of a padding step (527 ms of 459 to 543), not the 12 ms draw the blur source saved.
+  The first pass sped up the wrong part.
+- `aLayerFromTheBlurSourceIsTheLayerFromTheFullPicture` failed at 6 of 255. The old blur repeated the last row
+  of the layer past its edge, so a small change in that one row showed along the whole edge. The check was right
+  to fail, and the blur source is gone.
 
 ## What changed
 
-1. **One explicit Metal context.** `Raster.ciContext` is now made by `Raster.makeCIContext(device:)` from
-   `MTLCreateSystemDefaultDevice()`. It falls back to the software renderer only when there is no Metal device. It
-   sets `cacheIntermediates` to false: every blur is of a new picture, so a kept intermediate is never used again
-   and only costs memory. The working color space is left as Core Image's own, so no blurred pixel changes.
-   `theSoftwareContextBlursLikeTheSharedOne` holds the two renderers to 2 of 255 a channel and prints the
-   difference (`blur_gpu_software_max_channel_difference`).
-2. **The context is warm before it is needed.** `ShottApp` calls `Raster.warmUp()` off the main thread at launch,
-   so the first blurred backdrop (often the remembered one, on the first screenshot) does not also pay for the
-   context and its Metal pipeline. `blur_ci_metal_first_ms` against `blur_ci_metal_ms` shows what that is worth.
-   The share extension does not warm it, so an edit with no blur never holds a context there.
-3. **A blurred layer is drawn from a blur source.** A blurred layer is at most 1024 px on a side, but each new
-   canvas (every padding, inset, aspect or layout step) drew the whole 2048 px picture down into it. The picture
-   is now drawn down once so its short side is 1024 px (`BackdropRenderer.blurSource`), `RenderCache` keeps that
-   copy, and each layer is drawn from it: a quarter of the pixels. A render with no cache does the same, so the
-   cache still never changes the picture. `aLayerFromTheBlurSourceIsTheLayerFromTheFullPicture` holds the layer to
-   2 of 255 a channel against the old one and prints the difference (`blur_source_max_channel_difference`).
-4. **The edge color is read once.** With an inset, every render drew the whole screenshot down to 32 px to read
-   the margin's color. `RenderCache` now keeps the color with the burned-in shot (`edgeSamples`). Same pixels.
+1. **The blurred backdrop no longer follows the canvas size.** The blur's sigma is a share of the canvas's short
+   side. In the picture's own pixels that is a share of the picture's short side that changes only with the shape
+   of the canvas. `BackdropRenderer.drawWallpaper` rounds that share to a step (`blurStep`, steps 5% apart),
+   blurs the whole picture once for the step (`blurredPicture`), and draws it scaled and cut into each canvas.
+   `RenderCache` keeps the last two blurred pictures (one in the share extension), keyed by picture and step.
+   A Size, inset, shadow or preview-size step is then a draw. A Size drag crosses a step now and then (the whole
+   padding range of an iPhone screenshot over a square photo is about four steps), and each step blurs once.
+2. **A heavy blur is made from a smaller copy.** The picture is drawn down so its short side is at most 1024 px,
+   then halved while the blur is still 8 or more of the copy's pixels. Blur 0.6 behind a phone screenshot is made
+   at 512 px or 256 px on the short side: a quarter to a sixteenth of the pixels to blur and to keep.
+3. **A changed box is burned in from the kept shot.** `Redactor.apply(_:to:from:)` takes the shot `RenderCache`
+   holds and the boxes it holds. It finds the boxes that differ, adds every box within `regionMargin` of one of
+   them, and so on, reads that part of the source again, burns those boxes in order, and puts only their rects
+   back. A box reads at most 3 px past what it writes, so every other box has the pixels it had. The result
+   equals a whole burn byte for byte: `IncrementalBurnTests` holds that for blur, pixelate, solid and erase, for
+   text boxes, boxes over one another, boxes 2 px apart, boxes on the picture's edges, a turned and cropped
+   picture, and 60 random changes. Export uses the same cache entry.
+4. **Kept from the first pass**: the explicit Metal `CIContext` with no intermediates, `Raster.warmUp` at
+   launch, and the edge color kept with the burned shot. Each has an A/B line below. Drop the context or the
+   warm-up if its line shows it slower.
+5. **Removed from the first pass**: the kept blur source (`RenderCache.blurSource`, `BlurSourceKey`,
+   `blurSourcePixels`) and its 2 of 255 test.
+
+## The look of a blurred backdrop
+
+Redactions, cards, shadows and marks keep exact pixels. A blurred photo or wallpaper is decoration and is now
+held to a look, in `aBlurredBackdropLooksLikeTheBlurOfEachCanvas`, against the old blur of each canvas
+(`LegacyBackdrop`, test target only): the channels differ by at most 1 of 255 on average and 8 of 255 at worst.
+Three things move a pixel:
+
+- The blur is rounded to a step, so sigma is off by at most 2.5%. On a full black-to-white edge that is under 2
+  of 255.
+- A heavy blur is made from a smaller copy and drawn up. At 4 or more pixels of sigma the copy holds everything
+  the blur leaves.
+- The whole picture is blurred, not the part a canvas shows. **Within three sigma of an edge the look changes by
+  design**, and the bound is not held there: the old blur repeated the last row of the part it was given, the new
+  one reads the picture past a cut. On the striped fixture this band can differ by tens of 255. It is printed
+  (`blur_look_edges_*`). An owner who wants the old edge back needs a blur per canvas shape again.
+
+A light blur is a little sharper than before on a canvas shaped like the picture: the copy keeps up to 1.5 times
+the pixels the old layer had. It is never softer. A preview and an export can land one step apart when the
+canvas rounds across a step: 5% of sigma.
+
+## A/B, old against new in one process
+
+From the CI run on this branch. Each is the median of the rounds, old and new in turn.
+
+| Line | What | old ms | new ms | Held |
+|------|------|--------|--------|------|
+| `backdrop_step` | a padding step over a blurred 2048 px photo, two preview canvases | run | run | new under 0.8 of old |
+| `backdrop_blur` | the first blur of that photo, nothing kept | run | run | printed |
+| `redact_move` | one of five boxes moves on a 1179 x 2556 screenshot | run | run | new under 0.8 of old, same bytes |
+| `zoomed_box_burn` | the same through `Renderer.burned`, two boxes | run | run | new under 1.2 of old |
+| `edge_color` | the edge color of a full-size shot | run | run | new under 0.8 of old |
+| `blur_context` | `CIContext()` against `Raster.ciContext`, one 512 x 1024 blur | run | run | printed |
+| `scan` | the private-detail scan against two cheaper asks | run | run | printed |
+
+Other lines to read with them: `blur_look_mean_difference`, `blur_look_max_difference`,
+`blur_look_edges_max_difference`, `blur_picture_ms` and `blur_picture_side` (the new blur alone),
+`blur_ci_metal_first_ms` against `blur_ci_metal_ms` (what the warm-up saves once),
+`photo_backdrop_step_ms` and `zoomed_box_move_ms` (whole renders, comparable only within one run).
+
+## The private-detail scan
+
+`TextFinder.sensitiveBoxes` asks Vision for the accurate level, language correction off, language detection on,
+text down to 12 px, on the full-size screenshot. Nothing was changed. `theScanAgainstCheaperAsks` times that ask
+against two cheaper ones in one process: language detection off, and the screenshot at half size. It prints the
+times and whether each finds the same details (`scan_*_same`).
+
+A cheaper ask may replace the app's only when it is faster there and finds the same details, and then only after
+it finds the same boxes on the fixtures of `SensitiveTextHidesTests` and `SensitiveTerminalOCRTests`. Language
+detection off is a risk on a line that mixes scripts, and half size loses small text, so expect neither to pass.
+The simulator runs Vision on the CPU; an iPhone uses the Neural Engine, so the 2.7 s here is not the wait there.
 
 ## Memory in the share extension
 
-- The context keeps no intermediates now, which lowers what a blur leaves behind.
-- The blur source adds one bitmap of at most 2.2 MP (about 8 MB; 4 MB for a square picture) while a blurred
-  wallpaper or photo is in use. `RenderCache.removeAll()` drops it with the rest before a PNG is encoded.
-- Nothing else moved to the GPU, so no canvas-size texture is made. `Renderer.extensionBackdropOutputPixels` and
-  the output budgets are untouched.
+- One blurred picture is kept there, at most 2.2 MP (about 9 MB) for a light blur and a quarter or a sixteenth
+  of that for a heavy one. Before this plan it was one layer of at most 1 MP (4 MB). `RenderCache.removeAll()`
+  drops it before a PNG is encoded.
+- A burn in part holds the kept shot, the new shot and the part being burned, where a whole burn holds the
+  source, the region, a copy of it and the new shot. It is never more.
 - This is arithmetic, not a measurement: the simulator has no 120 MB limit.
 
 ## Golden renders
 
-No golden hash should change. The cards, shadows, gradients, marks and redactions are drawn by the same code.
-Only a blurred wallpaper or photo can differ, by the amount the two new tests print, and no golden has one.
+No golden hash changes. No golden has a blurred wallpaper or photo, an unblurred one is drawn by the same call as
+before, and the first render of a shot is the same whole burn.
 
 ## What was not done, and why
 
-- **Blur and pixelate redactions on the GPU.** Not done. They are vImage box blurs and block averages whose exact
-  pixels the "plain" and "marked" goldens hold. `CIGaussianBlur` and `CIPixellate` give different pixels (far
-  over 2 of 255), and `CIPixellate` samples one pixel of each block where Shott averages the block, which hides
-  less. A burn-in is also kept by `RenderCache`, so it is paid once per change. `redact_burn_ms` says what it costs.
-- **The card shadow on the GPU.** Not done. `CGContext.setShadow` sets the pixels of the "marked" and "solid"
-  goldens. A Core Image shadow would need tuning against a device to come within 2 of 255, and a canvas-size
-  texture in the extension. `shadow_full_export_ms` minus `shadow_off_export_ms` is the most it could save.
-- **The fill and the cards on the GPU.** Not done, for the same two reasons: resampling in Core Image differs from
-  Core Graphics at high quality by more than 2 of 255 on fine detail, and a canvas-size float texture does not fit
-  the extension's budget.
-- **A smaller source for previews.** Not done. A preview drawn from a downsampled screenshot is not the export
-  scaled down, and the cached and uncached renders would differ.
-- **A preview layer that avoids copies.** Not touched. The canvas shows the `CGImage` with SwiftUI's `Image`,
-  another agent is working in `App/Editor`, and no number here points at display.
+- **Blur and pixelate redactions on the GPU.** They are vImage box blurs and block averages whose exact pixels
+  the goldens hold. `CIGaussianBlur` and `CIPixellate` give other pixels, and `CIPixellate` samples one pixel
+  of each block where Shott averages the block, which hides less.
+- **The card shadow, the fill and the cards on the GPU.** `CGContext.setShadow` and Core Graphics resampling set
+  the pixels of the goldens, and a canvas-size float texture does not fit the extension.
+- **A burned shot patched in place.** A burn in part still copies the whole kept shot once. Patching a bitmap the
+  cache owns would save that copy and hold a second full-size buffer whenever a render still shows the old one.
+- **A smaller source for previews.** A preview drawn from a downsampled screenshot is not the export scaled down.
 - **Peak memory.** Not measured (see above).
 
 ## Next, once the numbers are in
 
+- If `backdrop_blur_new_ms` is not under `backdrop_blur_old_ms`, the simulator's blur cost is fixed per call
+  and the smaller copy buys only memory. Keep it for the memory.
+- If `blur_look_max_difference` is near 8, widen nothing: lower `blurStepRatio` to 1.025 first.
 - If `six_preview_ms` is far above `gradient_preview_ms`, the six full-size draws are the cost of a slider drag
   with several screenshots. That needs an owner decision, because any fix changes preview pixels.
-- If `wallpaper_preview_ms` is far above `gradient_preview_ms`, the per-render draw of the 2048 px picture is the
-  cost. The same decision applies.
 - If `png_encode_ms` is larger than the export render, Copy is waiting on the encoder, not the renderer.
-- If `shadow_full_export_ms - shadow_off_export_ms` is large, try the GPU shadow with a device at hand.

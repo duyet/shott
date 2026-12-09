@@ -56,6 +56,7 @@ struct RenderPerfTests {
         document.activeImage.redactions[0].rect.x += 10
         _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
         #expect(cache.burns == 2, "A moved box is burned in again")
+        #expect(cache.partBurns == 1, "From the kept shot, so only that box")
         document.activeImage.crop = PixelRect(x: 0, y: 0, width: 1000, height: 2000)
         _ = try Renderer.render(document, maxPixel: 1200, cache: cache)
         #expect(cache.burns == 3, "So is a new crop")
@@ -190,8 +191,8 @@ struct RenderPerfTests {
         #expect(step < 500, "a shadow step over a blurred photo regressed: \(step) ms")
     }
 
-    /// A padding step changes the canvas, and the blur follows the canvas, so each step blurs again. The budget is
-    /// the one this test had before the blur was kept.
+    /// A padding step changes the canvas. The blurred photo is kept by blur step, not by canvas, so the two canvases
+    /// here blur once each and every later step only draws. The budget is the one this test had before that.
     @Test func aPaddingStepOverABlurredPhotoStaysInThePreviewBudget() throws {
         let directory = Self.temporaryPhotoDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -209,6 +210,7 @@ struct RenderPerfTests {
         let line = "perf photo_backdrop_step_ms=\(Int(step.rounded()))"
         print(line)
         Attachment.record(Data(line.utf8), named: "perf-photo-backdrop.txt")
+        #expect(cache.backdropBlurs <= 3, "Three canvases are at most three blur steps, however many are drawn")
         #expect(step < 1500, "a slider step over a blurred photo regressed: \(step) ms")
     }
 

@@ -51,9 +51,11 @@ enum Renderer {
     }
 
     /// One screenshot turned, cropped to `crop` and redacted, from `cache` when it holds it. The preview, the
-    /// export and the text finder all take it from here, so they share the one cache entry.
+    /// export and the text finder all take it from here, so they share the one cache entry. When `cache` holds the
+    /// same shot with other boxes, only the boxes that changed are burned in again (`Redactor.apply(_:to:from:)`),
+    /// and the pixels are the ones a whole burn gives.
     static func burned(_ image: ShotImage, crop: PixelRect, cache: RenderCache?) throws -> CGImage {
-        func burn() throws -> CGImage {
+        func burn(_ kept: RenderCache.KeptBurn?) throws -> CGImage {
             let turned = cache == nil ? image.orientedImage : cache?.orientedImage(of: image)
             guard let turned else { throw RedactorError.unreadablePixels }
             let full = PixelRect(image.orientedSize)
@@ -64,9 +66,13 @@ enum Renderer {
                 guard let part = turned.cropping(to: crop.cgRect) else { throw RedactorError.unreadablePixels }
                 cropped = part
             }
-            return try Redactor.apply(cropLocalRedactions(image.redactions, crop: crop), to: cropped)
+            let redactions = cropLocalRedactions(image.redactions, crop: crop)
+            guard let kept else { return try Redactor.apply(redactions, to: cropped) }
+            let earlier = Redactor.Burn(
+                image: kept.image, redactions: cropLocalRedactions(kept.redactions, crop: crop))
+            return try Redactor.apply(redactions, to: cropped, from: earlier)
         }
-        return try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
+        return try cache?.image(for: image, crop: crop, burn: burn) ?? burn(nil)
     }
 
     /// One screenshot's marks on the canvas, in output pixels with a top-left origin: each point goes through the

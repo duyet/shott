@@ -58,8 +58,11 @@ struct PixelBuffer {
     }
 
     /// `image` with `patch` drawn over it at `rect` (pixels of `image`, origin top-left). The patch replaces what is
-    /// under it, with no blending. Nil when the bitmap cannot be made.
-    static func composite(_ patch: CGImage, over image: CGImage, at rect: PixelRect) -> CGImage? {
+    /// under it, with no blending. With `parts`, only those rects of `image` take the patch. Nil when the bitmap
+    /// cannot be made.
+    static func composite(
+        _ patch: CGImage, over image: CGImage, at rect: PixelRect, only parts: [PixelRect]? = nil
+    ) -> CGImage? {
         guard let space = patch.colorSpace,
             let context = CGContext(
                 data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -67,6 +70,14 @@ struct PixelBuffer {
         else { return nil }
         context.setBlendMode(.copy)
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        if let parts {
+            // Whole pixels, so the clip has no soft edge.
+            context.setShouldAntialias(false)
+            context.clip(
+                to: parts.map {
+                    CGRect(x: $0.x, y: image.height - $0.y - $0.height, width: $0.width, height: $0.height)
+                })
+        }
         context.draw(
             patch,
             in: CGRect(x: rect.x, y: image.height - rect.y - rect.height, width: rect.width, height: rect.height))

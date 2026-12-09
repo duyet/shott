@@ -89,7 +89,8 @@ struct RenderPipelinePerfTests {
         }
     }
 
-    /// Blur and pixelate boxes: the burn-in alone, which a moved box pays, and the render that reuses it.
+    /// Blur and pixelate boxes: the whole burn-in alone, which the first render pays, and the render that reuses it.
+    /// A moved box no longer pays it: see `RenderABPerfTests.aMovedBoxAmongFive`.
     @Test func aRenderWithBlurAndPixelateBoxes() throws {
         var document = ShotDocument(source: SourceImage(Self.screenshot()), backdrop: Backdrop())
         document.activeImage.redactions = [
@@ -152,10 +153,10 @@ struct RenderPipelinePerfTests {
         return context.createCGImage(output, from: input.extent, format: .RGBA8, colorSpace: Raster.srgb)
     }
 
-    /// The parts of one blurred backdrop layer, for a 2048 px picture behind an upright canvas: Core Graphics draws
-    /// the picture down into the layer, then Core Image blurs it. The draw from the picture's blur source is what a
-    /// new canvas pays once the source is kept. The same blur through a software context and through a context that
-    /// has drawn nothing yet shows what the GPU and a warm context are worth.
+    /// The parts of the blur a canvas-shaped layer took before plan 027, for a 2048 px picture behind an upright
+    /// canvas: Core Graphics draws the picture down into the layer, then Core Image blurs it. The same blur through a
+    /// software context and through a context that has drawn nothing yet shows what the GPU and a warm context
+    /// (`Raster.warmUp`) are worth. Then the blur as it is made now: the whole picture, from a smaller copy.
     @Test func thePartsOfABlurredBackdropLayer() throws {
         let picture = RenderFixture.image(width: 2048, height: 2048, stripes: true)
         func drawnLayer() throws -> CGImage {
@@ -165,14 +166,10 @@ struct RenderPipelinePerfTests {
         }
         let draw = try Self.sample { _ = try drawnLayer() }
         let layer = try drawnLayer()
-        let small = try BackdropRenderer.blurSource(of: picture)
-        #expect(small.width == 1024 && small.height == 1024)
-        let source = try Self.sample { _ = try BackdropRenderer.blurSource(of: picture) }
-        let fromSource = try Self.sample {
-            let context = try Raster.makeContext(width: 512, height: 1024)
-            context.draw(small, in: CGRect(x: -256, y: 0, width: 1024, height: 1024))
-            _ = try Raster.finish(context)
-        }
+        // Blur 0.6 behind a 588 x 1200 preview: sigma is 0.0088 of the picture's short side.
+        let step = BackdropRenderer.blurStep(share: 0.0088)
+        let small = try BackdropRenderer.blurredPicture(of: picture, step: step)
+        let whole = try Self.sample { _ = try BackdropRenderer.blurredPicture(of: picture, step: step) }
         _ = Raster.blurred(layer, sigma: 9)
         let shared = Self.sample { _ = Raster.blurred(layer, sigma: 9) }
 
@@ -183,8 +180,8 @@ struct RenderPipelinePerfTests {
         var line =
             "perf metal_device=\(device == nil ? 0 : 1) blur_layer_draw_ms=\(Self.text(draw))"
             + " blur_ci_ms=\(Self.text(shared)) blur_ci_software_first_ms=\(Self.text(softwareFirst))"
-            + " blur_ci_software_ms=\(Self.text(softwareWarm)) blur_source_ms=\(Self.text(source))"
-            + " blur_layer_from_source_ms=\(Self.text(fromSource))"
+            + " blur_ci_software_ms=\(Self.text(softwareWarm)) blur_picture_ms=\(Self.text(whole))"
+            + " blur_picture_side=\(small.width)"
         if let device {
             let metal = CIContext(mtlDevice: device)
             let metalFirst = Self.sample(runs: 1) { _ = Self.blurred(layer, sigma: 9, in: metal) }

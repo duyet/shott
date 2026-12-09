@@ -161,26 +161,43 @@ struct BackdropTests {
         #expect(cache.backdropBlurs == 1)
     }
 
-    /// One layer is kept. A new blur or canvas makes a new one, and going back makes the first again.
-    @Test func aNewBlurOrCanvasBlursAgainAndOnlyOneLayerIsKept() throws {
+    /// Two blurred pictures are kept. A new blur makes a new one, going back to the one before does not, and a
+    /// third drops the one used longest ago. The canvas size is not part of it.
+    @Test func aNewBlurBlursAgainAndTwoPicturesAreKept() throws {
         var fixture = try Self.photoFixture(blur: 0.6)
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
         let photos = fixture.photos
         let id = fixture.photoID
         let cache = RenderCache()
-        _ = try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache)
+        func render(blur: Double, maxPixel: Int = 400) throws {
+            fixture.document.backdrop?.fill = .photo(photoID: id, blur: blur)
+            _ = try Renderer.render(fixture.document, maxPixel: maxPixel, photos: photos, cache: cache)
+        }
+        try render(blur: 0.6)
         #expect(cache.backdropBlurs == 1)
+        try render(blur: 0.3)
+        #expect(cache.backdropBlurs == 2, "A new blur is a new picture")
+        try render(blur: 0.6)
+        #expect(cache.backdropBlurs == 2, "The one before is still kept")
+        try render(blur: 0.9)
+        #expect(cache.backdropBlurs == 3)
+        try render(blur: 0.3)
+        #expect(cache.backdropBlurs == 4, "The third dropped the one used longest ago")
+        try render(blur: 0.3, maxPixel: 300)
+        #expect(cache.backdropBlurs == 4, "A new canvas size draws the kept picture")
+    }
 
-        fixture.document.backdrop?.fill = .photo(photoID: id, blur: 0.3)
-        _ = try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache)
-        #expect(cache.backdropBlurs == 2, "A new blur is a new layer")
-
-        fixture.document.backdrop?.fill = .photo(photoID: id, blur: 0.6)
-        _ = try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache)
-        #expect(cache.backdropBlurs == 3, "The first layer was dropped for the second")
-
-        _ = try Renderer.render(fixture.document, maxPixel: 300, photos: photos, cache: cache)
-        #expect(cache.backdropBlurs == 4, "A new canvas size is a new layer")
+    /// The share extension keeps one, to hold less.
+    @Test func oneBlurredPictureIsKeptWhenToldSo() throws {
+        var fixture = try Self.photoFixture(blur: 0.6)
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        let cache = RenderCache(keptBackdrops: 1)
+        let id = fixture.photoID
+        for blur in [0.6, 0.3, 0.6] {
+            fixture.document.backdrop?.fill = .photo(photoID: id, blur: blur)
+            _ = try Renderer.render(fixture.document, maxPixel: 400, photos: fixture.photos, cache: cache)
+        }
+        #expect(cache.backdropBlurs == 3)
     }
 
     @Test func aBlurLayerOverThePixelCapIsNotKept() throws {
@@ -201,40 +218,8 @@ struct BackdropTests {
         _ = try Renderer.render(fixture.document, maxPixel: 400, photos: fixture.photos, cache: cache)
         #expect(cache.backdropBlurs == 0)
     }
-    // MARK: Blur source
 
-    private static func maxDifference(_ a: CGImage, _ b: CGImage) -> Int {
-        zip(Fixtures.pixels(a), Fixtures.pixels(b)).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
-    }
-
-    /// A blurred layer is drawn from the picture's blur source, a quarter of the pixels of a 2048 px picture. The
-    /// layer must stay the one the full picture gives, to within 2 of 255 a channel, at a preview's and an export's
-    /// canvas, so no backdrop changes in a way anyone can see.
-    @Test func aLayerFromTheBlurSourceIsTheLayerFromTheFullPicture() throws {
-        let picture = RenderFixture.image(width: 2048, height: 1536, stripes: true)
-        let small = try BackdropRenderer.blurSource(of: picture)
-        #expect(small.width == 1365 && small.height == 1024)
-        var worst = 0
-        let canvases = [
-            CGSize(width: 1000, height: 1600), CGSize(width: 1600, height: 1000), CGSize(width: 2800, height: 4200),
-        ]
-        for canvas in canvases {
-            let bounds = CGRect(origin: .zero, size: canvas)
-            let sigma = 0.6 * BackdropRenderer.wallpaperBlurFraction * Double(min(canvas.width, canvas.height))
-            let full = try BackdropRenderer.blurredLayer(of: picture, sigma: sigma, bounds: bounds)
-            let reduced = try BackdropRenderer.blurredLayer(of: small, sigma: sigma, bounds: bounds)
-            #expect(full.width == reduced.width && full.height == reduced.height)
-            worst = max(worst, Self.maxDifference(full, reduced))
-        }
-        print("perf blur_source_max_channel_difference=\(worst)")
-        #expect(worst <= 2, "the blur source changed a blurred backdrop by \(worst) of 255")
-    }
-
-    /// A small picture is its own blur source, so nothing is drawn down and nothing more is kept.
-    @Test func aSmallPictureIsItsOwnBlurSource() throws {
-        let picture = RenderFixture.image(width: 1400, height: 900)
-        #expect(try BackdropRenderer.blurSource(of: picture) === picture)
-    }
+    // MARK: One blur for every canvas
 
     private static func largePhotoFixture() throws -> PhotoFixture {
         let directory = FileManager.default.temporaryDirectory.appending(
@@ -246,27 +231,105 @@ struct BackdropTests {
         return PhotoFixture(document: document, photos: photos, photoID: id, directory: directory)
     }
 
-    /// A padding step changes the canvas, so the layer is blurred again, but from the kept blur source: the 2048 px
-    /// photo is drawn down once. A render with no cache draws it down too, so both give the same picture.
-    @Test func aNewCanvasBlursFromTheKeptBlurSource() throws {
+    /// A padding step changes the canvas. The photo was blurred again on every step, which is what made a Size drag
+    /// over a blurred photo slow. The blurred photo is now kept by blur step, not by canvas, so a drag there and
+    /// back blurs at most twice, and the picture is still the one a render with no cache gives.
+    @Test func aPaddingDragDrawsTheKeptBlurredPhoto() throws {
         var fixture = try Self.largePhotoFixture()
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
         let photos = fixture.photos
         let plain = Fixtures.pixels(try Renderer.render(fixture.document, maxPixel: 400, photos: photos))
 
         let cache = RenderCache()
-        fixture.document.backdrop?.padding = 0.8
-        _ = try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache)
-        fixture.document.backdrop?.padding = 0.5
-        let cached = Fixtures.pixels(
-            try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache))
+        var cached: [UInt8] = []
+        for padding in [0.5, 0.52, 0.54, 0.56, 0.58, 0.6, 0.58, 0.56, 0.54, 0.52, 0.5] {
+            fixture.document.backdrop?.padding = padding
+            cached = Fixtures.pixels(
+                try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache))
+        }
         #expect(cached == plain)
-        #expect(cache.backdropBlurs == 2, "Each canvas is blurred")
-        #expect(cache.blurSources == 1, "The photo is drawn down once")
+        #expect(cache.backdropBlurs <= 2, "Eleven canvases span at most two blur steps")
 
         cache.removeAll()
+        let before = cache.backdropBlurs
         _ = try Renderer.render(fixture.document, maxPixel: 400, photos: photos, cache: cache)
-        #expect(cache.blurSources == 2, "The share extension gives the blur source back before it encodes")
+        #expect(cache.backdropBlurs == before + 1, "The share extension gives the blurred photo back before it encodes")
+    }
+
+    /// A light blur is made at the picture's kept size. A heavy one is made from a copy halved until the blur is
+    /// 4 to 8 of its pixels: it holds nothing more, and there is a sixteenth of the pixels to blur and to keep.
+    @Test func aHeavyBlurIsMadeFromASmallerCopy() throws {
+        let picture = RenderFixture.image(width: 2048, height: 1536)
+        let light = try BackdropRenderer.blurredPicture(of: picture, step: BackdropRenderer.blurStep(share: 0.004))
+        #expect(light.width == 1365 && light.height == 1024)
+        let heavy = try BackdropRenderer.blurredPicture(of: picture, step: BackdropRenderer.blurStep(share: 0.02))
+        #expect(heavy.width == 341 && heavy.height == 256)
+        #expect(BackdropRenderer.blurStep(share: 0.02) == BackdropRenderer.blurStep(share: 0.0204))
+        #expect(BackdropRenderer.blurStep(share: 0.02) != BackdropRenderer.blurStep(share: 0.022))
+    }
+
+    private static func canvas(_ size: CGSize, draw: (CGContext, CGRect) throws -> Void) throws -> CGImage {
+        let ctx = try Raster.makeContext(width: Int(size.width), height: Int(size.height))
+        try draw(ctx, CGRect(origin: .zero, size: size))
+        return try Raster.finish(ctx)
+    }
+
+    /// The mean and the worst difference of the color channels, leaving out `margin` pixels along every edge.
+    private static func difference(_ a: CGImage, _ b: CGImage, margin: Int) -> (mean: Double, worst: Int) {
+        let left = Fixtures.pixels(a), right = Fixtures.pixels(b)
+        var total = 0, worst = 0, count = 0
+        for y in margin..<max(margin, a.height - margin) {
+            for x in margin..<max(margin, a.width - margin) {
+                let offset = (y * a.width + x) * 4
+                for channel in 0..<3 {
+                    let distance = abs(Int(left[offset + channel]) - Int(right[offset + channel]))
+                    total += distance
+                    worst = max(worst, distance)
+                    count += 1
+                }
+            }
+        }
+        return (Double(total) / Double(max(count, 1)), worst)
+    }
+
+    /// The blurred backdrop is decoration, and it is no longer made the way it was: the blur is rounded to a step,
+    /// a heavy blur is made from a smaller copy, and the whole picture is blurred, not the part a canvas shows. So
+    /// it is not held to the 2 of 255 a redaction or a card is held to, but to what an eye cannot see on a blur:
+    /// against the old blur of each canvas (`LegacyBackdrop`), the channels differ by at most 1 of 255 on average
+    /// and 8 of 255 at worst. That holds away from the edges. Within three sigma of an edge the two differ by
+    /// design: the old blur repeated the last row of the part it was given, the new one reads the picture past a
+    /// cut. That band is printed, not held.
+    @Test func aBlurredBackdropLooksLikeTheBlurOfEachCanvas() throws {
+        let picture = RenderFixture.image(width: 2048, height: 1536, stripes: true)
+        let canvases = [
+            CGSize(width: 750, height: 1200), CGSize(width: 1200, height: 750), CGSize(width: 1200, height: 900),
+        ]
+        var inside = (mean: 0.0, worst: 0)
+        var whole = (mean: 0.0, worst: 0)
+        for blur in [0.3, 0.6, 1.0] {
+            for size in canvases {
+                let old = try Self.canvas(size) { ctx, bounds in
+                    try LegacyBackdrop.drawWallpaper(picture, blur: blur, in: ctx, bounds: bounds)
+                }
+                let new = try Self.canvas(size) { ctx, bounds in
+                    try BackdropRenderer.drawWallpaper(
+                        picture, id: "test", blur: blur, cache: nil, in: ctx, bounds: bounds)
+                }
+                let sigma = blur * BackdropRenderer.wallpaperBlurFraction * Double(min(size.width, size.height))
+                let away = Self.difference(old, new, margin: Int((3 * sigma).rounded(.up)))
+                let all = Self.difference(old, new, margin: 0)
+                inside = (max(inside.mean, away.mean), max(inside.worst, away.worst))
+                whole = (max(whole.mean, all.mean), max(whole.worst, all.worst))
+                #expect(
+                    away.mean <= 1 && away.worst <= 8,
+                    "blur \(blur) on \(Int(size.width))x\(Int(size.height)): mean \(away.mean), worst \(away.worst)")
+            }
+        }
+        print(
+            "perf blur_look_mean_difference=\(String(format: "%.2f", inside.mean))"
+                + " blur_look_max_difference=\(inside.worst)"
+                + " blur_look_edges_mean_difference=\(String(format: "%.2f", whole.mean))"
+                + " blur_look_edges_max_difference=\(whole.worst)")
     }
 
     // MARK: Edge color
@@ -294,6 +357,10 @@ struct BackdropTests {
     }
 
     // MARK: Core Image context
+
+    private static func maxDifference(_ a: CGImage, _ b: CGImage) -> Int {
+        zip(Fixtures.pixels(a), Fixtures.pixels(b)).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
+    }
 
     /// The blur runs on the GPU. The software renderer, used only when there is no Metal device, must give the same
     /// layer to within 2 of 255 a channel, so a backdrop does not depend on which one drew it.

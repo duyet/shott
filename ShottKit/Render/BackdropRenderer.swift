@@ -14,11 +14,15 @@ enum BackdropRenderer {
     /// The screenshot is drawn down to this many pixels square to read the color of its edge.
     static let edgeSampleSide = 32
     static let meshSide = 96
-    /// A blurred wallpaper is blurred at this size and drawn up, so the blur never holds a canvas-size copy.
+    /// A wallpaper or photo is blurred from a copy whose short side is at most this, and the blurred copy is drawn
+    /// up, so the blur never holds a canvas-size copy.
     static let blurLayerSide = 1024.0
-    /// The most pixels of a blur source: its short side is at most `blurLayerSide`, and a stored photo's long side
-    /// is at most twice its short side once it is over that.
-    static let blurSourcePixels = 2_200_000
+    /// Blurs closer together than this ratio share one blurred picture: the blur is rounded to a power of it. A
+    /// blur 2.5% off cannot be told from the exact one, and a padding step then finds the picture already blurred.
+    static let blurStepRatio = 1.05
+    /// A heavy blur is made from a copy halved until the blur is under twice this many of the copy's pixels. A
+    /// picture blurred this much holds nothing the smaller copy cannot, and the blur has fewer pixels to make.
+    static let blurWorkingSigma = 4.0
 
     /// One screenshot to draw: its marked pixels, where they land and the card around them, in canvas pixels with a
     /// top-left origin, and the card's clockwise tilt about its center.
@@ -135,33 +139,28 @@ enum BackdropRenderer {
         )
     }
 
-    /// The blurred layer is the costly part, so `cache` keeps the last one for the same picture, blur and canvas.
-    /// A hit is the layer a miss would make, so the cache never changes the picture. The layer is drawn from the
-    /// picture's blur source, which `cache` keeps too, so a new canvas does not read the full-size picture again.
-    private static func drawWallpaper(
+    /// A wallpaper or photo filling `bounds`, blurred. The blur is the costly part, and its strength follows the
+    /// canvas: a share of the canvas's short side. In the picture's own pixels that is a share of the picture's short
+    /// side that changes only with the shape of the canvas, not its size, so the whole picture is blurred once for
+    /// that share, rounded to a step (`blurStep`), `cache` keeps it, and every canvas only draws it scaled and cut.
+    /// A padding step is then a draw, not a blur. A hit is the picture a miss would make, so the cache never changes
+    /// the render. The whole picture is blurred, so the blur at a cut edge reads the picture past the cut.
+    static func drawWallpaper(
         _ wallpaper: CGImage, id: String, blur: Double, cache: RenderCache?, in ctx: CGContext, bounds: CGRect
     ) throws {
+        let rect = fillRect(of: wallpaper, in: bounds)
         let sigma = Layout.clamp(blur, 0, 1) * wallpaperBlurFraction * Double(min(bounds.width, bounds.height))
         guard sigma > 0.3 else {
-            ctx.draw(wallpaper, in: fillRect(of: wallpaper, in: bounds))
+            ctx.draw(wallpaper, in: rect)
             return
         }
-        let source = PixelSize(width: wallpaper.width, height: wallpaper.height)
-        func layer() throws -> CGImage {
-            // A picture that is its own blur source is not kept a second time: the photo store already holds it.
-            guard Double(min(source.width, source.height)) > blurLayerSide else {
-                return try blurredLayer(of: wallpaper, sigma: sigma, bounds: bounds)
-            }
-            let sourceKey = RenderCache.BlurSourceKey(fillID: id, source: source)
-            func small() throws -> CGImage { try blurSource(of: wallpaper) }
-            let picture = try cache?.blurSource(for: sourceKey, make: small) ?? small()
-            return try blurredLayer(of: picture, sigma: sigma, bounds: bounds)
-        }
+        let short = Double(min(wallpaper.width, wallpaper.height))
+        let step = blurStep(share: sigma * Double(wallpaper.width) / Double(rect.width) / short)
+        func blurred() throws -> CGImage { try blurredPicture(of: wallpaper, step: step) }
         let key = RenderCache.BackdropKey(
-            fillID: id, blur: blur, source: source,
-            canvas: PixelSize(width: Int(bounds.width), height: Int(bounds.height)))
-        let blurred = try cache?.blurredBackdrop(for: key, blur: layer) ?? layer()
-        ctx.draw(blurred, in: bounds)
+            fillID: id, source: PixelSize(width: wallpaper.width, height: wallpaper.height), step: step)
+        let picture = try cache?.blurredBackdrop(for: key, blur: blurred) ?? blurred()
+        ctx.draw(picture, in: rect)
     }
 
     /// Where `picture` lands when it fills `bounds`, centered and cut on its longer axis.
@@ -172,34 +171,23 @@ enum BackdropRenderer {
             x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
     }
 
-    /// The picture a blurred layer is drawn from: `wallpaper` drawn down so its short side is `blurLayerSide`, or
-    /// `wallpaper` itself when it is no larger. A picture that fills a layer lands with its short side at most the
-    /// layer's long side, which is at most `blurLayerSide`, so the layer never needs more pixels than this, and it
-    /// is made from a quarter of the pixels of a 2048 px picture. A render with no cache draws it down too, so the
-    /// cache never changes the picture.
-    static func blurSource(of wallpaper: CGImage) throws -> CGImage {
-        let short = Double(min(wallpaper.width, wallpaper.height))
-        guard short > blurLayerSide else { return wallpaper }
-        let scale = blurLayerSide / short
-        return try Raster.scaled(
-            wallpaper,
-            to: PixelSize(
-                width: max(1, Int((Double(wallpaper.width) * scale).rounded())),
-                height: max(1, Int((Double(wallpaper.height) * scale).rounded()))))
+    /// The step of a blur whose sigma is `share` of the picture's short side: the nearest power of `blurStepRatio`.
+    static func blurStep(share: Double) -> Int {
+        Int((log(share) / log(blurStepRatio)).rounded())
     }
 
-    /// `picture` filling a canvas of `bounds`, blurred by `sigma` canvas pixels, at most `blurLayerSide` on a side.
-    static func blurredLayer(of picture: CGImage, sigma: Double, bounds: CGRect) throws -> CGImage {
-        let rect = fillRect(of: picture, in: bounds)
-        let scale = min(1, blurLayerSide / max(bounds.width, bounds.height))
-        let width = max(1, Int((bounds.width * scale).rounded()))
-        let height = max(1, Int((bounds.height * scale).rounded()))
-        let sx = Double(width) / bounds.width, sy = Double(height) / bounds.height
-        let layer = try Raster.makeContext(width: width, height: height)
-        layer.draw(
-            picture,
-            in: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy))
-        return Raster.blurred(try Raster.finish(layer), sigma: sigma * scale)
+    /// The whole of `wallpaper` blurred by `step`, at the size the blur is made at: the short side at most
+    /// `blurLayerSide`, halved while the blur stays over twice `blurWorkingSigma` of its pixels. Drawn into the
+    /// picture's fill rect it is the blurred backdrop.
+    static func blurredPicture(of wallpaper: CGImage, step: Int) throws -> CGImage {
+        let short = Double(min(wallpaper.width, wallpaper.height))
+        let sigma = pow(blurStepRatio, Double(step)) * short
+        var scale = min(1, blurLayerSide / short)
+        while sigma * scale >= 2 * blurWorkingSigma { scale /= 2 }
+        let size = PixelSize(
+            width: max(1, Int((Double(wallpaper.width) * scale).rounded())),
+            height: max(1, Int((Double(wallpaper.height) * scale).rounded())))
+        return Raster.blurred(try Raster.scaled(wallpaper, to: size), sigma: sigma * scale)
     }
 
     // MARK: Mesh
