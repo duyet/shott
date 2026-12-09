@@ -1012,6 +1012,42 @@ struct EditorModelTests {
         #expect(png == finished, "The export has the box burned in")
     }
 
+    /// A turn while Vision reads a drawn box must not leave the box on the pixels of the old frame: the words it was
+    /// drawn over would show beside it in the export.
+    @Test func aTurnDuringAPlacementKeepsTheBoxOnItsWords() async throws {
+        let image = Fixtures.text(["Mail jane@example.com"], width: 900, height: 300, fontSize: 72)
+        let whole = PixelRect(x: 0, y: 0, width: 900, height: 300)
+
+        // The box with no turn, for where the words are.
+        let still = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await still.redact(whole)
+        let before = try #require(still.document.activeImage.redactions.last)
+
+        // The same box, with the picture turned while Vision reads.
+        let turned = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        let placing = Task { await turned.redact(whole) }
+        // pendingSelection is set before Vision runs, so the turn is made while the box is being placed.
+        for _ in 0..<100_000 where turned.pendingSelection == nil { await Task.yield() }
+        #expect(turned.pendingSelection != nil)
+        turned.rotateClockwise()
+        await placing.value
+
+        let after = try #require(turned.document.activeImage.redactions.last)
+        #expect(turned.document.activeImage.orientedSize == PixelSize(width: 300, height: 900))
+        let expected = Orientation.rotateCW(before.rect, in: PixelSize(width: 900, height: 300))
+        #expect(
+            after.rect.cgRect.contains(CGPoint(x: expected.midX, y: expected.midY)),
+            "The box is where the words are after the turn, not in the old frame")
+    }
+
+    /// Copy reports when the edit could not be kept in Recent, so it is never dropped without a word.
+    @Test func aFailedRecentSaveIsReported() async throws {
+        let unusable = RecentStore(directory: URL(fileURLWithPath: "/dev/null/recents"))
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: unusable)
+        model.apply { $0.backdrop = Backdrop() }
+        #expect(await model.saveToRecents() == false)
+    }
+
     /// Leaving the editor while Vision looks for private details kept the edit without the boxes it was about to add,
     /// and a reopened Recent is never scanned again.
     @Test func aSaveDuringTheScanKeepsWhatItHides() async throws {
@@ -1051,7 +1087,8 @@ struct EditorModelTests {
         model.recognizedLifetime = .milliseconds(50)
         await model.recognize(PixelRect(x: 0, y: 0, width: 900, height: 300))
         #expect(model.recognized != nil)
-        try await Task.sleep(for: .milliseconds(500))
+        // The bar leaves by itself after the lifetime; poll so a loaded runner does not flake.
+        for _ in 0..<80 where model.recognized != nil { try? await Task.sleep(for: .milliseconds(25)) }
         #expect(model.recognized == nil)
     }
 
@@ -1134,26 +1171,18 @@ struct EditorModelTests {
         #expect(await previewLongSide(of: model, is: full), "The full size comes back when the drag ends")
     }
 
-    /// Waits for the preview's long side to settle on a length, as `previewAspect` does for a shape.
+    /// Waits for the render the last change started, then reads the preview's long side. Waiting on the render
+    /// instead of a fixed sleep keeps the test fast and makes it fail only when the result is really wrong.
     private func previewLongSide(of model: EditorModel, is length: Int) async -> Bool {
-        try? await Task.sleep(for: .milliseconds(300))
-        for _ in 0..<200 {
-            if let preview = model.preview, max(preview.width, preview.height) == length { return true }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return false
+        await model.renderIdle()
+        guard let preview = model.preview else { return false }
+        return max(preview.width, preview.height) == length
     }
 
-    /// Waits for the preview to settle on a shape. False when it never takes it. The first wait lets a render that the
-    /// last change started finish, so a preview left over from before it cannot pass for the new one.
+    /// Waits for the render the last change started, then reads the preview's shape.
     private func previewAspect(of model: EditorModel, matches aspect: Double) async -> Bool {
-        try? await Task.sleep(for: .milliseconds(300))
-        for _ in 0..<200 {
-            if let preview = model.preview, abs(Double(preview.width) / Double(preview.height) - aspect) < 0.01 {
-                return true
-            }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return false
+        await model.renderIdle()
+        guard let preview = model.preview else { return false }
+        return abs(Double(preview.width) / Double(preview.height) - aspect) < 0.01
     }
 }
