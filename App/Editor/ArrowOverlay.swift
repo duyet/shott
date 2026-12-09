@@ -37,8 +37,10 @@ struct ArrowOverlay: View {
     private static let shaftReach: CGFloat = 14
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
+    /// The one mapping from picture pixels to this overlay's points, shared by every overlay.
+    private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
     /// Display points per image pixel.
-    private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
+    private var scale: CGFloat { mapping.scale }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -189,16 +191,9 @@ struct ArrowOverlay: View {
 
     // MARK: Geometry
 
-    private func pixel(_ point: CGPoint) -> CGPoint {
-        let local = CGPoint(x: point.x - imageFrame.minX, y: point.y - imageFrame.minY)
-        return SelectionGeometry.pixelPoint(local, displaySize: imageFrame.size, crop: crop)
-    }
+    private func pixel(_ point: CGPoint) -> CGPoint { mapping.pixel(point) }
 
-    private func display(_ point: PixelPoint) -> CGPoint {
-        CGPoint(
-            x: imageFrame.minX + (CGFloat(point.x) - CGFloat(crop.x)) * scale,
-            y: imageFrame.minY + (CGFloat(point.y) - CGFloat(crop.y)) * scale)
-    }
+    private func display(_ point: PixelPoint) -> CGPoint { mapping.display(point.cgPoint) }
 
     private func displayCurve(of arrow: Arrow) -> ArrowGeometry.Curve {
         ArrowGeometry.Curve(start: display(arrow.start), through: display(arrow.control), end: display(arrow.end))

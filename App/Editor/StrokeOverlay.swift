@@ -43,8 +43,10 @@ struct StrokeOverlay: View {
     private static let reach: CGFloat = 14
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
+    /// The one mapping from picture pixels to this overlay's points, shared by every overlay.
+    private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
     /// Display points per image pixel.
-    private var scale: CGFloat { imageFrame.width / CGFloat(max(crop.width, 1)) }
+    private var scale: CGFloat { mapping.scale }
     private var shortSide: Double {
         let size = model.document.activeImage.orientedSize
         return Double(min(size.width, size.height))
@@ -312,16 +314,9 @@ struct StrokeOverlay: View {
 
     // MARK: Geometry
 
-    private func pixel(_ point: CGPoint) -> CGPoint {
-        let local = CGPoint(x: point.x - imageFrame.minX, y: point.y - imageFrame.minY)
-        return SelectionGeometry.pixelPoint(local, displaySize: imageFrame.size, crop: crop)
-    }
+    private func pixel(_ point: CGPoint) -> CGPoint { mapping.pixel(point) }
 
-    private func display(_ point: CGPoint) -> CGPoint {
-        CGPoint(
-            x: imageFrame.minX + (point.x - CGFloat(crop.x)) * scale,
-            y: imageFrame.minY + (point.y - CGFloat(crop.y)) * scale)
-    }
+    private func display(_ point: CGPoint) -> CGPoint { mapping.display(point) }
 
     private func displayBounds(of stroke: Stroke) -> CGRect {
         let bounds = StrokeGeometry.bounds(of: stroke, shortSide: shortSide)

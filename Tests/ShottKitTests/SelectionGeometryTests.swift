@@ -103,6 +103,16 @@ struct SelectionGeometryTests {
         #expect(center.x == 200)
     }
 
+    @Test func aMappingRoundTripsBetweenPixelsAndPoints() {
+        let mapping = ImageMapping(
+            imageFrame: CGRect(x: 30, y: 12, width: 300, height: 200),
+            crop: PixelRect(x: 10, y: 20, width: 600, height: 400))
+        #expect(abs(mapping.scale - 0.5) < 0.0001)
+        let point = CGPoint(x: 123.5, y: 77.25)
+        let back = mapping.display(mapping.pixel(point))
+        #expect(abs(back.x - point.x) < 0.001 && abs(back.y - point.y) < 0.001)
+    }
+
     @Test func theNearestCornerWinsOnASmallBox() {
         let frame = CGRect(x: 100, y: 100, width: 20, height: 20)
         #expect(SelectionGeometry.corner(near: CGPoint(x: 104, y: 103), of: frame, reach: 22) == .topLeading)
