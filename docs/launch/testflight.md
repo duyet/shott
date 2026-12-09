@@ -50,13 +50,13 @@ For build 0.1.24 or later. The TestFlight workflow fills this field from the cha
 Thanks for testing Shott. Please try these, in this order.
 
 1. Open Shott and tap Photos or Files, then pick a screenshot. It should open in the editor, and no permission prompt should appear.
-2. If the screenshot shows an email, a phone or card number, a code or a key, it should already be blurred. Tap the wand to look again.
+2. If the screenshot shows an email, a phone or card number, a code or a key, it should already be blurred. Tap Hide, then Find private, to look again.
 3. Drag over something on the image to hide it. On the bar next to the box, switch Text or Area. Tap the button beside the switch for Blur, Pixelate, Redact or Erase, a color and the strength. Hold a color for more colors.
 4. Tap Backdrop. Try a gradient, a solid color, a wallpaper and your own photo. Move the sliders and try the Aspect options.
 5. Tap Done, then Copy. Open Messages or Notes and paste. Check that the image is sharp and full size, and that what you hid is hidden.
 6. Hold a finger on a word in the image to copy its text. Try a QR code.
 7. Tap Text. A note that says Text appears on the picture. Tap it, type, then tap the check mark. Try the four looks, the fonts and the size, and drag the note's corner to size and turn it, as big as the picture.
-8. Tap Draw. Try the Pen, the Marker over some words, the Arrow and the Eraser. Tap a line to move, recolor or delete it.
+8. Tap Draw. Try the Pen, the Marker over some words and the Eraser. Tap Arrow and drag to point at something. Tap a line or an arrow to move, recolor or delete it. Drag one off the screenshot onto the backdrop. A dot shows under each tool the edit uses.
 9. With a screenshot open, tap + beside the Recent stack and pick up to five more, six in all. Tap each in the strip and hide something on it. Try Row, Column, Grid and Cascade, the gap, and Same size. Copy and check that all of them are in one picture.
 10. Tap Crop and pick an aspect. Pinch to zoom in on the canvas. Use Undo and Redo.
 11. Use the export button at the top right to save to Photos and to share.

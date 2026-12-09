@@ -10,13 +10,13 @@ Every sentence in the listing traces to a row here.
 
 | Claim | Evidence |
 | --- | --- |
-| Auto-hide on open: emails, phone and card numbers, IBANs, IP addresses, codes, keys; wand runs it again; Settings turns it off | `ShottKit/Recognize/SensitiveText.swift`, `TextFinder.sensitiveBoxes`, `EditorModel.hidePrivateDetails`, `SettingsView.swift` |
+| Auto-hide on open: emails, phone and card numbers, IBANs, IP addresses, codes, keys; Find private in Hide runs it again; Settings turns it off | `ShottKit/Recognize/SensitiveText.swift`, `TextFinder.sensitiveBoxes`, `EditorModel.hidePrivateDetails`, `SettingsView.swift` |
 | Blur, Pixelate, Redact, Erase; text or area; color and strength | `RedactStyle` in `Models.swift`, `Redactor.swift`, `RedactControls.swift` |
 | Backdrop: solid colors, 18 gradients with Linear or Mesh, 12 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
 | Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
 | Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
 | Copy text, read QR codes; Join lines and Open link | `TextFinder.recognize`, `RecognizedCopy`, a hold in `SelectionOverlay.swift`, `EditorView.textResultBar` |
-| Arrows: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
+| Arrow tool: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
 | Draw: pen, see-through marker, eraser, color and width, tap a line to move or delete it | `Stroke`, `StrokeKind` in `Models.swift`, `StrokeRenderer`, `DrawPanel`, `StrokeOverlay`, `StrokeBar`, `docs/design/draw.md` |
 | Text notes: a placeholder note to edit later, four looks, five fonts, left, center or right, five colors, a size as big as the picture, drag to move, a corner to size and turn freely | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
 | Several screenshots: up to six from + in the editor (Home's Photos opens one), row, column, grid or cascade, gap, align, same size, one backdrop, one copied picture, strip with replace, duplicate, delete and reorder | `ShotImage`, `ShotDocument.maxImages`, `Arrangement` in `Models.swift`, `ImageStrip.swift`, `LayoutControls.swift`, `docs/design/multi-image.md` |
@@ -73,16 +73,17 @@ Count: 169/170
 Shott is a screenshot editor for iPhone and iPad that hides what is private and makes the rest look good. Open a screenshot, check what Shott hid, blur or redact anything else, add a backdrop, and copy. Put up to six screenshots in one edit if you want them side by side. Everything happens on your device.
 
 HIDE WHAT IS PRIVATE
-• When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap the wand to look again, or turn it off in Settings.
+• When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap Find private in Hide to look again, or turn it off in Settings.
 • Drag over anything to hide it. Hide only the words in the box, or the whole area.
 • Four styles: Blur, Pixelate, Redact (a solid bar) and Erase (fills from the edges, so nothing of the original is left).
 • Pick the color and set how strong the blur or how coarse the blocks are.
 • Move a box by dragging it, and resize it from its corners.
 
 DRAW AND POINT
-• Draw with a pen, or mark words with a see-through marker that leaves them readable. The eraser takes a line away.
-• Draw an arrow on the image in four styles: bold, outline, line or double.
+• Tap Draw to draw with a pen, or mark words with a see-through marker that leaves them readable. The eraser takes a line away.
+• Tap Arrow and drag on the image to point at something, in four styles: bold, outline, line or double.
 • Pick its color and width, and drag its middle to bend it.
+• Lines, arrows and notes can sit on the backdrop around the screenshot too, and they move with it.
 
 ADD TEXT
 • Tap Text and a note appears on the picture. Tap it to edit the words, or tap the image for another. What you see is what you copy.
@@ -147,7 +148,10 @@ Not shown for a first version. `scripts/asc_metadata.json` (`version.localizatio
 ### What's New (limit 4000)
 
 ```text
-• New Draw tool: draw with a pen, highlight with a see-through marker, and erase a line. Arrows are in Draw now.
+• New bar: six named tools, Backdrop, Draw, Arrow, Text, Hide and Crop, with a dot under each one the edit uses. Draw is for the pen, the marker and the eraser, and Arrow has its own tool.
+• Lines, arrows and notes can go on the backdrop around the screenshot, not only on it, and they move with their screenshot.
+• The wand is gone from the bar. Shott still hides private details when a screenshot opens; tap Find private in Hide to look again.
+• Dark mode is a warm cocoa.
 • Put up to six screenshots in one edit: tap + in the editor to add more, and lay them out on one backdrop in a row, column, grid or cascade. Copy them as one picture.
 • Text: a note now appears on the picture for you to edit later, and you can drag its corner to any size, as big as the picture.
 ```
@@ -200,12 +204,12 @@ No account or sign-in is needed. Every feature is included in the paid download;
 
 1. Launch Shott. The first launch shows a card asking to share anonymous usage counts and crash reports. Tap Share or No thanks; nothing is sent before an answer.
 2. On Home, tap Photos to pick a screenshot, or Files to open one. Neither needs a permission prompt. While an image is on the clipboard, a wide Paste card shows above them.
-3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Use any screenshot that shows an email address or a phone number to see it. Turn it off in Settings (gear on Home), "Hide private details", or tap the wand in the bottom bar to look again.
-4. Bottom bar, left to right: Backdrop, Draw, Text, Hide (eye-slash), Crop (crop and rotate), the wand, then Copy. On a narrow phone Copy shows as a round button with no word.
+3. When a screenshot opens, Shott automatically blurs common private details it finds (emails, phone and card numbers, codes, keys). This is intended. Use any screenshot that shows an email address or a phone number to see it. Turn it off in Settings (gear on Home), "Hide private details", or tap Find private in the Hide panel to look again.
+4. Bottom bar, left to right, each with its name under it: Backdrop, Draw, Arrow, Text, Hide, Crop, then Copy. A small dot under a name means the edit uses that tool. On a narrow phone Copy shows as a round button with no word.
 - Backdrop: pick a gradient or tap Image, Your photo; tap Done.
 - Hide: drag over text on the image. The bar next to the box has a Text or Area switch (tap to flip), then Blur, Pixelate, Redact and Erase as one row of buttons, then the colors and the strength slider where the style has them.
 - Draw: pick the Pen or the Marker and draw with one finger; two fingers move the picture. The Eraser removes a line it crosses. With no tool open, tap a line to move it, recolor it or delete it.
-- Arrow (in Draw, the Arrow nib): drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
+- Arrow: drag on the image to draw an arrow, then pick a style, a color and a width. Drag its middle to bend it.
 - Text: opening it puts a note that says Text on the picture, and a tap on the image adds another. Tap a note to edit its words in the field above the keyboard, then tap the check mark. The note keeps a bar next to it with four looks, five fonts, left, center or right, colors and a size slider. Drag the note to move it, and drag its corner to size and turn it, as big as the picture.
 - Copy text (not the Text tool): with no tool open, hold a finger on a word in the image. The words around it are copied, a bar offers Join lines and Open link, and QR codes are read too.
 - Copy puts a full-resolution PNG on the pasteboard. The export button at top right saves (add-only Photos access) or shares.
