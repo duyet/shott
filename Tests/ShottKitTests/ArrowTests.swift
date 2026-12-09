@@ -25,6 +25,24 @@ struct ArrowModelTests {
         #expect(state.crop == PixelRect(x: 0, y: 0, width: 4, height: 2))
     }
 
+    /// #37: an arrow saved before it could have its own edge color has no `edge` key. It opens with the automatic edge,
+    /// and an arrow with no edge is saved without the key, so older Recents and new ones stay the same.
+    @Test func anArrowSavedBeforeEdgesOpensWithTheAutomaticEdge() throws {
+        let old = #"""
+            {"id":"5A1D3E2C-7B8F-4C1A-9E6D-2F4B8A7C1D3E","start":{"x":1,"y":2},"control":{"x":3,"y":4},
+            "end":{"x":5,"y":6},"style":"line","width":0.5,"tint":"blue"}
+            """#
+        let arrow = try JSONDecoder().decode(Arrow.self, from: Data(old.utf8))
+        #expect(arrow.edge == nil)
+        #expect(arrow.tint == .blue && arrow.style == .line)
+        let saved = String(decoding: try JSONEncoder().encode(arrow), as: UTF8.self)
+        #expect(!saved.contains("edge"))
+
+        var edged = arrow
+        edged.edge = .custom(rgb: 0x2CF55E)
+        #expect(try JSONDecoder().decode(Arrow.self, from: JSONEncoder().encode(edged)).edge == .custom(rgb: 0x2CF55E))
+    }
+
     @Test func aDocumentCarriesItsArrowsThroughItsState() {
         var document = RenderFixture.document()
         document.activeImage.arrows = [Arrow(start: PixelPoint(x: 1, y: 2), end: PixelPoint(x: 30, y: 40))]
@@ -278,6 +296,42 @@ struct ArrowRenderTests {
         for (x, y) in [(60, 0), (100, 3), (180, 10), (20, 50)] {
             #expect(isOrange(bare.pixel(x, y)), "Nothing of an arrow above the crop shows at (\(x), \(y))")
         }
+    }
+
+    /// #37: testers asked for their own arrow edge color. A 1000 pixel shot with a thick blue line arrow along y = 500,
+    /// sampled in the middle of the edge just above the shaft (the shadow falls below it).
+    private func edgePixel(_ edge: RedactTint?) throws -> (r: Int, g: Int, b: Int, a: Int) {
+        var document = RenderFixture.document(width: 1000, height: 1000)
+        document.activeImage.arrows = [
+            Arrow(
+                start: PixelPoint(x: 100, y: 500), end: PixelPoint(x: 900, y: 500), style: .line, width: 1,
+                tint: .blue, edge: edge)
+        ]
+        let lineWidth = CGFloat(ArrowGeometry.lineWidth(1, shortSide: 1000))
+        let curve = ArrowGeometry.Curve(
+            start: CGPoint(x: 100, y: 500), through: CGPoint(x: 500, y: 500), end: CGPoint(x: 900, y: 500))
+        let shape = try #require(ArrowGeometry.shape(.line, curve: curve, lineWidth: lineWidth))
+        let halo = max(shape.width * 0.14, 1)
+        #expect(halo >= 4, "The edge is wide enough to hold a pixel that is not blended")
+        let y = Int((500 - shape.strokeWidth / 2 - halo / 2).rounded())
+        let grid = PixelGrid(try Renderer.render(document))
+        #expect(isBlue(grid.pixel(400, 500)), "The edge never changes the arrow's own color")
+        return grid.pixel(400, y)
+    }
+
+    private func matches(_ pixel: (r: Int, g: Int, b: Int, a: Int), _ rgb: UInt32) -> Bool {
+        abs(pixel.r - Int((rgb >> 16) & 0xFF)) <= 3 && abs(pixel.g - Int((rgb >> 8) & 0xFF)) <= 3
+            && abs(pixel.b - Int(rgb & 0xFF)) <= 3 && pixel.a == 255
+    }
+
+    @Test func aCustomEdgeIsDrawnInItsColor() throws {
+        let pixel = try edgePixel(.custom(rgb: 0x2CF55E))
+        #expect(matches(pixel, 0x2CF55E), "The edge is the picked green, not \(pixel)")
+    }
+
+    @Test func noEdgeKeepsTheContrastingEdge() throws {
+        let pixel = try edgePixel(nil)
+        #expect(matches(pixel, ArrowRenderer.contrast(of: RedactTint.blue.rgb)), "White under blue, not \(pixel)")
     }
 
     /// The edge under the tint is what keeps a dark arrow readable on a dark picture.

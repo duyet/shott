@@ -323,6 +323,8 @@ final class EditorModel {
     private(set) var arrowStyle: ArrowStyle
     private(set) var arrowTint: RedactTint
     private(set) var arrowWidth: Double
+    /// Nil is the automatic edge.
+    private(set) var arrowEdge: RedactTint?
     /// What a drag does in the Draw tool, and how new lines of each kind look. The last choices are remembered.
     private(set) var drawMode: DrawMode
     private(set) var strokeTints: [StrokeKind: RedactTint]
@@ -396,6 +398,7 @@ final class EditorModel {
         self.arrowTint = defaults.string(forKey: SettingKey.arrowTint).flatMap(RedactTint.init(storage:)) ?? .coral
         self.arrowWidth = Self.unitRange(
             defaults.object(forKey: SettingKey.arrowWidth) as? Double ?? Arrow.defaultWidth)
+        self.arrowEdge = defaults.string(forKey: SettingKey.arrowEdge).flatMap(RedactTint.init(storage:))
         self.drawMode = defaults.string(forKey: SettingKey.drawMode).flatMap(DrawMode.init(rawValue:)) ?? .pen
         var tints: [StrokeKind: RedactTint] = [:]
         var widths: [StrokeKind: Double] = [:]
@@ -756,7 +759,8 @@ final class EditorModel {
                 SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
                 SettingKey.copyStays, SettingKey.drawHint, SettingKey.backdropMarksHint, SettingKey.arrowStyle,
                 SettingKey.arrowTint,
-                SettingKey.arrowWidth, SettingKey.textStyle, SettingKey.textFont, SettingKey.textAlign,
+                SettingKey.arrowWidth, SettingKey.arrowEdge, SettingKey.textStyle, SettingKey.textFont,
+                SettingKey.textAlign,
                 SettingKey.textTint,
                 SettingKey.textSize, SettingKey.drawMode,
             ] + StrokeKind.allCases.flatMap { [SettingKey.strokeTint($0), SettingKey.strokeWidth($0)] }
@@ -1247,6 +1251,12 @@ final class EditorModel {
         return (arrow.style, arrow.tint, arrow.width)
     }
 
+    /// The picked arrow's edge, or the next arrow's when none is picked. Nil is the automatic edge.
+    var activeArrowEdge: RedactTint? {
+        guard let arrow = selectedArrow else { return arrowEdge }
+        return arrow.edge
+    }
+
     /// Picks an arrow, or lets go of the picked one.
     func selectArrow(_ id: UUID?) {
         if let id {
@@ -1261,7 +1271,8 @@ final class EditorModel {
     @discardableResult
     func beginArrow(at point: PixelPoint) -> Arrow {
         beginGesture()
-        let arrow = Arrow(start: point, end: point, style: arrowStyle, width: arrowWidth, tint: arrowTint)
+        let arrow = Arrow(
+            start: point, end: point, style: arrowStyle, width: arrowWidth, tint: arrowTint, edge: arrowEdge)
         apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
         isReshaping = true
@@ -1326,7 +1337,7 @@ final class EditorModel {
         let arrow = Arrow(
             start: PixelPoint(x: start.x + shift.width, y: start.y + shift.height),
             end: PixelPoint(x: end.x + shift.width, y: end.y + shift.height),
-            style: arrowStyle, width: arrowWidth, tint: arrowTint)
+            style: arrowStyle, width: arrowWidth, tint: arrowTint, edge: arrowEdge)
         apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
         analytics.track(.markAdded(.arrow, place: place(of: arrow.start)))
@@ -1346,6 +1357,19 @@ final class EditorModel {
         defaults.set(tint.storage, forKey: SettingKey.arrowTint)
         guard let selected = selectedArrow, selected.tint != tint else { return }
         updateArrow(selected.id) { $0.tint = tint }
+    }
+
+    /// Sets the edge color for new arrows, nil for the automatic edge. When an arrow is picked, it changes that
+    /// arrow's edge too, as one undo step.
+    func chooseArrowEdge(_ edge: RedactTint?) {
+        arrowEdge = edge
+        if let edge {
+            defaults.set(edge.storage, forKey: SettingKey.arrowEdge)
+        } else {
+            defaults.removeObject(forKey: SettingKey.arrowEdge)
+        }
+        guard let selected = selectedArrow, selected.edge != edge else { return }
+        updateArrow(selected.id) { $0.edge = edge }
     }
 
     /// Sets how thick new arrows are, 0...1. When an arrow is picked, it changes that arrow too.

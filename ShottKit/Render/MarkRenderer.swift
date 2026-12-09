@@ -66,7 +66,8 @@ enum MarkRenderer {
             let curve = ArrowGeometry.Curve(
                 start: place(arrow.start), through: place(arrow.control), end: place(arrow.end))
             let width = CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide) * scale)
-            ArrowRenderer.draw(arrow.style, curve: curve, lineWidth: width, tint: arrow.tint, in: ctx)
+            ArrowRenderer.draw(
+                arrow.style, curve: curve, lineWidth: width, tint: arrow.tint, edge: arrow.edge, in: ctx)
         }
         // A note is laid out at the size it is drawn, so its edge and shadow are in output pixels.
         for note in marks.notes {

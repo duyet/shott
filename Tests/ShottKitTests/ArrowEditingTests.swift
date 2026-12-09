@@ -95,6 +95,33 @@ struct ArrowEditingTests {
         #expect(third.activeArrow.width == Arrow.defaultWidth)
     }
 
+    /// #37: the edge color is one more choice: it changes the picked arrow as one undo step, the next arrow takes it,
+    /// the next editor remembers it, Auto goes back to the contrasting edge, and Reset editor choices forgets it.
+    @Test func theEdgeIsAChoiceLikeTheColor() throws {
+        let defaults = try makeDefaults()
+        let model = try makeModel(defaults: defaults)
+        #expect(model.activeArrowEdge == nil, "New arrows start with the automatic edge")
+        draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
+        model.chooseArrowEdge(.ink)
+        #expect(model.selectedArrow?.edge == .ink)
+        model.undo()
+        #expect(model.selectedArrow?.edge == nil, "One undo takes the edge back")
+        #expect(model.document.activeImage.arrows.count == 1, "and leaves the arrow")
+        model.redo()
+        #expect(model.selectedArrow?.edge == .ink)
+
+        let next = try makeModel(defaults: defaults)
+        draw(next, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
+        #expect(next.selectedArrow?.edge == .ink, "The last edge is the next arrow's edge")
+        next.chooseArrowEdge(nil)
+        #expect(next.selectedArrow?.edge == nil)
+        #expect(try makeModel(defaults: defaults).activeArrowEdge == nil, "Auto is remembered too")
+
+        next.chooseArrowEdge(.custom(rgb: 0x2CF55E))
+        EditorModel.resetChoices(in: defaults)
+        #expect(try makeModel(defaults: defaults).activeArrowEdge == nil)
+    }
+
     @Test func aChoiceRestylesThePickedArrowAsOneStep() throws {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))

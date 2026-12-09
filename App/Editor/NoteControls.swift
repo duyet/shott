@@ -219,8 +219,9 @@ struct NoteSizeSlider: View {
 }
 
 /// How a note looks, all inline, for the note's bar and the Text panel alike: the four styles, the five fonts and
-/// the alignment, the colors and the size. A hold on a color swaps these for the fuller set of colors until one is
-/// picked or Fewer colors is tapped. The bar passes `onEdit` and `onDelete`, which go after the styles.
+/// the alignment, the colors and the size. The More colors dot, or a hold on a color, swaps these for the fuller set
+/// of colors until one is picked or Fewer colors is tapped. The bar passes `onEdit` and `onDelete`, which go after
+/// the styles.
 struct NoteStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
@@ -289,19 +290,21 @@ struct NoteStyleOptions: View {
 }
 
 /// Floats next to the picked note, with everything inline and nothing to open: the styles, Edit and Delete, the
-/// fonts and the alignment, the colors (a hold on one opens the fuller set) and the size. The canvas places it as it
-/// places a box's bar.
+/// fonts and the alignment, the colors (the More colors dot or a hold on one opens the fuller set) and the size. The
+/// canvas places it as it places a box's bar.
 struct NoteBar: View {
     let model: EditorModel
     @State private var showsColors = false
     @Environment(\.layoutStyle) private var layout
 
-    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its rows of six.
+    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its rows of six, or
+    /// as its colors and the More colors dot when they are more.
     private static let gridColumns = 8
     private static let columns = 6
 
     var body: some View {
-        let columns = showsColors ? Self.gridColumns : Self.columns
+        let colors = model.activeText.tint.arrowSwatches.count + 1
+        let columns = showsColors ? Self.gridColumns : max(Self.columns, colors)
         NoteStyleOptions(
             model: model, showsColors: $showsColors,
             onEdit: {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The fuller set of colors behind a hold on a color: one row of grays, then eight hues from pale to dark. A fixed
-/// grid keeps the pastel look and gives every color a name to read out.
+/// The fuller set of colors behind the More colors dot and a hold on a color: one row of grays, then eight hues from
+/// pale to dark. A fixed grid keeps the pastel look and gives every color a name to read out.
 enum RedactPalette {
     struct Swatch: Identifiable, Hashable {
         let name: String
@@ -37,10 +37,10 @@ enum RedactPalette {
     }
 }
 
-/// The fuller set of colors as a grid of dots, for a box or an arrow. One tap hands the color to `pick`. `prefix`
-/// starts each dot's identifier.
+/// The fuller set of colors as a grid of dots, for a box, a line, an arrow or a note. One tap hands the color to
+/// `pick`. `current` is nil when none of them is the picked one. `prefix` starts each dot's identifier.
 struct RedactColorGrid: View {
-    let current: RedactTint
+    let current: RedactTint?
     var prefix = "redact"
     let pick: (RedactTint) -> Void
 

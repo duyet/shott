@@ -152,9 +152,9 @@ struct StrokeWidthSlider: View {
     }
 }
 
-/// How a line looks, all inline, for the line's bar and the Draw panel alike: the colors and the width. A hold on a
-/// color swaps these for the fuller set of colors until one is picked or Fewer colors is tapped. The bar passes
-/// `onDelete`, which puts Delete after the colors.
+/// How a line looks, all inline, for the line's bar and the Draw panel alike: the colors and the width. The More
+/// colors dot, or a hold on a color, swaps these for the fuller set of colors until one is picked or Fewer colors is
+/// tapped. The bar passes `onDelete`, which puts Delete after the colors.
 struct StrokeStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
@@ -195,7 +195,8 @@ struct StrokeBar: View {
 
     var body: some View {
         let (kind, tint, _) = model.activeStroke
-        let columns = showsColors ? Self.gridColumns : tint.strokeSwatches(kind).count + 1
+        // The colors, the More colors dot and Delete.
+        let columns = showsColors ? Self.gridColumns : tint.strokeSwatches(kind).count + 2
         StrokeStyleOptions(model: model, showsColors: $showsColors) { model.deleteSelectedStroke() }
             .frame(width: CGFloat(columns) * Theme.target)
             .padding(4)

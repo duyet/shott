@@ -2,13 +2,14 @@ import CoreGraphics
 
 /// Draws arrows with CoreGraphics. Preview and export both get them from `Renderer.render`, so they cannot drift.
 enum ArrowRenderer {
-    /// One arrow in the context's own space, y down. Under the tint goes an edge in a contrasting color and a soft
-    /// shadow, so the arrow reads on a light screenshot and on a dark one.
+    /// One arrow in the context's own space, y down. Under the tint goes an edge and a soft shadow, so the arrow
+    /// reads on a light screenshot and on a dark one. The edge is `edge` when it is set, else a contrasting color.
     static func draw(
-        _ style: ArrowStyle, curve: ArrowGeometry.Curve, lineWidth: CGFloat, tint: RedactTint, in ctx: CGContext
+        _ style: ArrowStyle, curve: ArrowGeometry.Curve, lineWidth: CGFloat, tint: RedactTint,
+        edge: RedactTint? = nil, in ctx: CGContext
     ) {
         guard let shape = ArrowGeometry.shape(style, curve: curve, lineWidth: lineWidth) else { return }
-        let edge = color(contrast(of: tint.rgb))
+        let edgeColor = color(edge?.rgb ?? contrast(of: tint.rgb))
         let halo = max(shape.width * 0.14, 1)
         ctx.saveGState()
         ctx.setLineCap(.round)
@@ -19,8 +20,8 @@ enum ArrowRenderer {
             color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.3))
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         ctx.addPath(shape.path)
-        ctx.setStrokeColor(edge)
-        ctx.setFillColor(edge)
+        ctx.setStrokeColor(edgeColor)
+        ctx.setFillColor(edgeColor)
         ctx.setLineWidth(shape.strokeWidth + 2 * halo)
         ctx.drawPath(using: shape.isClosed ? .fillStroke : .stroke)
         ctx.endTransparencyLayer()

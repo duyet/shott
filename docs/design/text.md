@@ -69,9 +69,10 @@ with the picture.
   `ArrowBar`, with the same grab handle. It hides while the note moves and while it is typed in, when the typing's Done holds its place.
 - Row one: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit and Delete. Row two: the
   five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one.
-  Row three: five color dots (coral, yellow, blue, black, white); a hold opens `RedactPalette`. Row four: a size
-  slider with a small and a large letter at its ends, for quick sizes. A note the handle made bigger than the slider's
-  top shows the slider at its top and keeps its size until the slider is moved.
+  Row three: five color dots (coral, yellow, blue, black, white) and a More colors dot that opens `RedactPalette`
+  (#37); a hold on a dot opens it too. Row four: a size slider with a small and a large letter at its ends, for quick
+  sizes. A note the handle made bigger than the slider's top shows the slider at its top and keeps its size until the
+  slider is moved.
 - The Text panel is a single-detent sheet on `Theme.page` with the same controls (`NoteStyleOptions`), "Add text",
   Delete for the picked note and an ink Done.
 - Picking a note lets go of a box or an arrow, and the other way round, so one bar shows at a time.

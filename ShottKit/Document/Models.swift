@@ -234,7 +234,7 @@ struct PixelPoint: Codable, Equatable, Hashable, Sendable {
 enum ArrowStyle: String, Codable, CaseIterable, Sendable {
     /// A shaft that grows from a thin tail into a filled head, all in the tint.
     case bold
-    /// The bold shape, hollow: an edge in the tint around a light fill.
+    /// The bold shape, hollow: an edge in the tint around a fill in the edge color, light unless one is picked.
     case outline
     /// An even stroke with an open V head.
     case line
@@ -255,12 +255,15 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     /// How thick, 0...1. `ArrowGeometry.lineWidth` maps it to pixels of the picture, so arrows scale with it.
     var width: Double
     var tint: RedactTint
+    /// The color of the thin edge under the tint. Nil, the default and what older edits open with, picks white or ink
+    /// to contrast with the tint (`ArrowRenderer.contrast(of:)`).
+    var edge: RedactTint?
 
     static let defaultWidth = 0.4
 
     init(
         id: UUID = UUID(), start: PixelPoint, control: PixelPoint? = nil, end: PixelPoint, style: ArrowStyle = .bold,
-        width: Double = Arrow.defaultWidth, tint: RedactTint = .coral
+        width: Double = Arrow.defaultWidth, tint: RedactTint = .coral, edge: RedactTint? = nil
     ) {
         self.id = id
         self.start = start
@@ -269,6 +272,7 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.style = style
         self.width = min(max(width, 0), 1)
         self.tint = tint
+        self.edge = edge
     }
 }
 

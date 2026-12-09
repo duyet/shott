@@ -14,6 +14,8 @@ enum SettingKey {
     static let arrowStyle = "arrowStyle"
     static let arrowTint = "arrowTint"
     static let arrowWidth = "arrowWidth"
+    /// The edge color of new arrows. Absent means the automatic edge.
+    static let arrowEdge = "arrowEdge"
     /// What a drag does in the Draw tool: pen, marker or eraser. A saved "arrow" from before Arrow became its own
     /// tool opens as the pen.
     static let drawMode = "drawMode"

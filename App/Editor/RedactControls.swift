@@ -158,12 +158,37 @@ struct RedactColorDot: View {
     }
 }
 
-/// The colors as one row of dots, for a box or an arrow. A tap picks a color through `pick`. A custom color shows
-/// as one more dot while it is the picked one. A hold on any dot opens the fuller set of colors through `onMore`.
-/// `prefix` starts each dot's identifier.
+/// The last dot of a row of colors: a ring of every hue around a plus, the size of the color dots, in the same 44
+/// point target. A tap opens the fuller set of colors.
+struct MoreColorsDot: View {
+    var size: CGFloat = 32
+
+    private static let rgbs: [UInt32] = [
+        0xF52C2C, 0xF5CD2C, 0x2CF55E, 0x2CF5E4, 0x2C80F5, 0x902CF5, 0xF52C90, 0xF52C2C,
+    ]
+    private static let hues = rgbs.map { Color(hex: $0) }
+
+    var body: some View {
+        Circle()
+            .strokeBorder(AngularGradient(colors: Self.hues, center: .center), lineWidth: size * 0.2)
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.system(size: size * 0.4, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+            }
+            .frame(width: size, height: size)
+            .frame(minWidth: Theme.target, minHeight: Theme.target)
+            .contentShape(.circle)
+    }
+}
+
+/// The colors as one row of dots, for a box, a line, an arrow or a note. A tap picks a color through `pick`. A custom
+/// color shows as one more dot while it is the picked one. With `onMore` the row ends with a More colors dot that
+/// opens the fuller set of colors, and a hold on any dot opens it too. `current` is nil when no dot is the picked
+/// one. `prefix` starts each dot's identifier.
 struct RedactTintSwatches: View {
     let swatches: [RedactTint]
-    let current: RedactTint
+    let current: RedactTint?
     var prefix = "redact"
     let pick: (RedactTint) -> Void
     var onMore: (() -> Void)?
@@ -181,6 +206,15 @@ struct RedactTintSwatches: View {
                     .accessibilityAction(named: "More colors") { onMore?() }
                     .accessibilityIdentifier("\(prefix).tint.\(tint.storage)")
             }
+            if let onMore {
+                Button(action: onMore) {
+                    MoreColorsDot(size: 28)
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("More colors")
+                .accessibilityIdentifier("\(prefix).moreColors")
+            }
         }
         .motion(.snappy(duration: 0.2), value: current)
         .sensoryFeedback(.selection, trigger: current)
@@ -192,8 +226,8 @@ struct RedactTintSwatches: View {
 }
 
 /// How a box hides, all inline, for the box's bar and the Hide panel alike: the four styles, then only what the
-/// style takes: the colors, and for blur and pixelate a strength. A hold on a color swaps these for the fuller set
-/// of colors until one is picked or Fewer colors is tapped.
+/// style takes: the colors, and for blur and pixelate a strength. The More colors dot, or a hold on a color, swaps
+/// these for the fuller set of colors until one is picked or Fewer colors is tapped.
 struct RedactStyleOptions: View {
     let model: EditorModel
     let style: RedactStyle
@@ -228,9 +262,9 @@ struct RedactStyleOptions: View {
 }
 
 /// Floats next to the picked box, with everything inline and nothing to open. Row one is the Text or Area switch (a
-/// tap flips it) and Delete. Row two is the four styles. Row three holds only what the style takes: the colors (a
-/// hold on one opens the fuller set) and, for blur and pixelate, a strength. The canvas places the bar above the box,
-/// or below it when there is no room above.
+/// tap flips it) and Delete. Row two is the four styles. Row three holds only what the style takes: the colors (the
+/// More colors dot or a hold on one opens the fuller set) and, for blur and pixelate, a strength. The canvas places
+/// the bar above the box, or below it when there is no room above.
 struct RedactionBar: View {
     let model: EditorModel
     @State private var showsColors = false
@@ -240,7 +274,8 @@ struct RedactionBar: View {
 
     var body: some View {
         let (style, scope, tint, _) = model.activeRedact
-        let columns = showsColors && style.takesTint ? Self.gridColumns : tint.swatches.count
+        // The colors and the More colors dot.
+        let columns = showsColors && style.takesTint ? Self.gridColumns : tint.swatches.count + 1
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 RedactScopeToggle(model: model, current: scope)
