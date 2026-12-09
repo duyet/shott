@@ -32,8 +32,13 @@ gh workflow run testflight.yml --ref v0.1.1
 
 Then install the TestFlight app on the iPhone, sign in with the same Apple ID, and install Shott.
 
+## How CI runs
+
+- `ci.yml` caches the SwiftPM checkouts (`SourcePackages`, keyed on the Xcode and `project.yml`; the device build and the archive use the newest Xcode and their own key) and the XcodeGen binary. The iPad simulator boots while the iPhone UI tests run. Each run's summary has Build timing and App size sections.
+- The release PR is opened by `github-actions[bot]`, so its own `pull_request` run waits as `action_required` for approval. `release-please.yml` dispatches `ci.yml` on the PR branch instead. To get the normal PR run too, set Settings > Actions > General > "Approval for running fork pull request workflows" to the least strict option, or give release-please a PAT or GitHub App token (not done).
+
 ## Tester feedback
 
-- `.github/workflows/feedback.yml` runs only when started (`workflow_dispatch`), by the Herdr desk or by hand. It opens one issue labelled `testflight-feedback` per new TestFlight screenshot or crash submission. Emails and phone numbers in the comment are masked; the tester's email and the screenshots stay in App Store Connect.
+- `.github/workflows/feedback.yml` runs every 6 hours and when started (`workflow_dispatch`) by the Herdr desk or by hand. It skips without the `ASC_*` secrets. It opens one issue labelled `testflight-feedback` per new TestFlight screenshot or crash submission. Emails and phone numbers in the comment are masked; the tester's email and the screenshots stay in App Store Connect.
 - The Herdr desk (`.herdr-desk.json`) works the issues. `desk:github-issues` runs hourly and fixes one issue per run in a child worktree (`docs/herdr-desk/issue-fix.md`, which follows `.claude/skills/shott-health/SKILL.md`). `local:ship` runs every two hours: it lands or closes open PRs, merges the release PR when fixes are waiting and main is green, then checks TestFlight, the App Store listing and the site (`docs/herdr-desk/ship.md`). `local:improve` runs nightly: it reads crash events and recent `Lesson:` lines and adds a check (`docs/herdr-desk/improve.md`). Unclear requests get `needs-owner` and wait for you. Run state is in the git-ignored `.herdr-desk/`.
 - To read the full feedback with screenshots locally: `uv run -q --with pyjwt --with cryptography python scripts/asc_feedback.py` with the `ASC_*` variables set. It writes the git-ignored `feedback/` folder.

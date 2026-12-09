@@ -1,5 +1,5 @@
 name: Set up XcodeGen
-description: Download a pinned XcodeGen release instead of brew install.
+description: Download a pinned XcodeGen release instead of brew install, and cache it.
 
 inputs:
   version:
@@ -9,7 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Cache XcodeGen
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.xcodegen
+        key: xcodegen-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+
     - name: Download XcodeGen
+      if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
@@ -18,6 +26,10 @@ runs:
         curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
           "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
         unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$HOME/.xcodegen"
+
+    - name: Add XcodeGen to PATH
+      shell: bash
+      run: |
         BIN=$(find "$HOME/.xcodegen" -name xcodegen -type f | head -1)
         if [ -z "$BIN" ]; then echo "xcodegen binary not found in the release zip"; exit 1; fi
         chmod +x "$BIN"

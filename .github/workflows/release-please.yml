@@ -33,6 +33,22 @@ jobs:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 
+      # The release PR is opened with GITHUB_TOKEN as github-actions[bot]. GitHub holds that author's pull_request
+      # runs as action_required (the repo's first-time-contributor approval policy) and never starts them, so the PR
+      # had no CI. A dispatch is allowed with GITHUB_TOKEN, so run CI on the PR branch; its checks show on the PR head.
+      - name: Run CI on the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PRS: ${{ steps.release.outputs.prs }}
+        run: |
+          branch=$(printf '%s' "$PRS" | jq -r '.[0].headBranchName')
+          case "$branch" in
+            release-please--*) gh workflow run ci.yml --ref "$branch" ;;
+            *) echo "Unexpected release branch '$branch'"; exit 1 ;;
+          esac
+
       - name: Upload the tag to TestFlight
         if: steps.release.outputs.release_created == 'true'
         env:
