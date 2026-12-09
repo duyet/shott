@@ -202,7 +202,7 @@ struct EditorCanvas: View {
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
-            if model.panel == nil || (model.panel == .draw && model.drawMode == .arrow) {
+            if model.panel == nil || model.panel == .arrow {
                 ArrowOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)

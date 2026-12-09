@@ -36,19 +36,6 @@ struct DrawNib: View {
             let column = Path(roundedRect: stem, cornerSize: CGSize(width: 3, height: 3))
             context.fill(column, with: .color(fill))
             context.stroke(column, with: .color(line), lineWidth: 1.5)
-            if mode == .arrow {
-                // An arrow printed on the body, so the mode reads without its name.
-                let start = CGPoint(x: stem.midX - 4, y: stem.minY + 16)
-                let end = CGPoint(x: stem.midX + 4, y: stem.minY + 6)
-                let curve = ArrowGeometry.Curve(
-                    start: start, through: CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2), end: end)
-                if let shape = ArrowGeometry.shape(.bold, curve: curve, lineWidth: 1.6) {
-                    let mark = Path(shape.path)
-                    let color: Color = isSelected ? Theme.page : Theme.ink
-                    context.fill(mark, with: .color(color))
-                    context.stroke(mark, with: .color(color), lineWidth: shape.strokeWidth)
-                }
-            }
         }
         .frame(width: 34, height: 46)
         .offset(y: isSelected ? -6 : 2)
@@ -58,13 +45,11 @@ struct DrawNib: View {
     private var tipColor: Color {
         switch mode {
         case .pen, .marker: tint
-        case .arrow: Theme.accent
         case .eraser: Theme.Pastel.blush.color
         }
     }
 
-    /// The nib: a fine cone for the pen, a slanted chisel for the marker, a short cone for the arrow and a soft
-    /// rounded block for the eraser.
+    /// The nib: a fine cone for the pen, a slanted chisel for the marker and a soft rounded block for the eraser.
     private func tipPath(above body: CGRect) -> Path {
         var path = Path()
         let top = body.minY
@@ -81,11 +66,6 @@ struct DrawNib: View {
             path.addLine(to: CGPoint(x: body.maxX - 3, y: top - 15))
             path.addLine(to: CGPoint(x: body.maxX - 1, y: top + 1))
             path.closeSubpath()
-        case .arrow:
-            path.move(to: CGPoint(x: body.minX + 1, y: top + 1))
-            path.addLine(to: CGPoint(x: body.midX, y: top - 12))
-            path.addLine(to: CGPoint(x: body.maxX - 1, y: top + 1))
-            path.closeSubpath()
         case .eraser:
             path.addRoundedRect(
                 in: CGRect(x: body.minX, y: top - 12, width: body.width, height: 14),
@@ -95,7 +75,7 @@ struct DrawNib: View {
     }
 }
 
-/// The four drawing tools as a row of nibs, like the tool row of iOS Markup, with the current one raised. A tap
+/// The three drawing tools as a row of nibs, like the tool row of iOS Markup, with the current one raised. A tap
 /// switches what a drag on the image does.
 struct DrawModeRow: View {
     let model: EditorModel

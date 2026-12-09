@@ -35,7 +35,7 @@ struct ToolCoach: View {
             .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
             .padding(.horizontal, 24)
             // Above the bottom bar. On a phone on its side the bar is a rail at the side.
-            .padding(.bottom, layout == .rail ? 24 : 88)
+            .padding(.bottom, layout == .rail ? 24 : 96)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isModal)
             // The card is modal, so VoiceOver cannot reach the scrim that closes it. The escape gesture closes it.
@@ -107,6 +107,13 @@ private struct CoachDemo: View {
                 .trim(from: 0, to: CGFloat(ease(phase / 0.6)))
                 .stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 .frame(width: 140, height: 64)
+        case .arrow:
+            // An arrow grows out from its tail.
+            Image(systemName: "arrow.up.right")
+                .font(.system(size: 56, weight: .heavy))
+                .foregroundStyle(Theme.accent)
+                .scaleEffect(CGFloat(0.3 + 0.7 * ease(phase / 0.6)), anchor: .bottomLeading)
+                .opacity(ease(phase / 0.2))
         case .text:
             // The words type themselves into a label.
             let words = "Look here"

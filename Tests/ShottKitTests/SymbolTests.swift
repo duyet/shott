@@ -18,7 +18,7 @@ struct SymbolTests {
         arguments: EditorTool.allCases.map(\.symbol) + RedactScope.allCases.map(\.symbol) + Self.layoutSymbols + [
             "eraser.fill", "trash", "rotate.right", "plus", "wand.and.sparkles", "slider.horizontal.3",
             "photo.badge.plus", "photo.badge.arrow.down", "plus.square.on.square", "arrow.left.and.right",
-            "arrow.up.and.down.and.arrow.left.and.right",
+            "arrow.up.and.down.and.arrow.left.and.right", "hand.draw",
         ])
     func symbolExists(name: String) {
         #expect(UIImage(systemName: name) != nil, "No SF Symbol named \(name)")

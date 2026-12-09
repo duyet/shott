@@ -32,7 +32,8 @@ final class LandscapeTests: XCTestCase {
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
         for identifier in [
-            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.text", "export.copy", "editor.done",
+            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.arrow", "tool.text", "export.copy",
+            "editor.done",
         ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach on its side")
         }

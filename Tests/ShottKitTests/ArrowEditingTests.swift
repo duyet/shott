@@ -126,11 +126,10 @@ struct ArrowEditingTests {
         #expect(model.selectedArrow == nil, "A tap on the bare image lets go of the arrow")
     }
 
-    @Test func thePickedArrowStaysPickedWhenTheDrawToolCloses() throws {
+    @Test func thePickedArrowStaysPickedWhenTheArrowToolCloses() throws {
         let model = try makeModel()
-        model.open(.draw)
-        model.chooseDrawMode(.arrow)
-        #expect(model.isSelecting, "The Draw tool takes drags on the image")
+        model.open(.arrow)
+        #expect(model.isSelecting, "The Arrow tool takes drags on the image")
         model.addArrow()
         let arrow = try #require(model.selectedArrow)
         #expect(arrow.length > ArrowGeometry.minimumLength)

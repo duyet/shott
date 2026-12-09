@@ -1,5 +1,7 @@
 # Free drawing (Markup)
 
+> Update 2026-12-09: Arrow is its own tool on the bar again, and the wand left the bar for Find private in the Hide panel. See `docs/design/editor-redesign.md`.
+
 Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, next to adding text".
 
 ## Where it lives

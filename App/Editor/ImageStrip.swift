@@ -131,6 +131,9 @@ struct ImageStrip: View {
 struct AddImagesButton: View {
     let model: EditorModel
     let symbol: String
+    /// No ground of its own, for the top bar, where it sits on a card like its neighbors. The strip's keeps its soft
+    /// ground.
+    var isPlain = false
 
     @State private var picked: [PhotosPickerItem] = []
 
@@ -139,11 +142,12 @@ struct AddImagesButton: View {
             selection: $picked, maxSelectionCount: max(model.imageRoom, 1), selectionBehavior: .ordered,
             matching: .images, preferredItemEncoding: .current
         ) {
+            // A fixed size, so the symbol never outgrows its circle at a large text size.
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: Circle())
+                .background(isPlain ? Color.clear : Theme.softFill, in: Circle())
                 .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())

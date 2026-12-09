@@ -6,7 +6,7 @@ final class ArrowFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Draw's Arrow mode draws an arrow with one drag. The panel restyles it, and when the panel closes the arrow keeps
+    /// The Arrow tool draws an arrow with one drag. The panel restyles it, and when the panel closes the arrow keeps
     /// its bar next to it, where it can be bent, restyled and deleted. The tool bar marks Arrow as in use while the
     /// edit has an arrow (issue #27). Captured in light and in dark.
     func testDrawingAnArrowPickingAStyleAndBendingIt() throws {
@@ -16,13 +16,12 @@ final class ArrowFlowTests: XCTestCase {
             app.launch()
             let suffix = appearance == "dark" ? " dark" : ""
 
-            let tool = app.buttons["tool.draw"]
-            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has a Draw tool")
+            let tool = app.buttons["tool.arrow"]
+            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has an Arrow tool")
             XCTAssertNotEqual(tool.value as? String, "In use", "A new edit has no arrow")
             tool.tap()
             let done = app.buttons["panel.done"]
             XCTAssertTrue(done.waitForExistence(timeout: 5))
-            app.buttons["draw.mode.arrow"].tap()
             let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
             XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Arrow tool offers the image to draw on")
             // gif-* frames become the website's animations (scripts/appstore_screens.py). Light only.
@@ -34,7 +33,11 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(arrow.waitForExistence(timeout: 10), "A drag should draw an arrow")
             XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "The arrow is a step Undo can take back")
             attachScreenshot("1 Arrow panel\(suffix)", app)
-            if suffix.isEmpty { attachScreenshot("gif-arrow-02", app) }
+            if suffix.isEmpty {
+                attachScreenshot("gif-arrow-02", app)
+                // The Arrow panel of the redesign (docs/design/editor-redesign.md), with the arrow it drew.
+                attachScreenshot("Arrow-panel-new", app)
+            }
 
             let outline = app.buttons["arrow.style.outline"]
             XCTAssertTrue(outline.waitForExistence(timeout: 5))
@@ -58,6 +61,9 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked arrow keeps a bar next to it")
             XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
             XCTAssertEqual(tool.value as? String, "In use", "The bar marks the tool the edit uses")
+            XCTAssertNotEqual(app.buttons["tool.draw"].value as? String, "In use", "An arrow is not a Draw line")
+            // The bar with the in-use dot under Arrow.
+            if suffix.isEmpty { attachScreenshot("Toolbar-in-use", app) }
 
             // The middle handle sits on the middle of a straight arrow. A drag on it bends the arrow.
             let middle = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -77,12 +83,9 @@ final class ArrowFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let tool = app.buttons["tool.draw"]
+        let tool = app.buttons["tool.arrow"]
         XCTAssertTrue(tool.waitForExistence(timeout: 15))
         tool.tap()
-        let mode = app.buttons["draw.mode.arrow"]
-        XCTAssertTrue(mode.waitForExistence(timeout: 5))
-        mode.tap()
         let add = app.buttons["arrow.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -91,6 +94,36 @@ final class ArrowFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.1"].firstMatch.waitForExistence(timeout: 10))
         attachScreenshot("Arrow added twice", app)
         app.terminate()
+    }
+
+    /// Draw has no arrow controls. A tap on an arrow while Draw is open opens the Arrow tool on it, in the same sheet,
+    /// with the arrow picked.
+    func testATapOnAnArrowInDrawOpensTheArrowTool() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        let arrowTool = app.buttons["tool.arrow"]
+        XCTAssertTrue(arrowTool.waitForExistence(timeout: 15))
+        arrowTool.tap()
+        let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        drag(app, in: surface.frame, from: CGVector(dx: 0.2, dy: 0.5), to: CGVector(dx: 0.8, dy: 0.5))
+        XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.0"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["panel.done"].tap()
+
+        app.buttons["tool.draw"].tap()
+        let drawSurface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
+        XCTAssertTrue(drawSurface.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["arrow.add"].exists, "Draw has no arrow controls")
+        // Both surfaces cover the same picture, so the arrow's middle is at the same fraction of each.
+        let frame = drawSurface.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.minX + frame.width * 0.5, dy: frame.minY + frame.height * 0.5))
+            .tap()
+        XCTAssertTrue(app.buttons["arrow.add"].waitForExistence(timeout: 5), "The tap opens the Arrow tool")
+        XCTAssertTrue(app.buttons["arrow.delete"].exists, "The tapped arrow is picked")
+        XCTAssertTrue(app.buttons["panel.done"].exists, "The tool stays open")
+        attachScreenshot("Arrow opened from Draw", app)
     }
 
     /// Bug: opening the Arrow or the Hide tool dropped the backdrop from the canvas, so drawing an arrow lost it. The
@@ -109,10 +142,7 @@ final class ArrowFlowTests: XCTestCase {
         let shapeWithBackdrop = try outputShape(app)
         XCTAssertGreaterThan(shapeWithBackdrop, 0.47, "The output is wider than the bare screenshot: it has a backdrop")
 
-        app.buttons["tool.draw"].tap()
-        let mode = app.buttons["draw.mode.arrow"]
-        XCTAssertTrue(mode.waitForExistence(timeout: 5))
-        mode.tap()
+        app.buttons["tool.arrow"].tap()
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         let arrowToolShape = settledShape(of: surface, at: shapeWithBackdrop)

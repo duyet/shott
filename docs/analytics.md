@@ -30,7 +30,7 @@ To watch events arrive, run a build with the `-FIRDebugEnabled` launch argument 
 | `app_opened` | | How many sessions |
 | `editor_opened` | `source` | Where edits start |
 | `private_scan` | `trigger` (open, wand), `outcome` (hidden, none, failed), `count`, `duration` | Does auto-hide work, and how long does Vision take |
-| `tool_opened` | `tool` (backdrop, draw, text, redact, crop) | Which tools are used |
+| `tool_opened` | `tool` (backdrop, draw, arrow, text, redact, crop) | Which tools are used |
 | `redaction_added` | `style`, `scope` | How people hide things by hand |
 | `mark_added` | `kind` (pen, marker, arrow, note), `place` (image, backdrop) | Which marks people add, and do they put them on the backdrop. `place` is backdrop when the mark starts outside the screenshot: a line's first point, an arrow's start, a note's center. The note the Text tool opens with is not counted |
 | `backdrop_chosen` | `kind` | Which backdrops are used |

@@ -76,12 +76,16 @@ final class MultiImageFlowTests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// Each new screenshot is read for private details on open. The wand is idle again when all are done.
+    /// Each new screenshot is read for private details on open. Find private in the Hide panel is idle again when all
+    /// are done. Then the bare editor.
     private func waitForTheScanOnOpen(_ app: XCUIApplication) {
-        let wand = app.buttons["editor.autoHide"]
-        XCTAssertTrue(wand.waitForExistence(timeout: 5))
-        let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: wand)
+        app.buttons["tool.redact"].tap()
+        let find = app.buttons["redact.auto"]
+        XCTAssertTrue(find.waitForExistence(timeout: 5))
+        let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: find)
         wait(for: [idle], timeout: 60)
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForNonExistence(timeout: 5))
     }
 
     private func attachScreenshot(_ name: String, _ app: XCUIApplication) {

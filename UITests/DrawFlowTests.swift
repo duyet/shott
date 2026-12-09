@@ -24,9 +24,10 @@ final class DrawFlowTests: XCTestCase {
             XCTAssertTrue(done.waitForExistence(timeout: 5))
             let surface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
             XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Draw tool offers the image to draw on")
-            for mode in ["pen", "marker", "arrow", "eraser"] {
+            for mode in ["pen", "marker", "eraser"] {
                 XCTAssertTrue(app.buttons["draw.mode.\(mode)"].exists, "The palette has the \(mode)")
             }
+            XCTAssertFalse(app.buttons["draw.mode.arrow"].exists, "Arrows have their own tool")
             XCTAssertTrue(app.buttons["draw.mode.pen"].isSelected, "Draw opens on the pen")
             XCTAssertTrue(app.sliders["stroke.width"].exists, "The pen has a width")
             attachScreenshot("Draw-palette\(suffix)", app)

@@ -14,7 +14,8 @@ enum SettingKey {
     static let arrowStyle = "arrowStyle"
     static let arrowTint = "arrowTint"
     static let arrowWidth = "arrowWidth"
-    /// What a drag does in the Draw tool: pen, marker, arrow or eraser.
+    /// What a drag does in the Draw tool: pen, marker or eraser. A saved "arrow" from before Arrow became its own
+    /// tool opens as the pen.
     static let drawMode = "drawMode"
     static let textStyle = "textStyle"
     static let textFont = "textFont"
@@ -25,6 +26,8 @@ enum SettingKey {
     static let copySaves = "copySavesToPhotos"
     static let copyStays = "copyKeepsEditing"
     static let drawHint = "didShowDrawHint"
+    /// Set once the editor has said that lines, arrows and notes can go on the backdrop too.
+    static let backdropMarksHint = "didShowBackdropMarksHint"
     /// The color and the 0...1 width of new lines of a kind, such as "penTint" and "markerWidth".
     static func strokeTint(_ kind: StrokeKind) -> String { "\(kind.rawValue)Tint" }
     static func strokeWidth(_ kind: StrokeKind) -> String { "\(kind.rawValue)Width" }

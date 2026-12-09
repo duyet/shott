@@ -1,5 +1,7 @@
 # Arrows
 
+> Update 2026-12-09: Arrow is its own tool on the bar again, and the wand left the bar for Find private in the Hide panel. See `docs/design/editor-redesign.md`.
+
 An arrow points at one thing in a screenshot. It is drawn over the redacted picture and exported with it.
 
 ## Where it lives

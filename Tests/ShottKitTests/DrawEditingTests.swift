@@ -119,15 +119,21 @@ struct DrawEditingTests {
         #expect(model.document.activeImage.strokes.last?.points == [PixelPoint(x: 90, y: 250)])
     }
 
-    @Test func aTapOnAnArrowPicksItInArrowMode() throws {
+    /// Draw has no arrow controls, so a tap on an arrow in Draw opens the Arrow tool on it, with the arrow picked,
+    /// even when a line was picked before.
+    @Test func aTapOnAnArrowInDrawOpensTheArrowToolOnIt() throws {
         let model = try makeModel()
         model.open(.draw)
+        model.addStroke(path(from: PixelPoint(x: 20, y: 50), to: PixelPoint(x: 180, y: 50)))
         model.apply {
             $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 20, y: 350), end: PixelPoint(x: 180, y: 350))]
         }
+        model.tapInDraw(at: PixelPoint(x: 90, y: 54), reach: 6)
+        #expect(model.selectedStroke != nil)
         model.tapInDraw(at: PixelPoint(x: 100, y: 352), reach: 6)
+        #expect(model.panel == .arrow)
         #expect(model.selectedArrow == model.document.activeImage.arrows.first)
-        #expect(model.drawMode == .arrow)
+        #expect(model.drawMode == .pen, "Draw keeps its own mode")
     }
 
     /// A move is one undo step however far the finger goes, and the line keeps its shape.
@@ -198,9 +204,10 @@ struct DrawEditingTests {
         #expect(reset.strokeWidths[.marker] == Stroke.defaultWidth)
     }
 
-    /// The usage event names the tool by what the bar calls it, so Draw counts as "draw", not "arrow".
+    /// The usage event names the tool by what the bar calls it, so Draw counts as "draw" and Arrow as "arrow".
     @Test func openingDrawIsReportedAsDraw() {
         #expect(AnalyticsEvent.toolOpened(.draw).properties == ["tool": "draw"])
+        #expect(AnalyticsEvent.toolOpened(.arrow).properties == ["tool": "arrow"])
     }
 
     /// A quarter turn carries the lines with the picture.

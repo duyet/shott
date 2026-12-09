@@ -244,8 +244,7 @@ struct CanvasMarksEditingTests {
     /// An arrow too short to keep is dropped, and so is its report.
     @Test func aDroppedArrowIsNotReported() throws {
         let (model, analytics) = try makeModel()
-        model.open(.draw)
-        model.chooseDrawMode(.arrow)
+        model.open(.arrow)
         model.beginArrow(at: PixelPoint(x: 100, y: 100))
         model.finishArrowGesture()
         #expect(model.document.activeImage.arrows.isEmpty)

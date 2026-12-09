@@ -4,7 +4,7 @@ import Observation
 import os
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case backdrop, draw, text, redact, crop
+    case backdrop, draw, arrow, text, redact, crop
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .crop: "Crop"
         case .redact: "Hide"
         case .draw: "Draw"
+        case .arrow: "Arrow"
         case .text: "Text"
         }
     }
@@ -23,7 +24,8 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
         case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
-        case .draw: "Draw with a pen or a marker, or drag an arrow. The eraser takes away a line it touches."
+        case .draw: "Draw with a pen or a marker. The eraser takes away a line or an arrow it touches."
+        case .arrow: "Drag to draw an arrow. Drag its ends to aim it and its middle to bend it."
         case .text: "Tap the image to add words. Drag them to move, and drag the corner to size and turn them."
         }
     }
@@ -33,7 +35,8 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .backdrop: "rectangle.center.inset.filled"
         case .crop: "crop"
         case .redact: "eye.slash"
-        case .draw: "pencil.tip.crop.circle"
+        case .draw: "scribble.variable"
+        case .arrow: "arrow.up.right"
         case .text: "textformat"
         }
     }
@@ -47,7 +50,8 @@ enum EditorTool: String, CaseIterable, Identifiable {
             case .backdrop: 448
             case .crop: 150
             case .redact: 340
-            case .draw: 368
+            case .draw: 280
+            case .arrow: 300
             case .text: 356
             }
         return base * min(max(scale, 1), 1.3)
@@ -89,10 +93,10 @@ enum RedactScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// What a drag does in the Draw tool: Pen and Marker draw lines, Arrow draws arrows, and Eraser takes away every
-/// line and arrow it touches.
+/// What a drag does in the Draw tool: Pen and Marker draw lines, and Eraser takes away every line and arrow it
+/// touches. Arrows have their own tool.
 enum DrawMode: String, CaseIterable, Identifiable {
-    case pen, marker, arrow, eraser
+    case pen, marker, eraser
 
     var id: String { rawValue }
 
@@ -107,24 +111,26 @@ enum DrawMode: String, CaseIterable, Identifiable {
         switch self {
         case .pen: "Pen"
         case .marker: "Marker"
-        case .arrow: "Arrow"
         case .eraser: "Eraser"
         }
     }
 
-    /// The kind of line this mode draws. Nil for Arrow and Eraser.
+    /// The kind of line this mode draws. Nil for Eraser.
     var strokeKind: StrokeKind? {
         switch self {
         case .pen: .pen
         case .marker: .marker
-        case .arrow, .eraser: nil
+        case .eraser: nil
         }
     }
 
-    var hint: String {
+    /// With a backdrop the hint says that lines can go on it too.
+    func hint(hasBackdrop: Bool) -> String {
         switch self {
-        case .pen, .marker: "Draw with one finger. Two fingers move and zoom the picture. Tap a line to change it."
-        case .arrow: "Drag on the image to draw an arrow. Drag its ends to aim it and its middle to bend it."
+        case .pen, .marker:
+            hasBackdrop
+                ? "Draw anywhere, on the screenshot or the backdrop. Two fingers move and zoom. Tap a line to change it."
+                : "Draw with one finger. Two fingers move and zoom. Tap a line to change it."
         case .eraser: "Drag across a line or an arrow to take it away."
         }
     }
@@ -226,7 +232,8 @@ final class EditorModel {
         var tool: EditorTool {
             switch self {
             case .redaction: .redact
-            case .arrow, .stroke: .draw
+            case .arrow: .arrow
+            case .stroke: .draw
             case .text: .text
             }
         }
@@ -400,8 +407,8 @@ final class EditorModel {
             canvas: Layout.composition(for: document).size, budget: Renderer.outputBudget(for: document))
     }
     var isCropping: Bool { panel == .crop }
-    /// The Hide, Draw and Text tools take touches on the image.
-    var isSelecting: Bool { panel == .redact || panel == .draw || panel == .text }
+    /// The Hide, Draw, Arrow and Text tools take touches on the image.
+    var isSelecting: Bool { panel == .redact || panel == .draw || panel == .arrow || panel == .text }
     /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
@@ -417,7 +424,8 @@ final class EditorModel {
         case .backdrop: document.backdrop != nil
         case .crop: isCropped || Orientation.normalized(document.activeImage.quarters) != 0
         case .redact: !document.activeImage.redactions.isEmpty
-        case .draw: !document.activeImage.arrows.isEmpty || !document.activeImage.strokes.isEmpty
+        case .draw: !document.activeImage.strokes.isEmpty
+        case .arrow: !document.activeImage.arrows.isEmpty
         case .text: !document.activeImage.texts.isEmpty
         }
     }
@@ -563,6 +571,15 @@ final class EditorModel {
         analytics.track(.toolOpened(tool))
     }
 
+    /// A tap on a tool in the bar: it opens the tool, or closes it when it is the open one.
+    func toggle(_ tool: EditorTool) {
+        if panel == tool {
+            panel = nil
+        } else {
+            open(tool)
+        }
+    }
+
     /// Removes the backdrop and remembers that choice, so the next new screenshot opens without one.
     func removeBackdrop() {
         endGesture()
@@ -682,7 +699,8 @@ final class EditorModel {
             [
                 SettingKey.lastBackdrop, SettingKey.noBackdrop, SettingKey.redactStyle, SettingKey.redactScope,
                 SettingKey.redactTint, SettingKey.redactStrength, SettingKey.autoHide, SettingKey.copySaves,
-                SettingKey.copyStays, SettingKey.drawHint, SettingKey.arrowStyle, SettingKey.arrowTint,
+                SettingKey.copyStays, SettingKey.drawHint, SettingKey.backdropMarksHint, SettingKey.arrowStyle,
+                SettingKey.arrowTint,
                 SettingKey.arrowWidth, SettingKey.textStyle, SettingKey.textFont, SettingKey.textAlign,
                 SettingKey.textTint,
                 SettingKey.textSize, SettingKey.drawMode,
@@ -1313,7 +1331,7 @@ final class EditorModel {
     }
 
     /// A tap on the image in the Draw tool, at `point` in image pixels, `reach` pixels around it. On a line it picks
-    /// the line, on an arrow the arrow. Elsewhere it lets go of what is picked, or with nothing picked the pen and the
+    /// the line, and on an arrow it opens the Arrow tool on it. Elsewhere it lets go of what is picked, or with nothing picked the pen and the
     /// marker leave a dot. The eraser takes away what it touches.
     func tapInDraw(at point: PixelPoint, reach: Double) {
         if drawMode == .eraser {
@@ -1325,8 +1343,9 @@ final class EditorModel {
         if let stroke = topStroke(at: point, reach: reach) {
             selectStroke(stroke.id)
         } else if let arrow = document.activeImage.arrows.last(where: { touches($0, at: point, reach: reach) }) {
+            // The panel first: it lets go of a pick that is not its tool's.
+            panel = .arrow
             selection = .arrow(arrow.id)
-            rememberDrawMode(.arrow)
         } else if selection != nil {
             selection = nil
         } else {

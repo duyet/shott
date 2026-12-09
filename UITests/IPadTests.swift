@@ -46,7 +46,7 @@ final class IPadTests: XCTestCase {
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
 
-        for tool in ["backdrop", "crop", "redact", "draw", "text"] {
+        for tool in ["backdrop", "crop", "redact", "draw", "arrow", "text"] {
             let button = app.buttons["tool.\(tool)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), tool)
             button.tap()
@@ -172,10 +172,9 @@ final class IPadTests: XCTestCase {
     /// Two arrows, one bent, with the picked one's bar next to it.
     func testStoreArrow() {
         let app = launchFixture()
-        app.buttons["tool.draw"].tap()
+        app.buttons["tool.arrow"].tap()
         let done = app.buttons["panel.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
-        app.buttons["draw.mode.arrow"].tap()
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         drag(app, in: surface.frame, from: CGVector(dx: 0.2, dy: 0.42), to: CGVector(dx: 0.62, dy: 0.28))
@@ -309,16 +308,20 @@ final class IPadTests: XCTestCase {
         }
     }
 
-    /// Opens the fixture in the editor and waits until the scan on open is done, so the wand is idle.
+    /// Opens the fixture in the editor and waits until the scan on open is done: Find private in the Hide panel is
+    /// idle again. Then the bare editor.
     private func launchFixture(appearance: String = "light") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest", "-appearance", appearance]
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
-        let wand = app.buttons["editor.autoHide"]
-        XCTAssertTrue(wand.waitForExistence(timeout: 5))
-        let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: wand)
+        app.buttons["tool.redact"].tap()
+        let find = app.buttons["redact.auto"]
+        XCTAssertTrue(find.waitForExistence(timeout: 5))
+        let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: find)
         wait(for: [idle], timeout: 40)
+        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.buttons["panel.done"].waitForNonExistence(timeout: 5))
         return app
     }
 

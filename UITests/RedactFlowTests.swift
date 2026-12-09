@@ -309,10 +309,11 @@ final class RedactFlowTests: XCTestCase {
         undo.tap()
         XCTAssertFalse(undo.isEnabled, "Undo takes the hidden detail back")
 
-        let wand = app.buttons["editor.autoHide"]
-        XCTAssertTrue(wand.exists, "The bar offers auto-hide again")
-        wand.tap()
-        XCTAssertTrue(toast.waitForExistence(timeout: 40), "The wand hides the email again")
+        app.buttons["tool.redact"].tap()
+        let find = app.buttons["redact.auto"]
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "The Hide panel offers Find private")
+        find.tap()
+        XCTAssertTrue(toast.waitForExistence(timeout: 40), "Find private hides the email again")
     }
 
     /// A hold on the image reads the words under the finger and puts them on the clipboard. No tool is open.

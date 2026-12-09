@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the five tools and Copy. A drag on the image hides an area. Hold a word to copy it.
+/// with the six tools and Copy. A drag on the image hides an area. Hold a word to copy it.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -25,9 +25,16 @@ struct EditorView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The text size as a multiplier, so the sheets and the bar keep up with Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
-    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 56
     @ScaledMetric(relativeTo: .body) private var stackSheetHeight: CGFloat = 236
     @AppStorage(SettingKey.drawHint, store: SharedContainer.defaults) private var didShowDrawHint = false
+    @AppStorage(SettingKey.backdropMarksHint, store: SharedContainer.defaults) private var didShowBackdropMarksHint =
+        false
+    /// The bar's width, which decides whether the tools show their names and Copy its word.
+    @State private var barWidth: CGFloat = 0
+    /// The top bar's height, so a notice sits right under it at any text size.
+    @State private var topBarHeight: CGFloat = 52
+    /// The height the left column has on a phone on its side. The keyboard can make it shorter than the column.
+    @State private var railHeight: CGFloat = 0
     @Environment(\.layoutStyle) private var layout
     private let onClose: () -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
@@ -51,8 +58,8 @@ struct EditorView: View {
                         .transition(.opacity)
                 }
             }
-            .overlay(alignment: .top) { toastView }
-            .overlay(alignment: .top) { textResultBar }
+            .overlay(alignment: noticeAlignment) { toastView }
+            .overlay(alignment: noticeAlignment) { textResultBar }
             .onChange(of: model.notice) { _, notice in
                 if let notice { show(Toast(message: notice.message, symbol: "info.circle.fill")) }
             }
@@ -64,6 +71,11 @@ struct EditorView: View {
                     showsStack = false
                     showsLayout = false
                 }
+                if let panel { showBackdropMarksHintOnce(for: panel) }
+            }
+            .onChange(of: showsStack) { _, shows in
+                // The first-run hint is about the image, which the stack covers.
+                if shows { toast = nil }
             }
             .onChange(of: isPhotosAccessDenied) { _, denied in
                 // An alert cannot show while a tool's sheet is up. Close it, then ask again.
@@ -109,12 +121,12 @@ struct EditorView: View {
             .motion(.snappy, value: model.panel)
             .motion(.snappy, value: coach)
             .motion(.snappy, value: model.selection)
-            .sheet(item: sheetPanel) { tool in
-                panel(for: tool)
+            .sheet(item: sheetPanel) { slot in
+                panel(for: slot.tool)
                     .foregroundStyle(Theme.ink)
-                    .presentationDetents([.height(tool.panelHeight(scale: textScale))])
+                    .presentationDetents([.height(slot.tool.panelHeight(scale: textScale))])
                     .presentationBackgroundInteraction(
-                        .enabled(upThrough: .height(tool.panelHeight(scale: textScale)))
+                        .enabled(upThrough: .height(slot.tool.panelHeight(scale: textScale)))
                     )
                     .presentationBackground(Theme.page)
                     .presentationDragIndicator(.visible)
@@ -154,11 +166,15 @@ struct EditorView: View {
         switch layout {
         case .stacked:
             canvas
+                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
                 .safeAreaInset(edge: .top, spacing: 0) { topBar }
                 .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         case .rail:
             canvas
-                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
+                .overlay(alignment: .bottom) {
+                    // A notice takes the bottom edge here, so the size steps aside for it.
+                    sizeLabel.padding(.bottom, 4).opacity(toast == nil && model.recognized == nil ? 1 : 0)
+                }
                 .safeAreaInset(edge: .leading, spacing: 0) { controlRail }
                 .safeAreaInset(edge: .trailing, spacing: 0) {
                     if hasSideContent {
@@ -179,6 +195,7 @@ struct EditorView: View {
                 }
         case .wide:
             canvas
+                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
                 .safeAreaInset(edge: .top, spacing: 0) { topBar }
                 .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
                 .safeAreaInset(edge: .trailing, spacing: 0) { sidePanel }
@@ -188,10 +205,10 @@ struct EditorView: View {
     /// The open tool's sheet, only where panels do not open beside the image. Turning the phone moves an open panel
     /// between the sheet and the column, so the sheet closing for that reason leaves the tool open. While a note's
     /// words are typed the sheet steps aside for the field above the keyboard, and the tool stays open.
-    private var sheetPanel: Binding<EditorTool?> {
+    private var sheetPanel: Binding<SheetSlot?> {
         Binding(
-            get: { layout.panelsBeside || model.isEditingText ? nil : model.panel },
-            set: { if !layout.panelsBeside, !model.isEditingText { model.panel = $0 } })
+            get: { layout.panelsBeside || model.isEditingText ? nil : model.panel.map(SheetSlot.init) },
+            set: { if !layout.panelsBeside, !model.isEditingText { model.panel = $0?.tool } })
     }
 
     private var sheetStack: Binding<Bool> {
@@ -232,8 +249,11 @@ struct EditorView: View {
         )
     }
 
-    /// Room above a toast for the top bar. On a phone on its side the controls are at the sides.
-    private var topClearance: CGFloat { layout == .rail ? 8 : 60 }
+    /// Notices sit under the top bar. On a phone on its side the controls are at the sides and the top of the image
+    /// is the screenshot's title, so they come in from the bottom edge instead.
+    private var noticeEdge: Edge { layout == .rail ? .bottom : .top }
+    private var noticeAlignment: Alignment { layout == .rail ? .bottom : .top }
+    private var noticeInset: CGFloat { layout == .rail ? 8 : topBarHeight + 8 }
 
     // MARK: Top bar
 
@@ -247,8 +267,6 @@ struct EditorView: View {
             history(.horizontal)
 
             Spacer(minLength: 0)
-            sizeLabel
-            Spacer(minLength: 0)
 
             exportMenu
                 .accessibilityLabel("Share, save or copy")
@@ -256,22 +274,44 @@ struct EditorView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+        // Every control is a 44 point circle. Past this size its symbol would outgrow it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            topBarHeight = $0
+        }
     }
 
-    /// The top bar's controls in a column, where the height is short.
+    /// The top bar's controls in a column, where the height is short. The keyboard can leave it less room than it
+    /// needs, so it scrolls then instead of running off the top.
     private var controlRail: some View {
-        VStack(spacing: 8) {
-            backButton
-            if model.hasOtherRecentEdits { stackButton }
-            if model.document.images.count == 1, model.canAddImages { addImagesButton }
-            history(.vertical)
-            Spacer(minLength: 0)
-            exportMenu
-                .accessibilityLabel("Share, save or copy")
-                .accessibilityIdentifier("export.share")
+        ScrollView {
+            VStack(spacing: 8) {
+                backButton
+                if model.hasOtherRecentEdits { stackButton }
+                if model.document.images.count == 1, model.canAddImages { addImagesButton }
+                history(.vertical)
+                Spacer(minLength: 0)
+                exportMenu
+                    .accessibilityLabel("Share, save or copy")
+                    .accessibilityIdentifier("export.share")
+            }
+            .padding(.leading, 8)
+            .padding(.vertical, 8)
+            // Export sits at the bottom whenever the column fits.
+            .frame(minHeight: railHeight)
         }
-        .padding(.leading, 8)
-        .padding(.vertical, 8)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .frame(width: Theme.target + 8)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            railHeight = $0
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var backButton: some View {
@@ -321,7 +361,7 @@ struct EditorView: View {
 
     /// With one screenshot, "+" beside the stack adds more. With two or more the strip takes its place.
     private var addImagesButton: some View {
-        AddImagesButton(model: model, symbol: "photo.badge.plus")
+        AddImagesButton(model: model, symbol: "photo.badge.plus", isPlain: true)
             .floatingCard(Circle())
             .accessibilityIdentifier("editor.addImages")
     }
@@ -332,12 +372,17 @@ struct EditorView: View {
     private var sizeLabel: some View {
         let size = model.outputSize
         return Text(verbatim: "\(size.width) × \(size.height)")
-            .font(.caption.weight(.medium).monospacedDigit())
-            .foregroundStyle(.secondary)
+            .font(.caption2.weight(.medium).monospacedDigit())
+            .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
             .contentTransition(.numericText())
             .motion(.snappy, value: size)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            // A zoomed picture can run under the label, so it keeps a ground of its own.
+            .background(Theme.page.opacity(0.85), in: .capsule)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .allowsHitTesting(false)
             .accessibilityLabel(Text(verbatim: "Output size \(size.width) by \(size.height) pixels"))
             .accessibilityIdentifier("editor.size")
     }
@@ -390,7 +435,7 @@ struct EditorView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .frame(width: 42, height: 44)
+                .frame(width: Theme.target, height: Theme.target)
                 .contentShape(.rect)
                 .opacity(isEnabled ? 1 : 0.6)
         }
@@ -434,9 +479,10 @@ struct EditorView: View {
 
     // MARK: Bottom bar
 
-    /// One compact card: the five tools and auto-hide as plain symbols, and Copy at the trailing end. A box picked on
-    /// the image gets its own bar next to it, from the canvas. Adding a box lives in the Hide panel. While a note's
-    /// words are typed, the field takes the bar's place, so it rides above the keyboard and the picture stays in view.
+    /// One compact card: the six tools, each a symbol over its name, and Copy at the trailing end. A box picked on the
+    /// image gets its own bar next to it, from the canvas. Adding a box and finding private details live in the Hide
+    /// panel. While a note's words are typed, the field takes the bar's place, so it rides above the keyboard and the
+    /// picture stays in view. On iPad the bar stays while a panel is open, so a tap on another tool swaps the panel.
     @ViewBuilder private var bottomBar: some View {
         if model.isEditingText, !layout.panelsBeside {
             NoteTypingField(model: model) {
@@ -450,12 +496,7 @@ struct EditorView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let panel = model.panel {
-            if !layout.panelsBeside {
-                Color.clear
-                    .frame(height: panel.panelHeight(scale: textScale))
-            }
-        } else {
+        } else if model.panel == nil || layout == .wide {
             VStack(spacing: 8) {
                 if showsLayout, showsStrip { LayoutControls(model: model) }
                 if showsStrip { ImageStrip(model: model, showsLayout: $showsLayout) }
@@ -464,37 +505,50 @@ struct EditorView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let panel = model.panel {
+            Color.clear
+                .frame(height: panel.panelHeight(scale: textScale))
         }
     }
 
-    /// The tools and Copy in one capsule.
+    /// The bar is a little taller at the accessibility text sizes, where the tools show larger symbols and no names.
+    private var barHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 64 : 56 }
+    /// The names fit from a 324 point bar (an iPhone SE), Copy's word from 388 points (a Plus or Pro Max phone).
+    private var showsToolLabels: Bool { barWidth >= 324 && !dynamicTypeSize.isAccessibilitySize }
+    private var showsCopyWord: Bool { barWidth >= 388 && !dynamicTypeSize.isAccessibilitySize }
+    /// A tap during Copy's "Copied" or while another edit opens would open a panel over the way out.
+    private var toolsEnabled: Bool { !(isCopying || didCopy || isSwitching) }
+
+    /// The tools and Copy in one card. The bar's measured width decides the names and Copy's word: the tools share
+    /// the width, so a ViewThatFits would always pick the word, and with the tools inside one SwiftUI's async
+    /// renderer ran their main-actor ForEach off the main thread and the app trapped on iPad.
     private var toolBar: some View {
-        HStack(spacing: 0) {
-            EditorTools(model: model, coach: $coach)
-            Spacer(minLength: 8)
-            // Five tools, the wand and Copy with its word fit a wide phone and an iPad. A narrower phone gets the
-            // Copy symbol alone. Only Copy sits in ViewThatFits: with the tools inside it, SwiftUI's async renderer
-            // ran their main-actor ForEach off the main thread and the app trapped on iPad.
-            ViewThatFits(in: .horizontal) {
-                copyButton(showsWord: true)
-                copyButton(showsWord: false)
-            }
-            .layoutPriority(1)
+        HStack(spacing: 4) {
+            EditorTools(model: model, coach: $coach, showsLabels: showsToolLabels, isEnabled: toolsEnabled)
+            copyButton(showsWord: showsCopyWord, side: dynamicTypeSize.isAccessibilitySize ? 52 : Theme.target)
+                .layoutPriority(1)
         }
         .padding(.horizontal, 6)
+        .padding(.vertical, 2)
         .frame(minHeight: barHeight)
         .frame(maxWidth: LayoutStyle.barWidth)
-        .floatingCard(Capsule())
+        .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            barWidth = $0
+        }
     }
 
-    /// The bar's tools and Copy in a column, where the height is short.
+    /// The bar's tools and Copy in a column, where the height is short. The symbols stand alone, and a hold names
+    /// them.
     private var toolRail: some View {
         VStack(spacing: 8) {
-            EditorTools(model: model, coach: $coach, axis: .vertical)
+            EditorTools(model: model, coach: $coach, axis: .vertical, showsLabels: false, isEnabled: toolsEnabled)
                 .padding(.vertical, 6)
-                .frame(minWidth: barHeight)
-                .floatingCard(Capsule())
-            copyButton(showsWord: true)
+                .frame(width: 56)
+                .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            copyButton(showsWord: false)
         }
         .frame(maxHeight: .infinity)
         .padding(.horizontal, 8)
@@ -502,7 +556,7 @@ struct EditorView: View {
     }
 
     /// Copy is the fastest way out: it renders at full resolution, so it shows progress and ignores repeat taps.
-    private func copyButton(showsWord: Bool) -> some View {
+    private func copyButton(showsWord: Bool, side: CGFloat = Theme.target) -> some View {
         Button {
             copy()
         } label: {
@@ -520,7 +574,7 @@ struct EditorView: View {
             .font(.subheadline.weight(.bold))
             .foregroundStyle(Theme.page)
             .padding(.horizontal, showsWord ? 14 : 0)
-            .frame(minWidth: Theme.target, minHeight: Theme.target)
+            .frame(minWidth: side, minHeight: side)
             .background(Theme.ink, in: .capsule)
             .contentShape(.capsule)
         }
@@ -540,6 +594,8 @@ struct EditorView: View {
             RedactPanel(model: model, onCopy: copy)
         case .draw:
             DrawPanel(model: model)
+        case .arrow:
+            ArrowPanel(model: model)
         case .text:
             TextPanel(model: model)
         }
@@ -583,8 +639,8 @@ struct EditorView: View {
             .padding(.trailing, 8)
             .padding(.vertical, 8)
             .floatingCard(Capsule())
-            .padding(.top, topClearance)
-            .motionTransition(.move(edge: .top).combined(with: .opacity))
+            .padding(Edge.Set(noticeEdge), noticeInset)
+            .motionTransition(.move(edge: noticeEdge).combined(with: .opacity))
         }
     }
 
@@ -600,10 +656,12 @@ struct EditorView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .floatingCard(Capsule())
-            .padding(.top, model.recognized == nil ? topClearance : topClearance + 56)
+            .padding(Edge.Set(noticeEdge), model.recognized == nil ? noticeInset : noticeInset + 56)
+            // A notice has nothing to tap, so a touch on it reaches the image or the control under it.
+            .allowsHitTesting(false)
             // A new toast replaces the old one whole, so a message never slides in apart from its card.
             .id(toast.id)
-            .motionTransition(.move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: noticeEdge).combined(with: .opacity))
             .accessibilityIdentifier("toast")
         }
     }
@@ -614,6 +672,14 @@ struct EditorView: View {
         guard !didShowDrawHint, model.panel == nil else { return }
         didShowDrawHint = true
         show(Toast(message: "Drag on the image to hide something", symbol: "hand.draw"), for: .seconds(3))
+    }
+
+    /// The first time Draw, Arrow or Text opens over a backdrop, the editor says that marks can go on it too.
+    private func showBackdropMarksHintOnce(for tool: EditorTool) {
+        guard !didShowBackdropMarksHint, [.draw, .arrow, .text].contains(tool), model.document.backdrop != nil
+        else { return }
+        didShowBackdropMarksHint = true
+        show(Toast(message: "You can draw on the backdrop too", symbol: "hand.draw"), for: .seconds(3))
     }
 
     /// A notice stays long enough to read: 1.8 seconds, or 0.06 seconds a character for a longer one, at most 6.
@@ -798,6 +864,13 @@ private struct CopiedHUD: View {
             .frame(width: size, height: size)
             .opacity(progress)
     }
+}
+
+/// The open tool's sheet. Its identity stays the same while the tool in it changes, so a tap on an arrow in Draw
+/// swaps the panel inside the sheet instead of closing it.
+private struct SheetSlot: Identifiable {
+    let tool: EditorTool
+    var id: Int { 0 }
 }
 
 private struct Toast: Equatable {

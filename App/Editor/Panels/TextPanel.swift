@@ -29,8 +29,9 @@ struct TextPanel: View {
 
                 addButton
 
-                Text(Self.hint)
+                Text(Self.hint(hasBackdrop: model.document.backdrop != nil))
                     .font(.footnote)
+                    .opacity(Theme.mutedOpacity)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("note.hint")
             }
@@ -60,6 +61,10 @@ struct TextPanel: View {
         .accessibilityIdentifier("note.add")
     }
 
-    static let hint =
-        "Tap the image to add a note. Tap a note again to edit its words, drag it to move, and drag its corner to size and turn it."
+    /// With a backdrop the hint says that notes can go on it too.
+    static func hint(hasBackdrop: Bool) -> String {
+        hasBackdrop
+            ? "Tap anywhere to add a note, on the backdrop too. Tap it again to edit, drag to move, drag its corner to size and turn."
+            : "Tap to add a note. Tap it again to edit, drag to move, drag its corner to size and turn."
+    }
 }

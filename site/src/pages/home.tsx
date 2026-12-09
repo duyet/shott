@@ -31,7 +31,7 @@ const features: Feature[] = [
   },
   {
     light: "Hidden ", bold: "on open", doodle: "shield", more: "redact", ground: "bg-blush",
-    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Undo takes it back, and the wand looks again.",
+    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Undo takes it back, and Find private in Hide looks again.",
     shots: [{ name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred and a toast saying it hid 1 private detail" }],
   },
   {
@@ -46,11 +46,11 @@ const features: Feature[] = [
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
     text: "Pick the pen or the marker and draw with one finger. The marker is see-through, so the words under it stay readable. The eraser takes a line away.",
-    shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the Draw panel with pen, marker, arrow and eraser" }],
+    shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the Draw panel with pen, marker and eraser" }],
   },
   {
     light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
-    text: "In Draw, pick the arrow and drag at what matters. Bend it, and pick from four styles, any color and any width.",
+    text: "Tap Arrow and drag at what matters. Bend it, and pick from four styles, any color and any width.",
     shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles, colors and width slider" }],
   },
   {

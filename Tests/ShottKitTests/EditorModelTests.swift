@@ -50,9 +50,22 @@ struct EditorModelTests {
         #expect(model.document.backdrop?.shadow == 0.9)
     }
 
-    /// The bar shows the tools in the order the owner chose: the ones most edits use first, Crop last.
-    @Test func theBarListsBackdropDrawTextHideThenCrop() {
-        #expect(EditorTool.allCases == [.backdrop, .draw, .text, .redact, .crop])
+    /// The bar shows the tools in the order the owner chose: the look first, then the three marks, then Hide, Crop
+    /// last.
+    @Test func theBarListsBackdropDrawArrowTextHideThenCrop() {
+        #expect(EditorTool.allCases == [.backdrop, .draw, .arrow, .text, .redact, .crop])
+    }
+
+    /// A tap on a tool in the bar opens it, and a tap on the open tool closes it. On iPad the bar stays while a panel
+    /// is open, so this is how a tool is put away there without Done.
+    @Test func aTapOnTheOpenToolClosesIt() throws {
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults())
+        model.toggle(.crop)
+        #expect(model.panel == .crop)
+        model.toggle(.draw)
+        #expect(model.panel == .draw, "A tap on another tool swaps the panel in one tap")
+        model.toggle(.draw)
+        #expect(model.panel == nil)
     }
 
     /// Issue #27: the bar marks each tool the edit already uses, so each one has to follow its own part of the
@@ -81,12 +94,20 @@ struct EditorModelTests {
         #expect(inUse() == [.redact])
         model.undo()
 
+        // Arrows have their own tool, so an arrow alone does not mark Draw.
         model.apply { $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))] }
-        #expect(inUse() == [.draw])
+        #expect(inUse() == [.arrow])
         model.undo()
 
         model.apply { $0.activeImage.strokes = [Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 30, y: 60)])] }
-        #expect(inUse() == [.draw], "Draw is in use for a line as for an arrow")
+        #expect(inUse() == [.draw], "Draw is in use for a line")
+        model.undo()
+
+        model.apply {
+            $0.activeImage.strokes = [Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 30, y: 60)])]
+            $0.activeImage.arrows = [Arrow(start: PixelPoint(x: 2, y: 2), end: PixelPoint(x: 30, y: 60))]
+        }
+        #expect(inUse() == [.draw, .arrow], "A line and an arrow mark two tools")
         model.undo()
 
         model.apply { $0.activeImage.texts = [TextNote(string: "Hi", center: PixelPoint(x: 20, y: 20))] }
@@ -675,7 +696,7 @@ struct EditorModelTests {
         await model.chooseRedactScope(.area)
         model.chooseRedactTint(.custom(rgb: 0x902CF5))
         model.chooseRedactStrength(0.4)
-        for key in [SettingKey.copySaves, SettingKey.copyStays, SettingKey.drawHint] {
+        for key in [SettingKey.copySaves, SettingKey.copyStays, SettingKey.drawHint, SettingKey.backdropMarksHint] {
             defaults.set(true, forKey: key)
         }
         defaults.set(false, forKey: SettingKey.autoHide)
@@ -696,6 +717,7 @@ struct EditorModelTests {
         #expect(!EditorModel.copySavesToPhotos(in: defaults))
         #expect(!EditorModel.copyKeepsEditing(in: defaults))
         #expect(!defaults.bool(forKey: SettingKey.drawHint), "The first-run hint shows again")
+        #expect(!defaults.bool(forKey: SettingKey.backdropMarksHint), "The backdrop hint shows again")
     }
 
     // MARK: Auto-hide and fitted boxes
