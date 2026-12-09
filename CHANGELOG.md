@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.26](https://github.com/duyet/shott/compare/v0.1.25...v0.1.26) (2026-12-09)
+
+
+### Features
+
+* **draw:** let lines, arrows and notes sit on the backdrop ([59626cf](https://github.com/duyet/shott/commit/59626cf23b487483c9a8bcd0d40e4adde45cbf4e))
+* **editor:** give Arrow its own tool and name every tool on the bar ([a1d610a](https://github.com/duyet/shott/commit/a1d610a670eb069f7ee059e1767ae05ca1c3ff05))
+* **theme:** make the dark page a warm cocoa ([8fefc5e](https://github.com/duyet/shott/commit/8fefc5e9101ebe0a1724c3d5855f08fcd9f1b5a1))
+
+
+### Bug Fixes
+
+* **editor:** drop a finished private-detail scan from the queue at once ([fa9362c](https://github.com/duyet/shott/commit/fa9362c2ed9c24dd5309d83145f11ca14d56c6a5))
+* **editor:** hide whole words, settle Share, drop stale placements ([27ed06f](https://github.com/duyet/shott/commit/27ed06f5f5aa07d59e98546921e3ec2d087d2cd8))
+* **editor:** keep overlays on the shown picture, zoom in every tool, light zoomed drags ([f022568](https://github.com/duyet/shott/commit/f022568b3bde53e47eecb43830a8fdc155578372))
+* **editor:** let a double tap zoom without adding a note or a dot ([fa918e4](https://github.com/duyet/shott/commit/fa918e43d9de89723828cbaf97ee3eedb752bf44))
+* **memory:** build the editor model once, trim the extension's memory, keep Recent geometry exact ([15db49d](https://github.com/duyet/shott/commit/15db49dc5f23d87d007a6bf5c27868f9f76004a9))
+
+
+### Performance
+
+* **assets:** ship wallpapers once, in an app-only catalog ([5c964bd](https://github.com/duyet/shott/commit/5c964bd23ed8c58a4de4e2d7598de344b40a629e))
+
 ## [0.1.25](https://github.com/duyet/shott/compare/v0.1.24...v0.1.25) (2026-12-08)
 
 
