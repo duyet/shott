@@ -722,9 +722,19 @@ struct EditorView: View {
             withAnimation(.snappy) { didCopy = true }
             AccessibilityNotification.Announcement("Copied").post()
             let shown = ContinuousClock.now
-            await model.saveToRecents()
+            let kept = await model.saveToRecents()
             let defaults = SharedContainer.defaults
             var staysOpen = EditorModel.copyKeepsEditing(in: defaults)
+            if !kept {
+                // The PNG is on the clipboard, but the edit is not in Recent. Say so and stay open,
+                // as Back does, so the user can try again or leave knowingly.
+                failureCount += 1
+                show(
+                    Toast(
+                        message: "Copied, but couldn't keep this edit. Tap back to leave without it.",
+                        symbol: "exclamationmark.triangle.fill"), for: .seconds(4))
+                staysOpen = true
+            }
             if EditorModel.copySavesToPhotos(in: defaults) {
                 // A save that did not happen must be seen, so the editor stays open under its message.
                 let message = "Copied, but couldn't save to Photos."
