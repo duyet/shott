@@ -22,5 +22,5 @@ true as work lands. Evidence: the `ui-screenshots` of CI run 48012964455 (main a
 | 15 | Audit: defects found by a read-only pass over the editor, engine and shell | `plans/025-audit.md` | audit | A5, A6, A13, A14 done `15db49d`; A9, A10, A11, A15 done `a1d610a`; A1, A2, A7 on `fix/audit-privacy`; A3, A4, A8 on `fix/audit-canvas`; A12 rejected (Done accepts the shown backdrop) |
 | 16 | Site copy and captures match the new tool bar and marks on the backdrop, then deploy | `site/` | manager | copy done `e9186e9`; captures follow `screens.yml` |
 | 17 | App Store Connect screenshots and copy follow the build once v0.1.26 has uploaded | `appstore.yml` | manager | open |
-| 18 | Moving a note, arrow, line or box: the border follows the finger but the content trails it (a full preview render per touch move) | owner, 2026-12-09 | live-drag | branch `perf/live-drag` |
-| 19 | Type a note's words directly on the picture, in place, not in a field above the keyboard (owner, 2026-12-09; replaces the AGENTS.md "never typed on the canvas" rule) | owner | inline-text | queued after `perf/live-drag` |
+| 18 | Moving a note, arrow, line or box: the border follows the finger but the content trails it (a full preview render per touch move) | owner, 2026-12-09 | live-drag | done `b146804`, shipped in v0.1.27 |
+| 19 | Type a note's words directly on the picture, in place, not in a field above the keyboard (owner, 2026-12-09; replaces the AGENTS.md "never typed on the canvas" rule) | owner | inline-text | done `00be34a`, shipped in v0.1.27 |
