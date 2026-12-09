@@ -195,7 +195,12 @@ final class EditorModel {
         }
     }
     /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
-    private var draft: ShotDocument? { didSet { scheduleRender() } }
+    private var draft: ShotDocument? {
+        didSet {
+            scheduleRender()
+            if lift != nil { scheduleLayerRender() }
+        }
+    }
     var panel: EditorTool? {
         didSet {
             guard panel != oldValue else { return }
@@ -219,6 +224,33 @@ final class EditorModel {
     /// The full size comes back when the drag ends.
     var previewGestureMaxPixel: Int? {
         didSet { if previewGestureMaxPixel != oldValue, draft != nil { scheduleRender() } }
+    }
+    /// A mark a drag holds off the preview (docs/design/canvas-marks.md, "Lifted marks"). While it is held the preview
+    /// renders without it, once, and the canvas draws it where the drag has it: a line, an arrow or a note from its own
+    /// small layer (`liftLayer`), a box as a live stand-in. So the mark moves with its outline at the touch rate, and
+    /// no move renders the whole picture. When the drag ends it lands: the preview renders once with it, and the lift
+    /// is let go in the turn that preview shows, so nothing flickers or jumps. Exports never see a lift.
+    struct Lift: Equatable {
+        /// Tells this lift from the next one, so a late render never shows or lets go of the wrong one.
+        let token: Int
+        let mark: Selection
+        let imageID: UUID
+        var isHeld = true
+        /// A text box finds its words again after a move. It lands when they are found, so the moved box never shows
+        /// the words it covers in between.
+        var landsAfterPlacement = false
+    }
+
+    private(set) var lift: Lift?
+    /// The lifted line, arrow or note alone, at the preview's scale. Nil for a box, and until the first one is drawn.
+    private(set) var liftLayer: MarkLayer?
+    /// The lift whose mark the preview on screen was rendered without.
+    private(set) var previewLiftToken: Int?
+    /// The lift the canvas draws: only while the preview on screen lacks its mark. At the start of a drag it waits for
+    /// the first render without the mark, so the mark never shows twice.
+    var shownLift: Lift? {
+        guard let lift, lift.token == previewLiftToken else { return nil }
+        return lift
     }
     /// The Recent entry this edit is kept in, once it has been saved or when it was reopened from Home.
     private(set) var recentID: UUID?
@@ -314,6 +346,11 @@ final class EditorModel {
     @ObservationIgnored private var taps = 0
     @ObservationIgnored private var isAutomatic = false
     @ObservationIgnored private var renderTask: Task<Void, Never>?
+    @ObservationIgnored private var layerTask: Task<Void, Never>?
+    @ObservationIgnored private var liftCount = 0
+    /// How many whole previews and lifted-mark layers were rendered. Tests hold a drag to a budget with them.
+    @ObservationIgnored private(set) var previewRenders = 0
+    @ObservationIgnored private(set) var layerRenders = 0
     @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
     /// Preview and export share the burned-in shot, so a backdrop drag or a Copy does not redact the pixels again.
     @ObservationIgnored private let renderCache = RenderCache()
@@ -458,6 +495,7 @@ final class EditorModel {
     func endGesture() {
         cancelPendingCommit()
         if isReshaping { isReshaping = false }
+        landLift()
         if let editing = editingTextID {
             editingTextID = nil
             if document.activeImage.texts.first(where: { $0.id == editing })?.isBlank == true {
@@ -974,6 +1012,7 @@ final class EditorModel {
     func beginReshape() {
         beginGesture()
         isReshaping = selectedRedactionID != nil
+        if let id = selectedRedactionID { liftMark(.redaction(id)) }
     }
 
     /// Moves or resizes the selected box during a drag, between `beginReshape` and `finishReshape`.
@@ -997,9 +1036,12 @@ final class EditorModel {
         let imageID = document.activeImageID
         // Where this move left the box, read now: the placement may run after a later drag has moved it again.
         let shaped = selected.rect
+        // The box stays lifted until its words are found again, so the moved area never shows them unhidden.
+        let token = holdLiftForPlacement(of: id)
         // The move is one undo step now. A drag that starts while Vision reads opens its own draft, which this call
         // must never commit.
         endGesture()
+        defer { if let token { landLift(token) } }
         await placing { [self] isStale in
             let target = await target(for: .text, over: shaped, in: imageID)
             // The box moved again meanwhile: that drag ends with its own look.
@@ -1220,6 +1262,7 @@ final class EditorModel {
         selection = .arrow(arrow.id)
         isReshaping = true
         drawingArrowID = arrow.id
+        liftMark(.arrow(arrow.id))
         return arrow
     }
 
@@ -1230,6 +1273,7 @@ final class EditorModel {
         beginGesture()
         selection = .arrow(id)
         isReshaping = true
+        liftMark(.arrow(id))
         return arrow
     }
 
@@ -1446,6 +1490,7 @@ final class EditorModel {
         beginGesture()
         selection = .stroke(id)
         isReshaping = true
+        liftMark(.stroke(id))
         return stroke
     }
 
@@ -1578,6 +1623,7 @@ final class EditorModel {
         if editingTextID != id { selection = .text(id) }
         beginGesture()
         isReshaping = true
+        liftMark(.text(id))
         return note
     }
 
@@ -1591,6 +1637,7 @@ final class EditorModel {
     func finishTextGesture() {
         if isEditingText {
             isReshaping = false
+            landLift()
         } else {
             endGesture()
         }
@@ -1883,13 +1930,26 @@ final class EditorModel {
             analytics: analytics)
     }
 
-    /// While cropping, the canvas shows the active screenshot alone and whole, so the crop handles have somewhere to go. Every other tool
-    /// shows the edit as it will export, backdrop included.
-    private var renderInput: ShotDocument {
-        guard isCropping else { return document }
+    /// What the preview renders, and the held lift whose mark it leaves out. While cropping, the canvas shows the
+    /// active screenshot alone and whole, so the crop handles have somewhere to go. Every other tool shows the edit as
+    /// it will export, backdrop included, less the mark a drag holds.
+    private var renderRequest: (document: ShotDocument, heldToken: Int?) {
+        guard isCropping else {
+            guard let lift, lift.isHeld else { return (document, nil) }
+            var input = document
+            input.updateImage(lift.imageID) { image in
+                switch lift.mark {
+                case .redaction(let id): image.redactions.removeAll { $0.id == id }
+                case .stroke(let id): image.strokes.removeAll { $0.id == id }
+                case .arrow(let id): image.arrows.removeAll { $0.id == id }
+                case .text(let id): image.texts.removeAll { $0.id == id }
+                }
+            }
+            return (input, lift.token)
+        }
         var image = document.activeImage
         image.crop = PixelRect(image.orientedSize)
-        return ShotDocument(images: [image])
+        return (ShotDocument(images: [image]), nil)
     }
 
     private func cancelPendingCommit() {
@@ -1905,12 +1965,16 @@ final class EditorModel {
 
     private func renderLoop() async {
         while true {
-            let input = renderInput
+            let (input, heldToken) = renderRequest
+            // A lift that has landed is let go once a preview with its mark shows.
+            let landedToken = lift.flatMap { $0.isHeld ? nil : $0.token }
             let maxPixel = renderMaxPixel
             if let lastRender, lastRender.document == input,
                 lastRender.maxPixel == maxPixel || (draft != nil && Self.covers(lastRender.maxPixel, maxPixel))
             {
-                // A drag that has not changed anything yet keeps the sharper picture it started on.
+                // A drag that has not changed anything yet keeps the sharper picture it started on. A move of a lifted
+                // mark changes nothing here either.
+                showPreview(lifting: heldToken, landed: landedToken)
                 break
             }
             let cache = renderCache
@@ -1919,17 +1983,101 @@ final class EditorModel {
             let image = await Task.detached(priority: .userInitiated) {
                 try? Renderer.render(input, maxPixel: maxPixel, cache: cache, prunesCache: prunes)
             }.value
+            previewRenders += 1
             lastRender = (input, maxPixel)
             // A failed render keeps the last good preview. Export fails with its own error.
             if let image {
                 preview = image
                 previewDocument = input
+                showPreview(lifting: heldToken, landed: landedToken)
             } else if !didTrackPreviewFailure {
                 didTrackPreviewFailure = true
                 analytics.track(.previewFailed())
             }
         }
         renderTask = nil
+    }
+
+    /// Records, in the turn a preview shows, which lift's mark it lacks, and lets go of a landed lift whose mark it has.
+    private func showPreview(lifting heldToken: Int?, landed landedToken: Int?) {
+        if previewLiftToken != heldToken { previewLiftToken = heldToken }
+        guard let landedToken, let landed = lift, landed.token == landedToken, !landed.isHeld else { return }
+        lift = nil
+        liftLayer = nil
+    }
+
+    // MARK: Lifted marks
+
+    /// Holds `mark` off the preview for the drag that just began.
+    private func liftMark(_ mark: Selection) {
+        liftCount += 1
+        lift = Lift(token: liftCount, mark: mark, imageID: document.activeImageID)
+        liftLayer = nil
+        scheduleRender()
+        scheduleLayerRender()
+    }
+
+    /// Ends the hold of the lift `token`, or of the current one: the preview renders once with the mark. A text box
+    /// that waits for its words lands only when its token is given.
+    private func landLift(_ token: Int? = nil) {
+        guard var landing = lift, landing.isHeld else { return }
+        if let token {
+            guard token == landing.token else { return }
+        } else if landing.landsAfterPlacement {
+            return
+        }
+        landing.isHeld = false
+        lift = landing
+        scheduleRender()
+    }
+
+    /// Keeps the lift of box `id` held past the end of its drag, until its words are found again. Returns its token.
+    private func holdLiftForPlacement(of id: UUID) -> Int? {
+        guard var held = lift, held.isHeld, held.mark == .redaction(id) else { return nil }
+        held.landsAfterPlacement = true
+        lift = held
+        return held.token
+    }
+
+    /// The lifted line, arrow or note as the document has it now. Nil for a box, and for a mark that is gone.
+    func liftedMark(_ lift: Lift) -> LiftedMark? {
+        guard let image = document.images.first(where: { $0.id == lift.imageID }) else { return nil }
+        switch lift.mark {
+        case .stroke(let id): return image.strokes.first { $0.id == id }.map(LiftedMark.stroke)
+        case .arrow(let id): return image.arrows.first { $0.id == id }.map(LiftedMark.arrow)
+        case .text(let id): return image.texts.first { $0.id == id }.map(LiftedMark.note)
+        case .redaction: return nil
+        }
+    }
+
+    /// Latest wins, as `scheduleRender`. The lifted mark is drawn alone again only when it changed by more than a
+    /// move: the canvas shifts the layer it has for a move.
+    private func scheduleLayerRender() {
+        guard layerTask == nil else { return }
+        layerTask = Task { [weak self] in await self?.layerLoop() }
+    }
+
+    private func layerLoop() async {
+        while let lift = self.lift, let mark = liftedMark(lift) {
+            if let shown = liftLayer, shown.mark == mark || shown.mark.isMoved(to: mark) { break }
+            let doc = document
+            let maxPixel = renderMaxPixel
+            let imageID = lift.imageID
+            let layer = await Task.detached(priority: .userInitiated) {
+                try? MarkLayer.render(mark, of: imageID, in: doc, maxPixel: maxPixel)
+            }.value
+            layerRenders += 1
+            // A newer lift draws its own mark next.
+            guard self.lift?.token == lift.token else { continue }
+            liftLayer = layer
+            if layer == nil { break }
+        }
+        layerTask = nil
+    }
+
+    /// Waits until no preview or layer render runs or waits to run. For tests.
+    func renderIdle() async {
+        while let task = renderTask ?? layerTask { await task.value }
     }
 
     /// `previewMaxPixel`, held to `previewGestureMaxPixel` while a draft is open. Nil is no limit.

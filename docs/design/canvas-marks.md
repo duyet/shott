@@ -61,6 +61,34 @@ were drawn into the screenshot's own bitmap, so the crop and the card's rounded 
   be picked. Only the active screenshot's marks take touches, as before.
 - A redaction box still clamps to the screenshot.
 
+## Lifted marks
+
+A drag on a picked line, arrow, note or box used to edit a draft that rendered the whole preview on every touch move.
+The outline followed the finger at once and the content followed one render later, so it trailed. Now the drag lifts
+the mark (`EditorModel.Lift`):
+
+- When the drag starts, the preview renders once without the mark (`renderRequest` leaves it out). A move changes
+  only the mark, so the preview's input stays the same and nothing renders until the drag ends.
+- A line, an arrow or a note is drawn alone into a small transparent bitmap at the preview's scale (`MarkLayer`,
+  through the screenshot's `Placement` and `MarkRenderer.draw`, as `Renderer.render` draws it). `LiftedMarkView`
+  shows it over the preview and moves it with the outline: a shift for a move, plus a turn and a size about the
+  center for a note's handle. The layer is drawn again only when the mark changes by more than a move (a resize, a
+  turn, a bend, a new arrow's end), and that is the one mark, never the whole picture. A marker's layer multiplies.
+- A box burns its pixels in, so it has no layer. While it moves the canvas shows a live stand-in on the box's frame:
+  the preview under it, blurred or pixelated, or its fill for redact and erase, with the tint's wash. This differs
+  from the first plan, which kept rendering during the drag (latest wins, at a smaller size). Every one of those
+  renders burned the whole screenshot again, and its result showed the box where it was a render ago, so the burned
+  box still trailed the outline. The cost is that a moving box shows an approximation, over its whole area even when
+  it hides only words, and not the burned look. The real render replaces it when the drag ends. A text box stays
+  lifted until Vision has found the words in its new area, so the move never shows them unhidden.
+- When the drag ends it is one undo step, as before. The lift lands and the preview renders once with the mark. The
+  canvas shows the layer only while the preview on screen was rendered without the mark (`previewLiftToken`), and the
+  lift is let go in the turn the preview with the mark shows, so the start never shows the mark twice and the end
+  never flickers. Each lift has a token, so a late render never shows or lets go of a newer one.
+- Preview only: `Renderer.render` and every export are unchanged, so `GoldenRenderTests` keep their bytes.
+- `LiveDragPerfTests` moves a note, an arrow, a line and a box 30 steps through the model and holds each drag to one
+  render to lift, none per move and one to land, and a move to one layer. It prints `perf live_drag_<kind>_...`.
+
 ## Analytics
 
 - `mark_added` with `kind` (pen, marker, arrow, note) and `place` (image, backdrop): whether the mark starts on the

@@ -76,6 +76,11 @@ struct EditorCanvas: View {
                         .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
+                        // The mark a drag holds off the preview, under the ring, the outlines and the handles.
+                        .overlay {
+                            LiftedMarkView(
+                                model: model, preview: preview, composition: shownComposition, fitted: fitted)
+                        }
                         .overlay { activeRing(fitted: fitted) }
                         .overlay {
                             if model.isCropping {
