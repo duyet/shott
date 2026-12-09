@@ -63,6 +63,16 @@ struct OrientationTests {
         #expect(once.drawn != box.drawn)
     }
 
+    /// The word boxes of a text box turn with the frame, as the box's own rect does.
+    @Test func wordBoxesTurnWithTheFrameAsARedactionDoes() {
+        let boxes = [PixelRect(x: 3, y: 2, width: 5, height: 2), PixelRect(x: 0, y: 1, width: 2, height: 4)]
+        let size = PixelSize(width: 12, height: 8)
+        #expect(
+            Orientation.rotateCW(boxes, in: size, quarters: 1)
+                == boxes.map { Orientation.rotateCW($0, in: size) })
+        #expect(Orientation.rotateCW(boxes, in: size, quarters: 4) == boxes)
+    }
+
     @Test func anEditSavedBeforeRotationStaysUpright() throws {
         let state = ImageState(id: UUID(), crop: PixelRect(x: 0, y: 0, width: 4, height: 2), redactions: [])
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]

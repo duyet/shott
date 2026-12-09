@@ -1224,12 +1224,17 @@ final class EditorModel {
         pendingSelection = rect
         defer { pendingSelection = nil }
         guard let shot = document.images.first(where: { $0.id == imageID }) else { return nil }
+        let quarters = shot.quarters
+        let scanned = shot.orientedSize
         let cache = renderCache
         let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
         guard let image = turned else { return nil }
-        let boxes = try? await TextFinder.wordBoxes(in: image, rect: rect)
-        guard let boxes, !boxes.isEmpty else { return nil }
-        return boxes
+        let found = try? await TextFinder.wordBoxes(in: image, rect: rect)
+        guard let found, !found.isEmpty else { return nil }
+        // A turn made while Vision read moves the boxes into the frame the picture has now, as the
+        // private-detail scan does, so the box is fitted against the words it was drawn over.
+        guard let now = document.images.first(where: { $0.id == imageID }) else { return nil }
+        return Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
     }
 
     /// The box with this id on the screenshot with this id.
