@@ -642,11 +642,12 @@ final class EditorModel {
     }
 
     /// Remembers the backdrop the user just picked, so the next new screenshot opens with it. That also ends a
-    /// remembered Remove. The drag position stays with this edit.
+    /// remembered Remove. The drag position and the inset stay with this edit (issue #38).
     private func rememberBackdrop() {
         guard var backdrop = history.current.backdrop else { return }
         backdrop.offsetX = 0
         backdrop.offsetY = 0
+        backdrop.inset = 0
         guard let data = try? JSONEncoder().encode(backdrop) else { return }
         defaults.set(data, forKey: SettingKey.lastBackdrop)
         defaults.removeObject(forKey: SettingKey.noBackdrop)
@@ -769,7 +770,9 @@ final class EditorModel {
 
     static func lastBackdrop(in defaults: UserDefaults) -> Backdrop? {
         guard let data = defaults.data(forKey: SettingKey.lastBackdrop) else { return nil }
-        return try? JSONDecoder().decode(Backdrop.self, from: data)
+        guard var backdrop = try? JSONDecoder().decode(Backdrop.self, from: data) else { return nil }
+        backdrop.inset = 0  // an older remembered value may still carry one
+        return backdrop
     }
 
     func setCropAspect(_ aspect: CropAspect) {

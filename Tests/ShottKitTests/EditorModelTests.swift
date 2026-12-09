@@ -169,6 +169,22 @@ struct EditorModelTests {
         #expect(remembered.offsetX == 0 && remembered.offsetY == 0, "A moved screenshot stays with its own edit")
     }
 
+    /// Issue #38: the inset stays with its edit, so a new screenshot opens with inset 0 and the other remembered fields.
+    @Test func theInsetIsNotRemembered() throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults)
+        model.open(.backdrop)
+        model.apply {
+            $0.backdrop?.fill = .solid(RGBA(0, 1, 0))
+            $0.backdrop?.shadow = 0.9
+            $0.backdrop?.inset = 0.6
+        }
+        let next = EditorModel(source: try makeSource(), defaults: defaults)
+        #expect(next.document.backdrop?.inset == 0)
+        #expect(next.document.backdrop?.fill == .solid(RGBA(0, 1, 0)))
+        #expect(next.document.backdrop?.shadow == 0.9)
+    }
+
     /// Remove is a choice too: new screenshots open bare until a backdrop is picked again.
     @Test func removingTheBackdropIsRememberedUntilOneIsPickedAgain() throws {
         let defaults = try makeDefaults()
