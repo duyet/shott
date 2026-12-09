@@ -209,7 +209,17 @@ final class EditorModel {
     }
     var cropAspect: CropAspect = .free
     private(set) var preview: CGImage?
+    /// The document `preview` was rendered from (while cropping, the active screenshot alone and whole). The canvas
+    /// lays the ring, the boxes and the handles out from it, so they stay on the picture on screen while a newer
+    /// render is in flight.
+    private(set) var previewDocument: ShotDocument?
     var previewMaxPixel: Int? { didSet { if previewMaxPixel != oldValue { scheduleRender() } } }
+    /// The preview's long side while a drag or a slider edits a draft, at most. Zoomed in, `previewMaxPixel` is nil so
+    /// real pixels show, and rendering the whole picture at full size on every touch move hitches on a long capture.
+    /// The full size comes back when the drag ends.
+    var previewGestureMaxPixel: Int? {
+        didSet { if previewGestureMaxPixel != oldValue, draft != nil { scheduleRender() } }
+    }
     /// The Recent entry this edit is kept in, once it has been saved or when it was reopened from Home.
     private(set) var recentID: UUID?
     /// How new boxes hide, and what they cover. New boxes blur the words in them, so the rest of the screenshot stays
@@ -1859,8 +1869,13 @@ final class EditorModel {
     private func renderLoop() async {
         while true {
             let input = renderInput
-            let maxPixel = previewMaxPixel
-            if let lastRender, lastRender.document == input, lastRender.maxPixel == maxPixel { break }
+            let maxPixel = renderMaxPixel
+            if let lastRender, lastRender.document == input,
+                lastRender.maxPixel == maxPixel || (draft != nil && Self.covers(lastRender.maxPixel, maxPixel))
+            {
+                // A drag that has not changed anything yet keeps the sharper picture it started on.
+                break
+            }
             let cache = renderCache
             // The crop view shows one screenshot of the edit. Pruning to it would drop the others' burned-in shots.
             let prunes = input.images.count == document.images.count
@@ -1871,11 +1886,25 @@ final class EditorModel {
             // A failed render keeps the last good preview. Export fails with its own error.
             if let image {
                 preview = image
+                previewDocument = input
             } else if !didTrackPreviewFailure {
                 didTrackPreviewFailure = true
                 analytics.track(.previewFailed())
             }
         }
         renderTask = nil
+    }
+
+    /// `previewMaxPixel`, held to `previewGestureMaxPixel` while a draft is open. Nil is no limit.
+    private var renderMaxPixel: Int? {
+        guard draft != nil, let cap = previewGestureMaxPixel else { return previewMaxPixel }
+        return previewMaxPixel.map { min($0, cap) } ?? cap
+    }
+
+    /// Whether a render at `rendered` has at least the detail of one at `wanted`. Nil is full size.
+    private static func covers(_ rendered: Int?, _ wanted: Int?) -> Bool {
+        guard let rendered else { return true }
+        guard let wanted else { return false }
+        return rendered >= wanted
     }
 }

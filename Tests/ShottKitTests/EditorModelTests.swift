@@ -1026,6 +1026,37 @@ struct EditorModelTests {
         #expect(await previewAspect(of: model, matches: 0.5), "The crop handles need the bare source")
     }
 
+    /// Zoomed in, the preview is full size. A drag must not render the whole picture at full size on every move (a
+    /// tall capture hitches and runs out of memory), so it renders at the gesture cap, and the full size comes back
+    /// when the drag ends.
+    @Test func aDragRendersTheZoomedPreviewAtTheGestureCap() async throws {
+        let model = EditorModel(
+            source: try makeSource(), defaults: try makeDefaults(), previewMaxPixel: nil, recents: makeRecents())
+        model.previewGestureMaxPixel = 20
+        model.open(.backdrop)
+        model.panel = nil
+        let full = max(model.outputSize.width, model.outputSize.height)
+        #expect(full > 40, "The cap must be well under the full size, or this test proves nothing")
+        #expect(await previewLongSide(of: model, is: full), "With no drag open the preview is full size")
+
+        model.beginGesture()
+        #expect(await previewLongSide(of: model, is: full), "A drag that changed nothing keeps the sharp picture")
+        model.apply { $0.backdrop?.shadow = $0.backdrop?.shadow == 0.3 ? 0.6 : 0.3 }
+        #expect(await previewLongSide(of: model, is: 20), "A move of the drag renders at the cap")
+        model.endGesture()
+        #expect(await previewLongSide(of: model, is: full), "The full size comes back when the drag ends")
+    }
+
+    /// Waits for the preview's long side to settle on a length, as `previewAspect` does for a shape.
+    private func previewLongSide(of model: EditorModel, is length: Int) async -> Bool {
+        try? await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<200 {
+            if let preview = model.preview, max(preview.width, preview.height) == length { return true }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return false
+    }
+
     /// Waits for the preview to settle on a shape. False when it never takes it. The first wait lets a render that the
     /// last change started finish, so a preview left over from before it cannot pass for the new one.
     private func previewAspect(of model: EditorModel, matches aspect: Double) async -> Bool {

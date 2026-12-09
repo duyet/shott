@@ -44,8 +44,10 @@ struct EditorCanvas: View {
     /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
     private static let margin: CGFloat = 24
     private static let maxZoom: CGFloat = 16
-    /// Past this zoom the preview is rendered at full resolution so real pixels show.
+    /// Past this zoom the preview is rendered at full resolution so real pixels show. During a drag it is held to
+    /// `gestureDetail` times the screen's pixels and comes back to full size when the drag ends.
     private static let fullResolutionZoom: CGFloat = 1.5
+    private static let gestureDetail = 2
 
     var body: some View {
         GeometryReader { geometry in
@@ -55,7 +57,7 @@ struct EditorCanvas: View {
                     let fitted = fittedSize(of: preview, in: area)
                     Image(preview, scale: 1, label: Text(canvasLabel))
                         .resizable()
-                        .interpolation(zoom > 4 ? .none : .high)
+                        .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
                         // On the image only: an identifier on a container replaces its children's, and the box bar
                         // and handles need their own.
@@ -82,7 +84,10 @@ struct EditorCanvas: View {
                                 BackdropMoveOverlay(model: model, displaySize: fitted)
                                     .allowsHitTesting(zoom <= 1)
                             } else if model.drawsOnImage {
+                                let isShown = layoutIsShown
                                 drawingOverlays(fitted: fitted)
+                                    .opacity(isShown ? 1 : 0)
+                                    .allowsHitTesting(isShown)
                             }
                         }
                         // At touch down, so a drag that starts on another screenshot already draws on it.
@@ -106,10 +111,9 @@ struct EditorCanvas: View {
             // overlay below, so it is not clipped.
             .clipped()
             .contentShape(Rectangle())
-            // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes.
-            .simultaneousGesture(
-                zoomGestures(area: area), including: model.isCropping || model.isSelecting ? .subviews : .all
-            )
+            // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes, lines and notes. The
+            // crop handles keep the picture still.
+            .simultaneousGesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
             .gesture(
                 TwoFingerPan { translation in
                     isTwoFingerPanning = true
@@ -126,7 +130,8 @@ struct EditorCanvas: View {
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
             .onChange(of: model.selection) { barOffset = .zero }
         }
-        .onChange(of: model.isCropping || model.isSelecting) {
+        // The crop view is another picture, so the zoom starts over. Hide, Draw and Text keep it.
+        .onChange(of: model.isCropping) {
             withAnimation(reduceMotion ? nil : .snappy) {
                 zoom = 1
                 pan = .zero
@@ -134,19 +139,32 @@ struct EditorCanvas: View {
         }
     }
 
+    /// The layout of the picture on screen, from the document the shown preview was rendered from. The ring, the
+    /// overlays and the bars are laid out from it, so they stay on the picture while a newer render is in flight.
+    private var shownComposition: Composition {
+        Layout.composition(for: model.previewDocument ?? model.document)
+    }
+
+    /// Whether the picture on screen has the edit's layout. Boxes, lines, arrows and notes map touches through the
+    /// edit's crop and turn, so they wait out the render after a layout, crop or turn change.
+    private var layoutIsShown: Bool {
+        guard let shown = model.previewDocument else { return true }
+        return Layout.composition(for: shown) == Layout.composition(for: model.document)
+    }
+
     /// Where the screenshot the tools act on sits in the displayed render, and its tilt. Nil while cropping, when the
-    /// render is that screenshot alone.
+    /// render is that screenshot alone, and while a screenshot just added is not in the render yet.
     private func activePlacement(fitted: CGSize) -> (placement: Placement, scale: CGFloat)? {
         guard !model.isCropping else { return nil }
-        let composition = Layout.composition(for: model.document)
+        let composition = shownComposition
         guard let placement = composition.placement(of: model.document.activeImageID) else { return nil }
         return (placement, fitted.width / CGFloat(max(composition.size.width, 1)))
     }
 
-    /// With two or more screenshots, a coral ring marks the one the tools act on.
+    /// With two or more screenshots on screen, a coral ring marks the one the tools act on.
     @ViewBuilder
     private func activeRing(fitted: CGSize) -> some View {
-        if model.document.images.count > 1, let active = activePlacement(fitted: fitted) {
+        if shownComposition.placements.count > 1, let active = activePlacement(fitted: fitted) {
             let placement = active.placement
             let k = active.scale
             let card = placement.cardRect
@@ -166,7 +184,7 @@ struct EditorCanvas: View {
     /// that lies over another one keeps the active one, so the mark can be picked and moved.
     private func activateImage(at point: CGPoint, fitted: CGSize) {
         guard model.document.images.count > 1, !model.isCropping else { return }
-        let composition = Layout.composition(for: model.document)
+        let composition = shownComposition
         let k = CGFloat(composition.size.width) / max(fitted.width, 1)
         let canvasPoint = CGPoint(x: point.x * k, y: point.y * k)
         guard let under = composition.placement(at: canvasPoint), under.imageID != model.document.activeImageID
@@ -269,7 +287,7 @@ struct EditorCanvas: View {
     /// tap on it never moves the picture. It sits next to what is picked, and its handle drags it out of the way.
     @ViewBuilder
     private func redactionBar(area: CGSize) -> some View {
-        if let preview = model.preview, model.panel == nil, !model.isReshaping {
+        if let preview = model.preview, model.panel == nil, !model.isReshaping, layoutIsShown {
             let fitted = fittedSize(of: preview, in: area)
             if let selected = model.selectedRedaction {
                 let box = boxFrame(selected.rect, fitted: fitted, area: area)
@@ -354,12 +372,19 @@ struct EditorCanvas: View {
     /// and the other screenshots except while cropping.
     private func imageFrame(in displaySize: CGSize) -> CGRect {
         guard !model.isCropping else { return CGRect(origin: .zero, size: displaySize) }
-        let composition = Layout.composition(for: model.document)
+        let composition = shownComposition
         guard let placement = composition.placement(of: model.document.activeImageID) else {
             return CGRect(origin: .zero, size: displaySize)
         }
         return SelectionGeometry.imageFrame(
             canvas: composition.size, imageRect: placement.imageRect, displaySize: displaySize)
+    }
+
+    /// Whether the preview has every pixel of its render, so a deep zoom shows them square. The smaller preview of a
+    /// drag is smoothed instead, so it never looks pixelated.
+    private func isFullSize(_ preview: CGImage) -> Bool {
+        let full = Renderer.outputSize(canvas: shownComposition.size)
+        return preview.width >= full.width && preview.height >= full.height
     }
 
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
@@ -383,6 +408,7 @@ struct EditorCanvas: View {
     private func updatePreviewResolution(_ area: CGSize) {
         let screenPixels = Int((max(area.width, area.height) * displayScale).rounded(.up))
         model.previewMaxPixel = zoom > Self.fullResolutionZoom ? nil : screenPixels
+        model.previewGestureMaxPixel = Self.gestureDetail * screenPixels
     }
 
     private func zoomGestures(area: CGSize) -> some Gesture {

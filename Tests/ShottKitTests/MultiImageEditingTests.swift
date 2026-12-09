@@ -199,6 +199,29 @@ struct MultiImageEditingTests {
         #expect(off?.imageID == doc.images[0].id, "Off every card, the active screenshot reads it")
     }
 
+    /// The canvas lays the ring and the overlays out from the document the shown preview was rendered from. While a
+    /// layout change renders, that is still the old layout, so they stay on the picture on screen; then it catches up.
+    @Test func thePreviewKeepsTheDocumentItWasRenderedFrom() async throws {
+        let model = try makeModel([shot(100, 200), shot(100, 200)])
+        #expect(await previewCatchesUp(model), "The first render never finished")
+        let row = model.document
+        model.apply { $0.arrangement.style = .column }
+        #expect(model.previewDocument == row, "Until the column renders, the picture on screen is the row")
+        #expect(await previewCatchesUp(model), "The column never rendered")
+        let shown = try #require(model.previewDocument)
+        let preview = try #require(model.preview)
+        let size = Renderer.outputSize(canvas: Layout.composition(for: shown).size, maxPixel: 400)
+        #expect(preview.width == size.width && preview.height == size.height, "The preview has its document's shape")
+    }
+
+    private func previewCatchesUp(_ model: EditorModel) async -> Bool {
+        for _ in 0..<200 {
+            if model.previewDocument == model.document { return true }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return false
+    }
+
     /// A screenshot taken out of a saved edit takes its pixels with it.
     @Test func aSaveRemovesThePixelsOfADeletedScreenshot() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(
