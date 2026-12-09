@@ -7,12 +7,14 @@ import Testing
 /// Renders of fixed edits, held to the exact pixels they had before several images could share one edit. A change to
 /// the render pipeline that moves one pixel of a one-image edit fails here.
 struct GoldenRenderTests {
-    /// Taken from CI run 47837856600, before the model held several images.
+    /// "plain", "bare-small" and "solid" are from CI run 47837856600, before the model held several images. "marked"
+    /// and "marked-small" are from CI run 48229634223, after marks moved onto the canvas over the backdrop
+    /// (docs/design/canvas-marks.md).
     static let expected: [String: String] = [
         "plain": "90x180-66c17fa171a8c6573b53ffbc836fa6d2",
         "bare-small": "200x104-1ed6430565e043090db611a1eb9cc4cd",
-        "marked": "314x314-68b46929c921a8477feb33e32da6103b",
-        "marked-small": "180x180-199ffa29970ab7919473df7dc644dc97",
+        "marked": "314x314-61fba87de11464e4c111d25031544568",
+        "marked-small": "180x180-6dc4a30d84b8581d8b1b3a318e36258f",
         "solid": "136x242-6f56dc623f0cdb16c0654e4eb057effb",
     ]
 
