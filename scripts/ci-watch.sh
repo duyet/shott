@@ -9,6 +9,11 @@ while :; do
   if [ "$status" = completed ]; then
     jobs=$(gh run view "$id" --json jobs -q '.jobs[] | "\(.name)=\(.conclusion)"')
     if echo "$jobs" | grep -q '=cancelled' && [ $reruns -lt 3 ]; then
+      # A newer run of the same workflow on the same branch cancelled this one (concurrency): never rerun it, or the
+      # rerun cancels the newer run in turn.
+      read -r wf branch <<<"$(gh run view "$id" --json workflowDatabaseId,headBranch -q '"\(.workflowDatabaseId) \(.headBranch)"')"
+      newest=$(gh run list --workflow "$wf" --branch "$branch" --limit 1 --json databaseId -q '.[0].databaseId')
+      if [ -n "$newest" ] && [ "$newest" != "$id" ]; then echo "superseded by run $newest"; exit 3; fi
       reruns=$((reruns+1)); echo "rerun $reruns (cancelled, usually runner capacity)"; gh run rerun "$id" --failed; sleep 30; continue
     fi
     echo "$jobs"
