@@ -68,13 +68,13 @@ final class TextFlowTests: XCTestCase {
                 let button = app.buttons["note.style.\(style)"]
                 XCTAssertTrue(button.waitForExistence(timeout: 5), style)
                 button.tap()
-                XCTAssertTrue(button.isSelected, "A tap on a style picks it for the note")
+                XCTAssertTrue(button.waitUntilSelected(), "A tap on a style picks it for the note")
                 attachScreenshot("Label style \(style)\(suffix)", app)
                 if suffix.isEmpty { attachScreenshot("gif-label-0\(index + 4)", app) }
             }
             app.buttons["note.style.label"].tap()
             app.buttons["note.font.serif"].tap()
-            XCTAssertTrue(app.buttons["note.font.serif"].isSelected, "A tap on a font picks it")
+            XCTAssertTrue(app.buttons["note.font.serif"].waitUntilSelected(), "A tap on a font picks it")
             app.buttons["note.tint.blue"].tap()
             attachScreenshot("Label serif blue\(suffix)", app)
 

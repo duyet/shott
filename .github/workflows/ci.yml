@@ -254,6 +254,15 @@ jobs:
           # typing ends it (TextFlowTests, LandscapeTests). Mark the tip as seen.
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true || true
+          # A freshly booted iPad sometimes refuses the runner's first launch ("Failed to launch", "Failed to get launch
+          # progress"). Install and open the app once, so the first test finds it ready.
+          APP=$(find DerivedData/Build/Products -maxdepth 2 -path "*iphonesimulator/Shott.app" | head -1)
+          if [ -n "$APP" ]; then
+            xcrun simctl install "$UDID" "$APP" || true
+            xcrun simctl launch "$UDID" oneni.shott.app || true
+            sleep 5
+            xcrun simctl terminate "$UDID" oneni.shott.app || true
+          fi
 
       - name: iPad UI tests
         if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
