@@ -1041,7 +1041,10 @@ struct EditorModelTests {
 
         model.beginGesture()
         #expect(await previewLongSide(of: model, is: full), "A drag that changed nothing keeps the sharp picture")
-        model.apply { $0.backdrop?.shadow = $0.backdrop?.shadow == 0.3 ? 0.6 : 0.3 }
+        model.apply {
+            let shadow = $0.backdrop?.shadow
+            $0.backdrop?.shadow = shadow == 0.3 ? 0.6 : 0.3
+        }
         #expect(await previewLongSide(of: model, is: 20), "A move of the drag renders at the cap")
         model.endGesture()
         #expect(await previewLongSide(of: model, is: full), "The full size comes back when the drag ends")
