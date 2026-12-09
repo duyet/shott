@@ -53,6 +53,10 @@ Run the **Shott** scheme on an iOS 26 simulator. The app uses Swift 6, Apple fra
 
 CI builds and tests every push to `main`. The UI tests attach their captures to the run as the `ui-screenshots` artifact.
 
+Before pushing, run the checks CI runs: `scripts/check-rules.sh` for the code rules in `AGENTS.md`,
+`scripts/swift-format.sh lint` for style (Docker; `fix` rewrites in place), and actionlint for the workflows.
+`scripts/ci-watch.sh <run-id>` waits on a run and reruns jobs cancelled for lack of a runner.
+
 ## Release flow
 
 1. Commits on `main` use semantic prefixes, such as `feat(ui):` and `fix(kit):`.
