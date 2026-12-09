@@ -1,7 +1,10 @@
 import CoreGraphics
 
 enum Renderer {
-    /// For each screenshot turn, crop, redactions, strokes, arrows and text, then the backdrop under every card.
+    /// For each screenshot turn, crop and redactions, then the backdrop under every card, then every screenshot's
+    /// strokes, arrows and text over all of them. A mark belongs to its screenshot and is placed through that
+    /// screenshot's place on the canvas, so it moves with it, but it is not cut by the crop or the card: it can sit on
+    /// the backdrop. With one screenshot and no backdrop the canvas is the crop, so a mark past it is cut there.
     /// Preview and export both call this, so they cannot drift. maxPixel caps the longest output side; everything is
     /// laid out at that size rather than downscaled afterwards. Throws when a redaction cannot be burned in, so a
     /// caller can never export the unredacted pixels. `cache` lets renders of one edit share the burned-in shots. It
@@ -15,7 +18,13 @@ enum Renderer {
         let composition = Layout.composition(for: doc)
         let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel, budget: outputBudget(for: doc))
         if doc.images.count == 1, doc.backdrop == nil {
-            return try Raster.scaled(marked(doc.images[0], size: outSize, cache: cache), to: outSize)
+            let image = doc.images[0]
+            let turned = image.orientedSize
+            return try Raster.scaled(
+                MarkRenderer.marked(
+                    burned(image, cache: cache), strokes: image.strokes, arrows: image.arrows, notes: image.texts,
+                    crop: Layout.effectiveCrop(image), shortSide: Double(min(turned.width, turned.height)),
+                    size: outSize), to: outSize)
         }
         let sx = Double(outSize.width) / Double(composition.size.width)
         let sy = Double(outSize.height) / Double(composition.size.height)
@@ -23,25 +32,22 @@ enum Renderer {
             CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy)
         }
         let cards = try zip(doc.images, composition.placements).map { image, placement in
-            let imageRect = scaled(placement.imageRect)
-            let size = PixelSize(
-                width: max(Int(imageRect.width.rounded()), 1), height: max(Int(imageRect.height.rounded()), 1))
-            return BackdropRenderer.Card(
-                image: try marked(image, size: size, cache: cache), imageRect: imageRect,
+            BackdropRenderer.Card(
+                image: try burned(image, cache: cache), imageRect: scaled(placement.imageRect),
                 cardRect: scaled(placement.cardRect), rotation: placement.rotation)
         }
         return try BackdropRenderer.render(
-            cards: cards, backdrop: doc.backdrop, canvas: outSize, photos: photos, cache: cache)
+            cards: cards, backdrop: doc.backdrop, canvas: outSize, photos: photos, cache: cache
+        ) { ctx in
+            for (image, placement) in zip(doc.images, composition.placements) {
+                drawMarks(of: image, at: placement, sx: sx, sy: sy, in: ctx)
+            }
+        }
     }
 
-    /// One screenshot turned, cropped and redacted, then drawn at `size` with its strokes, arrows and text on top.
-    private static func marked(_ image: ShotImage, size: PixelSize, cache: RenderCache?) throws -> CGImage {
-        let crop = Layout.effectiveCrop(image)
-        let redacted = try burned(image, crop: crop, cache: cache)
-        let turned = image.orientedSize
-        return try MarkRenderer.marked(
-            redacted, strokes: image.strokes, arrows: image.arrows, notes: image.texts, crop: crop,
-            shortSide: Double(min(turned.width, turned.height)), size: size)
+    /// One screenshot turned, cropped and redacted, at the crop's own size.
+    private static func burned(_ image: ShotImage, cache: RenderCache?) throws -> CGImage {
+        try burned(image, crop: Layout.effectiveCrop(image), cache: cache)
     }
 
     /// One screenshot turned, cropped to `crop` and redacted, from `cache` when it holds it. The preview, the
@@ -61,6 +67,33 @@ enum Renderer {
             return try Redactor.apply(cropLocalRedactions(image.redactions, crop: crop), to: cropped)
         }
         return try cache?.image(for: image, crop: crop, burn: burn) ?? burn()
+    }
+
+    /// One screenshot's marks on the canvas, in output pixels with a top-left origin: each point goes through the
+    /// screenshot's placement, its tilt included, then the output scale (`sx`, `sy`).
+    private static func drawMarks(
+        of image: ShotImage, at placement: Placement, sx: Double, sy: Double, in ctx: CGContext
+    ) {
+        let marks = MarkRenderer.Marks(image)
+        guard !marks.isEmpty else { return }
+        let turned = image.orientedSize
+        MarkRenderer.draw(
+            marks, shortSide: Double(min(turned.width, turned.height)), scale: placement.scale * min(sx, sy),
+            rotation: placement.rotation,
+            place: { point in
+                let canvas = canvasPoint(of: point, at: placement)
+                return CGPoint(x: canvas.x * sx, y: canvas.y * sy)
+            }, in: ctx)
+    }
+
+    /// Where a point of a screenshot's turned frame lands on the canvas. The same as `Placement.canvasPoint(of:)`, with
+    /// no turn applied to an untilted card, so a mark inside an untilted screenshot lands on the pixels it did when
+    /// marks were drawn on the screenshot itself.
+    static func canvasPoint(of point: PixelPoint, at placement: Placement) -> CGPoint {
+        let flat = CGPoint(
+            x: placement.imageRect.minX + (CGFloat(point.x) - CGFloat(placement.crop.x)) * placement.scale,
+            y: placement.imageRect.minY + (CGFloat(point.y) - CGFloat(placement.crop.y)) * placement.scale)
+        return placement.rotation == 0 ? flat : flat.applying(placement.transform)
     }
 
     /// The most pixels one render makes in the app, about 190 MB of bitmap. A full-size screenshot (at most 36 MP)

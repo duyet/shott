@@ -30,10 +30,11 @@ with the picture.
   The size follows the finger continuously, with no steps. Only the turn snaps: within 4 degrees of upright it snaps
   upright with a selection tap.
 - Size has two limits and nothing else: a small minimum (letters 2% of the picture's short side) and the picture
-  (the turned box never grows past the visible picture, `TextNoteLayout.largestSize`; the hard ceiling is letters as
+  (the turned box never grows past the canvas, backdrop included, `TextNoteLayout.largestSize`; the hard ceiling is letters as
   tall as the short side, `TextNoteLayout.maxSize`). Pinching the picked note is not used, so a pinch stays the canvas
   zoom.
-- The center stays inside the crop, so the note stays in reach. Two fingers pan and pinch.
+- The center stays on the canvas, so the note stays in reach. A note can sit on the backdrop
+  (`docs/design/canvas-marks.md`). Two fingers pan and pinch.
 
 ## Typing
 
@@ -80,8 +81,8 @@ with the picture.
 - `TextNoteLayout` places the lines, the pill or bands and the box, and turns the box's corners into the picture. The
   renderer, the hit test, the outline, the handle and the bar's placement all read it, so they cannot disagree.
 - `TextNoteRenderer` draws a note with CoreText, so emoji keep their colors. `MarkRenderer` draws arrows then text in
-  one bitmap, so `Renderer.render` is turn, crop, redactions, arrows, text, then backdrop. The crop shifts and clips a
-  note, and a smaller decode scales its center.
+  one pass over every card, so `Renderer.render` is turn, crop, redactions, backdrop and cards, then arrows and text.
+  The crop shifts a note but no longer cuts it, and a smaller decode scales its center.
 - A turn of the picture moves the center and keeps the words upright.
 - The last style, font, alignment, color and size are kept in `SharedContainer.defaults` (`SettingKey.textStyle`,
   `textFont`, `textAlign`, `textTint`, `textSize`). Reset editor choices clears them.

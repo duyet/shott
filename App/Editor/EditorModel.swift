@@ -407,6 +407,8 @@ final class EditorModel {
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
     /// edits in a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
     private(set) var isReshaping = false
+    /// The arrow a drag is drawing, so its end counts it as added once, and a move or a bend never does.
+    private var drawingArrowID: UUID?
     var isCropped: Bool { document.activeImage.crop != PixelRect(document.activeImage.orientedSize) }
 
     /// Whether the edit already has this tool's work, which the bar marks.
@@ -1152,6 +1154,7 @@ final class EditorModel {
         apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
         isReshaping = true
+        drawingArrowID = arrow.id
         return arrow
     }
 
@@ -1176,12 +1179,16 @@ final class EditorModel {
         if let arrow = selectedArrow, arrow.length < ArrowGeometry.minimumLength {
             apply { $0.activeImage.arrows.removeAll { $0.id == arrow.id } }
             selection = nil
+        } else if let arrow = selectedArrow, arrow.id == drawingArrowID {
+            analytics.track(.markAdded(.arrow, place: place(of: arrow.start)))
         }
+        drawingArrowID = nil
         endGesture()
     }
 
     /// Drops the arrow being drawn, when a second finger turns the drag into a pinch or a pan.
     func cancelArrowDrawing() {
+        drawingArrowID = nil
         if let id = selectedArrowID {
             apply { $0.activeImage.arrows.removeAll { $0.id == id } }
             selection = nil
@@ -1209,6 +1216,7 @@ final class EditorModel {
             style: arrowStyle, width: arrowWidth, tint: arrowTint)
         apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
+        analytics.track(.markAdded(.arrow, place: place(of: arrow.start)))
     }
 
     /// Sets the style for new arrows. When an arrow is picked, it switches that arrow too, as one undo step.
@@ -1289,6 +1297,7 @@ final class EditorModel {
             tint: strokeTints[kind] ?? .coral)
         selection = nil
         apply { $0.activeImage.strokes.append(stroke) }
+        analytics.track(.markAdded(MarkKind(kind), place: place(of: points[0])))
     }
 
     /// Picks a line, or lets go of the picked one. The Draw tool switches to the line's kind, so its controls are the
@@ -1444,6 +1453,8 @@ final class EditorModel {
             align: textAlign, tint: textTint)
         apply { $0.activeImage.texts.append(note) }
         selection = .text(note.id)
+        // The note the Text tool opens with is Shott's own step, not one the user added.
+        if !isAutomatic { analytics.track(.markAdded(.note, place: place(of: point))) }
         return note
     }
 
@@ -1560,14 +1571,13 @@ final class EditorModel {
         updateText(selected.id) { $0.size = fitted }
     }
 
-    /// `size` held between the smallest note and the biggest that still fits the picture's visible part. A note that
-    /// already overflows, with long words, may still shrink and is never forced smaller.
+    /// `size` held between the smallest note and the biggest that still fits the canvas: the picture with its
+    /// backdrop, since a note can sit on the backdrop. With no backdrop and one screenshot that is the visible part of
+    /// the picture. A note that already overflows, with long words, may still shrink and is never forced smaller.
     func clampedTextSize(_ size: Double, for note: TextNote) -> Double {
-        let crop = Layout.effectiveCrop(document.activeImage)
         let oriented = document.activeImage.orientedSize
         let largest = TextNoteLayout.largestSize(
-            of: note, fitting: CGSize(width: crop.width, height: crop.height),
-            shortSide: Double(min(oriented.width, oriented.height)))
+            of: note, fitting: canvasBounds.size, shortSide: Double(min(oriented.width, oriented.height)))
         return min(max(size, 0), max(largest, note.size))
     }
 
@@ -1627,6 +1637,52 @@ final class EditorModel {
             guard !Task.isCancelled else { return }
             self?.recognized = nil
         }
+    }
+
+    // MARK: Marks on the canvas
+
+    /// The whole canvas, the backdrop included, in the active screenshot's turned frame: image pixels, which may run
+    /// past the picture on every side. Marks are kept on it, so a handle never leaves the screen. A tilted card's
+    /// canvas is the upright box around it. Without a backdrop, one screenshot's canvas is its crop.
+    var canvasBounds: CGRect {
+        let composition = Layout.composition(for: document)
+        guard let placement = composition.placement(of: document.activeImageID) else {
+            return Layout.effectiveCrop(document.activeImage).cgRect
+        }
+        let size = composition.size
+        let corners = [
+            CGPoint.zero, CGPoint(x: size.width, y: 0), CGPoint(x: size.width, y: size.height),
+            CGPoint(x: 0, y: size.height),
+        ].map(placement.imagePoint(of:))
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+    }
+
+    /// `point`, in the active screenshot's turned frame, held on the canvas.
+    func onCanvas(_ point: CGPoint) -> CGPoint {
+        let bounds = canvasBounds
+        return CGPoint(
+            x: min(max(point.x, bounds.minX), bounds.maxX), y: min(max(point.y, bounds.minY), bounds.maxY))
+    }
+
+    /// Whether a mark that starts at `point` starts on the active screenshot or on the backdrop around it.
+    private func place(of point: PixelPoint) -> MarkPlace {
+        Layout.effectiveCrop(document.activeImage).cgRect.contains(point.cgPoint) ? .image : .backdrop
+    }
+
+    /// Whether a line, an arrow or a note of the active screenshot is within `reach` image pixels of a canvas point. A
+    /// mark can lie over another screenshot, and a touch on it keeps its own screenshot active.
+    func activeMarkTouches(canvasPoint: CGPoint, reach: Double) -> Bool {
+        guard let placement = Layout.composition(for: document).placement(of: document.activeImageID) else {
+            return false
+        }
+        let point = PixelPoint(placement.imagePoint(of: canvasPoint))
+        let image = document.activeImage
+        return topStroke(at: point, reach: reach) != nil
+            || image.arrows.contains { touches($0, at: point, reach: reach) }
+            || image.texts.contains {
+                TextNoteLayout($0, shortSide: shortSide).contains(point.cgPoint, margin: CGFloat(reach))
+            }
     }
 
     /// Where a point of the active screenshot's turned frame lands on the canvas. A press takes this when it starts,

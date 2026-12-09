@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Text notes on the image, with no panel open and in the Text tool. With the tool open a tap on the bare image adds
-/// a note there and starts typing. A tap on a note picks it, a tap on the picked note types in it, and a drag moves
-/// it. The picked note shows its box and one corner handle that sizes and turns it at once. The render already shows
-/// the words, so this view draws only the box and the handle.
+/// Text notes on the image and the backdrop around it, with no panel open and in the Text tool. With the tool open a
+/// tap anywhere on the canvas off a note adds a note there. A tap on a note picks it, a tap on the picked note types
+/// in it, and a drag moves it. The picked note shows its box and one corner handle that sizes and turns it at once.
+/// The render already shows the words, so this view draws only the box and the handle.
 struct NoteOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -267,11 +267,9 @@ struct NoteOverlay: View {
         return path
     }
 
-    /// Keeps a center inside the crop, so the note stays in reach.
+    /// Keeps a center on the canvas, so the note stays in reach. It may sit on the backdrop.
     private func clamped(_ point: CGPoint) -> CGPoint {
-        let bounds = crop.cgRect
-        return CGPoint(
-            x: min(max(point.x, bounds.minX), bounds.maxX), y: min(max(point.y, bounds.minY), bounds.maxY))
+        model.onCanvas(point)
     }
 
     /// The note with its handle moved by `moved` image pixels: the handle's distance from the center sets the size,

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Free lines on the image. In the Draw tool with Pen or Marker a one-finger drag draws a line, shown live under the
-/// finger and added as one undo step when it lifts; with Eraser a drag takes away every line and arrow it touches.
-/// A tap picks a line or an arrow. With no panel open a tap on a line picks it and a drag on it moves it, and in Draw
-/// the picked line moves the same way. The render already shows the lines, so this view draws only the one in
-/// progress and the frame around the picked one.
+/// Free lines on the image and the backdrop around it. In the Draw tool with Pen or Marker a one-finger drag anywhere
+/// on the canvas draws a line, shown live under the finger and added as one undo step when it lifts; with Eraser a drag
+/// takes away every line and arrow it touches. A tap picks a line or an arrow. With no panel open a tap on a line
+/// picks it and a drag on it moves it, and in Draw the picked line moves the same way. The render already shows the
+/// lines, so this view draws only the one in progress and the frame around the picked one.
 struct StrokeOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -162,7 +162,8 @@ struct StrokeOverlay: View {
         }
     }
 
-    /// The line under the finger, drawn with the same geometry the render uses and clipped to the picture.
+    /// The line under the finger, drawn with the same geometry the render uses. Like the render, it is not cut at the
+    /// picture's edge: a line can run onto the backdrop.
     private var livePath: some View {
         let (kind, tint, width) = model.activeStroke
         let lineWidth = CGFloat(StrokeGeometry.lineWidth(kind, width: width, shortSide: shortSide)) * scale
@@ -176,10 +177,6 @@ struct StrokeOverlay: View {
             .opacity(kind == .marker ? Double(StrokeRenderer.markerAlpha) : 1)
             .blendMode(kind == .marker ? .multiply : .normal)
             .frame(width: displaySize.width, height: displaySize.height, alignment: .topLeading)
-            .mask {
-                Rectangle().frame(width: imageFrame.width, height: imageFrame.height).position(
-                    x: imageFrame.midX, y: imageFrame.midY)
-            }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

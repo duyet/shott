@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Arrows on the image, with no panel open and in Draw's Arrow mode. In that mode a drag draws an arrow. A tap on
-/// an arrow picks it, and a drag on it moves it. The picked arrow has three handles: its ends aim it and its middle
-/// bends it. The render already shows the arrows, so this view draws only the handles.
+/// Arrows on the image and the backdrop around it, with no panel open and in Draw's Arrow mode. In that mode a drag
+/// draws an arrow, from anywhere on the canvas. A tap on an arrow picks it, and a drag on it moves it. The picked
+/// arrow has three handles: its ends aim it and its middle bends it. Its points stay on the canvas, so no handle
+/// leaves the screen. The render already shows the arrows, so this view draws only the handles.
 struct ArrowOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -229,12 +230,10 @@ struct ArrowOverlay: View {
     }
 
     private func clamped(_ point: CGPoint) -> CGPoint {
-        let bounds = crop.cgRect
-        return CGPoint(
-            x: min(max(point.x, bounds.minX), bounds.maxX), y: min(max(point.y, bounds.minY), bounds.maxY))
+        model.onCanvas(point)
     }
 
-    /// `point` moved by `delta` image pixels, kept inside the crop so its handle stays in reach.
+    /// `point` moved by `delta` image pixels, kept on the canvas so its handle stays in reach.
     private func shifted(_ point: PixelPoint, by delta: CGSize) -> PixelPoint {
         PixelPoint(clamped(CGPoint(x: point.x + Double(delta.width), y: point.y + Double(delta.height))))
     }
@@ -252,9 +251,9 @@ struct ArrowOverlay: View {
         }
     }
 
-    /// A move that keeps both ends of the arrow inside the crop. An arrow the crop already cuts moves freely.
+    /// A move that keeps both ends of the arrow on the canvas. An arrow the canvas already cuts moves freely.
     private func limited(_ moved: CGSize, for arrow: Arrow) -> CGSize {
-        let bounds = crop.cgRect
+        let bounds = model.canvasBounds
         func fit(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
             low > high ? value : min(max(value, low), high)
         }

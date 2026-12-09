@@ -242,7 +242,8 @@ enum ArrowStyle: String, Codable, CaseIterable, Sendable {
     case double
 }
 
-/// An arrow drawn over the screenshot. Its points are in the turned frame, as redaction rects are.
+/// An arrow drawn over the screenshot. Its points are in the turned frame, as redaction rects are, and may fall outside
+/// the picture, on the backdrop.
 struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var start: PixelPoint
@@ -279,8 +280,8 @@ enum StrokeKind: String, Codable, CaseIterable, Sendable {
     case marker
 }
 
-/// A line drawn with a finger. Its points are in image pixels in the turned frame, as arrow points are. They are
-/// simplified once, when the finger lifts (`StrokeGeometry.simplified`).
+/// A line drawn with a finger. Its points are in image pixels in the turned frame, as arrow points are, and may fall
+/// outside the picture, on the backdrop. They are simplified once, when the finger lifts (`StrokeGeometry.simplified`).
 struct Stroke: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var kind: StrokeKind
@@ -326,8 +327,8 @@ enum TextAlign: String, Codable, CaseIterable, Sendable {
     case leading, center, trailing
 }
 
-/// Words placed on the screenshot. The center is in the turned frame, as arrow points are. A turn of the picture
-/// moves the center and keeps the words upright.
+/// Words placed on the screenshot or the backdrop around it. The center is in the turned frame, as arrow points are,
+/// and may fall outside the picture. A turn of the picture moves the center and keeps the words upright.
 struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
     let id: UUID
     var string: String
@@ -404,7 +405,8 @@ struct ImageState: Codable, Equatable, Sendable {
     var redactions: [Redaction]
     /// Clockwise quarter turns from the source. Crop and redactions are in that orientation. Old saves omit it.
     var quarters: Int
-    /// Drawn on top of the redacted screenshot. Edits saved before arrows existed omit it.
+    /// Drawn over every screenshot, on the canvas, placed through this one's place. Edits saved before arrows existed
+    /// omit it.
     var arrows: [Arrow]
     /// Drawn over the arrows. Edits saved before text existed omit it.
     var texts: [TextNote]

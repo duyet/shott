@@ -34,6 +34,23 @@ enum ScanOutcome: String, Sendable {
     case hidden, none, failed
 }
 
+/// What a new mark is: a pen or marker line, an arrow or a text note.
+enum MarkKind: String, Sendable {
+    case pen, marker, arrow, note
+
+    init(_ kind: StrokeKind) {
+        switch kind {
+        case .pen: self = .pen
+        case .marker: self = .marker
+        }
+    }
+}
+
+/// Where a new mark starts: on the screenshot, or on the backdrop around it.
+enum MarkPlace: String, Sendable {
+    case image, backdrop
+}
+
 /// One anonymous event. Every property is a short label chosen in code. Nothing typed, recognized or read from an
 /// image goes in here.
 struct AnalyticsEvent: Equatable, Sendable, Codable {
@@ -52,6 +69,7 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
         case editorClosed = "editor_closed"
         case textCopied = "text_copied"
         case crashReported = "crash_reported"
+        case markAdded = "mark_added"
     }
 
     let name: Name
@@ -69,6 +87,10 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
     static func toolOpened(_ tool: EditorTool) -> Self { Self(.toolOpened, ["tool": tool.rawValue]) }
     static func redactionAdded(style: RedactStyle, scope: RedactScope) -> Self {
         Self(.redactionAdded, ["style": style.rawValue, "scope": scope.rawValue])
+    }
+    /// A line, an arrow or a note was added, and whether it starts on the screenshot or on the backdrop.
+    static func markAdded(_ kind: MarkKind, place: MarkPlace) -> Self {
+        Self(.markAdded, ["kind": kind.rawValue, "place": place.rawValue])
     }
     /// One look for private details: what started it, how it ended, a coarse bucket of how many details were hidden
     /// (never what they were) and a band for how long Vision took.

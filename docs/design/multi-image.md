@@ -11,7 +11,7 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - No field that must stay nil. Every caller migrates in one wave.
 
 ## Render (one pipeline)
-- `Renderer.render` stays the only entry. One image: today's path, byte-identical. Several: each image burns (turn, crop, hide, arrows, text) at the size it is drawn, `Layout.composition` places the cards, `BackdropRenderer` draws the backdrop and N cards (shadow, radius, inset per card). No backdrop: transparent canvas with the gaps.
+- `Renderer.render` stays the only entry. One image: today's path, byte-identical. Several: each image burns (turn, crop, hide) at the size it is drawn, and its arrows, text and lines are drawn over every card afterwards (`canvas-marks.md`), `Layout.composition` places the cards, `BackdropRenderer` draws the backdrop and N cards (shadow, radius, inset per card). No backdrop: transparent canvas with the gaps.
 - Cascade: cards overlap by about a third with a small alternating tilt; later images on top; the active one does not jump to the top.
 - Memory: the decode budget is shared across images (budget / count, floor so text stays legible), unit-tested. The output budget stays 48 MP in the app. The share extension stays one image in v1 (killed near 120 MB) but builds with the new model.
 

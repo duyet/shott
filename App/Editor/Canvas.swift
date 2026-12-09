@@ -162,18 +162,29 @@ struct EditorCanvas: View {
         }
     }
 
-    /// A touch on another screenshot makes it the one the tools act on.
+    /// A touch on another screenshot makes it the one the tools act on. A touch on a mark of the active screenshot
+    /// that lies over another one keeps the active one, so the mark can be picked and moved.
     private func activateImage(at point: CGPoint, fitted: CGSize) {
         guard model.document.images.count > 1, !model.isCropping else { return }
         let composition = Layout.composition(for: model.document)
         let k = CGFloat(composition.size.width) / max(fitted.width, 1)
-        guard let under = composition.placement(at: CGPoint(x: point.x * k, y: point.y * k)) else { return }
+        let canvasPoint = CGPoint(x: point.x * k, y: point.y * k)
+        guard let under = composition.placement(at: canvasPoint), under.imageID != model.document.activeImageID
+        else { return }
+        if let active = composition.placement(of: model.document.activeImageID) {
+            let reach = Double(Self.markReach * k / zoom / CGFloat(max(active.scale, 0.0001)))
+            if model.activeMarkTouches(canvasPoint: canvasPoint, reach: reach) { return }
+        }
         model.activateImage(under.imageID)
     }
 
+    /// How far, in screen points, a touch on a mark of the active screenshot still counts as on it.
+    private static let markReach: CGFloat = 14
+
     /// Boxes, lines, arrows and text on the image. Hide draws and picks boxes, the Draw tool draws lines or arrows and
     /// erases, the Text tool adds and picks notes, and with no panel open a drag draws a box while a touch on a line,
-    /// an arrow or a note picks or moves it.
+    /// an arrow or a note picks or moves it. Each overlay covers the whole render, so lines, arrows and notes can be
+    /// drawn and picked on the backdrop too; a box stays on the screenshot.
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
         let frame = imageFrame(in: fitted)

@@ -14,7 +14,7 @@ Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, nex
 
 ## Render
 - StrokeGeometry: Catmull-Rom smoothing to a CGPath (pure, shared by renderer, live preview and hit test).
-- StrokeRenderer: pen = opaque round-capped stroke with the arrows' thin contrast edge off (pens look like ink); marker = flat caps, 40% alpha, multiply blend, so text under it stays readable. Order: turn, crop, redactions, marker strokes, pen strokes, arrows, text, backdrop. A turn rotates points; crop shifts and clips; a smaller decode scales them.
+- StrokeRenderer: pen = opaque round-capped stroke with the arrows' thin contrast edge off (pens look like ink); marker = flat caps, 40% alpha, multiply blend, so text under it stays readable. Order: turn, crop, redactions, backdrop and cards, then marker strokes, pen strokes, arrows, text over every card. A turn rotates points; crop shifts them but no longer cuts them (`docs/design/canvas-marks.md`); a smaller decode scales them.
 - While the finger moves, the canvas draws the stroke in progress with StrokeGeometry as a SwiftUI Path over the image (same geometry), and commits it to the document on lift (one undo step). No full render per touch.
 
 ## Gestures

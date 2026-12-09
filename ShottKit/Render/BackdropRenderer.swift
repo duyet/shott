@@ -27,10 +27,11 @@ enum BackdropRenderer {
     }
 
     /// The cards in order, later ones on top. With no backdrop the canvas stays transparent around the screenshots,
-    /// which are drawn bare: no margin, corners or shadow.
+    /// which are drawn bare: no margin, corners or shadow. `overlay` draws over every card, in canvas pixels with a
+    /// top-left origin, inside the backdrop's rounded corners: the marks go there, so they draw on the backdrop too.
     static func render(
         cards: [Card], backdrop: Backdrop?, canvas: PixelSize, photos: PhotoBackdropStore = .shared,
-        cache: RenderCache? = nil
+        cache: RenderCache? = nil, overlay: (CGContext) -> Void = { _ in }
     ) throws -> CGImage {
         let ctx = try Raster.makeContext(width: canvas.width, height: canvas.height)
         let bounds = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
@@ -61,6 +62,11 @@ enum BackdropRenderer {
             }
             ctx.restoreGState()
         }
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: bounds.height)
+        ctx.scaleBy(x: 1, y: -1)
+        overlay(ctx)
+        ctx.restoreGState()
         return try Raster.finish(ctx)
     }
 

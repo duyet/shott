@@ -107,6 +107,36 @@ final class DrawFlowTests: XCTestCase {
         attachScreenshot("Draw hold copies", app)
     }
 
+    /// With a backdrop, a drag on the backdrop beside the screenshot draws a line there: marks are not held to the
+    /// screenshot.
+    func testDrawingALineOnTheBackdrop() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+
+        let backdrop = app.buttons["tool.backdrop"]
+        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+        backdrop.tap()
+        let gradient = app.buttons["gradient.2"]
+        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
+        gradient.tap()
+        app.buttons["panel.done"].tap()
+
+        app.buttons["tool.draw"].tap()
+        let surface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Draw tool offers the whole render to draw on")
+        // The surface is the whole render. Its top few percent are the backdrop's padding above the screenshot.
+        drag(app, in: surface.frame, from: CGVector(dx: 0.15, dy: 0.025), to: CGVector(dx: 0.85, dy: 0.03))
+        XCTAssertTrue(stroke(app, 0).waitForExistence(timeout: 10), "A drag on the backdrop draws a line")
+        attachScreenshot("Draw-on-backdrop", app)
+
+        app.buttons["panel.done"].tap()
+        stroke(app, 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(
+            app.buttons["stroke.delete"].waitForExistence(timeout: 5),
+            "A line on the backdrop is picked like any other")
+    }
+
     private func stroke(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
         app.descendants(matching: .any)["editor.stroke.\(index)"].firstMatch
     }

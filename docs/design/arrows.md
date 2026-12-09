@@ -22,7 +22,8 @@ An arrow points at one thing in a screenshot. It is drawn over the redacted pict
 - The picked arrow shows three round handles (white with a coral ring, like a box's corners): start, middle, end.
   The ends aim it. The middle bends it: the curve is a quadratic that passes through the handle, so the handle
   always sits on the arrow. Moving an end carries the bend with it, and a straight arrow stays straight.
-- Points stay inside the crop, so no handle goes out of reach. Two fingers pan and pinch, as with boxes.
+- Points stay on the canvas, so no handle goes out of reach. An arrow can start, end or bend over the backdrop
+  (`docs/design/canvas-marks.md`). Two fingers pan and pinch, as with boxes.
 - One drag is one undo step. So is a style, a color, a width drag and Delete.
 
 ## Controls
@@ -49,8 +50,9 @@ An arrow points at one thing in a screenshot. It is drawn over the redacted pict
 
 - `Arrow` in `Models.swift`: id, start, control (the point the curve passes through) and end in image pixels in the
   turned frame, a style, a width and a `RedactTint`. `ShotDocument.arrows` defaults to empty for older Recents.
-- `ArrowGeometry` builds the path and `ArrowRenderer` draws it. `Renderer.render` draws arrows on the redacted shot,
-  shifted and clipped by the crop, before the backdrop. A turn rotates the points and a smaller decode scales them.
+- `ArrowGeometry` builds the path and `ArrowRenderer` draws it. `Renderer.render` draws arrows over every card,
+  placed through their screenshot's place on the canvas and not cut by the crop (`docs/design/canvas-marks.md`). A
+  turn rotates the points and a smaller decode scales them.
 
 - The last style, color and width are kept in `SharedContainer.defaults` (`SettingKey.arrowStyle`, `arrowTint`,
   `arrowWidth`). Reset editor choices clears them.
