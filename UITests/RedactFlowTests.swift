@@ -48,6 +48,12 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(
             app.buttons["redact.delete"].waitForExistence(timeout: 10), "A drag should add a selected redaction")
         attachScreenshot("2 Line erased", app)
+        // Issue #17: an erase with no wash is the ground around the box, so its first dot reads as no color.
+        let none = app.buttons["redact.tint.gray"].firstMatch
+        XCTAssertTrue(none.exists, "Erase keeps its colors inline")
+        XCTAssertEqual(none.label, "None", "With Erase the no-tint dot is named None, not Gray")
+        XCTAssertTrue(none.isSelected, "A new erase adds no wash")
+        attachScreenshot("Erase-none-dot", app)
 
         app.buttons["panel.done"].tap()
         let copy = app.buttons["export.copy"]

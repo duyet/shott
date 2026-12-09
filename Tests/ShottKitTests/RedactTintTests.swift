@@ -31,6 +31,13 @@ struct RedactTintTests {
         #expect(back.tint.rgb == 0x0A2CF5)
     }
 
+    /// Issue #17: an erase with Gray fills from the ground and adds no wash, so only Erase shows Gray as a clear
+    /// "None" dot. Under the other styles Gray is a gray wash and keeps its name.
+    @Test func onlyEraseShowsGrayAsNoColor() {
+        #expect(RedactStyle.erase.clearTint == .gray)
+        for style in RedactStyle.allCases where style != .erase { #expect(style.clearTint == nil) }
+    }
+
     /// A tint that is neither a preset nor a color must not open as some other color without a word.
     @Test(arguments: ["teal", "#12345", "#GGGGGG", "#+12345", ""])
     func anUnknownTintFailsToDecode(name: String) {

@@ -5,6 +5,9 @@ extension RedactStyle {
     var takesTint: Bool { self != .pixelate }
     /// Blur has a strength and pixelate a block size. Redact and erase leave nothing to tune.
     var takesStrength: Bool { self == .blur || self == .pixelate }
+    /// The tint that lays no wash under this style. An erase with Gray is the ground around the box and nothing
+    /// more, so its dot is drawn clear and named None. The other styles keep the Gray dot.
+    var clearTint: RedactTint? { self == .erase ? .gray : nil }
 }
 
 /// A tiny sample of what each style does to a word, so the choice reads at a glance.
@@ -141,21 +144,35 @@ extension RedactTint {
     }
 }
 
-/// One color as a dot, with a ring when it is the picked one. The dot sits in a 44 point target.
+/// One color as a dot, with a ring when it is the picked one. The dot sits in a 44 point target. A clear dot stands
+/// for no color: a thin ink ring with a slash and no fill.
 struct RedactColorDot: View {
     let color: Color
     let isSelected: Bool
     var size: CGFloat = 32
+    var isClear = false
 
     var body: some View {
         Circle()
-            .fill(color)
-            .overlay { Circle().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1) }
+            .fill(isClear ? Color.clear : color)
+            .overlay { Circle().strokeBorder(Theme.ink.opacity(isClear ? 1 : 0.15), lineWidth: isClear ? 1.5 : 1) }
+            .overlay { if isClear { ClearSlash().stroke(Theme.ink, lineWidth: 1.5) } }
             .padding(isSelected ? 4 : 0)
             .overlay { if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: 2) } }
             .frame(width: size, height: size)
             .frame(minWidth: Theme.target, minHeight: Theme.target)
             .contentShape(.circle)
+    }
+}
+
+/// The slash of a clear dot: one line from the lower left of the circle to its upper right.
+private struct ClearSlash: Shape {
+    func path(in rect: CGRect) -> Path {
+        let reach = min(rect.width, rect.height) / 2 * 0.7071
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX - reach, y: rect.midY + reach))
+        path.addLine(to: CGPoint(x: rect.midX + reach, y: rect.midY - reach))
+        return path
     }
 }
 
@@ -186,23 +203,25 @@ struct MoreColorsDot: View {
 /// The colors as one row of dots, for a box, a line, an arrow or a note. A tap picks a color through `pick`. A custom
 /// color shows as one more dot while it is the picked one. With `onMore` the row ends with a More colors dot that
 /// opens the fuller set of colors, and a hold on any dot opens it too. `current` is nil when no dot is the picked
-/// one. `prefix` starts each dot's identifier.
+/// one. `prefix` starts each dot's identifier. `clear` is the tint that means no color here: its dot is drawn clear
+/// and named None, under the identifier it always had.
 struct RedactTintSwatches: View {
     let swatches: [RedactTint]
     let current: RedactTint?
     var prefix = "redact"
     let pick: (RedactTint) -> Void
     var onMore: (() -> Void)?
+    var clear: RedactTint?
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(swatches, id: \.self) { tint in
                 let isSelected = tint == current
-                RedactColorDot(color: tint.color, isSelected: isSelected, size: 28)
+                RedactColorDot(color: tint.color, isSelected: isSelected, size: 28, isClear: tint == clear)
                     .frame(maxWidth: .infinity)
                     .gesture(hold.exclusively(before: TapGesture().onEnded { pick(tint) }))
                     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityLabel(tint.title)
+                    .accessibilityLabel(tint == clear ? "None" : tint.title)
                     .accessibilityAction { pick(tint) }
                     .accessibilityAction(named: "More colors") { onMore?() }
                     .accessibilityIdentifier("\(prefix).tint.\(tint.storage)")
@@ -249,7 +268,7 @@ struct RedactStyleOptions: View {
                 if style.takesTint {
                     RedactTintSwatches(
                         swatches: tint.swatches, current: tint, pick: { model.chooseRedactTint($0) },
-                        onMore: { showsColors = true })
+                        onMore: { showsColors = true }, clear: style.clearTint)
                 }
                 if style.takesStrength {
                     RedactStrengthSlider(model: model, style: style)
