@@ -969,12 +969,27 @@ final class EditorModel {
             x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
     }
 
-    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step.
+    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step. A tap on
+    /// the style already picked steps its strength instead (blur and pixelate), so the level changes without the
+    /// slider.
     func chooseRedactStyle(_ style: RedactStyle) {
+        let active = activeRedact
         redactStyle = style
         defaults.set(style.rawValue, forKey: SettingKey.redactStyle)
+        if style == active.style, style.takesStrength {
+            chooseRedactStrength(Self.nextStrength(after: active.strength))
+            return
+        }
         guard let selected = selectedRedaction, selected.style != style else { return }
         update(selected.id) { $0.style = style }
+    }
+
+    /// The levels a tap on the picked style steps through: the slider's two ends and its middle.
+    static let strengthSteps: [Double] = [0, 0.5, 1]
+
+    /// The next level up from `strength`, and the lowest one after the highest.
+    static func nextStrength(after strength: Double) -> Double {
+        strengthSteps.first { $0 > strength + 0.01 } ?? strengthSteps[0]
     }
 
     /// Sets how far new blurs spread. When a box is selected, it changes that box too, as one undo step.

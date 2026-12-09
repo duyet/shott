@@ -113,6 +113,7 @@ struct RedactStyleRow: View {
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityLabel(style.title)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityHint(isSelected && style.takesStrength ? "Tap again to change the strength" : "")
                 .accessibilityIdentifier("redact.style.\(style.rawValue)")
             }
         }

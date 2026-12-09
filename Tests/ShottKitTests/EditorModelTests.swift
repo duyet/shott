@@ -520,6 +520,49 @@ struct EditorModelTests {
         #expect(next.redactStrength == 0.4)
     }
 
+    /// Issue #17: a tap on the style a box already has steps its strength, soft, middle, strong and around again, so
+    /// the level of a blur changes from the blur button itself. Each tap is one undo step. A style with no strength
+    /// ignores the second tap, and a switch to another style keeps the strength.
+    @Test func aTapOnThePickedBlurStepsItsStrength() async throws {
+        let defaults = try makeDefaults()
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        await model.chooseRedactScope(.area)
+        await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
+        #expect(model.selectedRedaction?.style == .blur)
+        #expect(model.selectedRedaction?.strength == 1)
+
+        model.chooseRedactStyle(.blur)
+        #expect(model.selectedRedaction?.strength == 0, "After the strongest comes the softest")
+        model.chooseRedactStyle(.blur)
+        #expect(model.selectedRedaction?.strength == 0.5)
+        #expect(model.selectedRedaction?.style == .blur)
+
+        model.chooseRedactStyle(.pixelate)
+        #expect(model.selectedRedaction?.style == .pixelate)
+        #expect(model.selectedRedaction?.strength == 0.5, "Another style keeps the strength")
+        model.chooseRedactStyle(.pixelate)
+        #expect(model.selectedRedaction?.strength == 1)
+
+        model.chooseRedactStyle(.solid)
+        model.chooseRedactStyle(.solid)
+        #expect(model.selectedRedaction?.strength == 1, "Redact has no strength to step")
+
+        let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        #expect(next.redactStrength == 1, "The stepped strength is remembered for new boxes")
+
+        model.undo()
+        model.undo()
+        #expect(model.document.activeImage.redactions.first?.style == .pixelate)
+        #expect(model.document.activeImage.redactions.first?.strength == 0.5, "One tap is one undo step")
+    }
+
+    @Test func theStrengthStepsGoUpThenAround() {
+        #expect(EditorModel.nextStrength(after: 0) == 0.5)
+        #expect(EditorModel.nextStrength(after: 0.3) == 0.5)
+        #expect(EditorModel.nextStrength(after: 0.5) == 1)
+        #expect(EditorModel.nextStrength(after: 1) == 0)
+    }
+
     /// A drag that starts while Vision reads the words of the last move opens its own draft. The earlier look must not
     /// commit it, or one drag turns into many undo steps.
     @Test func aDragDuringTheLookAfterAMoveKeepsItsOwnDraft() async throws {
