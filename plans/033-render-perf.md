@@ -91,15 +91,17 @@ To run them again: `gh workflow run ci.yml --ref main -f perf=true`, then read t
 run skips `RenderABPerfTests`, `RenderPipelinePerfTests` and `theScanAgainstCheaperAsks` (they doubled the unit test
 step), so without `perf=true` these lines are not printed.
 
+Measured on CI run 48323511625 (2026-12-09), old and new alternately in one process, median of each. The scan comparison did not report; rerun with `gh workflow run ci.yml --ref main -f perf=true`.
+
 | Line | What | old ms | new ms | Held |
 |------|------|--------|--------|------|
-| `backdrop_step` | a padding step over a blurred 2048 px photo, two preview canvases | run | run | new under 0.8 of old |
-| `backdrop_blur` | the first blur of that photo, nothing kept | run | run | printed |
-| `redact_move` | one of five boxes moves on a 1179 x 2556 screenshot | run | run | new under 0.8 of old, same bytes |
-| `zoomed_box_burn` | the same through `Renderer.burned`, two boxes | run | run | new under 1.2 of old |
-| `edge_color` | the edge color of a full-size shot | run | run | new under 0.8 of old |
-| `blur_context` | `CIContext()` against `Raster.ciContext`, one 512 x 1024 blur | run | run | printed |
-| `scan` | the private-detail scan against two cheaper asks | run | run | printed |
+| `backdrop_step` | a padding step over a blurred 2048 px photo, two preview canvases | 523.74 ms | 6.61 ms | new under 0.8 of old |
+| `backdrop_blur` | the first blur of that photo, nothing kept | 699.09 ms | 230.08 ms | printed |
+| `redact_move` | one of five boxes moves on a 1179 x 2556 screenshot | 383.54 ms | 4.94 ms | new under 0.8 of old, same bytes |
+| `zoomed_box_burn` | the same through `Renderer.burned`, two boxes | 67.73 ms | 7.50 ms | new under 1.2 of old |
+| `edge_color` | the edge color of a full-size shot | 5.09 ms | 0.01 ms | new under 0.8 of old |
+| `blur_context` | `CIContext()` against `Raster.ciContext`, one 512 x 1024 blur | 620.27 ms | 634.27 ms | printed |
+| `scan` | the private-detail scan against two cheaper asks | not measured | not measured | printed |
 
 Other lines to read with them: `blur_look_mean_difference`, `blur_look_max_difference`,
 `blur_look_edges_max_difference`, `blur_picture_ms` and `blur_picture_side` (the new blur alone),
