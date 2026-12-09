@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.1.28](https://github.com/duyet/shott/compare/v0.1.27...v0.1.28) (2026-12-09)
+
+
+### Features
+
+* **editor:** add a More colors dot and an arrow edge color ([92c50b5](https://github.com/duyet/shott/commit/92c50b598dfa6e146a2a6c8b9cbf024ccba0060d)), closes [#37](https://github.com/duyet/shott/issues/37)
+
+
+### Bug Fixes
+
+* **editor:** keep a box on its words when the picture turns while Vision reads ([4d26360](https://github.com/duyet/shott/commit/4d26360cd1715efcc962b3c83596b2dd7f1f17b2))
+* **editor:** open a new screenshot with inset 0 ([e3570d5](https://github.com/duyet/shott/commit/e3570d5489bdc87d59fc48fd8f0c3b4ee2d744d4)), closes [#38](https://github.com/duyet/shott/issues/38)
+* **editor:** say when Copy could not keep the edit in Recent ([fce1bf7](https://github.com/duyet/shott/commit/fce1bf78be1c2fe6d1f8c3a22d7724f7ad32ac30))
+* **editor:** step the blur strength with a tap on the picked style ([26949d0](https://github.com/duyet/shott/commit/26949d0da50872d777ebfca190177f881997a99b)), closes [#17](https://github.com/duyet/shott/issues/17)
+* **tests:** use the rect's cgRect for its midpoint ([e8dbc43](https://github.com/duyet/shott/commit/e8dbc439c4c3f77a23e94f4937b892288b3937d8))
+
+
+### Performance
+
+* **render:** blur a backdrop once for every canvas, burn in only the changed box ([279f2dc](https://github.com/duyet/shott/commit/279f2dcb5b36d2976502ec16f86352a2677a8077))
+* **render:** explicit Metal blur context, blur source and edge color kept ([e2254df](https://github.com/duyet/shott/commit/e2254df7f51685c9778c9ea5e0794342fddf14e2))
+
+
+### Refactoring
+
+* **editor:** one image mapping shared by the touch overlays ([0da32da](https://github.com/duyet/shott/commit/0da32da1b8955e313fcb281e0eddcf1913f8d189))
+
 ## [0.1.27](https://github.com/duyet/shott/compare/v0.1.26...v0.1.27) (2026-12-09)
 
 
