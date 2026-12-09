@@ -19,7 +19,8 @@ struct TextEditingTests {
         try #require(UserDefaults(suiteName: "TextEditingTests.\(UUID().uuidString)"))
     }
 
-    /// Types words the way the field does: it starts editing the picked note, then one change per letter, then Done.
+    /// Types words the way the text view on the canvas does: it starts editing the picked note, then one change per
+    /// letter, then Done.
     private func type(_ words: String, in model: EditorModel) {
         if !model.isEditingText, let id = model.selectedTextID { model.editText(id) }
         for end in words.indices.dropFirst() + [words.endIndex] {
@@ -168,6 +169,32 @@ struct TextEditingTests {
         #expect(model.selectedText?.center == PixelPoint(x: 150, y: 200))
         model.undo()
         #expect(model.selectedText?.center == PixelPoint(x: 100, y: 100))
+    }
+
+    /// The corner handle works while the words are typed on the canvas: the note stays lifted under the text view
+    /// until the typing ends, and the size belongs to the typing's undo step.
+    @Test func theHandleSizesANoteWhileItIsTypedIn() async throws {
+        let model = try makeModel()
+        model.addText(at: PixelPoint(x: 100, y: 200))
+        let id = try #require(model.selectedTextID)
+        model.editText(id)
+        #expect(model.lift?.mark == .text(id) && model.lift?.isHeld == true, "Typing lifts the note")
+        model.setTextString("Hi")
+        let origin = try #require(model.beginTextReshape(id))
+        let token = model.lift?.token
+        var bigger = origin
+        bigger.size = origin.size + 0.3
+        model.setText(bigger)
+        model.finishTextGesture()
+        #expect(model.isEditingText, "The handle does not end the typing")
+        #expect(model.lift?.token == token && model.lift?.isHeld == true, "The note stays lifted while it is typed in")
+        model.setTextString("Hi there")
+        model.finishEditingText()
+        await model.renderIdle()
+        #expect(model.lift == nil, "The lift is let go once the preview has the note")
+        #expect(model.selectedText?.string == "Hi there" && model.selectedText?.size == bigger.size)
+        model.undo()
+        #expect(model.selectedText?.string == TextNote.placeholder && model.selectedText?.size == origin.size)
     }
 
     /// The last look is the next note's look, in this editor and the next one. Reset puts it back.

@@ -107,7 +107,8 @@ struct TextNoteLayout {
     }
 
     /// The room around the words: the label's pill, the edge of the plain and outline styles, the highlight's bands.
-    private static func padding(_ style: TextStyle, fontSize size: CGFloat) -> CGSize {
+    /// The editor's text view takes the same room, so its caret sits on the drawn words.
+    static func padding(_ style: TextStyle, fontSize size: CGFloat) -> CGSize {
         switch style {
         case .label: CGSize(width: size * 0.45, height: size * 0.22)
         case .plain: CGSize(width: size * 0.12, height: size * 0.12)
@@ -172,6 +173,11 @@ struct TextNoteLayout {
 
     /// The typeface at `size` pixels, bold or heavy so the words read at a glance.
     static func font(_ font: TextFont, size: CGFloat) -> CTFont {
+        uiFont(font, size: size) as CTFont
+    }
+
+    /// The same typeface as a `UIFont`, for the text view a note is typed in.
+    static func uiFont(_ font: TextFont, size: CGFloat) -> UIFont {
         let system: UIFont
         switch font {
         case .hand:
@@ -188,6 +194,6 @@ struct TextNoteLayout {
                 }
             system = base.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) } ?? base
         }
-        return system as CTFont
+        return system
     }
 }

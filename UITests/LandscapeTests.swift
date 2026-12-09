@@ -67,7 +67,8 @@ final class LandscapeTests: XCTestCase {
         attachScreenshot("Landscape Draw-pen")
         done.tap()
 
-        // The words are typed in a field at the top of the panel beside the image, so the keyboard never covers it.
+        // The words are typed on the note itself, and the picture keeps it above the keyboard. Done for the typing
+        // sits at the top of the panel beside the image.
         app.buttons["tool.text"].tap()
         let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
@@ -77,7 +78,7 @@ final class LandscapeTests: XCTestCase {
         placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
-        // The field selects the placeholder a beat after it takes the focus, so typing replaces it.
+        // The text view selects the placeholder a beat after it takes the focus, so typing replaces it.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
         field.typeText("Look here")
@@ -86,7 +87,7 @@ final class LandscapeTests: XCTestCase {
         if tip.waitForExistence(timeout: 1) { tip.tap() }
         let keyboard = app.keyboards.firstMatch
         if keyboard.exists {
-            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the field")
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the note")
         }
         attachScreenshot("Landscape Text typing")
         app.buttons["note.doneTyping"].tap()

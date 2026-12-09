@@ -89,6 +89,28 @@ struct LiveDragPerfTests {
         #expect(model.selectedText?.center == PixelPoint(x: 300, y: 300), "The drag is one undo step")
     }
 
+    /// Typing in a note lifts it the same way: the text view on the canvas takes the letters over the note's own
+    /// layer, so a letter draws the note alone and never the whole picture, and the end of the typing renders once.
+    @Test func typingInANoteRendersThePreviewOnlyAtItsEnds() async throws {
+        let model = try makeModel()
+        model.addText(at: PixelPoint(x: 300, y: 300))
+        let id = try #require(model.selectedTextID)
+        let words = "Look here, this moved again!!!"
+        #expect(words.count == Self.steps)
+        let count = try await drag(
+            "typing", model,
+            begin: { model.editText(id) },
+            move: { step in model.setTextString(String(words.prefix(step))) },
+            end: { model.finishEditingText() })
+        #expect(count.lift == 1, "The preview renders once without the note being typed in")
+        #expect(count.moves == 0, "No letter renders the whole picture")
+        #expect(count.land == 1, "The preview renders once with the typed words")
+        #expect(count.layers <= Self.steps + 1, "Each letter draws the note alone, at most once")
+        #expect(model.selectedText?.string == words)
+        model.undo()
+        #expect(model.selectedText?.string == TextNote.placeholder, "The typing is one undo step")
+    }
+
     @Test func movingAnArrowRendersThePreviewOnlyAtItsEnds() async throws {
         let model = try makeModel()
         let drawn = model.beginArrow(at: PixelPoint(x: 100, y: 200))

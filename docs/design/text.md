@@ -38,20 +38,35 @@ with the picture.
 
 ## Typing
 
-- The words are never typed on the zoomed canvas, and only after a tap on a note (or Edit). Under the image (an iPhone upright) the field takes the bar's
-  place and rides above the keyboard, and the Text panel's sheet steps aside while it shows, so the picture stays in
-  view. Beside the image (an iPhone on its side, an iPad) the field sits at the top of the Text panel, which opens if
-  it was closed.
-- The picture follows each letter through the renderer, so what is typed is what Copy exports.
-- Done, a tap away from the note, picking anything else, another tool, Undo and Copy all end the typing. Under the
-  image, Done shows the note with its bar, where it is styled.
+- The words are typed on the canvas, in the note itself (owner, 2026-12-09), after a tap on the picked note (or
+  Edit). `NoteTextEditor` puts a `UITextView` right over the note: centered on it, turned with it, as big as its box
+  (plus room on the side the words grow to, so a new letter never wraps a line), with the renderer's font at the
+  note's size on screen, a line as tall as the font's ascent and descent, the same gap between lines, the style's
+  padding and the note's alignment (`TextNoteLayout`). Its letters are clear. The note is lifted off the preview
+  for the whole typing (`docs/design/canvas-marks.md`, "Lifted marks"), and its own layer under the text view draws
+  the words with the renderer, in every style, so the look while typing is the exported look and nothing jumps when
+  the typing starts or ends. The text view shows the caret, the selection and the marked text of a composing
+  keyboard. The caret takes the words' color with a thin contrasting halo, so it shows on light and dark pictures,
+  and keeps its width at any zoom.
+- The box grows with each letter, and Return starts a new line. The corner handle still sizes and turns the note
+  while it is typed in; the size is part of the typing's undo step. A double tap on the note selects a word and does
+  not zoom.
+- The canvas sits above the keyboard, so the fitted picture already shows the note there. Zoomed in, the picture pans
+  until the note's box is on screen (centered when it is bigger), and pans back when the typing ends.
+- Under the image (an iPhone upright) a slim card with Done takes the bar's place and rides above the keyboard, and
+  the Text panel's sheet steps aside while the typing lasts, so the picture keeps the room. Beside the image (an iPhone
+  on its side, an iPad) Done sits at the top of the Text panel, which opens if it was closed.
+- A letter draws the note's layer alone and never renders the whole picture. When the typing ends the preview
+  renders once with the note, so what is typed is what Copy exports.
+- Done, a tap away from the note, the keyboard going away, picking anything else, another tool, Undo and Copy all
+  end the typing. Under the image, Done shows the note with its bar, where it is styled.
 - Adding a note is one undo step. Editing its words is one more, however many letters. Clearing all the words while
   editing removes the note as that step, so no empty note is left, and Undo brings the words back.
 
 ## Controls
 
 - `NoteBar` floats next to the picked note when no panel is open, placed with the same code as `RedactionBar` and
-  `ArrowBar`, with the same grab handle. It hides while the note moves and while it is typed in.
+  `ArrowBar`, with the same grab handle. It hides while the note moves and while it is typed in, when the typing's Done holds its place.
 - Row one: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit and Delete. Row two: the
   five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one.
   Row three: five color dots (coral, yellow, blue, black, white); a hold opens `RedactPalette`. Row four: a size
@@ -90,7 +105,7 @@ with the picture.
 ## Captures
 
 The UI tests (`UITests/TextFlowTests.swift`) attach `1 Label panel` (the placeholder just after Text opens),
-`Label typing`, `2 Label added` (the store slide and site crop), `Label style ...`, the `gif-label-NN` frames and
+`Label typing` and `Text-typing-inline` (the words typed on the note, the keyboard up), `2 Label added` (the store slide and site crop), `Label style ...`, the `gif-label-NN` frames and
 `Label-large`, a placeholder dragged by its corner handle to well past the slider's top.
 
 ## Accessibility
@@ -98,5 +113,7 @@ The UI tests (`UITests/TextFlowTests.swift`) attach `1 Label panel` (the placeho
 - Every control is a 44 point target with a label. Style and font buttons read their name and the selected trait.
 - Each note is one VoiceOver element ("Text 1 of 2: Look here", its style and color). A swipe up or down sizes it, its
   actions move it, Edit types in it and Delete removes it. "Add text" adds one with no tap on the image.
+- While a note is typed in, its text view is a VoiceOver text field ("Text on the picture") that reads and edits the
+  words. Its font is the picture's, so Dynamic Type never changes the note's size on the canvas.
 - The slider's end marks are symbols at a fixed size, so Dynamic Type cannot clip them. The panel scrolls at large
   sizes.

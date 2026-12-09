@@ -225,11 +225,12 @@ final class EditorModel {
     var previewGestureMaxPixel: Int? {
         didSet { if previewGestureMaxPixel != oldValue, draft != nil { scheduleRender() } }
     }
-    /// A mark a drag holds off the preview (docs/design/canvas-marks.md, "Lifted marks"). While it is held the preview
-    /// renders without it, once, and the canvas draws it where the drag has it: a line, an arrow or a note from its own
-    /// small layer (`liftLayer`), a box as a live stand-in. So the mark moves with its outline at the touch rate, and
-    /// no move renders the whole picture. When the drag ends it lands: the preview renders once with it, and the lift
-    /// is let go in the turn that preview shows, so nothing flickers or jumps. Exports never see a lift.
+    /// A mark a drag, or the typing in a note, holds off the preview (docs/design/canvas-marks.md, "Lifted marks").
+    /// While it is held the preview renders without it, once, and the canvas draws it where the drag has it: a line,
+    /// an arrow or a note from its own small layer (`liftLayer`), a box as a live stand-in. So the mark moves with its
+    /// outline at the touch rate, and no move or letter renders the whole picture. When the drag or the typing ends it
+    /// lands: the preview renders once with it, and the lift is let go in the turn that preview shows, so nothing
+    /// flickers or jumps. Exports never see a lift.
     struct Lift: Equatable {
         /// Tells this lift from the next one, so a late render never shows or lets go of the wrong one.
         let token: Int
@@ -1569,7 +1570,8 @@ final class EditorModel {
         return note
     }
 
-    /// Whether the note being typed in still holds the placeholder, so the field selects it and typing replaces it.
+    /// Whether the note being typed in still holds the placeholder, so the text view on the canvas selects it and
+    /// typing replaces it.
     var isEditingPlaceholder: Bool {
         guard let id = editingTextID else { return false }
         return document.activeImage.texts.first { $0.id == id }?.string == TextNote.placeholder
@@ -1590,8 +1592,9 @@ final class EditorModel {
         addText(at: PixelPoint(x: center.x + shift.width, y: center.y + shift.height))
     }
 
-    /// Starts typing in a note. `inPanel` opens the Text panel first, where panels sit beside the image and the
-    /// field is at the top of the panel.
+    /// Starts typing in a note, on the canvas. `inPanel` opens the Text panel first, where panels sit beside the
+    /// image. The note is lifted off the preview for the whole typing, as a drag lifts it: the canvas shows its own
+    /// layer under the text view the words are typed in, so a letter draws the note alone and never the whole picture.
     func editText(_ id: UUID, inPanel: Bool = false) {
         guard editingTextID != id, document.activeImage.texts.contains(where: { $0.id == id }) else { return }
         if inPanel, panel != .text {
@@ -1602,9 +1605,10 @@ final class EditorModel {
         beginGesture()
         selection = .text(id)
         editingTextID = id
+        liftMark(.text(id))
     }
 
-    /// Replaces the words of the note being typed in. The picture follows as each letter is typed.
+    /// Replaces the words of the note being typed in. The note's lifted layer follows as each letter is typed.
     func setTextString(_ string: String) {
         guard let id = editingTextID else { return }
         updateText(id) { $0.string = string }
@@ -1623,7 +1627,8 @@ final class EditorModel {
         if editingTextID != id { selection = .text(id) }
         beginGesture()
         isReshaping = true
-        liftMark(.text(id))
+        // The note being typed in is already lifted. A new lift would drop its layer and blank it out for a render.
+        if editingTextID != id { liftMark(.text(id)) }
         return note
     }
 
@@ -1633,11 +1638,11 @@ final class EditorModel {
         updateText(note.id) { $0 = note }
     }
 
-    /// Ends a move, a size or a turn as one undo step. While typing, the move stays part of the typing's step.
+    /// Ends a move, a size or a turn as one undo step. While typing, the move stays part of the typing's step, and the
+    /// note stays lifted until the typing ends.
     func finishTextGesture() {
         if isEditingText {
             isReshaping = false
-            landLift()
         } else {
             endGesture()
         }

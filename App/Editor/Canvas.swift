@@ -38,6 +38,8 @@ struct EditorCanvas: View {
     @State private var barSize = CGSize(width: 340, height: 50)
     @State private var barOffset: CGSize = .zero
     @State private var barOffsetAtDragStart: CGSize?
+    /// The pan before a note's words were typed, put back when the typing ends.
+    @State private var panBeforeTyping: CGSize?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -131,7 +133,20 @@ struct EditorCanvas: View {
             )
             .overlay { redactionBar(area: area) }
             .onAppear { updatePreviewResolution(area) }
-            .onChange(of: area) { updatePreviewResolution(area) }
+            .onChange(of: area) {
+                updatePreviewResolution(area)
+                // The keyboard coming up makes the canvas shorter.
+                keepTypedNoteInView(area: area)
+            }
+            .onChange(of: model.editingTextID) { _, id in
+                if id != nil {
+                    if panBeforeTyping == nil { panBeforeTyping = pan }
+                    keepTypedNoteInView(area: area)
+                } else if let before = panBeforeTyping {
+                    panBeforeTyping = nil
+                    withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(before, area: area) }
+                }
+            }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
             .onChange(of: model.selection) { barOffset = .zero }
         }
@@ -314,6 +329,35 @@ struct EditorCanvas: View {
         }
     }
 
+    /// The canvas sits above the keyboard, so the fitted picture already shows whole there. Zoomed in, the note whose
+    /// words are typed might be off screen or under where the keyboard came up, so the picture pans until the note's
+    /// box is inside the canvas, or centered when it is bigger. The pan from before the typing comes back when it ends.
+    private func keepTypedNoteInView(area: CGSize) {
+        guard zoom > 1, let preview = model.preview, let id = model.editingTextID,
+            let note = model.document.activeImage.texts.first(where: { $0.id == id })
+        else { return }
+        let fitted = fittedSize(of: preview, in: area)
+        let size = model.document.activeImage.orientedSize
+        let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds
+        let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
+        let shift = CGSize(
+            width: Self.shift(box.minX, box.maxX, within: area.width),
+            height: Self.shift(box.minY, box.maxY, within: area.height))
+        guard shift != .zero else { return }
+        withAnimation(reduceMotion ? nil : .snappy) {
+            pan = clampedPan(CGSize(width: pan.width + shift.width, height: pan.height + shift.height), area: area)
+        }
+    }
+
+    /// How far the span `low...high` moves to lie inside `0...length`, off the margin: nothing when it already does,
+    /// and to the middle when it is bigger than the room.
+    private static func shift(_ low: CGFloat, _ high: CGFloat, within length: CGFloat) -> CGFloat {
+        if high - low > length - 2 * margin { return length / 2 - (low + high) / 2 }
+        if low < margin { return margin - low }
+        if high > length - margin { return length - margin - high }
+        return 0
+    }
+
     /// The whole pixels an arrow's curve spans, for placing its bar.
     private func pixelBounds(of arrow: Arrow) -> PixelRect {
         pixelRect(arrow.bounds)
@@ -442,6 +486,8 @@ struct EditorCanvas: View {
             }
         let doubleTap = TapGesture(count: 2)
             .onEnded {
+                // While a note is typed in, a double tap on it selects a word, and the picture stays where it is.
+                guard !model.isEditingText else { return }
                 withAnimation(reduceMotion ? nil : .snappy) {
                     if zoom > 1 {
                         zoom = 1

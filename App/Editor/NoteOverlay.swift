@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Text notes on the image and the backdrop around it, with no panel open and in the Text tool. With the tool open a
 /// tap anywhere on the canvas off a note adds a note there. A tap on a note picks it, a tap on the picked note types
-/// in it, and a drag moves it. The picked note shows its box and one corner handle that sizes and turns it at once.
-/// The render already shows the words, so this view draws only the box and the handle.
+/// in it, right there on the canvas (`NoteTextEditor`), and a drag moves it. The picked note shows its box and one
+/// corner handle that sizes and turns it at once, also while it is typed in. The render, or the note's own layer
+/// while it is typed in or moved, already shows the words, so this view draws only the box, the handle and the caret.
 struct NoteOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -65,10 +66,11 @@ struct NoteOverlay: View {
             ForEach(model.document.activeImage.texts) { note in
                 touchArea(note)
             }
+            if let edited = editedNote { editor(edited) }
             accessibleNotes
             if let selected = model.selectedText {
                 outline(selected)
-                if !model.isEditingText { handle(selected) }
+                handle(selected)
             }
         }
         .frame(width: displaySize.width, height: displaySize.height, alignment: .topLeading)
@@ -92,6 +94,29 @@ struct NoteOverlay: View {
     }
 
     // MARK: Pieces
+
+    /// The note whose words are being typed.
+    private var editedNote: TextNote? {
+        guard let id = model.editingTextID else { return nil }
+        return model.document.activeImage.texts.first { $0.id == id }
+    }
+
+    /// The text view the words are typed in, on the note itself: centered on it, turned with it, and as big as its
+    /// box, so the box grows with each letter. It takes the touches on the note while it is typed in, for the caret
+    /// and the selection.
+    private func editor(_ note: TextNote) -> some View {
+        NoteTextEditor(
+            note: note, shortSide: shortSide, scale: scale, zoom: zoom, selectsAll: model.isEditingPlaceholder,
+            onChange: { model.setTextString($0) },
+            onEnd: {
+                guard model.editingTextID == note.id else { return }
+                model.finishEditingText()
+            }
+        )
+        .id(note.id)
+        .rotationEffect(.radians(note.rotation))
+        .position(display(note.center.cgPoint))
+    }
 
     private var addingSurface: some View {
         Color.clear

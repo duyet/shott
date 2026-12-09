@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Text: while it is open a tap on the image adds words there. How a note looks (style, font, alignment, color,
-/// size) uses the same inline controls as the note's own bar on the image. Beside the image, the field the words are
-/// typed in sits at the top, so the keyboard never covers it.
+/// size) uses the same inline controls as the note's own bar on the image. The words are typed on the picture itself;
+/// beside the image, Done for the typing sits at the top.
 struct TextPanel: View {
     let model: EditorModel
 
@@ -20,9 +20,9 @@ struct TextPanel: View {
                     PanelDoneButton { model.panel = nil }
                 }
 
-                // Under the image the field rides above the keyboard in the bar's place instead.
+                // Under the image the typing's Done rides above the keyboard in the bar's place instead.
                 if model.isEditingText, layout.panelsBeside {
-                    NoteTypingField(model: model) { model.finishEditingText() }
+                    NoteTypingBar { model.finishEditingText() }
                 }
 
                 NoteStyleOptions(model: model, showsColors: $showsColors)

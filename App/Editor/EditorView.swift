@@ -204,7 +204,8 @@ struct EditorView: View {
 
     /// The open tool's sheet, only where panels do not open beside the image. Turning the phone moves an open panel
     /// between the sheet and the column, so the sheet closing for that reason leaves the tool open. While a note's
-    /// words are typed the sheet steps aside for the field above the keyboard, and the tool stays open.
+    /// words are typed on the canvas the sheet steps aside, so the picture keeps the room above the keyboard, and the
+    /// tool stays open.
     private var sheetPanel: Binding<SheetSlot?> {
         Binding(
             get: { layout.panelsBeside || model.isEditingText ? nil : model.panel.map(SheetSlot.init) },
@@ -480,11 +481,12 @@ struct EditorView: View {
 
     /// One compact card: the six tools, each a symbol over its name, and Copy at the trailing end. A box picked on the
     /// image gets its own bar next to it, from the canvas. Adding a box and finding private details live in the Hide
-    /// panel. While a note's words are typed, the field takes the bar's place, so it rides above the keyboard and the
-    /// picture stays in view. On iPad the bar stays while a panel is open, so a tap on another tool swaps the panel.
+    /// panel. While a note's words are typed on the canvas, a slim bar with Done takes the bar's place and rides above
+    /// the keyboard, so the picture keeps the rest of the room. On iPad the bar stays while a panel is open, so a tap
+    /// on another tool swaps the panel.
     @ViewBuilder private var bottomBar: some View {
         if model.isEditingText, !layout.panelsBeside {
-            NoteTypingField(model: model) {
+            NoteTypingBar {
                 model.finishEditingText()
                 // Done shows the note with its bar, where it is styled.
                 model.panel = nil

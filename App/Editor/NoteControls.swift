@@ -316,34 +316,20 @@ struct NoteBar: View {
     }
 }
 
-/// The field a note's words are typed in, with its Done. It takes the focus when it appears, so the keyboard comes
-/// up, and the picture follows each letter through the renderer. When the field loses the focus, the typing ends.
-struct NoteTypingField: View {
-    let model: EditorModel
+/// While a note's words are typed on the canvas: where they go, and Done. Under the image it takes the bar's place and
+/// rides above the keyboard; beside the image it sits at the top of the Text panel.
+struct NoteTypingBar: View {
     let onDone: () -> Void
-    @FocusState private var isFocused: Bool
-    /// A note still holding the placeholder opens with all of it selected, so the first letter replaces it. Any other
-    /// note opens with the caret after its last word, so typing carries on from there.
-    @State private var selection: TextSelection?
-
-    private var words: Binding<String> {
-        Binding(
-            get: { model.document.activeImage.texts.first { $0.id == model.editingTextID }?.string ?? "" },
-            set: { model.setTextString($0) }
-        )
-    }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Type your text", text: words, selection: $selection, axis: .vertical)
-                .lineLimit(1...4)
-                .font(.body.weight(.semibold))
-                .focused($isFocused)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .frame(minHeight: Theme.target)
-                .background(Theme.softFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .accessibilityIdentifier("note.field")
+        HStack(spacing: 8) {
+            Text("Type on the picture")
+                .font(.subheadline.weight(.semibold))
+                .opacity(Theme.mutedOpacity)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.leading, 8)
+            Spacer(minLength: 0)
             Button(action: onDone) {
                 Image(systemName: "checkmark")
                     .font(.body.weight(.bold))
@@ -355,20 +341,6 @@ struct NoteTypingField: View {
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityLabel("Done typing")
             .accessibilityIdentifier("note.doneTyping")
-        }
-        .task {
-            // A beat after the field appears, so a sheet stepping aside does not take the focus back.
-            try? await Task.sleep(for: .milliseconds(150))
-            isFocused = true
-            try? await Task.sleep(for: .milliseconds(100))
-            let text = words.wrappedValue
-            selection =
-                model.isEditingPlaceholder
-                ? TextSelection(range: text.startIndex..<text.endIndex)
-                : TextSelection(insertionPoint: text.endIndex)
-        }
-        .onChange(of: isFocused) { wasFocused, focused in
-            if wasFocused, !focused, model.isEditingText { onDone() }
         }
     }
 }

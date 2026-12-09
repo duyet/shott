@@ -85,9 +85,14 @@ the mark (`EditorModel.Lift`):
   canvas shows the layer only while the preview on screen was rendered without the mark (`previewLiftToken`), and the
   lift is let go in the turn the preview with the mark shows, so the start never shows the mark twice and the end
   never flickers. Each lift has a token, so a late render never shows or lets go of a newer one.
+- Typing in a note lifts it the same way, for the whole typing (`EditorModel.editText`). A text view with clear
+  letters sits on the note and takes the keys (`NoteTextEditor`, docs/design/text.md "Typing"); the note's layer under
+  it draws the words, so a letter draws the note alone and never the whole picture. The corner handle keeps that lift
+  while the note is typed in, and the typing's end lands it.
 - Preview only: `Renderer.render` and every export are unchanged, so `GoldenRenderTests` keep their bytes.
 - `LiveDragPerfTests` moves a note, an arrow, a line and a box 30 steps through the model and holds each drag to one
-  render to lift, none per move and one to land, and a move to one layer. It prints `perf live_drag_<kind>_...`.
+  render to lift, none per move and one to land, and a move to one layer. It types 30 letters in a note the same way,
+  with no render per letter. It prints `perf live_drag_<kind>_...`.
 
 ## Analytics
 

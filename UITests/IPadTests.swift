@@ -80,8 +80,8 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Landscape Home recent")
     }
 
-    /// The Text tool beside the image: a tap adds a note, and its words are typed in a field at the top of the panel,
-    /// clear of the keyboard.
+    /// The Text tool beside the image: a tap adds a note, and its words are typed on the note itself, clear of the
+    /// keyboard.
     func testTextBesideTheImage() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -93,13 +93,13 @@ final class IPadTests: XCTestCase {
         placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
-        // The field selects the placeholder a beat after it takes the focus, so typing replaces it.
+        // The text view selects the placeholder a beat after it takes the focus, so typing replaces it.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
         field.typeText("Look here")
         let keyboard = app.keyboards.firstMatch
         if keyboard.exists {
-            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the field")
+            XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the note")
         }
         attachScreenshot("iPad Text typing")
         app.buttons["note.doneTyping"].tap()
@@ -205,7 +205,7 @@ final class IPadTests: XCTestCase {
         placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
-        // The field selects the placeholder a beat after it takes the focus, so typing replaces it.
+        // The text view selects the placeholder a beat after it takes the focus, so typing replaces it.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
         field.typeText("Look here")
