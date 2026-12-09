@@ -20,8 +20,8 @@ struct Checkerboard: View {
         .accessibilityHidden(true)
     }
 
-    private static let base = Color(light: 0xFFFFFF, dark: 0x1A1A1E)
-    private static let square = Color(light: 0xEFE8E4, dark: 0x2A2A30)
+    private static let base = Color(light: 0xFFFFFF, dark: 0x332D2A)
+    private static let square = Color(light: 0xEFE8E4, dark: 0x443D39)
 }
 
 /// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom. Where one finger draws

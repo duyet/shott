@@ -2,13 +2,15 @@ import SwiftUI
 import UIKit
 
 /// Shott's one look: pastel cards on a warm page, near-black ink, and a single coral accent.
-/// Every screen, the editor included, follows the system appearance.
+/// Every screen, the editor included, follows the system appearance. In dark the page is the same paper in low light,
+/// a warm cocoa, never near-black.
 enum Theme {
-    static let page = Color(light: 0xF3E9E4, dark: 0x141317)
-    static let ink = Color(light: 0x141416, dark: 0xF4F1EE)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x222026)
-    /// The thin edge of floating cards: barely there on the warm page, a soft lift on the dark one.
-    static let hairline = Color(light: 0xE6DDD8, dark: 0x34313A)
+    static let page = Color(light: 0xF3E9E4, dark: 0x2A2523)
+    static let ink = Color(light: 0x141416, dark: 0xF6EFEA)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x3A3431)
+    /// The thin edge of floating cards: barely there on the warm page, and on the cocoa one it carries the edge the
+    /// lighter card alone does not.
+    static let hairline = Color(light: 0xE6DDD8, dark: 0x4D4541)
     /// The one accent: the coral of the AccentColor asset, fixed here so it never follows a tint.
     static let accent = Color(hex: 0xFF6B4A)
     /// A switch that is on.

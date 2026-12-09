@@ -41,20 +41,20 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #141317;
-    --foreground: #f4f1ee;
-    --card: #222026;
-    --card-foreground: #f4f1ee;
-    --primary: #f4f1ee;
-    --primary-foreground: #141317;
+    --background: #2a2523;
+    --foreground: #f6efea;
+    --card: #3a3431;
+    --card-foreground: #f6efea;
+    --primary: #f6efea;
+    --primary-foreground: #2a2523;
     --secondary: #5a3943;
-    --secondary-foreground: #f4f1ee;
-    --muted: #2b2930;
+    --secondary-foreground: #f6efea;
+    --muted: #433d3a;
     --muted-foreground: #a39d99;
-    --accent: #2b2930;
-    --accent-foreground: #f4f1ee;
-    --border: #34313a;
-    --input: rgb(244 241 238 / 15%);
+    --accent: #433d3a;
+    --accent-foreground: #f6efea;
+    --border: #4d4541;
+    --input: rgb(246 239 234 / 15%);
     --lavender: #43468a;
     --mustard: #6f5b1f;
     --mint: #285449;
@@ -62,7 +62,7 @@
     --sky: #2c4c80;
     --sage: #415429;
     --coral-card: #7c3b2c;
-    --doodle-card: #2b2930;
+    --doodle-card: #433d3a;
     --doodle-coral: #e8603f;
     --doodle-mustard: #b8992e;
     --doodle-mint: #2f7a66;
