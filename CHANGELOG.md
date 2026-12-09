@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.27](https://github.com/duyet/shott/compare/v0.1.26...v0.1.27) (2026-12-09)
+
+
+### Features
+
+* **editor:** type a note's words on the canvas, in the note itself ([00be34a](https://github.com/duyet/shott/commit/00be34aa59475e2532068923f58036d067688e5d))
+
+
+### Bug Fixes
+
+* **editor:** move a dragged mark with its outline, with no render per move ([b146804](https://github.com/duyet/shott/commit/b14680424f80ffd185aad47cf5a5e2c6060c8129))
+
 ## [0.1.26](https://github.com/duyet/shott/compare/v0.1.25...v0.1.26) (2026-12-09)
 
 
