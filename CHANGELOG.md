@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.1.30](https://github.com/duyet/shott/compare/v0.1.29...v0.1.30) (2026-12-10)
+
+
+### Features
+
+* **editor:** one-thumb dock, tray and taps on the picture ([83df3f8](https://github.com/duyet/shott/commit/83df3f8d7c703c5900b136426fc79bdc99a5fd14))
+* **editor:** open a menu at the finger on a hold, closes [#41](https://github.com/duyet/shott/issues/41) ([f6621ad](https://github.com/duyet/shott/commit/f6621ad084c2d253d50c60bdbd89b7b517d286e1))
+* **hide:** return every word box from the open scan ([ceef104](https://github.com/duyet/shott/commit/ceef104e6b242c788ac68211c8f8120045e9433b))
+* **home:** move the ways in to a dock at the bottom ([53e560e](https://github.com/duyet/shott/commit/53e560e45680c8abf4de06cb3549b971071ac708))
+* **multi:** move one screenshot by itself on the backdrop, closes [#42](https://github.com/duyet/shott/issues/42) ([38eec59](https://github.com/duyet/shott/commit/38eec5965f3e119ec7182a8d9ec429a79f153ff4))
+
+
+### Bug Fixes
+
+* **editor:** attach the two-finger tap with gesture ([b15efe9](https://github.com/duyet/shott/commit/b15efe9734e6ea877494c544abb6eff41cbf7389))
+* **editor:** show Text and Area in full and fit the tray rows ([dcbdce1](https://github.com/duyet/shott/commit/dcbdce1efc0801e0cc5859be8979c555d5ef4818))
+* **editor:** split the canvas picture's modifier chain so it type-checks ([c314151](https://github.com/duyet/shott/commit/c314151848ee1df701a5ea172c5a843ff6180369))
+* **home:** hide the dock from VoiceOver under the open editor ([0c648ae](https://github.com/duyet/shott/commit/0c648ae83ae428584b58877fe9d986ccbdcdd5dd))
+* **home:** leave the dock out while the editor is open ([db04d26](https://github.com/duyet/shott/commit/db04d265307f8c2ce82987e1fa94e60a06c5fc4c))
+* **multi:** split each screenshot's move element out so it type-checks ([f150a6e](https://github.com/duyet/shott/commit/f150a6eccfd029b6f85b9a7be5ccf6b3d4308bab))
+* **text:** give the typed note a 44 point touch area ([6c4b776](https://github.com/duyet/shott/commit/6c4b7762cbe6f52d3d2301f6e7b7d7f019f7e234))
+
 ## [0.1.29](https://github.com/duyet/shott/compare/v0.1.28...v0.1.29) (2026-12-09)
 
 
