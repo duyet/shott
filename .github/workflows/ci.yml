@@ -219,9 +219,10 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
 
+      # The one-thumb editor's captures and hold menu took the suite past 30 minutes (main took 26 before them).
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: |
           set -o pipefail
           xcodebuild test-without-building \
