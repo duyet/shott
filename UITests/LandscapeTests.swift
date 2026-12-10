@@ -70,8 +70,6 @@ final class LandscapeTests: XCTestCase {
         // Opening Text starts the typing at once. The words are typed on the note itself, and the picture keeps it
         // above the keyboard. Done typing sits in the tray, where the tools step aside.
         XCTAssertTrue(app.openTool("text"))
-        let surface = app.descendants(matching: .any)["editor.textSurface"].firstMatch
-        XCTAssertTrue(surface.waitForExistence(timeout: 5))
         let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
         attachScreenshot("Landscape Text")
