@@ -423,6 +423,9 @@ struct HomeView: View {
                 .allowsHitTesting(false)
         }
         .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
+        // The dock is a safe area inset, which the screen's own accessibilityHidden does not reach. Without this
+        // VoiceOver still found Photos and Files under the open editor.
+        .accessibilityHidden(model.opened != nil)
     }
 
     /// Shorter on a phone on its side, with smaller art.
