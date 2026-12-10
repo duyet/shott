@@ -153,7 +153,7 @@ struct MoreTray<Share: View>: View {
                     .accessibilityLabel("Recent edits")
                     .accessibilityIdentifier("editor.stack")
                 }
-                Text("Two-finger tap the picture to undo. Hold a word to copy its text.")
+                Text("Two-finger tap the picture to undo. Hold it for a menu at your finger.")
                     .font(.footnote)
                     .opacity(Theme.mutedOpacity)
                     .lineLimit(2)

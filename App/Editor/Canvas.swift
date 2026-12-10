@@ -40,6 +40,8 @@ struct EditorCanvas: View {
     @State private var isTwoFingerPanning = false
     /// The pan before a note's words were typed, put back when the typing ends.
     @State private var panBeforeTyping: CGSize?
+    /// The hold menu's size as laid out, so it is placed whole on screen.
+    @State private var holdMenuSize: CGSize?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -111,6 +113,7 @@ struct EditorCanvas: View {
                     ProgressView()
                         .controlSize(.large)
                 }
+                holdMenuLayer(area: area, lift: lift)
             }
             .frame(width: area.width, height: area.height)
             // The zoomed picture stays inside the canvas, off the status bar and the action row.
@@ -199,6 +202,57 @@ struct EditorCanvas: View {
                 .opacity(isShown ? 1 : 0)
                 .allowsHitTesting(isShown)
         }
+    }
+
+    /// The menu a hold opened, over the picture and under the dock, with the rest of the canvas taking the tap that
+    /// puts it away. It grows from the finger with a short spring; with Reduce Motion it fades.
+    @ViewBuilder
+    private func holdMenuLayer(area: CGSize, lift: CGFloat) -> some View {
+        ZStack {
+            if let menu = model.holdMenu, let preview = model.preview {
+                let fitted = fittedSize(of: preview, in: area)
+                let finger = screenPoint(ofCanvas: menu.canvasPoint, fitted: fitted, area: area)
+                let size = holdMenuSize ?? HoldMenuView.estimatedSize(items: menu.items.count)
+                let frame = HoldMenuView.frame(
+                    size: size, finger: CGPoint(x: finger.x, y: finger.y + lift), area: area, cover: cover)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.closeHoldMenu() }
+                    .accessibilityElement()
+                    .accessibilityLabel("Close menu")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { model.closeHoldMenu() }
+                    .accessibilityIdentifier("hold.close")
+                    .transition(.identity)
+                HoldMenuView(model: model, menu: menu)
+                    .onGeometryChange(for: CGSize.self) {
+                        $0.size
+                    } action: {
+                        holdMenuSize = $0
+                    }
+                    .position(x: frame.midX, y: frame.midY)
+                    .motionTransition(
+                        .scale(
+                            scale: 0.3,
+                            anchor: UnitPoint(
+                                x: finger.x / max(area.width, 1), y: (finger.y + lift) / max(area.height, 1))
+                        )
+                        .combined(with: .opacity)
+                    )
+            }
+        }
+        .frame(width: area.width, height: area.height)
+        .motion(.spring(duration: 0.28, bounce: 0.3), value: model.holdMenu?.id)
+        // The menu opening answers with a light tap.
+        .sensoryFeedback(.impact(weight: .light), trigger: model.holdMenu?.id) { _, opened in opened != nil }
+    }
+
+    /// Where a canvas pixel is drawn in this view, through the fit, the zoom and the pan, before the dock's lift.
+    private func screenPoint(ofCanvas point: CGPoint, fitted: CGSize, area: CGSize) -> CGPoint {
+        let k = fitted.width / CGFloat(max(shownComposition.size.width, 1))
+        return CGPoint(
+            x: area.width / 2 + (point.x * k - fitted.width / 2) * zoom + pan.width,
+            y: area.height / 2 + (point.y * k - fitted.height / 2) * zoom + pan.height)
     }
 
     /// With two or more screenshots on screen, a coral ring marks the one the tools act on.

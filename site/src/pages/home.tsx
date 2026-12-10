@@ -65,7 +65,7 @@ const features: Feature[] = [
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
-    text: "Hold a word in a screenshot to copy the text around it. QR codes and links are read too, all on your iPhone.",
+    text: "Hold a word in a screenshot and tap Copy words to copy the text around it. QR codes and links are read too, all on your iPhone.",
     shots: [{ name: "text", alt: "Shott after a hold on a message, with a toast saying Copied 2 lines" }],
   },
   {

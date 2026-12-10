@@ -4,14 +4,15 @@ import Testing
 @testable import Shott
 
 /// The one-thumb editor (docs/design/one-thumb.md): a tap on a word hides it, a tap on bare picture shows the dock or
-/// folds it away, and a two-finger tap undoes.
+/// folds it away, a two-finger tap undoes, and a hold opens the menu at the finger.
 @MainActor
 struct OneThumbTests {
     private let first = PixelRect(x: 20, y: 40, width: 60, height: 20)
     private let second = PixelRect(x: 100, y: 40, width: 60, height: 20)
     private let bare = CGPoint(x: 100, y: 300)
 
-    private func makeModel(words: [PixelRect] = []) throws -> EditorModel {
+    /// `words` nil is a screenshot no look has read yet.
+    private func makeModel(words: [PixelRect]? = []) throws -> EditorModel {
         let root = FileManager.default.temporaryDirectory.appending(
             path: "shott-onethumb-\(UUID().uuidString)", directoryHint: .isDirectory)
         let recents = RecentStore(
@@ -20,7 +21,7 @@ struct OneThumbTests {
         let defaults = try #require(UserDefaults(suiteName: "OneThumbTests.\(UUID().uuidString)"))
         let source = SourceImage(RenderFixture.image(width: 200, height: 400))
         let model = EditorModel(source: source, defaults: defaults, recents: recents)
-        model.rememberWords(words, in: model.document.activeImageID)
+        if let words { model.rememberWords(words, in: model.document.activeImageID) }
         return model
     }
 
@@ -188,5 +189,120 @@ struct OneThumbTests {
         #expect(!scan.sensitive.isEmpty && scan.sensitive.count < scan.words.count, "Only the address is private")
         let sensitive = try await TextFinder.sensitiveBoxes(in: image)
         #expect(sensitive == scan.sensitive)
+    }
+
+    // MARK: The hold menu
+
+    /// A hold opens the menu at the finger with the five tools. Copy words joins them only on a word, or while the
+    /// screenshot's words are not read yet, so the words can always be copied. Opening it is no edit.
+    @Test func aHoldOpensTheMenuWithCopyWordsOnAWord() throws {
+        let model = try makeModel(words: [first])
+        model.openHoldMenu(atCanvas: bare)
+        let menu = try #require(model.holdMenu)
+        #expect(menu.items == [.arrow, .text, .pen, .hideArea, .crop])
+        #expect(menu.point == bare && menu.canvasPoint == bare, "One screenshot with no backdrop is its own canvas")
+        #expect(!model.canUndo && model.selection == nil)
+
+        model.closeHoldMenu()
+        #expect(model.holdMenu == nil && !model.canUndo, "A tap outside changes nothing")
+
+        model.openHoldMenu(atCanvas: center(first))
+        #expect(model.holdMenu?.items.last == .copyWords)
+
+        let unread = try makeModel(words: nil)
+        unread.openHoldMenu(atCanvas: bare)
+        #expect(unread.holdMenu?.items.last == .copyWords, "No look has read this screenshot yet")
+    }
+
+    /// A word a box hides has nothing left to copy.
+    @Test func aHiddenWordOffersNoCopy() throws {
+        let model = try makeModel(words: [first])
+        model.tapPicture(at: center(first))
+        model.openHoldMenu(atCanvas: center(first))
+        #expect(model.holdMenu?.items == [.arrow, .text, .pen, .hideArea, .crop])
+    }
+
+    /// Arrow lands where the finger held: its head is on that spot, it is picked, and it is one undo step.
+    @Test func anArrowFromTheMenuPointsAtTheHeldSpot() async throws {
+        let model = try makeModel()
+        model.openHoldMenu(atCanvas: bare)
+        await model.chooseFromHoldMenu(.arrow)
+        let arrow = try #require(model.selectedArrow)
+        #expect(model.holdMenu == nil)
+        #expect(arrow.end == PixelPoint(bare), "The head is where the finger held")
+        #expect(arrow.start == PixelPoint(x: 56, y: 344), "The tail runs down and to the left")
+        #expect(model.trayTool == .arrow, "The tray shows the arrow's options")
+        model.undo()
+        #expect(model.document.activeImage.arrows.isEmpty && !model.canUndo)
+    }
+
+    /// Near the canvas's edge the tail turns the other way, so the whole arrow stays on the canvas.
+    @Test func anArrowFromTheMenuStaysOnTheCanvas() async throws {
+        let model = try makeModel()
+        model.openHoldMenu(atCanvas: CGPoint(x: 5, y: 395))
+        await model.chooseFromHoldMenu(.arrow)
+        let arrow = try #require(model.selectedArrow)
+        #expect(arrow.end == PixelPoint(x: 5, y: 395))
+        #expect(arrow.start == PixelPoint(x: 49, y: 351))
+    }
+
+    /// Text lands where the finger held: a note centered there, with its words being typed.
+    @Test func aNoteFromTheMenuIsTypedAtTheHeldSpot() async throws {
+        let model = try makeModel()
+        model.openHoldMenu(atCanvas: bare)
+        await model.chooseFromHoldMenu(.text)
+        let note = try #require(model.selectedText)
+        #expect(note.center == PixelPoint(bare))
+        #expect(model.document.activeImage.texts.count == 1, "Opening Text adds no second note")
+        #expect(model.panel == .text && model.editingTextID == note.id && model.isEditingPlaceholder)
+    }
+
+    /// Pen opens Draw with the pen, whatever mode was used last, and Crop opens Crop.
+    @Test func penAndCropFromTheMenuOpenTheirTools() async throws {
+        let model = try makeModel()
+        model.chooseDrawMode(.eraser)
+        model.openHoldMenu(atCanvas: bare)
+        await model.chooseFromHoldMenu(.pen)
+        #expect(model.panel == .draw && model.drawMode == .pen && model.holdMenu == nil)
+
+        model.closeTray()
+        model.openHoldMenu(atCanvas: bare)
+        await model.chooseFromHoldMenu(.crop)
+        #expect(model.panel == .crop && model.holdMenu == nil)
+        #expect(!model.canUndo, "Opening a tool is no edit")
+    }
+
+    /// Hide area adds one picked box around the held spot, inside the picture.
+    @Test func hideAreaFromTheMenuAddsABoxAtTheHeldSpot() async throws {
+        let model = try makeModel()
+        model.openHoldMenu(atCanvas: CGPoint(x: 195, y: 300))
+        await model.chooseFromHoldMenu(.hideArea)
+        let box = try #require(model.selectedRedaction)
+        #expect(model.document.activeImage.redactions == [box])
+        #expect(box.rect.cgRect.contains(CGPoint(x: 195, y: 300)))
+        #expect(CGRect(x: 0, y: 0, width: 200, height: 400).contains(box.rect.cgRect), "Kept inside the picture")
+        model.undo()
+        #expect(model.document.activeImage.redactions.isEmpty && !model.canUndo)
+    }
+
+    /// The menu belongs to the moment of the hold: an undo, or a tool opened from the dock, puts it away.
+    @Test func theMenuLeavesWithAnUndoOrATool() throws {
+        let model = try makeModel(words: [first])
+        model.tapPicture(at: center(first))
+        model.openHoldMenu(atCanvas: bare)
+        model.undo()
+        #expect(model.holdMenu == nil)
+        model.openHoldMenu(atCanvas: bare)
+        model.toggleInDock(.crop)
+        #expect(model.holdMenu == nil)
+    }
+
+    /// A tap on a word tells the canvas which box to fade the word into.
+    @Test func aTapOnAWordNamesTheBoxToFadeInto() throws {
+        let model = try makeModel(words: [first])
+        #expect(model.wordFade == nil)
+        model.tapPicture(at: center(first))
+        let box = try #require(model.selectedRedaction)
+        #expect(model.wordFade == EditorModel.WordFade(id: box.id, rect: box.rect))
     }
 }

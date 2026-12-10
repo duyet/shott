@@ -21,7 +21,7 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - Image strip: with 2+ images, a row of small thumbnails above the tool bar (rounded squares, not the Recent stack's fanned cards), the active one ringed, "+" at the end, a hold to reorder by drag, a context menu with Replace, Duplicate, Delete. The layout button sits at the strip's start and opens the layout controls inline: four arrangement icons, gap slider, align, match sizes. With 1 image: a "+" (photo.badge.plus) in the top bar next to the Recent stack.
 - Backdrop panel also shows the layout row when 2+ images, so a backdrop and its layout tune together.
 - Adding images: PhotosPicker up to 6 (ordered). Auto-hide runs once per added image, one undo step each. Home's Photos, Paste and Files open one image, so the core loop stays within 5 taps; more come from the editor's +.
-- Hold to copy text reads the image under the finger.
+- A hold opens the menu at the finger (`docs/design/one-thumb.md`, 4.1), and its Copy words reads the image under the finger.
 - No new tool on the bar (it is full at five tools).
 
 ## v1 limits (told to the owner)

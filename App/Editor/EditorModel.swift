@@ -23,7 +23,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         switch self {
         case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
-        case .redact: "Drag a box over anything you want to hide. Hold a word to copy it."
+        case .redact: "Tap a word or drag a box over anything you want to hide. Hold the picture for a menu."
         case .draw: "Draw with a pen or a marker. The eraser takes away a line or an arrow it touches."
         case .arrow: "Drag to draw an arrow. Drag its ends to aim it and its middle to bend it."
         case .text: "Tap the image to add words. Drag them to move, and drag the corner to size and turn them."
@@ -194,6 +194,7 @@ final class EditorModel {
             // Another tool clears the pick.
             if let tool = selection?.tool, panel != tool, !(oldValue == tool && panel == nil) { selection = nil }
             recognized = nil
+            holdMenu = nil
             scheduleRender()
         }
     }
@@ -203,6 +204,10 @@ final class EditorModel {
     var showsDock = false
     /// Counts the words a tap hid, so the editor can answer each with a light tap of its own.
     private(set) var wordsHiddenByTap = 0
+    /// The box the last tap on a word made, so the canvas can fade the word into it.
+    private(set) var wordFade: WordFade?
+    /// The menu a hold on the picture opened, at the finger. Nil while there is none.
+    private(set) var holdMenu: HoldMenu?
     private(set) var preview: CGImage?
     /// The document `preview` was rendered from (while cropping, the active screenshot alone and whole). The canvas
     /// lays the ring, the boxes and the handles out from it, so they stay on the picture on screen while a newer
@@ -582,12 +587,14 @@ final class EditorModel {
         endGesture()
         selection = nil
         recognized = nil
+        holdMenu = nil
         history.activate(id)
         dropStaleCropAspect()
     }
 
     func undo() {
         endGesture()
+        holdMenu = nil
         placementEpoch += 1
         history.undo()
         dropStaleCropAspect()
@@ -595,6 +602,7 @@ final class EditorModel {
 
     func redo() {
         endGesture()
+        holdMenu = nil
         placementEpoch += 1
         history.redo()
         dropStaleCropAspect()
@@ -777,9 +785,111 @@ final class EditorModel {
             tint: redactTint, strength: redactStrength)
         apply { $0.updateImage(imageID) { $0.redactions.append(redaction) } }
         selection = .redaction(redaction.id)
+        wordFade = WordFade(id: redaction.id, rect: redaction.rect)
         wordsHiddenByTap += 1
         analytics.track(.redactionAdded(style: redaction.style, scope: .text))
         return redaction.id
+    }
+
+    // MARK: The hold menu
+
+    /// What the last tap on a word hid: the box's id and its outline, in the active screenshot's pixels.
+    struct WordFade: Equatable {
+        let id: UUID
+        let rect: PixelRect
+    }
+
+    /// The small menu a hold on the picture opens at the finger (docs/design/one-thumb.md, section 4). What is
+    /// picked from it lands where the finger held.
+    struct HoldMenu: Equatable, Identifiable {
+        enum Item: String, Identifiable {
+            case arrow, text, pen, hideArea, crop, copyWords
+
+            var id: String { rawValue }
+
+            var title: String {
+                switch self {
+                case .arrow: "Arrow"
+                case .text: "Text"
+                case .pen: "Pen"
+                case .hideArea: "Hide area"
+                case .crop: "Crop"
+                case .copyWords: "Copy words"
+                }
+            }
+
+            var symbol: String {
+                switch self {
+                case .arrow: EditorTool.arrow.symbol
+                case .text: EditorTool.text.symbol
+                case .pen: "pencil.tip"
+                case .hideArea: EditorTool.redact.symbol
+                case .crop: EditorTool.crop.symbol
+                case .copyWords: "doc.on.doc"
+                }
+            }
+        }
+
+        let id = UUID()
+        /// Where the finger held, in canvas pixels. The menu is drawn there.
+        let canvasPoint: CGPoint
+        /// The same spot in the turned frame of the screenshot that was active when the menu opened.
+        let point: CGPoint
+        let items: [Item]
+    }
+
+    /// A hold on the picture, at a canvas point, with no tool open or in Hide: opens the menu there. A hold over
+    /// another screenshot of the edit makes that one active first. Copy words is offered on a word the look found
+    /// that no box hides, and anywhere on a screenshot no look has read yet, so the words can always be copied.
+    func openHoldMenu(atCanvas canvasPoint: CGPoint) {
+        guard
+            let target = Self.holdTarget(
+                at: canvasPoint, in: Layout.composition(for: document), active: document.activeImageID)
+        else { return }
+        if target.imageID != document.activeImageID { activateImage(target.imageID) }
+        var items: [HoldMenu.Item] = [.arrow, .text, .pen, .hideArea, .crop]
+        if holdsWord(at: target.point) { items.append(.copyWords) }
+        holdMenu = HoldMenu(canvasPoint: canvasPoint, point: target.point, items: items)
+    }
+
+    /// A tap outside the menu puts it away and changes nothing.
+    func closeHoldMenu() {
+        holdMenu = nil
+    }
+
+    /// One tap in the menu. An arrow points at the spot the finger held, a note is centered there with the keyboard
+    /// up, and a box hides the area around it. Pen opens Draw with the pen, and Crop opens Crop. Copy words reads the
+    /// words around the spot, as the hold itself did before the menu.
+    func chooseFromHoldMenu(_ item: HoldMenu.Item) async {
+        guard let menu = holdMenu else { return }
+        holdMenu = nil
+        switch item {
+        case .arrow:
+            addArrow(pointingAt: menu.point)
+        case .text:
+            addText(at: PixelPoint(onCanvas(menu.point)))
+            open(.text)
+        case .pen:
+            chooseDrawMode(.pen)
+            open(.draw)
+        case .hideArea:
+            await addRedactionBox(at: menu.point)
+        case .crop:
+            open(.crop)
+        case .copyWords:
+            await copyText(atCanvas: menu.canvasPoint)
+        }
+    }
+
+    /// Whether a hold at `point`, in the active screenshot's pixels, is on words to copy. A finger is wider than a
+    /// word is tall, so a word counts from a little way off.
+    private func holdsWord(at point: CGPoint) -> Bool {
+        let image = document.activeImage
+        let crop = Layout.effectiveCrop(image)
+        guard crop.cgRect.contains(point) else { return false }
+        guard foundWords[image.id] != nil else { return true }
+        let reach = max(CGFloat(min(crop.width, crop.height)) * 0.02, 4)
+        return tappableWords().contains { $0.cgRect.insetBy(dx: -reach, dy: -reach).contains(point) }
     }
 
     /// Keeps the words a look found in a screenshot, for taps. Tests give the words directly.
@@ -1129,6 +1239,17 @@ final class EditorModel {
             x: crop.x + (crop.width - width) / 2, y: crop.y + (crop.height - height) / 2,
             width: min(width, crop.width), height: min(height, crop.height))
         await redact(offsetFromBoxes(rect, in: crop))
+    }
+
+    /// Hide area in the hold menu: a box around `center`, in the active screenshot's pixels, kept inside the crop and
+    /// picked, so it can be moved and resized. It hides with the current style and scope, like a drawn box.
+    func addRedactionBox(at center: CGPoint) async {
+        let crop = Layout.effectiveCrop(document.activeImage)
+        let width = min(max(crop.width * 2 / 5, 2 * SelectionGeometry.minimumSide), crop.width)
+        let height = min(max(min(crop.height / 10, width / 3), 2 * SelectionGeometry.minimumSide), crop.height)
+        let x = min(max(Int(center.x.rounded()) - width / 2, crop.x), crop.x + crop.width - width)
+        let y = min(max(Int(center.y.rounded()) - height / 2, crop.y), crop.y + crop.height - height)
+        await redact(PixelRect(x: x, y: y, width: width, height: height))
     }
 
     /// `rect`, moved down and to the right in whole steps while it would cover a box exactly. A text box is told apart
@@ -1539,6 +1660,26 @@ final class EditorModel {
         apply { $0.activeImage.arrows.append(arrow) }
         selection = .arrow(arrow.id)
         analytics.track(.markAdded(.arrow, place: place(of: arrow.start)))
+    }
+
+    /// Arrow in the hold menu: an arrow whose head is on `point`, in the active screenshot's turned frame, picked so
+    /// it can be aimed and bent. Its tail runs down and to the left, or the other way where the canvas ends. One undo
+    /// step.
+    func addArrow(pointingAt point: CGPoint) {
+        endGesture()
+        let crop = Layout.effectiveCrop(document.activeImage).cgRect
+        let bounds = canvasBounds
+        let head = onCanvas(point)
+        let reach = min(crop.width, crop.height) * 0.22
+        let tail = CGPoint(
+            x: head.x - reach < bounds.minX ? head.x + reach : head.x - reach,
+            y: head.y + reach > bounds.maxY ? head.y - reach : head.y + reach)
+        let arrow = Arrow(
+            start: PixelPoint(onCanvas(tail)), end: PixelPoint(head), style: arrowStyle, width: arrowWidth,
+            tint: arrowTint, edge: arrowEdge)
+        apply { $0.activeImage.arrows.append(arrow) }
+        selection = .arrow(arrow.id)
+        analytics.track(.markAdded(.arrow, place: place(of: arrow.end)))
     }
 
     /// Sets the style for new arrows. When an arrow is picked, it switches that arrow too, as one undo step.
@@ -2040,7 +2181,7 @@ final class EditorModel {
         return (placement.imageID, placement.imagePoint(of: canvasPoint))
     }
 
-    /// Reads a small patch around a canvas point. A long press on the picture uses this. A hold over another
+    /// Reads a small patch around a canvas point. Copy words in the hold menu uses this. A point over another
     /// screenshot of the edit makes that one active and reads it.
     func copyText(atCanvas canvasPoint: CGPoint) async {
         guard

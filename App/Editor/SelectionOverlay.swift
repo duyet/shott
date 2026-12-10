@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Sits on the image with no panel open, and in Hide. A drag draws a box that hides that area. A hold copies the
-/// words under the finger. A tap picks a box, hides the word under it, or shows and folds the dock
+/// Sits on the image with no panel open, and in Hide. A drag draws a box that hides that area. A hold opens the
+/// menu at the finger (`EditorModel.openHoldMenu`). A tap picks a box, hides the word under it, or shows and folds the dock
 /// (`EditorModel.tapPicture`). The picked box moves with a drag from inside and resizes from its
 /// corners.
 struct SelectionOverlay: View {
@@ -17,6 +17,9 @@ struct SelectionOverlay: View {
     @State private var action: Action?
     /// Touched only on the main actor. A class so the hold's delay can finish without capturing this view.
     @State private var hold = Hold()
+    /// The word the last tap hid, while it fades into its box. Kept here, so an overlay shown again later never
+    /// replays an old fade.
+    @State private var fading: EditorModel.WordFade?
 
     @MainActor
     private final class Hold {
@@ -44,13 +47,17 @@ struct SelectionOverlay: View {
             Color.clear
                 .contentShape(Rectangle())
                 .accessibilityElement()
-                .accessibilityLabel("Tap a word or drag over an area to hide it, or hold a word to copy it")
+                .accessibilityLabel("Tap a word or drag over an area to hide it, or hold for a menu")
                 .accessibilityAction(named: model.showsDock ? "Hide the tools" : "Show the tools") {
                     model.showsDock.toggle()
                 }
                 .accessibilityIdentifier("editor.selection")
 
             accessibleBoxes
+            if let fading, model.document.activeImage.redactions.contains(where: { $0.id == fading.id }) {
+                WordFadeView(frame: displayFrame(of: fading.rect))
+                    .id(fading.id)
+            }
             ForEach(model.document.activeImage.redactions) { redaction in
                 let isSelected = redaction.id == model.selectedRedactionID
                 if isSelected || showsAllOutlines {
@@ -72,6 +79,7 @@ struct SelectionOverlay: View {
         .gesture(drag)
         .allowsHitTesting(model.pendingSelection == nil)
         .sensoryFeedback(.impact(weight: .light), trigger: action == nil)
+        .onChange(of: model.wordsHiddenByTap) { fading = model.wordFade }
         .onChange(of: hasSecondFinger) { _, has in
             guard has else { return }
             cancelHold()
@@ -158,21 +166,21 @@ struct SelectionOverlay: View {
         Task { await model.finishReshape() }
     }
 
-    /// A still press copies the words under the finger. Moving past a few points is a drag, so the two never both run.
+    /// A still press opens the hold menu at the finger. Moving past a few points is a drag, so the two never both run.
     /// Never while a second finger is down, or after one cancelled the gesture: a still finger of a pinch is no hold.
     private func armHold(at start: CGPoint) {
         guard hold.task == nil, !hold.moved, !hold.didHold, !hasSecondFinger, action != Action.cancelled else { return }
         let model = model
         let point = model.canvasPoint(
             ofActiveImagePoint: SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop))
-        // A press on a handle resizes; finishReshape re-reads the words when it ends, so no hold copies here.
+        // A press on a handle resizes, so no hold opens the menu here.
         if case .reshape? = action { return }
         let hold = hold
         hold.task = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             hold.didHold = true
-            await model.copyText(atCanvas: point)
+            model.openHoldMenu(atCanvas: point)
         }
     }
 
@@ -312,6 +320,32 @@ struct SelectionOverlay: View {
                     Task { await model.redact(rect) }
                 case .cancelled:
                     break
+                }
+            }
+    }
+}
+
+/// A word a tap hid sinks into its box: a coral patch over the word settles onto it and fades while the render with
+/// the box lands under it. It is one small view animated by SwiftUI, so no frame renders the picture. With Reduce
+/// Motion it only fades.
+private struct WordFadeView: View {
+    let frame: CGRect
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isSettled = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(Theme.accent.opacity(0.45))
+            .frame(width: frame.width, height: frame.height)
+            .scaleEffect(isSettled || reduceMotion ? 1 : 1.3)
+            .opacity(isSettled ? 0 : 1)
+            .position(x: frame.midX, y: frame.midY)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.4, bounce: 0.2)) {
+                    isSettled = true
                 }
             }
     }

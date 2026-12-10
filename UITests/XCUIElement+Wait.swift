@@ -72,6 +72,22 @@ extension XCUIApplication {
         coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.midY)).tap()
     }
 
+    /// A hold on the picture opens the small menu at the finger (`editor.holdMenu`). Holds at `point`, waits for the
+    /// menu, and taps Copy words when the menu has it. Without it the hold was not on words: the menu is put away with
+    /// a tap on the page, and this returns false.
+    @discardableResult
+    func holdAndCopyWords(at point: XCUICoordinate) -> Bool {
+        point.press(forDuration: 1.2)
+        XCTAssertTrue(anyElement("editor.holdMenu").waitForExistence(timeout: 5), "A hold opens the menu")
+        let copyWords = buttons["hold.copyWords"]
+        guard copyWords.waitForExistence(timeout: 2) else {
+            tapMargin()
+            return false
+        }
+        copyWords.tap()
+        return true
+    }
+
     /// Opens the action row's More: Share, Save, Add screenshot and Recent take the tray. Waits for Save.
     @discardableResult
     func openMore(timeout: TimeInterval = 5) -> Bool {

@@ -247,7 +247,8 @@ struct StrokeOverlay: View {
             .accessibilityHidden(true)
     }
 
-    /// After half a second of a still finger, copies the words under it, as a hold on bare image does.
+    /// After half a second of a still finger, opens the hold menu there, as a hold on bare image does. A highlight sits
+    /// on words, and the menu's Copy words still copies them.
     private func armHold(at start: CGPoint) {
         guard hold == nil, !hasSecondFinger else { return }
         let model = model
@@ -256,7 +257,7 @@ struct StrokeOverlay: View {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             didHold = true
-            await model.copyText(atCanvas: point)
+            model.openHoldMenu(atCanvas: point)
         }
     }
 

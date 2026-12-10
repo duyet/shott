@@ -3,8 +3,8 @@ import XCTest
 /// The one-thumb editor with the dock folded, as it is for everyone (`-dockAtRest`): the picture and the action row, a
 /// tap on the page around the picture to bring the dock up, a tap on a word to hide it, and each tool's tray. The dock
 /// lies over the picture and never moves it. Captured in light and in dark as "OneThumb-rest", "OneThumb-ready",
-/// "OneThumb-word-tapped", "OneThumb-hide", "OneThumb-arrow", "OneThumb-text-typing" and "OneThumb-backdrop" (the dark
-/// ones end in " dark"). The iPad and landscape captures are in IPadTests and LandscapeTests.
+/// "OneThumb-word-tapped", "OneThumb-hold-menu", "OneThumb-hide", "OneThumb-arrow", "OneThumb-text-typing" and
+/// "OneThumb-backdrop" (the dark ones end in " dark"). The iPad and landscape captures are in IPadTests and LandscapeTests.
 @MainActor
 final class OneThumbTests: XCTestCase {
     override func setUpWithError() throws {
@@ -86,6 +86,41 @@ final class OneThumbTests: XCTestCase {
             app.buttons["editor.undo"].tap()
             XCTAssertEqual(boxCountReaching(before, in: app), before, "One Undo takes the word's box away")
             XCTAssertTrue(app.anyElement("editor.box.0").exists, "The email's box stays")
+            app.terminate()
+        }
+    }
+
+    /// A hold on the picture opens the small menu at the finger. Arrow in it adds an arrow that points at the held
+    /// spot, as one undo step, and a tap outside the menu puts it away and changes nothing.
+    func testAHoldOpensTheMenuAtTheFinger() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance)
+            let suffix = appearance == "dark" ? " dark" : ""
+            let canvas = app.anyElement("editor.canvas")
+            XCTAssertTrue(canvas.waitForExistence(timeout: 15), appearance)
+            let menu = app.anyElement("editor.holdMenu")
+            let spot = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+
+            spot.press(forDuration: 1.0)
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), "A hold on the picture opens the menu")
+            for item in ["arrow", "text", "pen", "hideArea", "crop"] {
+                XCTAssertTrue(app.buttons["hold.\(item)"].exists, "The menu offers \(item)")
+            }
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(menu.frame), "The menu is whole on screen")
+            attachScreenshot("OneThumb-hold-menu\(suffix)", app)
+
+            app.tapMargin()
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5), "A tap outside puts the menu away")
+            XCTAssertFalse(app.anyElement("editor.arrow.0").exists, "Putting the menu away changes nothing")
+
+            spot.press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons["hold.arrow"].waitForExistence(timeout: 5), "A second hold opens it again")
+            app.buttons["hold.arrow"].tap()
+            XCTAssertTrue(app.anyElement("editor.arrow.0").waitForExistence(timeout: 10), "Arrow adds an arrow there")
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5), "A pick puts the menu away")
+            XCTAssertTrue(app.buttons["arrow.delete"].waitForExistence(timeout: 5), "The tray shows its options")
+            app.buttons["editor.undo"].tap()
+            XCTAssertTrue(app.anyElement("editor.arrow.0").waitForNonExistence(timeout: 5), "It is one undo step")
             app.terminate()
         }
     }

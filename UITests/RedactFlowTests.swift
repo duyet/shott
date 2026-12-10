@@ -75,12 +75,13 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(hide.waitForExistence(timeout: 15), "Pasting the copied image did not open the editor")
         let pasted = try imageFrame(app)
 
-        // A hold reads the words around the finger. On the erased bubble it reads what is left around it, or says
+        // A hold opens the menu, and its Copy words reads the words around the finger. On the erased bubble the menu
+        // has no Copy words once the look found no word there; before that it reads what is left around it, or says
         // it found nothing.
-        hold(app, in: pasted, at: CGVector(dx: 0.28, dy: 0.185))
+        let offered = hold(app, in: pasted, at: CGVector(dx: 0.28, dy: 0.185))
         let result = app.descendants(matching: .any)["text.result"]
         let nothing = app.staticTexts["No text or QR code found there."]
-        var foundNothing = false
+        var foundNothing = !offered
         var read: String?
         let deadline = Date().addingTimeInterval(40)
         while read == nil, !foundNothing, Date() < deadline {
@@ -97,7 +98,7 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(read?.contains("build go") ?? false, "The erased line is still readable: \(read ?? "")")
 
         // The second bubble is still there to read, so the read-back does work on this picture.
-        hold(app, in: pasted, at: CGVector(dx: 0.78, dy: 0.24))
+        XCTAssertTrue(hold(app, in: pasted, at: CGVector(dx: 0.78, dy: 0.24)), "The menu offers Copy words on a word")
         var kept = ""
         let keptDeadline = Date().addingTimeInterval(40)
         while !kept.contains("live now"), Date() < keptDeadline {
@@ -245,7 +246,7 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(barShown, "A drag after a pinch should add a picked box")
     }
 
-    /// X23: a pinch copies no words. The first finger of a pinch must not arm the hold that copies the text under it.
+    /// X23: a pinch copies no words and opens no menu. The first finger of a pinch must not arm the hold.
     func testAPinchCopiesNoText() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -257,8 +258,10 @@ final class RedactFlowTests: XCTestCase {
         let zoomed = expectation(for: NSPredicate(format: "value BEGINSWITH %@", "Zoomed"), evaluatedWith: canvas)
         wait(for: [zoomed], timeout: 5)
         // The hold waits half a second, so look for a little longer than that after the fingers lift.
+        let menu = app.descendants(matching: .any)["editor.holdMenu"]
+        XCTAssertFalse(menu.waitForExistence(timeout: 2), "A pinch must not open the hold menu")
         let copied = app.descendants(matching: .any)["text.result"]
-        XCTAssertFalse(copied.waitForExistence(timeout: 2), "A pinch must not copy the words under a finger")
+        XCTAssertFalse(copied.exists, "A pinch must not copy the words under a finger")
     }
 
     /// The dock is not part of the zoomable picture: two quick taps on its tray must not zoom.
@@ -336,7 +339,8 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Find private hides the email again")
     }
 
-    /// A hold on the image reads the words under the finger and puts them on the clipboard. No tool is open.
+    /// A hold on the image opens the menu at the finger, and its Copy words reads the words under the finger and puts
+    /// them on the clipboard. No tool is open.
     func testHoldingABubbleCopiesItsText() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -346,7 +350,7 @@ final class RedactFlowTests: XCTestCase {
         let image = try imageFrame(app)
 
         // The second bubble, "Yes, it's live now.", spans about y 22-26% and x 53-95% of the image.
-        hold(app, in: image, at: CGVector(dx: 0.78, dy: 0.24))
+        XCTAssertTrue(hold(app, in: image, at: CGVector(dx: 0.78, dy: 0.24)), "The menu offers Copy words on a word")
         let recognized = try recognizedText(app)
         attachScreenshot("2 Text copied", app)
         XCTAssertTrue(recognized.contains("live now"), "The held bubble should be read: \(recognized)")
@@ -380,16 +384,18 @@ final class RedactFlowTests: XCTestCase {
         point(start).press(forDuration: 0.2, thenDragTo: point(end))
     }
 
-    /// Holds a finger still on the image. The point is a fraction of the image, from its top-left corner.
-    private func hold(_ app: XCUIApplication, in image: CGRect, at fraction: CGVector) {
+    /// Holds a finger still on the image, then taps Copy words in the menu the hold opens. The point is a fraction of
+    /// the image, from its top-left corner. False when the menu had no Copy words: the hold was not on words.
+    @discardableResult
+    private func hold(_ app: XCUIApplication, in image: CGRect, at fraction: CGVector) -> Bool {
         let offset = CGVector(dx: image.minX + fraction.dx * image.width, dy: image.minY + fraction.dy * image.height)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(offset).press(forDuration: 1.2)
+        return app.holdAndCopyWords(at: app.coordinate(withNormalizedOffset: .zero).withOffset(offset))
     }
 
     /// Vision takes a few seconds on a CI simulator, so the result bar gets a long wait.
     private func recognizedText(_ app: XCUIApplication) throws -> String {
         let result = app.descendants(matching: .any)["text.result"]
-        XCTAssertTrue(result.waitForExistence(timeout: 40), "The hold copied no text")
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "Copy words copied no text")
         return try XCTUnwrap(result.value as? String).lowercased()
     }
 

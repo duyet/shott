@@ -84,7 +84,8 @@ final class DrawFlowTests: XCTestCase {
         }
     }
 
-    /// A highlight sits on words, so a hold on a highlighted word still copies it, as a hold on bare image does.
+    /// A highlight sits on words, so a hold on a highlighted word still opens the menu, and its Copy words copies the
+    /// word, as on bare image.
     func testAHoldOnAHighlightedWordStillCopiesIt() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -103,9 +104,11 @@ final class DrawFlowTests: XCTestCase {
 
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 5))
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.24)).press(forDuration: 1.2)
+        XCTAssertTrue(
+            app.holdAndCopyWords(at: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.24))),
+            "The menu offers Copy words on a highlighted word")
         let result = app.descendants(matching: .any)["text.result"]
-        XCTAssertTrue(result.waitForExistence(timeout: 40), "A hold on a highlighted word copies it")
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "Copy words on a highlighted word copies it")
         let recognized = try XCTUnwrap(result.value as? String).lowercased()
         XCTAssertTrue(recognized.contains("live now"), "The highlighted bubble is read: \(recognized)")
         attachScreenshot("Draw hold copies", app)
