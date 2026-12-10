@@ -41,14 +41,20 @@ struct EditorView: View {
     @State private var railHeight: CGFloat = 0
     @Environment(\.layoutStyle) private var layout
     private let onClose: () -> Void
+    /// Gets each copied PNG. Home passes `FilmFixture.keepExport`, which writes it out only for the film's UI test.
+    private let onCopy: (Data) -> Void
     /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
 
     /// The model is built once by whoever opens the shot (`OpenedShot`, the share extension). Building it here would
     /// run its init again on every pass of the parent's body, and each run decodes settings and can start a render.
-    init(model: EditorModel, hidesPrivateDetailsOnOpen: Bool, onClose: @escaping () -> Void) {
+    init(
+        model: EditorModel, hidesPrivateDetailsOnOpen: Bool, onClose: @escaping () -> Void,
+        onCopy: @escaping (Data) -> Void = { _ in }
+    ) {
         _model = State(initialValue: model)
         self.onClose = onClose
+        self.onCopy = onCopy
         self.hidesPrivateDetailsOnOpen = hidesPrivateDetailsOnOpen
     }
 
@@ -666,6 +672,7 @@ struct EditorView: View {
                 return
             }
             UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
+            onCopy(png)
             // Home must not offer to paste this picture back. `changeCount` shows no paste prompt.
             SharedContainer.defaults.set(UIPasteboard.general.changeCount, forKey: SettingKey.ownCopyChangeCount)
             isCopying = false
