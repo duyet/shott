@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.31](https://github.com/duyet/shott/compare/v0.1.30...v0.1.31) (2026-12-10)
+
+
+### Features
+
+* **canvas:** zoom out below fit and far in, with a percent chip ([79e14c8](https://github.com/duyet/shott/commit/79e14c8c53b2db25050cf826c09bb89a2b624347))
+* **editor:** top bar with one export group, Tools button and Crop as a mode ([23cc519](https://github.com/duyet/shott/commit/23cc519b2caaa9558362fa57dacd446ee2aab39d))
+
+
+### Bug Fixes
+
+* **editor:** guard the checkerboard against an empty canvas, scroll the backdrop row to the picked swatch ([eb609e3](https://github.com/duyet/shott/commit/eb609e38d739ec16bf65b17caebb1f41b09cd507))
+* **redact:** erase with no surroundings fills flat gray, not the hidden mean ([8b496b1](https://github.com/duyet/shott/commit/8b496b1958eef242f96889b741ed7ddc38a79021))
+* **site:** send PostHog through shott.duyet.net/ingest ([1e352b0](https://github.com/duyet/shott/commit/1e352b0ca4a9f90b5a4719f7d841341189bbc9cc))
+* **skills:** read verify-shott results from the xcresult database ([28ae8a7](https://github.com/duyet/shott/commit/28ae8a7454b4aebbbd44f52db32de94cf0d7eadb))
+
+
+### Refactoring
+
+* **ui:** one button system for every control ([c2424cb](https://github.com/duyet/shott/commit/c2424cb901014bef9de78c5a96f494d1f7fb513c))
+
 ## [0.1.30](https://github.com/duyet/shott/compare/v0.1.29...v0.1.30) (2026-12-10)
 
 
