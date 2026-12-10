@@ -718,19 +718,32 @@ struct BackdropMoveOverlay: View {
     private func accessibleImages(layout: Composition, k: CGFloat) -> some View {
         let images = model.document.images
         return ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
-            if let placement = layout.placement(of: image.id) {
-                let card = placement.cardRect
-                Color.clear
-                    .frame(width: max(card.width * k, 1), height: max(card.height * k, 1))
-                    .accessibilityElement()
-                    .accessibilityLabel("Position of screenshot \(index + 1) of \(images.count)")
-                    .accessibilityValue(image.offset == .zero ? "In its place" : "Moved")
-                    .accessibilityHint("Use the actions to move it. Reset positions puts it back.")
-                    .accessibilityDirectionActions { step in nudge(image, dx: step.width, dy: step.height) }
-                    .accessibilityIdentifier("backdrop.move.\(index)")
-                    .position(x: card.midX * k, y: card.midY * k)
-                    .allowsHitTesting(false)
-            }
+            accessibleImage(image, index: index, count: images.count, layout: layout, k: k)
+        }
+    }
+
+    /// One screenshot's element for `accessibleImages`, in a function of its own so the compiler can type-check it.
+    @ViewBuilder
+    private func accessibleImage(
+        _ image: ShotImage, index: Int, count: Int, layout: Composition, k: CGFloat
+    ) -> some View {
+        if let placement = layout.placement(of: image.id) {
+            let card: CGRect = placement.cardRect
+            let width: CGFloat = max(card.width * k, 1)
+            let height: CGFloat = max(card.height * k, 1)
+            let isMoved: Bool = image.offset != .zero
+            Color.clear
+                .frame(width: width, height: height)
+                .accessibilityElement()
+                .accessibilityLabel("Position of screenshot \(index + 1) of \(count)")
+                .accessibilityValue(isMoved ? "Moved" : "In its place")
+                .accessibilityHint("Use the actions to move it. Reset positions puts it back.")
+                .accessibilityDirectionActions { step in
+                    nudge(image, dx: Double(step.width), dy: Double(step.height))
+                }
+                .accessibilityIdentifier("backdrop.move.\(index)")
+                .position(x: card.midX * k, y: card.midY * k)
+                .allowsHitTesting(false)
         }
     }
 
