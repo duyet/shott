@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.29](https://github.com/duyet/shott/compare/v0.1.28...v0.1.29) (2026-12-09)
+
+
+### Bug Fixes
+
+* **editor:** show Erase's no-tint choice as a clear "None" dot ([536413c](https://github.com/duyet/shott/commit/536413c3f9d15e4bd434f489cbe7e1d8352b9660)), closes [#17](https://github.com/duyet/shott/issues/17)
+
 ## [0.1.28](https://github.com/duyet/shott/compare/v0.1.27...v0.1.28) (2026-12-09)
 
 
