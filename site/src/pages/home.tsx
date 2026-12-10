@@ -9,7 +9,7 @@ import { APP_STORE_URL } from "@/routes";
 const hero = [
   { name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred" },
   { name: "editor", alt: "A screenshot on a pink and yellow gradient in the Shott editor, with the Copy button" },
-  { name: "backdrop", alt: "The Backdrop panel with a blue gradient behind a screenshot" },
+  { name: "backdrop", alt: "Backdrop choices under a screenshot on a blue gradient" },
 ] as const;
 
 type Shot = { name: keyof typeof screens; alt: string };
@@ -19,14 +19,14 @@ type Feature = { light: string; bold: string; text: string; ground: string; dood
 const features: Feature[] = [
   {
     light: "Open a ", bold: "screenshot", doodle: "camera", more: "open", ground: "bg-sky",
-    text: "Pick from Photos, open a file, or paste an image.",
-    shots: [{ name: "home", alt: "Shott Home with Photos and Files tiles" }],
+    text: "Pick from Photos, open a file, or paste an image. They sit at the bottom, under your thumb.",
+    shots: [{ name: "home", alt: "Shott Home with recent edits above the Photos and Files tiles" }],
   },
   {
     light: "Pick a ", bold: "backdrop", doodle: "palette", more: "backdrop", ground: "bg-mustard",
     text: "Colors, linear and mesh gradients, wallpapers, or your own photo with a blur slider. Shott remembers your photos and your default look.",
     shots: [
-      { name: "backdrop", alt: "The Backdrop panel with a blue gradient behind a screenshot" },
+      { name: "backdrop", alt: "Backdrop choices under a screenshot on a blue gradient" },
     ],
   },
   {
@@ -35,9 +35,9 @@ const features: Feature[] = [
     shots: [{ name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred and a toast saying it hid 1 private detail" }],
   },
   {
-    light: "Drag to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
-    text: "Drag over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
-    shots: [{ name: "redact", alt: "A redaction box on a screenshot with Text and Area, four styles, colors and a strength slider" }],
+    light: "Tap to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
+    text: "Tap a word and it is hidden. Drag over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
+    shots: [{ name: "redact", alt: "A redaction box on a screenshot, with Text and Area, four styles and colors under the picture" }],
   },
   {
     light: "Several on ", bold: "one backdrop", doodle: "plantFrame", more: "several", ground: "bg-lavender",
@@ -46,22 +46,22 @@ const features: Feature[] = [
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
     text: "Pick the pen or the marker and draw with one finger. The marker is see-through, so the words under it stay readable. The eraser takes a line away.",
-    shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the Draw panel with pen, marker and eraser" }],
+    shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the pen, the marker and the eraser" }],
   },
   {
     light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
     text: "Tap Arrow and drag at what matters. Bend it, and pick from four styles, any color and any width.",
-    shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles, colors and width slider" }],
+    shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles and colors under the picture" }],
   },
   {
     light: "Add ", bold: "text", doodle: "sparkle", more: "note", ground: "bg-sky",
-    text: "Tap the image and type. Pick a label, plain words, an outline or a highlight, then a font, a color and a size. Drag the corner to size and turn it.",
-    shots: [{ name: "label", alt: "A note reading Look here on a screenshot, with its bar showing four looks, five fonts, colors and a size slider" }],
+    text: "Tap Text and type. Pick a label, plain words, an outline or a highlight, then a font, a color and a size. Drag the corner to size and turn it.",
+    shots: [{ name: "label", alt: "A note reading Look here on a screenshot, with four looks and colors under the picture" }],
   },
   {
     light: "Crop and ", bold: "turn", doodle: "sparkle", more: "crop", ground: "bg-sage",
     text: "Drag the corners or lock an aspect, then turn the screenshot a quarter. Pinch to zoom in close.",
-    shots: [{ name: "crop", alt: "The Crop panel with corner handles on a screenshot and aspect choices" }],
+    shots: [{ name: "crop", alt: "Corner handles on a screenshot, with aspect choices under it" }],
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
@@ -70,15 +70,15 @@ const features: Feature[] = [
   },
   {
     light: "Copy in ", bold: "one tap", doodle: "check", ground: "bg-coral-card", more: "export",
-    text: "Copy puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
-    shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the Copy button on the bar" }],
+    text: "Copy sits in the bottom corner, always one tap away. It puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
+    shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the coral Copy button in the bottom corner" }],
   },
   {
     light: "Back to your ", bold: "recent edits", doodle: "plantFrame", more: "open", ground: "bg-sky",
-    text: "Every edit stays in Recent on Home. In the editor, the stack button swaps to another edit without leaving.",
+    text: "Every edit stays in Recent on Home. In the editor, More then Recent swaps to another edit without leaving.",
     shots: [
       { name: "recent", alt: "Shott Home with a grid of recent edits" },
-      { name: "stack", alt: "The Recent edits sheet in the editor, in dark mode" },
+      { name: "stack", alt: "Recent edits listed under the picture in the editor, in dark mode" },
     ],
   },
   {

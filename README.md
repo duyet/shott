@@ -15,7 +15,7 @@ Shott is an iPhone and iPad app that makes a raw screenshot ready to share. Pick
 <p align="center">
   <img src="docs/launch/readme/home.png" width="24%" alt="Home, with the Paste, Photos and Files tiles that open an image">
   <img src="docs/launch/readme/editor.png" width="24%" alt="The editor, with a screenshot on a gradient backdrop">
-  <img src="docs/launch/readme/backdrop.png" width="24%" alt="The Backdrop panel, with gradient swatches and sliders">
+  <img src="docs/launch/readme/backdrop.png" width="24%" alt="Backdrop, with gradient swatches under the picture">
   <img src="docs/launch/readme/redact.png" width="24%" alt="A redaction box on a screenshot, with Text and Area, the style and color controls, and delete">
 </p>
 

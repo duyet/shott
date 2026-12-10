@@ -49,21 +49,24 @@ README = {"home": ("*home-empty-light*",), "editor": ("*6-ready-to-copy*",),
 # A crop is (left, top, right, bottom) as fractions of the capture, so it follows the app's layout on every CI run.
 # Each still is (patterns, crop), in the order the page shows them. text is the hold on a word that copies its text;
 # label is a note added with the Text tool.
-CANVAS = (0, 0.15, 1, 0.97)  # the editor below its top bar: the picture, its panel or bar
+# The one-thumb editor has no top bar: the picture starts under the status bar, the dock lies over its lower part
+# and the action row ends the screen. These crops were set from the layout, before the first captures of it: check
+# them against the ui-screenshots of the first CI run on main and tune them.
+CANVAS = (0, 0.06, 1, 0.98)  # the whole editor: the picture, the dock and the action row
 SITE = {
-    "home": (("*home-empty-light*",), (0, 0.12, 1, 0.70)),
+    "home": (("*home-empty-light*",), (0, 0.06, 1, 0.98)),
     "editor": (("*6-ready-to-copy*",), CANVAS),
-    "backdrop": (("*3-backdrop-panel*",), (0, 0.14, 1, 0.72)),
-    "redact": (("*2-box-drawn*",), (0, 0.15, 1, 0.57)),
-    "hidden": (("*2-auto-hidden*",), (0, 0.13, 1, 0.58)),
-    "arrow": (("*2-arrow-drawn",), (0, 0.28, 1, 0.74)),
-    "draw": (("*draw-marker",), (0, 0.14, 1, 0.84)),
-    "multi": (("*multi-grid",), (0, 0.12, 1, 0.97)),
-    "label": (("*2-label-added",), (0, 0.15, 1, 0.55)),
-    "crop": (("*2-crop-panel*",), (0, 0.14, 1, 0.97)),
-    "text": (("*2-text-copied*",), (0, 0.13, 1, 0.55)),
-    "recent": (("*home-recent*",), (0, 0.46, 1, 0.83)),
-    "stack": (("*recent-stack-dark*",), (0, 0.72, 1, 0.97)),
+    "backdrop": (("*3-backdrop-panel*",), CANVAS),
+    "redact": (("*2-box-drawn*",), CANVAS),
+    "hidden": (("*2-auto-hidden*",), (0, 0.06, 1, 0.56)),
+    "arrow": (("*2-arrow-drawn",), CANVAS),
+    "draw": (("*draw-marker",), CANVAS),
+    "multi": (("*multi-grid",), CANVAS),
+    "label": (("*2-label-added",), CANVAS),
+    "crop": (("*2-crop-panel*",), CANVAS),
+    "text": (("*2-text-copied*",), (0, 0.06, 1, 0.56)),
+    "recent": (("*home-recent*",), (0, 0.10, 1, 0.62)),
+    "stack": (("*recent-stack-dark*",), (0, 0.60, 1, 0.98)),
     "dark": (("*editor-dark*",), CANVAS),
     "share": (("*3-edit-in-shott-listed*",), (0, 0.10, 1, 0.98)),
 }
@@ -74,14 +77,14 @@ GIF_WIDTH = 480
 GIF_MS, GIF_LAST_MS, GIF_COLORS = 800, 1800, 192
 GIF_MAX_BYTES = 1_500_000
 ANIMATIONS = {
-    "backdrop": ((("*3-backdrop-panel*",), ("*4-third-gradient*",), ("*5-shadow-raised*",), ("*image-backdrops*",)), (0, 0.14, 1, 0.72)),
-    "redact": ((("*2-box-drawn*",), ("*3-box-blurred*",), ("*3-box-pixelated*",), ("*3-box-redacted*",)), (0, 0.15, 1, 0.57)),
-    "arrow": (("gif-arrow-*",), (0, 0.12, 1, 0.80)),
-    "draw": (("gif-draw-*",), (0, 0.14, 1, 0.84)),
-    # Frames 01 and 02 show the panel and the keyboard, with the picture smaller, so the GIF keeps the four styles.
-    "label": ((("gif-label-03",), ("gif-label-04",), ("gif-label-05",), ("gif-label-06",)), (0, 0.15, 1, 0.55)),
+    "backdrop": ((("*3-backdrop-panel*",), ("*4-third-gradient*",), ("*5-shadow-raised*",), ("*image-backdrops*",)), CANVAS),
+    "redact": ((("*2-box-drawn*",), ("*3-box-blurred*",), ("*3-box-pixelated*",), ("*3-box-redacted*",)), CANVAS),
+    "arrow": (("gif-arrow-*",), CANVAS),
+    "draw": (("gif-draw-*",), CANVAS),
+    # Frames 01 and 02 show the keyboard, with the picture smaller, so the GIF keeps the four styles.
+    "label": ((("gif-label-03",), ("gif-label-04",), ("gif-label-05",), ("gif-label-06",)), CANVAS),
     # Frames 03 and 04 catch the turn mid-animation, so the GIF keeps the shot and its first quarter turn.
-    "crop": ((("gif-crop-01",), ("gif-crop-02",)), (0, 0.14, 1, 0.97)),
+    "crop": ((("gif-crop-01",), ("gif-crop-02",)), CANVAS),
     "editor": ((("*6-ready-to-copy*",), ("*7-copied-frame-2*",), ("*7-copied-frame-4*",), ("*8-back-home*",)), CANVAS),
 }
 SITE_DIR = k.ROOT / "site" / "public" / "screens"

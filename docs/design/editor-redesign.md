@@ -4,6 +4,10 @@ Status: spec for plan 025, items 1 to 7. Written from the `ui-screenshots` of CI
 It changes `App/` only, except section 5, which is the feel of work the canvas-marks engineer builds in `ShottKit/`.
 Where this file and `AGENTS.md` disagree, change `AGENTS.md` as section 7 says, in the same commit as the code.
 
+**Replaced in part by `one-thumb.md`.** The top bar, the tool sheets, the side columns and the bars next to a
+picked mark are gone: one dock holds a tray and the six tools, and one action row holds Back, Undo, Redo, More and
+Copy. The tools, their order, their symbols and their states below still hold.
+
 ## 0. What is wrong today
 
 | Seen in | Problem |
