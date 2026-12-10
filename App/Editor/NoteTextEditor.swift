@@ -107,6 +107,8 @@ struct NoteTextEditor: UIViewRepresentable {
     /// `TextNoteLayout` in display points: the same font at the same share of the picture, a line as tall as its
     /// ascent and descent with the same gap between lines, and the same padding. The view is the note's box widened by
     /// the slack, and the words keep to the box: from its leading edge, to its trailing edge, or around its middle.
+    /// A short note's box is smaller than a finger, so the view is never smaller than one touch target on screen. The
+    /// room it gains is clear and shared around the box, so nothing looks larger and the caret stays on the letters.
     private var metrics: Metrics {
         let layout = TextNoteLayout(note, shortSide: shortSide)
         let fontSize = layout.fontSize * scale
@@ -116,6 +118,10 @@ struct NoteTextEditor: UIViewRepresentable {
         let padding = TextNoteLayout.padding(note.style, fontSize: layout.fontSize)
         let pad = CGSize(width: padding.width * scale, height: padding.height * scale)
         let slack = Self.slack * fontSize
+        let box = CGSize(width: layout.box.width * scale + 2 * slack, height: layout.box.height * scale)
+        let target = Theme.target / max(zoom, 1)
+        let room = CGSize(width: max(target - box.width, 0) / 2, height: max(target - box.height, 0) / 2)
+        let top = pad.height + room.height
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = ascent + descent
         paragraph.maximumLineHeight = ascent + descent
@@ -124,13 +130,13 @@ struct NoteTextEditor: UIViewRepresentable {
         switch note.align {
         case .leading:
             paragraph.alignment = .left
-            inset = UIEdgeInsets(top: pad.height, left: slack + pad.width, bottom: 0, right: 0)
+            inset = UIEdgeInsets(top: top, left: slack + pad.width + room.width, bottom: 0, right: 0)
         case .center:
             paragraph.alignment = .center
-            inset = UIEdgeInsets(top: pad.height, left: pad.width, bottom: 0, right: pad.width)
+            inset = UIEdgeInsets(top: top, left: pad.width + room.width, bottom: 0, right: pad.width + room.width)
         case .trailing:
             paragraph.alignment = .right
-            inset = UIEdgeInsets(top: pad.height, left: 0, bottom: 0, right: slack + pad.width)
+            inset = UIEdgeInsets(top: top, left: 0, bottom: 0, right: slack + pad.width + room.width)
         }
         let tint = note.tint.rgb
         let words: UInt32 =
@@ -140,7 +146,7 @@ struct NoteTextEditor: UIViewRepresentable {
             case .highlight: TextNoteRenderer.highlightInk(on: tint)
             }
         return Metrics(
-            size: CGSize(width: layout.box.width * scale + 2 * slack, height: layout.box.height * scale),
+            size: CGSize(width: box.width + 2 * room.width, height: box.height + 2 * room.height),
             inset: inset,
             attributes: [.font: font, .paragraphStyle: paragraph, .foregroundColor: UIColor.clear],
             caret: Self.color(words), halo: Self.color(ArrowRenderer.contrast(of: words)),
