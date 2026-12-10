@@ -161,3 +161,32 @@ Ideas for where to take the app next, for the owner to pick from:
 - **Shortcuts actions:** a headless "Hide private details" action (image in, redacted PNG out) and a zero-input "Edit latest" action. The engine is already UI-free (`ShottKit`), and an App Intent exists (`EditInShottIntent`).
 - **Optional phone frame:** a self-drawn device frame around the screenshot (no Apple assets). "Screenshot mockup" is a common App Store search.
 - **Faces and QR codes as auto-hide targets:** Vision finds both on device; needs a false-positive study before it runs by default.
+
+## Round 3 - deep /improve, 2026-12-09
+
+Written at `e3570d5` (main; a concurrent agent was committing, so every plan's drift check matters). Deep audit of
+the whole repo: App, ShottKit, ShottAction, Tests, UITests, workflows, scripts, site and docs. These plans were then
+executed by the same session on the owner's instruction ("address them all").
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|------|-------|----------|--------|------------|--------|
+| [026](026-turn-during-placement.md) | A turn during a box placement puts the box on the pixels it was drawn over | P2 | M | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
+| [027](027-copy-keeps-edit.md) | Copy reports when it could not keep the edit in Recent | P3 | S | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
+| [028](028-test-waits.md) | Preview tests wait on the render, not on fixed sleeps | P3 | S | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
+| [029](029-readme-checks.md) | The README names the checks CI runs | P3 | S | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
+| [030](030-pin-actions.md) | Every GitHub Action is pinned to a commit | P2 | M | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
+| [031](031-overlay-mapping.md) | One pixel/display mapping shared by the overlays | P3 | M | - | DONE (`0da32da`; adopted as one-line delegations to `ImageMapping`, call sites untouched) |
+
+### Considered and not planned (Round 3)
+
+- **Edge color recomputed per card per preview render** (`ShottKit/Render/BackdropRenderer.swift:255` draws each
+  card into a 32x32 context to read its edge): plausible cost during slider drags, but unmeasured. Add a timing case
+  to `RenderPerfTests` before any cache; a cache must key on the exact burned pixels.
+- **`HomeModel.pickerItems` can start two photo loads at once** (`App/Home/HomeView.swift:55-61`): the second pick
+  wins; no data is lost. Not worth a concurrency guard until seen.
+- **`ImageStrip` reorder lands after the drop target** (`App/Editor/ImageStrip.swift:104-108`): `move(id, to: index)`
+  removes before inserting, so dropping A on B's slot can put A after B. Cosmetic ordering, the user sees the result
+  and can re-drag.
+- **Python tooling under `scripts/` has no unit tests**: it is release-time tooling, exercised by the release runs
+  themselves; a test harness would cost more than it saves.
+
