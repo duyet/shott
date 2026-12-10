@@ -49,15 +49,9 @@ private struct AspectChip: View {
             HStack(spacing: 8) {
                 glyph
                 Text(aspect.title)
-                    .font(.subheadline.weight(.semibold))
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: Theme.target)
-            .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-            .background(isSelected ? Theme.ink : EditorTool.crop.pastel.color, in: .capsule)
-            .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CapsuleButtonStyle(isOn: isSelected))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("crop.aspect.\(aspect.rawValue)")
     }

@@ -56,21 +56,10 @@ struct HoldMenuView: View {
         Button {
             Task { await model.chooseFromHoldMenu(item) }
         } label: {
-            VStack(spacing: 3) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .frame(height: 24)
-                Text(item.title)
-                    .font(.caption2.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-            }
-            .foregroundStyle(Theme.ink)
-            .frame(width: Self.cell.width, height: Self.cell.height)
-            .contentShape(.rect)
+            ToolLabel(symbol: item.symbol, title: item.title)
+                .frame(width: Self.cell.width, height: Self.cell.height)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(ToolButtonStyle())
         .accessibilityLabel(item.title)
         .accessibilityIdentifier("hold.\(item.rawValue)")
     }

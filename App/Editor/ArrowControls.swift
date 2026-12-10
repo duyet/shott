@@ -73,15 +73,9 @@ struct ArrowStyleRow: View {
                     model.chooseArrowStyle(style)
                 } label: {
                     ArrowGlyph(style: style, color: isSelected ? Theme.page : Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: Theme.target)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink)
-                            }
-                        }
-                        .contentShape(.rect(cornerRadius: 14, style: .continuous))
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(ChoiceButtonStyle(isSelected: isSelected))
                 .accessibilityLabel(style.title)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("arrow.style.\(style.rawValue)")
@@ -143,13 +137,8 @@ struct BarDeleteButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "trash")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.danger)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: .circle)
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle(isDestructive: true))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -179,7 +168,6 @@ struct ArrowEdgeRow: View {
     /// One target wide: "Edge" over "Auto", filled ink while the edge is automatic.
     private var autoButton: some View {
         let isSelected = current == nil
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return Button {
             model.chooseArrowEdge(nil)
         } label: {
@@ -194,12 +182,9 @@ struct ArrowEdgeRow: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(isSelected ? Theme.page : Theme.ink)
             .frame(width: Theme.target, height: Theme.target)
-            .background(isSelected ? Theme.ink : Theme.softFill, in: shape)
-            .contentShape(shape)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(ChoiceButtonStyle(isSelected: isSelected, isFilled: true))
         .accessibilityLabel("Automatic edge")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("arrow.edge.auto")

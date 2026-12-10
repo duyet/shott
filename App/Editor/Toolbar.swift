@@ -59,7 +59,7 @@ struct EditorTools: View {
                 showsLabel: showsLabels && axis == .horizontal && !isLarge,
                 axis: axis, isLarge: isLarge)
         }
-        .buttonStyle(ToolCellStyle(pastel: tool.pastel.color, isOpen: isOpen))
+        .buttonStyle(ToolButtonStyle(pressed: tool.pastel.color, isOpen: isOpen))
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in coach = tool })
         .accessibilityLabel(tool.title)
         .accessibilityValue(Self.value(isOpen: isOpen, isInUse: isInUse))
@@ -91,17 +91,8 @@ private struct ToolCell: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            Image(systemName: tool.symbol)
-                .font(.system(size: isLarge ? 26 : 20, weight: isLarge ? .semibold : .medium))
-                .frame(height: isLarge ? 32 : 24)
-            if showsLabel {
-                Text(tool.title)
-                    .font(.caption2.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-                dotSlot
-            }
+            ToolLabel(symbol: tool.symbol, title: showsLabel ? tool.title : nil, isLarge: isLarge)
+            if showsLabel { dotSlot }
         }
         .padding(.vertical, 4)
         .frame(
@@ -113,8 +104,6 @@ private struct ToolCell: View {
         .overlay(alignment: .bottom) {
             if !showsLabel { dotSlot.padding(.bottom, 3) }
         }
-        .foregroundStyle(isOpen ? Theme.page : Theme.ink)
-        .contentShape(.rect)
         .motion(value: isInUse)
     }
 
@@ -128,27 +117,6 @@ private struct ToolCell: View {
             }
         }
         .frame(height: 5)
-    }
-}
-
-/// The open tool sits on an ink ground. A pressed one sits on its pastel and shrinks a little; an open one only
-/// shrinks.
-private struct ToolCellStyle: ButtonStyle {
-    let pastel: Color
-    let isOpen: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        configuration.label
-            .background {
-                if isOpen {
-                    shape.fill(Theme.ink)
-                } else if configuration.isPressed {
-                    shape.fill(pastel)
-                }
-            }
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .motion(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -208,19 +176,12 @@ struct TrayActionButton: View {
     let identifier: String
     var isOn = false
     let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isOn ? Theme.page : Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(isOn ? Theme.ink : Theme.softFill, in: .circle)
-                .contentShape(.circle)
-                .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle(isOn: isOn))
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(identifier)
@@ -262,14 +223,8 @@ struct PanelDoneButton: View {
     var body: some View {
         Button(action: action) {
             Text("Done")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Theme.page)
-                .padding(.horizontal, 16)
-                .frame(minHeight: Theme.target)
-                .background(Theme.ink, in: .capsule)
-                .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle(kind: .ink))
         .accessibilityIdentifier("panel.done")
     }
 }
@@ -282,14 +237,8 @@ struct PanelPillButton: View {
     var body: some View {
         Button(role: role, action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(role == .destructive ? Theme.danger : Theme.ink)
-                .padding(.horizontal, 14)
-                .frame(minHeight: Theme.target)
-                .background(Theme.softFill, in: .capsule)
-                .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle(isDestructive: role == .destructive))
     }
 }
 
@@ -323,7 +272,7 @@ struct PastelSegmented<Value: Hashable>: View {
                         .padding(.vertical, isCompact ? Self.inset : 0)
                         .contentShape(isCompact ? AnyShape(Rectangle()) : AnyShape(Capsule()))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScaleButtonStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }

@@ -82,13 +82,8 @@ struct ImageStrip: View {
             showsLayout.toggle()
         } label: {
             Image(systemName: model.document.arrangement.style.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(showsLayout ? Theme.surface : Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(showsLayout ? Theme.ink : Theme.softFill, in: Circle())
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle(isOn: showsLayout))
         .accessibilityLabel("Layout")
         .accessibilityValue(model.document.arrangement.style.title)
         .accessibilityIdentifier("strip.layout")
@@ -148,15 +143,9 @@ struct AddImagesButton: View {
             selection: $picked, maxSelectionCount: max(model.imageRoom, 1), selectionBehavior: .ordered,
             matching: .images, preferredItemEncoding: .current
         ) {
-            // A fixed size, so the symbol never outgrows its circle at a large text size.
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: Circle())
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle())
         .accessibilityLabel("Add screenshots")
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }

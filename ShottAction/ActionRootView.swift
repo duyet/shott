@@ -9,13 +9,8 @@ struct ActionLoadingView: View {
             ProgressView()
             Button(action: onCancel) {
                 Text("Cancel")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.page)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: Theme.target)
-                    .background(Theme.ink, in: .capsule)
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(CapsuleButtonStyle(kind: .ink))
             .accessibilityIdentifier("action.cancel")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -35,13 +30,8 @@ struct ActionFailedView: View {
         } actions: {
             Button(action: onDone) {
                 Text("Done")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.page)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: Theme.target)
-                    .background(Theme.ink, in: .capsule)
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(CapsuleButtonStyle(kind: .ink))
         }
         .foregroundStyle(Theme.ink)
         .background { Theme.page.ignoresSafeArea() }

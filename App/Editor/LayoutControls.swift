@@ -101,14 +101,8 @@ struct LayoutControls: View {
             model.apply { $0.arrangement.matchSizes.toggle() }
         } label: {
             Label("Same size", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(arrangement.matchSizes ? Theme.page : Theme.ink)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 36)
-                .background(arrangement.matchSizes ? Theme.ink : Theme.softFill, in: Capsule())
-                .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle(isOn: arrangement.matchSizes))
         .accessibilityAddTraits(arrangement.matchSizes ? .isSelected : [])
         .accessibilityIdentifier("layout.matchSizes")
     }
@@ -120,17 +114,9 @@ struct LayoutControls: View {
             model.resetImagePositions()
         } label: {
             Label("Reset positions", systemImage: "arrow.counterclockwise")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 36)
-                .background(Theme.softFill, in: Capsule())
-                .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle())
         .disabled(!hasMoved)
-        .opacity(hasMoved ? 1 : 0.4)
         .accessibilityIdentifier("layout.resetPositions")
     }
 
@@ -139,13 +125,8 @@ struct LayoutControls: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(isSelected ? Theme.ink : Theme.softFill, in: RoundedRectangle(cornerRadius: 12))
-                .contentShape(.rect)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(ChoiceButtonStyle(isSelected: isSelected, isFilled: true))
         .motion(.snappy(duration: 0.2), value: isSelected)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

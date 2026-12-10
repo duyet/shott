@@ -146,7 +146,7 @@ struct BackdropPanel: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScaleButtonStyle())
                 .frame(maxWidth: .infinity, minHeight: Theme.target)
                 .accessibilityLabel(
                     Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)"
@@ -245,18 +245,18 @@ struct BackdropPanel: View {
             Button {
                 updateGradient { $0.swapped.toggle() }
             } label: {
-                RoundIcon(symbol: "arrow.left.arrow.right")
+                Image(systemName: "arrow.left.arrow.right")
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(IconButtonStyle())
             .accessibilityLabel("Swap colors")
             .accessibilityIdentifier("gradient.swap")
 
             Button {
                 updateGradient { $0.angle = ($0.angle + 45).truncatingRemainder(dividingBy: 360) }
             } label: {
-                RoundIcon(symbol: "arrow.clockwise")
+                Image(systemName: "rotate.right")
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(IconButtonStyle())
             .accessibilityLabel("Rotate 45 degrees")
             .accessibilityIdentifier("gradient.rotate")
         }
@@ -298,7 +298,7 @@ struct BackdropPanel: View {
                 }
                 .motion(.snappy, value: angle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(preset.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("gradient.\(index)")
@@ -321,7 +321,7 @@ struct BackdropPanel: View {
                 selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
                 matching: .images
             ) { yourPhotoTile }
-            .buttonStyle(.plain)
+            .buttonStyle(PressScaleButtonStyle())
             .disabled(isSavingPhotos)
             .accessibilityLabel("Your photo")
             .accessibilityIdentifier("backdrop.photo.pick")
@@ -417,7 +417,7 @@ struct BackdropPanel: View {
         } label: {
             imageTile(isSelected: isSelected) { PhotoThumbnail(id: id) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .contextMenu {
             Button("Delete Photo", systemImage: "trash", role: .destructive) { deletePhoto(id) }
         }
@@ -444,7 +444,7 @@ struct BackdropPanel: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(id.replacingOccurrences(of: "-", with: " ").capitalized)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("wallpaper.\(id)")
@@ -547,20 +547,6 @@ private struct PhotoThumbnail: View {
             }
         }
         .task(id: id) { image = UIImage(contentsOfFile: PhotoBackdropStore.shared.thumbnailURL(id).path) }
-    }
-}
-
-/// A small round icon button on the soft panel track.
-private struct RoundIcon: View {
-    let symbol: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(Theme.ink)
-            .frame(width: Theme.target, height: Theme.target)
-            .background(Theme.softFill, in: .circle)
-            .contentShape(.circle)
     }
 }
 

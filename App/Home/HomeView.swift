@@ -374,13 +374,8 @@ struct HomeView: View {
                 isSettingsPresented = true
             } label: {
                 Image(systemName: "gearshape")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44, height: 44)
-                    .floatingCard(Circle())
-                    .contentShape(.circle)
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(IconButtonStyle(ground: .card))
             .accessibilityLabel("Settings")
             .accessibilityIdentifier("home.settings")
         }
@@ -527,25 +522,17 @@ private struct UsageConsentCard: View {
                     withAnimation(reduceMotion ? nil : .snappy) { Analytics.shared.setEnabled(true) }
                 } label: {
                     Text("Share")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Theme.page)
-                        .padding(.horizontal, 20)
-                        .frame(height: Theme.target)
-                        .background(Theme.ink, in: .capsule)
                 }
+                .buttonStyle(CapsuleButtonStyle(kind: .ink))
                 .accessibilityIdentifier("consent.allow")
                 Button {
                     withAnimation(reduceMotion ? nil : .snappy) { Analytics.shared.setEnabled(false) }
                 } label: {
                     Text("No thanks")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .frame(height: Theme.target)
-                        .background(Theme.ink.opacity(0.08), in: .capsule)
                 }
+                .buttonStyle(CapsuleButtonStyle())
                 .accessibilityIdentifier("consent.decline")
             }
-            .buttonStyle(PressScaleButtonStyle())
         }
         .foregroundStyle(Theme.ink)
         .padding(20)
@@ -629,9 +616,9 @@ private struct EntryTile<Chip: View>: View {
 struct ArrowChip: View {
     var body: some View {
         Image(systemName: "arrow.up.right")
-            .font(.footnote.weight(.bold))
+            .font(.footnote.weight(.semibold))
             .frame(width: 34, height: 34)
-            .background(Theme.ink.opacity(0.1), in: .circle)
+            .background(Theme.softFill, in: .circle)
             .accessibilityHidden(true)
     }
 }

@@ -134,15 +134,9 @@ private struct NoteChoiceRow<Choice: Identifiable & Equatable, Glyph: View>: Vie
                     pick(choice)
                 } label: {
                     glyph(choice, isSelected)
-                        .frame(maxWidth: .infinity, minHeight: Theme.target)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink)
-                            }
-                        }
-                        .contentShape(.rect(cornerRadius: 14, style: .continuous))
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(ChoiceButtonStyle(isSelected: isSelected))
                 .accessibilityLabel(title(choice))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("\(prefix).\(choice.id)")
@@ -163,14 +157,9 @@ struct NoteAlignButton: View {
             model.chooseTextAlign(align.next)
         } label: {
             Image(systemName: align.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: .circle)
-                .contentShape(.circle)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle())
         .accessibilityLabel("Alignment")
         .accessibilityValue(align.title)
         .accessibilityIdentifier("note.align")
@@ -275,13 +264,8 @@ struct NoteStyleOptions: View {
     private func editButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: "pencil")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.target, height: Theme.target)
-                .background(Theme.softFill, in: .circle)
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle())
         .accessibilityLabel("Edit text")
         .accessibilityIdentifier("note.edit")
     }

@@ -387,12 +387,8 @@ struct EditorView: View {
     private var backButton: some View {
         Button(action: close) {
             Image(systemName: "chevron.backward")
-                .font(.body.weight(.bold))
-                .frame(width: 44, height: 44)
-                .floatingCard(Circle())
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle(ground: .card))
         .accessibilityLabel("Back")
         .accessibilityIdentifier("editor.done")
     }
@@ -413,12 +409,8 @@ struct EditorView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .frame(width: Theme.target, height: Theme.target)
-                .contentShape(.rect)
-                .opacity(isEnabled ? 1 : 0.6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle(ground: .clear))
         .disabled(!isEnabled)
         .accessibilityLabel(label)
     }
@@ -429,16 +421,8 @@ struct EditorView: View {
         let isOn = extra != nil
         return Button(action: toggleMore) {
             Image(systemName: "ellipsis")
-                .font(.body.weight(.bold))
-                .foregroundStyle(isOn ? Theme.page : Theme.ink)
-                .frame(width: 44, height: 44)
-                .background {
-                    if isOn { Circle().fill(Theme.ink) }
-                }
-                .floatingCard(Circle())
-                .contentShape(.circle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(IconButtonStyle(ground: .card, isOn: isOn))
         .disabled(!toolsEnabled)
         .accessibilityLabel("More")
         .accessibilityHint("Share, save, add a screenshot and recent edits")
@@ -473,22 +457,13 @@ struct EditorView: View {
                     ProgressView()
                         .tint(Theme.onAccent)
                 } else {
-                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc.fill")
+                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                 }
                 if !isRound { Text(didCopy ? "Copied" : "Copy") }
             }
-            .font(Theme.title(.headline))
-            .foregroundStyle(Theme.onAccent)
-            .frame(maxWidth: isRound ? 56 : .infinity, minHeight: 56)
-            .background {
-                Capsule()
-                    .fill(Theme.accent)
-                    .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 5)
-            }
-            .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle(kind: .accent, width: isRound ? .round : .fill))
         .disabled(isCopying)
         .accessibilityLabel(didCopy ? "Copied" : "Copy")
         .accessibilityIdentifier("export.copy")
@@ -502,9 +477,9 @@ struct EditorView: View {
             render: { [model] document in try await model.pngData(of: document) },
             onExport: { [model] in model.trackExport(.share) })
         return ShareLink(item: shot, preview: sharePreview) {
-            TrayPillLabel(title: "Share", symbol: "square.and.arrow.up")
+            Label("Share", systemImage: "square.and.arrow.up")
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle())
         .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
         .accessibilityIdentifier("export.share")
     }

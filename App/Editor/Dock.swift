@@ -41,15 +41,8 @@ struct ReadyTray: View {
             model.toggleInDock(.redact)
         } label: {
             Label(count == 0 ? "Hide" : "\(count) hidden", systemImage: EditorTool.redact.symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .frame(minHeight: Theme.target)
-                .background(Theme.softFill, in: .capsule)
-                .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(CapsuleButtonStyle())
         .accessibilityLabel(count == 0 ? "Nothing hidden" : count == 1 ? "1 detail hidden" : "\(count) details hidden")
         .accessibilityHint("Opens Hide")
         .accessibilityIdentifier("ready.hidden")
@@ -115,7 +108,7 @@ struct ReadyTray: View {
                 }
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -133,9 +126,9 @@ struct MoreTray<Share: View>: View {
             HStack(spacing: 8) {
                 share
                 Button(action: onSave) {
-                    TrayPillLabel(title: "Save", symbol: "square.and.arrow.down")
+                    Label("Save", systemImage: "square.and.arrow.down")
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(CapsuleButtonStyle())
                 .accessibilityLabel("Save to Photos")
                 .accessibilityIdentifier("export.save")
                 if model.document.images.count == 1, model.canAddImages {
@@ -147,9 +140,9 @@ struct MoreTray<Share: View>: View {
             HStack(spacing: 8) {
                 if model.hasOtherRecentEdits {
                     Button(action: onRecent) {
-                        TrayPillLabel(title: "Recent", symbol: "square.stack")
+                        Label("Recent", systemImage: "square.stack")
                     }
-                    .buttonStyle(PressScaleButtonStyle())
+                    .buttonStyle(CapsuleButtonStyle())
                     .accessibilityLabel("Recent edits")
                     .accessibilityIdentifier("editor.stack")
                 }
@@ -163,23 +156,6 @@ struct MoreTray<Share: View>: View {
             }
             .frame(minHeight: Theme.target)
         }
-    }
-}
-
-/// A symbol and a word on the soft ground, for the buttons of the More tray.
-struct TrayPillLabel: View {
-    let title: String
-    let symbol: String
-
-    var body: some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.ink)
-            .lineLimit(1)
-            .padding(.horizontal, 14)
-            .frame(minHeight: Theme.target)
-            .background(Theme.softFill, in: .capsule)
-            .contentShape(.capsule)
     }
 }
 

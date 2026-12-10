@@ -78,7 +78,7 @@ struct RedactScopeToggle: View {
                 }
             }
             .padding(3)
-            .background(Theme.Pastel.blush.color, in: .capsule)
+            .background(Theme.softFill, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -108,15 +108,9 @@ struct RedactStyleRow: View {
                     model.chooseRedactStyle(style)
                 } label: {
                     RedactStyleGlyph(style: style, color: isSelected ? Theme.page : Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: Theme.target)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink)
-                            }
-                        }
-                        .contentShape(.rect(cornerRadius: 14, style: .continuous))
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(ChoiceButtonStyle(isSelected: isSelected))
                 .accessibilityLabel(style.title)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityHint(isSelected && style.takesStrength ? "Tap again to change the strength" : "")
