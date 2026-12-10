@@ -99,7 +99,10 @@ struct BackdropPanel: View {
 
     /// The picked backdrop's place in the row, so the row opens with it in view.
     private var selectedID: String? {
-        if let id = currentPhotoID ?? currentWallpaperID ?? currentGradient?.presetID { return id }
+        // Prefixed: a gradient and a wallpaper can share a name ("sorbet"), and a scroll target must be unique.
+        if let id = currentPhotoID { return "photo.\(id)" }
+        if let id = currentWallpaperID { return "wallpaper.\(id)" }
+        if let id = currentGradient?.presetID { return "gradient.\(id)" }
         guard let solid = currentSolid, let index = BackdropPresets.solids.firstIndex(of: solid) else { return nil }
         return "solid.\(index)"
     }
@@ -126,11 +129,13 @@ struct BackdropPanel: View {
             .disabled(isSavingPhotos)
             .accessibilityLabel("Your photo")
             .accessibilityIdentifier("backdrop.photo.pick")
-            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
-            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
-                gradientSwatch(preset, index: index)
+            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in
+                photoTile(id, index: index).id("photo.\(id)")
             }
-            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
+            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
+                gradientSwatch(preset, index: index).id("gradient.\(preset.id)")
+            }
+            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id).id("wallpaper.\(id)") }
             solids
             ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
                 .labelsHidden()
@@ -227,8 +232,11 @@ struct BackdropPanel: View {
                 .padding(.horizontal, max(Self.inset - Self.swatchRing, 0))
             }
             .scrollIndicators(.hidden)
-            .onAppear {
-                if let selected { proxy.scrollTo(selected, anchor: .center) }
+            .task {
+                // After the first layout, so the row has its size and every swatch its place.
+                guard let selected else { return }
+                try? await Task.sleep(for: .milliseconds(50))
+                proxy.scrollTo(selected, anchor: .center)
             }
         }
         .frame(height: Self.swatchSide + 2 * Self.swatchRing)

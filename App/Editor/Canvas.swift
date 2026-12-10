@@ -8,6 +8,8 @@ struct Checkerboard: View {
     var body: some View {
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Self.base))
+            // A zoomed canvas can be laid out with a negative or empty size for a frame, and a range then traps.
+            guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return }
             var squares = Path()
             for row in 0..<Int((size.height / tile).rounded(.up)) {
                 for column in 0..<Int((size.width / tile).rounded(.up)) where (row + column).isMultiple(of: 2) {

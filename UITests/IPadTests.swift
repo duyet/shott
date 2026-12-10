@@ -186,7 +186,13 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(app.openTool("backdrop"))
         let wallpaper = app.buttons["wallpaper.meadow"]
         XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
-        XCTAssertTrue(wallpaper.waitUntilSelected(timeout: 5), "The row opens on the picked wallpaper")
+        XCTAssertTrue(app.buttons["gradient.0"].waitUntilSelected(timeout: 5), "A new backdrop starts on Ocean")
+        app.tapSwatch("wallpaper.meadow")
+        XCTAssertTrue(wallpaper.waitUntilSelected(timeout: 5), "A tap picks the wallpaper")
+        XCTAssertTrue(app.closeTool("backdrop"))
+        XCTAssertTrue(app.openTool("backdrop"))
+        XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
+        XCTAssertTrue(wallpaper.isHittable, "The row opens on the picked wallpaper, in view")
         attachScreenshot("iPad Store backdrop")
     }
 

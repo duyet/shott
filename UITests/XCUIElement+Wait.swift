@@ -103,8 +103,8 @@ extension XCUIApplication {
         let row = anyElement("backdrop.choices")
         // The row opens on the picked backdrop, so the swatch may lie either side of it. A swipe is quick enough to cross
         // the row in a few tries, and the row settles before the tap.
-        for _ in 0..<10 where !swatch.isHittable { row.swipeLeft() }
-        for _ in 0..<20 where !swatch.isHittable { row.swipeRight() }
+        for _ in 0..<10 where !swatch.isHittable { row.swipeLeft(velocity: .fast) }
+        for _ in 0..<20 where !swatch.isHittable { row.swipeRight(velocity: .fast) }
         XCTAssertTrue(swatch.isHittable, "\(identifier) did not scroll into view")
         Thread.sleep(forTimeInterval: 0.5)
         swatch.tap()
