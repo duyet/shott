@@ -1,72 +1,72 @@
 {
   "home": {
     "w": 640,
-    "h": 807,
+    "h": 1281,
     "gif": false
   },
   "editor": {
     "w": 640,
-    "h": 1141,
+    "h": 1281,
     "gif": true
   },
   "backdrop": {
     "w": 640,
-    "h": 807,
+    "h": 1281,
     "gif": true
   },
   "redact": {
     "w": 640,
-    "h": 585,
+    "h": 1281,
     "gif": true
   },
   "hidden": {
     "w": 640,
-    "h": 626,
+    "h": 696,
     "gif": false
   },
   "arrow": {
     "w": 640,
-    "h": 640,
+    "h": 1281,
     "gif": true
   },
   "draw": {
     "w": 640,
-    "h": 974,
+    "h": 1281,
     "gif": true
   },
   "multi": {
     "w": 640,
-    "h": 1182,
+    "h": 1281,
     "gif": false
   },
   "label": {
     "w": 640,
-    "h": 557,
+    "h": 1281,
     "gif": true
   },
   "crop": {
     "w": 640,
-    "h": 1155,
+    "h": 1281,
     "gif": true
   },
   "text": {
     "w": 640,
-    "h": 584,
+    "h": 696,
     "gif": false
   },
   "recent": {
     "w": 640,
-    "h": 515,
+    "h": 724,
     "gif": false
   },
   "stack": {
     "w": 640,
-    "h": 348,
+    "h": 529,
     "gif": false
   },
   "dark": {
     "w": 640,
-    "h": 1141,
+    "h": 1281,
     "gif": false
   },
   "share": {
