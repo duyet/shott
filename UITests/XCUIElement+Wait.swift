@@ -14,6 +14,12 @@ extension XCUIElement {
         return XCTWaiter.wait(for: [notSelected], timeout: timeout) == .completed
     }
 
+    /// A layout that is still settling can leave a control off screen for a moment. Waits until it can be tapped.
+    func waitUntilHittable(timeout: TimeInterval = 5) -> Bool {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
+        return XCTWaiter.wait(for: [hittable], timeout: timeout) == .completed
+    }
+
     /// Whether a tool button says the edit uses the tool. Its value is "In use" while the tool is closed and
     /// "Open, in use" while it is open.
     var readsAsInUse: Bool { (value as? String ?? "").lowercased().contains("in use") }
@@ -96,15 +102,27 @@ extension XCUIApplication {
     }
 
     /// Taps a backdrop in the Backdrop tray's one row (`backdrop.choices`), which scrolls sideways: the row is
-    /// swiped until the swatch can be tapped.
+    /// dragged by the distance to the swatch until it lies inside the row. A fast swipe coasts a dozen swatches and
+    /// stepped past the wallpapers on a phone's width in the share extension (CI run 48589813383), so the drag is
+    /// measured and held at its end, like `revealInTray`.
     func tapSwatch(_ identifier: String, timeout: TimeInterval = 10) {
         let swatch = buttons[identifier]
         XCTAssertTrue(swatch.waitForExistence(timeout: timeout), "\(identifier) is in the Backdrop row")
         let row = anyElement("backdrop.choices")
-        // The row opens on the picked backdrop, so the swatch may lie either side of it. A swipe is quick enough to cross
-        // the row in a few tries, and the row settles before the tap.
-        for _ in 0..<10 where !swatch.isHittable { row.swipeLeft(velocity: .fast) }
-        for _ in 0..<20 where !swatch.isHittable { row.swipeRight(velocity: .fast) }
+        // The row opens on the picked backdrop, so the swatch may lie either side of it.
+        for _ in 0..<12 {
+            let visible = row.frame
+            let side = swatch.frame
+            if swatch.isHittable, side.minX >= visible.minX, side.maxX <= visible.maxX { break }
+            // How far the swatch is from the row's middle, and at most most of a row's width per drag.
+            let distance = side.midX - visible.midX
+            let travel = min(abs(distance), visible.width * 0.7) * (distance < 0 ? -1 : 1)
+            let start = coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: visible.midX + travel / 2, dy: visible.midY))
+            start.press(
+                forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -travel, dy: 0)),
+                withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         XCTAssertTrue(swatch.isHittable, "\(identifier) did not scroll into view")
         Thread.sleep(forTimeInterval: 0.5)
         swatch.tap()

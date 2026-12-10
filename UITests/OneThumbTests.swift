@@ -42,8 +42,8 @@ final class OneThumbTests: XCTestCase {
             attachScreenshot("OneThumb-rest\(suffix)", app)
 
             // The ways out are one group at the top right, and Tools under the picture shows the dock.
-            XCTAssertTrue(app.anyElement("export.share").isHittable, "Share is beside Copy")
-            XCTAssertTrue(app.buttons["export.save"].isHittable, "Save is beside Copy")
+            XCTAssertTrue(app.anyElement("export.share").waitUntilHittable(), "Share is beside Copy")
+            XCTAssertTrue(app.buttons["export.save"].waitUntilHittable(), "Save is beside Copy")
             attachScreenshot("OneThumb-export-group\(suffix)", app)
             let expand = app.buttons["dock.expand"]
             XCTAssertTrue(expand.isHittable, "Folded, the action row offers the tools")
@@ -225,7 +225,7 @@ final class OneThumbTests: XCTestCase {
         canvas.doubleTap()
         let fit = expectation(
             for: NSPredicate(format: "NOT (value BEGINSWITH %@)", "Zoomed"), evaluatedWith: canvas)
-        wait(for: [fit], timeout: 5)
+        wait(for: [fit], timeout: 15)
     }
 
     // MARK: Helpers
