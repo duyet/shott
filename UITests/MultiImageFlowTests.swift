@@ -21,19 +21,24 @@ final class MultiImageFlowTests: XCTestCase {
             XCTAssertTrue(first.waitForExistence(timeout: 15), "Three screenshots show a strip")
             XCTAssertTrue(element(app, "strip.image.2").exists)
             XCTAssertFalse(element(app, "strip.image.3").exists, "One thumbnail for each screenshot")
-            XCTAssertFalse(app.buttons["editor.addImages"].exists, "The strip's + takes the top bar's place")
+            XCTAssertTrue(element(app, "strip.add").exists, "The strip ends with +")
+            XCTAssertFalse(app.buttons["editor.addImages"].exists, "Add screenshot is in More, for one screenshot")
             waitForTheScanOnOpen(app)
             XCTAssertTrue(first.isSelected, "The first screenshot starts active")
 
-            // One backdrop for all three. The Backdrop panel also holds the layout controls.
-            app.buttons["tool.backdrop"].tap()
+            // One backdrop for all three. The Backdrop tray also holds the layout controls, behind its More.
+            XCTAssertTrue(app.openTool("backdrop"))
             let gradient = app.buttons["gradient.2"]
             XCTAssertTrue(gradient.waitForExistence(timeout: 5))
             gradient.tap()
-            XCTAssertTrue(app.buttons["layout.style.grid"].exists, "The Backdrop panel lays out several screenshots")
+            app.expandOptions("backdrop.advanced")
+            XCTAssertTrue(
+                app.buttons["layout.style.grid"].waitForExistence(timeout: 5),
+                "The Backdrop tray lays out several screenshots")
+            app.collapseOptions("backdrop.advanced")
             attachScreenshot("Multi-backdrop\(suffix)", app)
-            app.buttons["panel.done"].tap()
-            XCTAssertTrue(first.waitForExistence(timeout: 5), "The strip comes back when the panel closes")
+            XCTAssertTrue(app.closeTool("backdrop"))
+            XCTAssertTrue(first.waitForExistence(timeout: 5), "The strip comes back when the tool is put away")
             attachScreenshot("Multi-row\(suffix)", app)
 
             let second = element(app, "strip.image.1")
@@ -63,30 +68,32 @@ final class MultiImageFlowTests: XCTestCase {
         }
     }
 
-    /// One screenshot has no strip, and "+" in the top bar adds more.
+    /// One screenshot has no strip, and Add screenshot in More adds more.
     func testOneScreenshotOffersAdd() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        XCTAssertTrue(app.buttons["editor.addImages"].waitForExistence(timeout: 15), "One screenshot offers +")
+        XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 15))
         XCTAssertFalse(element(app, "editor.strip").exists, "One screenshot has no strip")
+        XCTAssertTrue(app.openMore(), "More opens its tray")
+        XCTAssertTrue(app.buttons["editor.addImages"].waitForExistence(timeout: 5), "One screenshot offers +")
     }
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// Each new screenshot is read for private details on open. Find private in the Hide panel is idle again when all
-    /// are done. Then the bare editor.
+    /// Each new screenshot is read for private details on open. Find private in the Hide tray is idle again when all
+    /// are done. Then the tray at rest, with the strip.
     private func waitForTheScanOnOpen(_ app: XCUIApplication) {
-        app.buttons["tool.redact"].tap()
+        XCTAssertTrue(app.openTool("redact"))
         let find = app.buttons["redact.auto"]
         XCTAssertTrue(find.waitForExistence(timeout: 5))
         let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: find)
         wait(for: [idle], timeout: 60)
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForNonExistence(timeout: 5))
-        // The bar comes back with the strip, in one piece.
+        XCTAssertTrue(app.closeTool("redact"))
+        // The strip comes back in the tray at rest, in one piece.
+        XCTAssertTrue(element(app, "strip.image.0").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
     }
 

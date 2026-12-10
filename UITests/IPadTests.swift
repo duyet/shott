@@ -1,8 +1,9 @@
 import UIKit
 import XCTest
 
-/// The iPad pass: Home in a centered column, the editor with each tool's panel beside the image, and Copy, in light
-/// and dark and on its side, then the App Store's iPad captures. CI runs only this class on a 13-inch iPad simulator.
+/// The iPad pass: Home in a centered column, the editor with each tool's tray in the dock over the picture's lower
+/// part (no sheet and no side panel), and Copy, in light and dark and on its side, then the App Store's iPad
+/// captures. CI runs only this class on a 13-inch iPad simulator.
 /// Captures land in the ui-screenshots artifact, named "iPad ...".
 @MainActor
 final class IPadTests: XCTestCase {
@@ -31,16 +32,15 @@ final class IPadTests: XCTestCase {
             XCTAssertTrue(canvas(app).waitForExistence(timeout: 15), appearance)
             XCTAssertTrue(app.buttons["export.copy"].isHittable, appearance)
             attachScreenshot("iPad Canvas \(appearance)")
-            app.buttons["tool.backdrop"].tap()
-            XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5), appearance)
+            XCTAssertTrue(app.openTool("backdrop"), appearance)
             attachScreenshot("iPad Backdrop \(appearance)")
             app.terminate()
         }
     }
 
-    /// Each tool opens its panel in a column beside the image, so the image stays in reach. Then Copy goes back to
-    /// Home with the edit in Recent.
-    func testEachToolOpensBesideTheImageThenCopies() {
+    /// Each tool opens its tray in the dock over the picture's lower part, centered, with the six tools still in reach
+    /// to swap to another. Then Copy goes back to Home with the edit in Recent.
+    func testEachToolOpensInTheDockThenCopies() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
@@ -49,14 +49,21 @@ final class IPadTests: XCTestCase {
         for tool in ["backdrop", "crop", "redact", "draw", "arrow", "text"] {
             let button = app.buttons["tool.\(tool)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), tool)
-            button.tap()
-            let done = app.buttons["panel.done"]
-            XCTAssertTrue(done.waitForExistence(timeout: 5), tool)
-            // Beside, not over: a sheet on iPad would sit centered on the image.
-            XCTAssertLessThanOrEqual(
-                canvas(app).frame.maxX, done.frame.minX, "The \(tool) panel opens beside the image, not over it")
+            XCTAssertTrue(app.openTool(tool), tool)
+            // In the dock, not in a sheet and not in a column beside the picture: the tray is centered in the window
+            // and the tools stay under it, so a tap on another tool swaps it.
+            let tray = app.tray
+            XCTAssertTrue(tray.waitForExistence(timeout: 5), tool)
+            XCTAssertEqual(
+                tray.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 2,
+                "The \(tool) tray is centered in the dock: \(tray.frame)")
+            // Text types in its note at once and the tools step aside until the typing ends.
+            if tool != "text" {
+                XCTAssertTrue(app.buttons["tool.redact"].isHittable, "The tools stay in reach with \(tool) open")
+            }
             attachScreenshot("iPad Tool \(tool)")
-            done.tap()
+            if tool == "text" { app.finishTyping() }
+            XCTAssertTrue(app.closeTool(tool), tool)
         }
 
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -64,13 +71,13 @@ final class IPadTests: XCTestCase {
         let redact = app.buttons["tool.redact"]
         let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: redact)
         wait(for: [settled], timeout: 10)
-        redact.tap()
-        let done = app.buttons["panel.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(
-            canvas(app).frame.maxX, done.frame.minX, "The Hide panel opens beside the image on its side")
+        XCTAssertTrue(app.openTool("redact"))
+        let tray = app.tray
+        XCTAssertTrue(tray.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(tray.frame), "The Hide tray is whole on its side")
+        XCTAssertTrue(redact.isHittable, "The tools stay in reach on its side")
         attachScreenshot("iPad Landscape Hide")
-        done.tap()
+        XCTAssertTrue(app.closeTool("redact"))
 
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
@@ -80,19 +87,18 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Landscape Home recent")
     }
 
-    /// The Text tool beside the image: a tap adds a note, and its words are typed on the note itself, clear of the
-    /// keyboard.
+    /// The Text tool: opening it adds a note and types in it at once, and its words are typed on the note itself, clear
+    /// of the keyboard.
     func testTextBesideTheImage() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
-        app.buttons["tool.text"].tap()
+        XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing")
         let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
-        placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
+        XCTAssertTrue(field.exists, "The note is typed on the canvas")
         // The text view selects the placeholder a beat after it takes the focus, so typing replaces it.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
@@ -102,11 +108,32 @@ final class IPadTests: XCTestCase {
             XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "The keyboard does not cover the note")
         }
         attachScreenshot("iPad Text typing")
-        app.buttons["note.doneTyping"].tap()
+        app.finishTyping()
         XCTAssertTrue(app.descendants(matching: .any)["editor.note.0"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
+        XCTAssertTrue(
+            app.buttons["note.delete"].waitForExistence(timeout: 5), "The note stays picked, with its options")
         attachScreenshot("iPad Text")
+    }
+
+    /// One-thumb on an iPad: with a tool open the picture is not covered by a sheet or pushed aside by a side panel.
+    /// The canvas stays in reach, the tray sits in the dock over its lower part, and the tools and Copy stay in reach.
+    func testOneThumbHasNoSheet() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "-uitest"]
+        app.launch()
+        XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
+        // Backdrop adds no element over the picture, so the canvas answers a touch with the tool open. A sheet would
+        // sit over it.
+        XCTAssertTrue(app.openTool("backdrop"))
+        XCTAssertTrue(canvas(app).isHittable, "The picture is in reach with a tool open: no sheet over it")
+        for identifier in [
+            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.arrow", "tool.text", "export.copy",
+            "editor.done",
+        ] {
+            XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) stays in reach with a tool open")
+        }
+        XCTAssertTrue(app.tray.exists, "The options are in the dock's tray")
+        attachScreenshot("iPad OneThumb")
     }
 
     // The App Store's 13-inch iPad slides (scripts/appstore_screens.py, set ipad-13), one capture per slide, named
@@ -118,15 +145,17 @@ final class IPadTests: XCTestCase {
     /// selected the fourth (CI runs 47521196000 and 47524505162), so this one keeps the gradient the tool applies.
     func testStoreBeautifulThenCopy() throws {
         let app = launchFixture()
-        app.buttons["tool.backdrop"].tap()
+        XCTAssertTrue(app.openTool("backdrop"))
         let gradient = app.buttons["gradient.0"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
         XCTAssertTrue(gradient.isSelected, "The Backdrop tool applies the first gradient")
-        // The panel's column is tall enough on the iPad that the slider needs no scroll.
+        // The sliders are behind the tray's More, and the tray scrolls to the shadow's row.
+        app.expandOptions("backdrop.advanced")
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
+        app.revealInTray(shadow)
         shadow.adjust(toNormalizedSliderPosition: 0.85)
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("backdrop"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         attachScreenshot("iPad Store beautiful")
@@ -150,7 +179,7 @@ final class IPadTests: XCTestCase {
     /// The bundled wallpapers in the Image tab, the first one applied.
     func testStoreBackdrop() {
         let app = launchFixture()
-        app.buttons["tool.backdrop"].tap()
+        XCTAssertTrue(app.openTool("backdrop"))
         let image = app.buttons["Image"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         image.tap()
@@ -160,21 +189,20 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store backdrop")
     }
 
-    /// A box drawn over a line of text, with its bar next to it.
+    /// A box drawn over a line of text, with its options in the tray.
     func testStoreRedact() throws {
         let app = launchFixture()
         drag(app, in: try imageFrame(app), from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
         XCTAssertTrue(app.buttons["redact.scope"].waitForExistence(timeout: 10), "A drag on the image adds a box")
-        XCTAssertTrue(app.sliders["redact.strength"].exists, "The bar is next to the box")
+        XCTAssertTrue(app.buttons["redact.style.blur"].isSelected, "The tray shows the box's style")
+        XCTAssertTrue(app.buttons["redact.delete"].exists, "The tray can delete the box")
         attachScreenshot("iPad Store redact")
     }
 
-    /// Two arrows, one bent, with the picked one's bar next to it.
+    /// Two arrows, one bent, with the picked one's options in the tray.
     func testStoreArrow() {
         let app = launchFixture()
-        app.buttons["tool.arrow"].tap()
-        let done = app.buttons["panel.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.openTool("arrow"))
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         drag(app, in: surface.frame, from: CGVector(dx: 0.2, dy: 0.42), to: CGVector(dx: 0.62, dy: 0.28))
@@ -182,29 +210,30 @@ final class IPadTests: XCTestCase {
         app.buttons["arrow.style.outline"].tap()
         app.buttons["arrow.tint.blue"].tap()
         app.buttons["arrow.style.double"].tap()
-        drag(app, in: surface.frame, from: CGVector(dx: 0.8, dy: 0.72), to: CGVector(dx: 0.35, dy: 0.6))
+        drag(app, in: surface.frame, from: CGVector(dx: 0.85, dy: 0.55), to: CGVector(dx: 0.35, dy: 0.5))
         let second = app.descendants(matching: .any)["editor.arrow.1"].firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 10))
         app.buttons["arrow.style.bold"].tap()
         app.buttons["arrow.tint.coral"].tap()
-        done.tap()
+        XCTAssertTrue(app.closeTool("arrow"))
+        // A tap on the arrow with no tool open picks it, and its options fill the tray.
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let delete = app.buttons["arrow.delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked arrow keeps a bar next to it")
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked arrow shows its options in the tray")
         let middle = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        middle.press(forDuration: 0.2, thenDragTo: middle.withOffset(CGVector(dx: 10, dy: 70)))
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "The bar comes back after the bend")
+        middle.press(forDuration: 0.2, thenDragTo: middle.withOffset(CGVector(dx: 10, dy: 50)))
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "The arrow stays picked after the bend")
         attachScreenshot("iPad Store arrow")
     }
 
-    /// A note typed with the Text tool, with its bar next to it.
+    /// A note typed with the Text tool, with its options in the tray.
     func testStoreText() {
         let app = launchFixture()
-        app.buttons["tool.text"].tap()
+        XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing")
         let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
-        placeholder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.descendants(matching: .any)["note.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
+        XCTAssertTrue(field.exists, "The note is typed on the canvas")
         // The text view selects the placeholder a beat after it takes the focus, so typing replaces it.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
@@ -212,18 +241,17 @@ final class IPadTests: XCTestCase {
         // The simulator's first keyboard shows a slide-to-type tip over the screen.
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 1) { tip.tap() }
-        app.buttons["note.doneTyping"].tap()
+        app.finishTyping()
         XCTAssertTrue(app.descendants(matching: .any)["editor.note.0"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
+        XCTAssertTrue(
+            app.buttons["note.delete"].waitForExistence(timeout: 5), "The note stays picked, with its options")
         attachScreenshot("iPad Store text")
     }
 
-    /// A pen line and a marker highlight, with Draw's palette beside the image.
+    /// A pen line and a marker highlight, with Draw's palette in the tray.
     func testStoreDraw() {
         let app = launchFixture()
-        app.buttons["tool.draw"].tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.openTool("draw"))
         let surface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
         drag(app, in: surface.frame, from: CGVector(dx: 0.1, dy: 0.47), to: CGVector(dx: 0.6, dy: 0.47))
@@ -279,14 +307,15 @@ final class IPadTests: XCTestCase {
         let app = launchFixture(appearance: "dark")
         XCTAssertTrue(app.buttons["export.copy"].isHittable)
         // The first-run hint covers the top of the picture for 3 seconds.
-        let hint = app.staticTexts["Drag on the image to hide something"]
+        let hint = app.staticTexts["Tap a word to hide it, or drag over an area"]
         XCTAssertTrue(hint.waitForNonExistence(timeout: 10), "The hint goes away")
         // It leaves the accessibility tree before it has faded out (CI run 47540710225).
         Thread.sleep(forTimeInterval: 1)
         attachScreenshot("iPad Store dark")
     }
 
-    /// Several screenshots on an iPad: the strip and its layout controls sit above the bar, in light and dark.
+    /// Several screenshots on an iPad: the strip is in the tray and its layout controls sit above the dock, in light
+    /// and dark.
     func testSeveralScreenshots() {
         let app = XCUIApplication()
         for appearance in ["light", "dark"] {
@@ -294,11 +323,11 @@ final class IPadTests: XCTestCase {
             app.launch()
             let thumbnail = app.descendants(matching: .any)["strip.image.2"].firstMatch
             XCTAssertTrue(thumbnail.waitForExistence(timeout: 15), appearance)
-            app.buttons["tool.backdrop"].tap()
+            XCTAssertTrue(app.openTool("backdrop"), appearance)
             let gradient = app.buttons["gradient.2"]
             XCTAssertTrue(gradient.waitForExistence(timeout: 5), appearance)
             gradient.tap()
-            app.buttons["panel.done"].tap()
+            XCTAssertTrue(app.closeTool("backdrop"), appearance)
             XCTAssertTrue(thumbnail.waitForExistence(timeout: 5), appearance)
             app.buttons["strip.layout"].tap()
             XCTAssertTrue(app.buttons["layout.style.grid"].waitForExistence(timeout: 5), appearance)
@@ -308,20 +337,19 @@ final class IPadTests: XCTestCase {
         }
     }
 
-    /// Opens the fixture in the editor and waits until the scan on open is done: Find private in the Hide panel is
-    /// idle again. Then the bare editor.
+    /// Opens the fixture in the editor and waits until the scan on open is done: Find private in the Hide tray is
+    /// idle again. Then the tray at rest.
     private func launchFixture(appearance: String = "light") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest", "-appearance", appearance]
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
-        app.buttons["tool.redact"].tap()
+        XCTAssertTrue(app.openTool("redact"))
         let find = app.buttons["redact.auto"]
         XCTAssertTrue(find.waitForExistence(timeout: 5))
         let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: find)
         wait(for: [idle], timeout: 40)
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.closeTool("redact"))
         return app
     }
 

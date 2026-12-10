@@ -34,11 +34,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
         audit(app, "Editor")
         for (tool, name) in Self.panels {
-            app.buttons[tool].tap()
-            let done = app.buttons["panel.done"]
-            XCTAssertTrue(done.waitForExistence(timeout: 5), name)
+            XCTAssertTrue(app.openTool(tool), name)
             audit(app, name)
-            done.tap()
+            // Text opens on a typed note with the tools stepped aside, so the typing ends before the tool closes.
+            if tool == "tool.text" { app.finishTyping() }
+            XCTAssertTrue(app.closeTool(tool), name)
             XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5), name)
         }
     }
@@ -57,14 +57,13 @@ final class AccessibilityAuditTests: XCTestCase {
         app.terminate()
 
         for (tool, name) in Self.panels {
-            // A fresh launch for each panel: at this size a Done button may not be reachable, and that is a finding
-            // for the capture to show, not a reason to stop.
+            // A fresh launch for each tool: at this size a tool's tray may not fit, and that is a finding for the
+            // capture to show, not a reason to stop.
             app.launchArguments = ["-fixture", "-uitest"] + large
             app.launch()
             XCTAssertTrue(app.buttons[tool].waitForExistence(timeout: 15), name)
             if tool == "tool.redact" { attachScreenshot("Large text Editor", app) }
-            app.buttons[tool].tap()
-            _ = app.buttons["panel.done"].waitForExistence(timeout: 5)
+            _ = app.openTool(tool)
             attachScreenshot("Large text \(name)", app)
             app.terminate()
         }

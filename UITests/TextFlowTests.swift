@@ -6,10 +6,11 @@ final class TextFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Opening the Text tool puts a placeholder note on the picture at once, with no keyboard. A tap on the picked
-    /// note edits it right there on the canvas: the placeholder is selected, so typing replaces it, and the picture
-    /// keeps the note above the keyboard. Done shows the note with its bar, where the styles, fonts and colors restyle
-    /// it. The tool bar marks Text as in use, and Copy exports it. Captured in light and in dark.
+    /// Opening the Text tool puts a placeholder note on the picture and starts typing in it at once: the keyboard is
+    /// up, the placeholder is selected, so typing replaces it, and the picture keeps the note above the keyboard. The
+    /// tools step aside while the words are typed, and Done typing in the tray ends it, with the note still picked and
+    /// its options in the tray, where the styles, fonts and colors restyle it. The dock marks Text as in use, and Copy
+    /// exports it. Captured in light and in dark.
     func testAddingEditingAndStylingANote() throws {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -18,26 +19,24 @@ final class TextFlowTests: XCTestCase {
             let suffix = appearance == "dark" ? " dark" : ""
 
             let tool = app.buttons["tool.text"]
-            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The bar has a Text tool")
-            XCTAssertNotEqual(tool.value as? String, "In use", "A new edit has no text")
-            tool.tap()
+            XCTAssertTrue(tool.waitForExistence(timeout: 15), "The dock has a Text tool")
+            XCTAssertFalse(tool.readsAsInUse, "A new edit has no text")
+            XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing at once")
             let note = app.descendants(matching: .any)["editor.note.0"].firstMatch
             XCTAssertTrue(note.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
             XCTAssertEqual(note.label, "Text 1 of 1: Text", "The note holds the placeholder")
-            XCTAssertFalse(app.keyboards.firstMatch.exists, "The placeholder opens no keyboard")
+            let field = app.descendants(matching: .any)["note.field"].firstMatch
+            XCTAssertTrue(field.exists, "The note is typed on the canvas")
+            let keyboard = app.keyboards.firstMatch
+            _ = keyboard.waitForExistence(timeout: 5)
+            XCTAssertTrue(tool.waitForNonExistence(timeout: 5), "The tools step aside while the words are typed")
+            XCTAssertTrue(app.buttons["export.copy"].isHittable, "Copy stays in reach over the keyboard")
             XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "The note is one step Undo can take back")
             attachScreenshot("1 Label panel\(suffix)", app)
             // gif-* frames become the website's animations (scripts/appstore_screens.py). Light only.
             if suffix.isEmpty { attachScreenshot("gif-label-01", app) }
 
-            // A tap on the picked note edits it on the canvas, with the placeholder selected so the first letter
-            // replaces it.
-            note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let field = app.descendants(matching: .any)["note.field"].firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
-            let keyboard = app.keyboards.firstMatch
-            _ = keyboard.waitForExistence(timeout: 5)
-            // The text view selects the placeholder a beat after it takes the focus.
+            // The text view selects the placeholder a beat after it takes the focus, so the first letter replaces it.
             Thread.sleep(forTimeInterval: 0.8)
             field.typeText("Look here")
             XCTAssertEqual(note.label, "Text 1 of 1: Look here", "Typing replaced the placeholder: \(note.label)")
@@ -56,11 +55,11 @@ final class TextFlowTests: XCTestCase {
                 attachScreenshot("Text-typing-inline", app)
             }
 
-            app.buttons["note.doneTyping"].tap()
+            app.finishTyping()
             let delete = app.buttons["note.delete"]
-            XCTAssertTrue(delete.waitForExistence(timeout: 5), "Done shows the note with its bar")
+            XCTAssertTrue(delete.waitForExistence(timeout: 5), "Done typing leaves the note picked, with its options")
             XCTAssertTrue(note.label.contains("Look here"), "The note has the typed words: \(note.label)")
-            XCTAssertEqual(tool.value as? String, "In use", "The bar marks the tool the edit uses")
+            XCTAssertTrue(tool.readsAsInUse, "The dock marks the tool the edit uses")
             attachScreenshot("2 Label added\(suffix)", app)
             if suffix.isEmpty { attachScreenshot("gif-label-03", app) }
 
@@ -73,8 +72,11 @@ final class TextFlowTests: XCTestCase {
                 if suffix.isEmpty { attachScreenshot("gif-label-0\(index + 4)", app) }
             }
             app.buttons["note.style.label"].tap()
+            // The fonts are behind the tray's More, the colors on its second row.
+            app.expandOptions("note.more")
             app.buttons["note.font.serif"].tap()
             XCTAssertTrue(app.buttons["note.font.serif"].waitUntilSelected(), "A tap on a font picks it")
+            app.collapseOptions("note.more")
             app.buttons["note.tint.blue"].tap()
             attachScreenshot("Label serif blue\(suffix)", app)
 
@@ -85,7 +87,7 @@ final class TextFlowTests: XCTestCase {
             // The text view puts the caret after the last word a beat after it takes the focus.
             Thread.sleep(forTimeInterval: 0.8)
             field.typeText(" now")
-            app.buttons["note.doneTyping"].tap()
+            app.finishTyping()
             XCTAssertTrue(delete.waitForExistence(timeout: 5))
             XCTAssertTrue(note.label.contains("Look here now"), "The words were added to: \(note.label)")
 
@@ -102,15 +104,18 @@ final class TextFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let tool = app.buttons["tool.text"]
-        XCTAssertTrue(tool.waitForExistence(timeout: 15))
-        tool.tap()
+        XCTAssertTrue(app.buttons["tool.text"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("text"))
         let note = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertEqual(note.label, "Text 1 of 1: Text")
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["note.delete"].waitForExistence(timeout: 5), "The note keeps a bar next to it")
-        XCTAssertEqual(note.label, "Text 1 of 1: Text", "Closing the tool keeps the note as it is")
+        // The typing ends with nothing typed.
+        app.finishTyping()
+        XCTAssertTrue(
+            app.buttons["note.delete"].waitForExistence(timeout: 5), "The note stays picked, with its options")
+        XCTAssertEqual(note.label, "Text 1 of 1: Text", "Ending the typing keeps the note as it is")
+        XCTAssertTrue(app.closeTool("text"))
+        XCTAssertEqual(note.label, "Text 1 of 1: Text", "Putting the tool away keeps the note as it is")
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
@@ -122,14 +127,13 @@ final class TextFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let tool = app.buttons["tool.text"]
-        XCTAssertTrue(tool.waitForExistence(timeout: 15))
-        tool.tap()
+        XCTAssertTrue(app.buttons["tool.text"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("text"))
         let note = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Opening Text already types in the note, with the placeholder selected.
         let field = app.descendants(matching: .any)["note.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "A tap on the note starts editing")
+        XCTAssertTrue(field.exists, "Opening Text starts the typing")
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
         field.typeText(XCUIKeyboardKey.delete.rawValue)
@@ -144,12 +148,13 @@ final class TextFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let tool = app.buttons["tool.text"]
-        XCTAssertTrue(tool.waitForExistence(timeout: 15))
-        tool.tap()
+        XCTAssertTrue(app.buttons["tool.text"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("text"))
         let note = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        // The canvas shrinks above the panel as it opens, so the note is measured once it stops moving.
+        // The handle is for the picked note, not while its words are typed, so the typing ends first.
+        app.finishTyping()
+        // The canvas pans back when the typing ends, so the note is measured once it stops moving.
         var before = note.frame
         for _ in 0..<20 {
             Thread.sleep(forTimeInterval: 0.3)

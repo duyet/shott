@@ -6,24 +6,28 @@ final class RedactFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Blur is the default style, so the strength slider shows. The panel must not cut its last row: the hint is
-    /// either absent or entirely inside the screen.
+    /// The tray of the Hide tool sits whole above the action row: it is not cut by the screen, and it leaves Copy
+    /// clear. The hint is behind the tray's More, and is either absent or entirely inside the screen.
     func testHidePanelKeepsItsLastRowWhole() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let redact = app.buttons["tool.redact"]
-        XCTAssertTrue(redact.waitForExistence(timeout: 15))
-        redact.tap()
-        let copy = app.buttons["redact.copy"]
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("redact"))
+        let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        let tray = app.tray
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "The Hide tool shows its tray")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(window.contains(tray.frame), "The tray is cut off: \(tray.frame)")
+        XCTAssertLessThanOrEqual(tray.frame.maxY, copy.frame.minY, "The tray sits above Copy: \(tray.frame)")
+        app.expandOptions("redact.more")
         let hint = app.staticTexts["redact.hint"]
         if hint.exists {
-            XCTAssertTrue(app.windows.firstMatch.frame.contains(hint.frame), "The hint is cut off: \(hint.frame)")
+            XCTAssertTrue(window.contains(hint.frame), "The hint is cut off: \(hint.frame)")
         }
-        XCTAssertTrue(
-            app.windows.firstMatch.frame.contains(copy.frame), "Copy is cut off: \(copy.frame)")
+        XCTAssertTrue(window.contains(copy.frame), "Copy is cut off: \(copy.frame)")
     }
 
     /// Erased text must be gone from the exported image itself: the copy is pasted back and read with OCR.
@@ -32,15 +36,14 @@ final class RedactFlowTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let redact = app.buttons["tool.redact"]
-        XCTAssertTrue(redact.waitForExistence(timeout: 15))
-        redact.tap()
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("redact"))
         attachScreenshot("1 Redact panel", app)
         let image = try imageFrame(app)
 
         // The first bubble of the fixture, "Did the build go out?", spans about y 16-21% and x 5-55% of the image.
-        // The Hide panel shows the same inline controls as the box's bar, with no options button to open first.
-        XCTAssertTrue(app.buttons["redact.copy"].exists, "Copy stays reachable while the Hide panel is open")
+        // The Hide tray shows the styles and colors inline, with no options button to open first.
+        XCTAssertTrue(app.buttons["export.copy"].isHittable, "Copy stays reachable while the Hide tool is open")
         let erase = app.buttons["redact.style.erase"]
         XCTAssertTrue(erase.waitForExistence(timeout: 5))
         erase.tap()
@@ -55,7 +58,7 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(none.isSelected, "A new erase adds no wash")
         attachScreenshot("Erase-none-dot", app)
 
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("redact"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
@@ -104,9 +107,9 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(kept.contains("live now"), "OCR should still read the other lines: \(kept)")
     }
 
-    /// With no panel open, a drag on the image hides that area. The picked box gets a bar next to it with everything
+    /// With no tool open, a drag on the image hides that area. The picked box fills the dock's tray with everything
     /// inline: a switch for what it hides (a tap flips Text and Area), the four styles, and only what the style takes
-    /// (colors, strength). Nothing opens or closes.
+    /// (colors, or the block size of Pixelate). A blur's strength is behind the tray's More. Nothing opens or closes.
     func testDragOnTheImageAddsABoxThatSwitchesMode() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -122,7 +125,7 @@ final class RedactFlowTests: XCTestCase {
         if !barShown { attachScreenshot("2 After the drag (no bar)", app) }
         XCTAssertTrue(barShown, "A drag on the image should add a picked box")
         XCTAssertEqual(scope.value as? String, "Text", "New boxes hide the text in them")
-        XCTAssertFalse(app.buttons["redact.options"].exists, "The bar has no options button")
+        XCTAssertFalse(app.buttons["redact.options"].exists, "The tray has no options button")
         let blur = app.buttons["redact.style.blur"]
         XCTAssertTrue(blur.exists, "The styles are inline")
         XCTAssertTrue(blur.isSelected, "New boxes blur")
@@ -131,7 +134,7 @@ final class RedactFlowTests: XCTestCase {
         let black = app.buttons["redact.tint.ink"]
         XCTAssertTrue(black.exists, "The colors are inline")
         let strength = app.sliders["redact.strength"]
-        XCTAssertTrue(strength.exists, "Blur offers a strength next to the box")
+        XCTAssertFalse(strength.exists, "A blur's strength waits behind the tray's More")
         attachScreenshot("2 Box drawn", app)
 
         black.tap()
@@ -147,8 +150,13 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["redact.tint.#2CF5E4"].isSelected, "Any of the colors recolors the box")
         gray.tap()
         XCTAssertTrue(gray.isSelected)
+        app.expandOptions("redact.more")
+        XCTAssertTrue(strength.waitForExistence(timeout: 5), "Blur offers a strength behind More")
         strength.adjust(toNormalizedSliderPosition: 0.2)
-        XCTAssertTrue(strength.exists, "The bar stays while its strength slider is dragged")
+        XCTAssertTrue(strength.exists, "The tray stays while its strength slider is dragged")
+        XCTAssertTrue(app.buttons["redact.delete"].exists, "The box stays picked while its strength is set")
+        app.collapseOptions("redact.more")
+        XCTAssertTrue(scope.waitForExistence(timeout: 5), "The first two rows come back")
 
         scope.tap()
         XCTAssertEqual(scope.value as? String, "Area", "A tap flips the box to cover its whole area")
@@ -172,23 +180,27 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(strength.exists, "Redact has nothing to tune")
         attachScreenshot("3 Box redacted", app)
 
-        XCTAssertTrue(app.buttons["redact.delete"].exists, "With a box picked, its bar offers Delete")
+        XCTAssertTrue(app.buttons["redact.delete"].exists, "With a box picked, its tray offers Delete")
+        XCTAssertTrue(app.anyElement("editor.box.0").exists, "The box is one of the picture's elements")
 
+        // A tap on the tool of the picked box lets go of it, so its tray is at rest. A second tap opens Hide, which
+        // keeps the last choices: the style and the scope the box had.
         app.buttons["tool.redact"].tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["redact.style.solid"].isSelected, "The Hide panel shows the picked box's style")
-        XCTAssertEqual(scope.value as? String, "Area", "The Hide panel shows the picked box's scope")
+        XCTAssertTrue(
+            app.buttons["redact.delete"].waitForNonExistence(timeout: 5), "A tap on its tool lets go of the box")
+        XCTAssertTrue(app.openTool("redact"))
+        XCTAssertTrue(app.buttons["redact.style.solid"].isSelected, "The Hide tool keeps the last style")
+        XCTAssertEqual(scope.value as? String, "Area", "The Hide tool keeps the last scope")
         attachScreenshot("4 Redact panel", app)
-        app.buttons["redact.delete"].tap()
-        XCTAssertTrue(app.buttons["editor.addBox"].waitForExistence(timeout: 5), "The Hide panel adds a box")
+        app.expandOptions("redact.more")
+        XCTAssertTrue(app.buttons["editor.addBox"].waitForExistence(timeout: 5), "The Hide tray adds a box")
         app.buttons["editor.addBox"].tap()
         XCTAssertTrue(
             app.buttons["redact.delete"].waitForExistence(timeout: 10), "Add a box makes a picked box")
         attachScreenshot("5 Box added from the panel", app)
-        app.buttons["panel.done"].tap()
-        XCTAssertTrue(app.buttons["redact.delete"].waitForExistence(timeout: 5))
         app.buttons["redact.delete"].tap()
-        XCTAssertFalse(app.buttons["redact.scope"].exists, "Delete on the box removes it")
+        XCTAssertTrue(app.anyElement("editor.box.1").waitForNonExistence(timeout: 5), "Delete on the box removes it")
+        XCTAssertTrue(app.anyElement("editor.box.0").exists, "The first box stays")
     }
 
     /// Issue #20: zoomed in, a drag must still draw a box, not only pan the picture.
@@ -249,8 +261,8 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertFalse(copied.waitForExistence(timeout: 2), "A pinch must not copy the words under a finger")
     }
 
-    /// The bar is not part of the zoomable picture: two quick taps on it must not zoom.
-    func testDoubleTapOnTheBarDoesNotZoom() throws {
+    /// The dock is not part of the zoomable picture: two quick taps on its tray must not zoom.
+    func testDoubleTapOnTheTrayDoesNotZoom() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
@@ -267,31 +279,33 @@ final class RedactFlowTests: XCTestCase {
         wait(for: [zoomed], timeout: 2)
         attachScreenshot("Bar double tap", app)
         XCTAssertTrue(app.buttons["redact.scope"].exists, "The box stays picked")
+        XCTAssertTrue(app.buttons["redact.delete"].exists, "Nothing in the tray let go of it")
     }
 
-    /// Issue #20: the bar can be dragged by its handle, so it does not cover what the box is checking.
-    func testTheBarMovesOutOfTheWay() throws {
+    /// Issue #20: the dock covers the lower part of the picture, and a box that would sit under it must not be lost
+    /// there. A drag that ends low on the picture makes a box that reaches under the dock, and the picture moves up
+    /// until the whole box is in view above the tray.
+    func testAPickedBoxStaysAboveTheDock() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
         let image = try imageFrame(app)
-        drag(app, in: image, from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
-        let scope = app.buttons["redact.scope"]
-        XCTAssertTrue(scope.waitForExistence(timeout: 10))
-        let handle = app.descendants(matching: .any)["redact.bar.handle"].firstMatch
-        XCTAssertTrue(handle.waitForExistence(timeout: 5), "The bar has a handle")
-        attachScreenshot("Bar before", app)
-
-        let before = scope.frame.minY
-        let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 120)))
+        attachScreenshot("Box before", app)
+        // Starts in the upper half, above the dock, and ends low on the picture, where the dock lies over it.
+        drag(app, in: image, from: CGVector(dx: 0.1, dy: 0.5), to: CGVector(dx: 0.9, dy: 0.88))
+        XCTAssertTrue(app.buttons["redact.scope"].waitForExistence(timeout: 10), "The drag adds a picked box")
+        let box = app.anyElement("editor.box.0")
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        let tray = app.tray
+        // The picture moves up with an animation, so the box is read once it is clear of the tray.
         let deadline = Date().addingTimeInterval(5)
-        while scope.frame.minY < before + 60, Date() < deadline { usleep(100_000) }
-        attachScreenshot("Bar moved", app)
-        XCTAssertGreaterThanOrEqual(scope.frame.minY, before + 60, "Dragging the handle moves the bar")
-        XCTAssertTrue(scope.exists, "The box stays picked while its bar moves")
+        while box.frame.maxY > tray.frame.minY, Date() < deadline { usleep(100_000) }
+        attachScreenshot("Box lifted above the dock", app)
+        XCTAssertLessThanOrEqual(
+            box.frame.maxY, tray.frame.minY, "The picked box is in view above the dock: \(box.frame) \(tray.frame)")
+        XCTAssertTrue(app.buttons["redact.scope"].exists, "The box stays picked while the picture moves")
     }
 
     /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.
@@ -315,9 +329,9 @@ final class RedactFlowTests: XCTestCase {
         undo.tap()
         XCTAssertFalse(undo.isEnabled, "Undo takes the hidden detail back")
 
-        app.buttons["tool.redact"].tap()
+        XCTAssertTrue(app.openTool("redact"))
         let find = app.buttons["redact.auto"]
-        XCTAssertTrue(find.waitForExistence(timeout: 5), "The Hide panel offers Find private")
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "The Hide tray offers Find private")
         find.tap()
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Find private hides the email again")
     }

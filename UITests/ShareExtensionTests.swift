@@ -49,9 +49,18 @@ final class ShareExtensionTests: XCTestCase {
         attach("3 Edit in Shott listed", photos)
         action.tap()
 
-        // The extension's UI is hosted by Photos.
+        // The extension's UI is hosted by Photos. It does not run under -uitest, so its dock is folded, as it is for
+        // everyone: the picture and the action row show first, and a tap on the page around the picture brings the
+        // dock up.
         let redact = photos.descendants(matching: .any)["tool.redact"].firstMatch
-        XCTAssertTrue(redact.waitForExistence(timeout: 20), "Edit in Shott did not open the editor")
+        XCTAssertTrue(
+            photos.descendants(matching: .any)["editor.canvas"].firstMatch.waitForExistence(timeout: 20),
+            "Edit in Shott did not open the editor")
+        XCTAssertTrue(photos.descendants(matching: .any)["export.copy"].firstMatch.exists, "Copy is on screen at rest")
+        XCTAssertFalse(redact.exists, "The dock starts folded in the extension")
+        attach("4 Editor in the share sheet at rest", photos)
+        photos.tapMargin()
+        XCTAssertTrue(redact.waitForExistence(timeout: 10), "A tap on the page around the picture shows the dock")
         for tool in ["tool.backdrop", "tool.crop", "tool.draw", "tool.arrow", "export.copy", "editor.done"] {
             XCTAssertTrue(photos.descendants(matching: .any)[tool].firstMatch.exists, "\(tool) is missing")
         }
@@ -59,7 +68,7 @@ final class ShareExtensionTests: XCTestCase {
 
         // The wallpapers live in the app's bundle only; the extension reads them from its containing app.
         let element = { (id: String) in photos.descendants(matching: .any)[id].firstMatch }
-        element("tool.backdrop").tap()
+        XCTAssertTrue(photos.openTool("backdrop"), "The Backdrop tool did not open in the extension")
         let imageTab = photos.buttons["Image"]
         XCTAssertTrue(imageTab.waitForExistence(timeout: 10), "The Backdrop panel has no Image tab")
         imageTab.tap()
@@ -68,8 +77,8 @@ final class ShareExtensionTests: XCTestCase {
         wallpaper.tap()
         XCTAssertTrue(wallpaper.isSelected, "The wallpaper was not picked in the extension")
         attach("Share-sheet-wallpaper", photos)
-        element("panel.done").tap()
-        XCTAssertTrue(element("export.copy").waitForExistence(timeout: 10), "The editor did not return after the panel")
+        XCTAssertTrue(photos.closeTool("backdrop"), "A tap on the open Backdrop tool did not put it away")
+        XCTAssertTrue(element("export.copy").waitForExistence(timeout: 10), "The editor did not return after the tool")
 
         photos.descendants(matching: .any)["export.copy"].firstMatch.tap()
         XCTAssertTrue(redact.waitForNonExistence(timeout: 15), "Edit in Shott did not close after Copy")

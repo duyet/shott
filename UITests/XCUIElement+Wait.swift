@@ -7,4 +7,99 @@ extension XCUIElement {
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: self)
         return XCTWaiter.wait(for: [selected], timeout: timeout) == .completed
     }
+
+    /// The same wait for the other way round: until the element no longer reads as selected.
+    func waitUntilNotSelected(timeout: TimeInterval = 5) -> Bool {
+        let notSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == false"), object: self)
+        return XCTWaiter.wait(for: [notSelected], timeout: timeout) == .completed
+    }
+
+    /// Whether a tool button says the edit uses the tool. Its value is "In use" while the tool is closed and
+    /// "Open, in use" while it is open.
+    var readsAsInUse: Bool { (value as? String ?? "").lowercased().contains("in use") }
+}
+
+/// The one-thumb editor has no Done: a tool opens with a tap on it and closes with a second tap. Its options are the
+/// two rows of the dock's tray (`editor.tray`), with the less used ones behind the tray's own More.
+extension XCUIApplication {
+    /// Any element by its accessibility identifier, whatever its type.
+    func anyElement(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any)[identifier].firstMatch
+    }
+
+    /// The dock's tray: the options of the open tool, the picked mark, More, or the tray at rest.
+    var tray: XCUIElement { anyElement("editor.tray") }
+
+    /// Taps a tool in the dock and waits until it opened. `name` is "redact" or "tool.redact". Text opens on a note
+    /// with the keyboard up and hides the tools, so it waits for the note's field instead.
+    @discardableResult
+    func openTool(_ name: String, timeout: TimeInterval = 5) -> Bool {
+        let identifier = name.hasPrefix("tool.") ? name : "tool.\(name)"
+        let tool = anyElement(identifier)
+        guard tool.waitForExistence(timeout: timeout) else { return false }
+        tool.tap()
+        if identifier == "tool.text" { return anyElement("note.field").waitForExistence(timeout: timeout) }
+        return tool.waitUntilSelected(timeout: timeout)
+    }
+
+    /// A tap on the open tool puts it away, and lets go of what is picked. Waits until it no longer reads as open.
+    /// Not for Text while its words are typed: the tools are hidden then, so end the typing first (`finishTyping`).
+    @discardableResult
+    func closeTool(_ name: String, timeout: TimeInterval = 5) -> Bool {
+        let identifier = name.hasPrefix("tool.") ? name : "tool.\(name)"
+        let tool = anyElement(identifier)
+        guard tool.waitForExistence(timeout: timeout) else { return false }
+        tool.tap()
+        return tool.waitUntilNotSelected(timeout: timeout)
+    }
+
+    /// Ends the typing in a note. The note stays picked and the tools come back.
+    func finishTyping(timeout: TimeInterval = 5) {
+        let done = buttons["note.doneTyping"]
+        XCTAssertTrue(done.waitForExistence(timeout: timeout), "A note is being typed")
+        done.tap()
+        XCTAssertTrue(buttons["tool.text"].waitForExistence(timeout: timeout), "The tools come back after the typing")
+    }
+
+    /// A tap on the page around the picture, 12 points left of the picture's left edge, level with its middle. The
+    /// picture keeps a 24 point margin inside the canvas, so this is bare page at every size, the notch of a phone on
+    /// its side included, and in the share extension's sheet. With no tool open it lets go of what is picked, else it
+    /// shows the dock or folds it away (`EditorModel.tapMargin`).
+    func tapMargin() {
+        let frame = anyElement("editor.canvas").frame
+        let window = windows.firstMatch.frame
+        let x = max(frame.minX - 12, window.minX + 4)
+        coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: frame.midY)).tap()
+    }
+
+    /// Opens the action row's More: Share, Save, Add screenshot and Recent take the tray. Waits for Save.
+    @discardableResult
+    func openMore(timeout: TimeInterval = 5) -> Bool {
+        buttons["editor.more"].tap()
+        return buttons["export.save"].waitForExistence(timeout: timeout)
+    }
+
+    /// Opens a tool tray's own More (`redact.more`, `arrow.more`, `draw.more`, `note.more`, `backdrop.advanced`), where
+    /// the sliders, fonts and widths are. Does nothing when it is open already.
+    func expandOptions(_ identifier: String) {
+        let more = buttons[identifier]
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "\(identifier) is in the tray")
+        if (more.value as? String) != "Expanded" { more.tap() }
+    }
+
+    /// The reverse of `expandOptions`: brings the tray's first two rows back.
+    func collapseOptions(_ identifier: String) {
+        let more = buttons[identifier]
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "\(identifier) is in the tray")
+        if (more.value as? String) == "Expanded" { more.tap() }
+    }
+
+    /// The tray holds two rows and scrolls to the rest, so a control on a later row needs a swipe up inside it.
+    func revealInTray(_ element: XCUIElement) {
+        var attempts = 0
+        while !element.isHittable, attempts < 4 {
+            tray.swipeUp(velocity: .slow)
+            attempts += 1
+        }
+    }
 }

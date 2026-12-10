@@ -7,7 +7,8 @@ final class EditorFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// With the Backdrop panel open, dragging the screenshot moves it on the backdrop, and Recenter puts it back.
+    /// With the Backdrop tool open, dragging the screenshot moves it on the backdrop, and Recenter (behind the tray's
+    /// More) puts it back.
     func testDraggingTheScreenshotMovesItOnTheBackdrop() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -17,7 +18,8 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
         XCTAssertEqual(app.buttons["editor.done"].firstMatch.label, "Back")
 
-        app.buttons["tool.backdrop"].tap()
+        XCTAssertTrue(app.openTool("backdrop"), "Backdrop opens in the dock")
+        app.expandOptions("backdrop.advanced")
         let recenter = app.buttons["backdrop.recenter"]
         XCTAssertTrue(recenter.waitForExistence(timeout: 5))
         XCTAssertFalse(recenter.isEnabled, "A new edit starts centered")
@@ -27,10 +29,12 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(recenter.isEnabled, "The drag moved the screenshot off center")
         attachScreenshot("Backdrop moved", app)
 
+        // Recenter sits below the sliders in the tray, which scrolls.
+        app.revealInTray(recenter)
         recenter.tap()
         XCTAssertFalse(recenter.isEnabled)
 
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("backdrop"), "A tap on the open tool puts it away")
         app.buttons["editor.done"].tap()
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), "Back goes Home")
     }
@@ -45,11 +49,9 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["editor.size"].waitForExistence(timeout: 5))
         attachScreenshot("1 Editor opened", app)
 
-        app.buttons["tool.crop"].tap()
-        let done = app.buttons["panel.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.openTool("crop"), "Crop opens in the dock")
         XCTAssertFalse(
-            app.staticTexts["Drag on the image to hide something"].exists,
+            app.staticTexts["Tap a word to hide it, or drag over an area"].exists,
             "The first-run hint is about the bare editor and stays off a tool")
         attachScreenshot("2 Crop panel", app)
         // gif-crop-* frames become the website's crop and turn animation. Four quarter turns end where they began.
@@ -63,9 +65,9 @@ final class EditorFlowTests: XCTestCase {
         }
         rotate.tap()
         Thread.sleep(forTimeInterval: 0.5)
-        done.tap()
+        XCTAssertTrue(app.closeTool("crop"))
 
-        app.buttons["tool.backdrop"].tap()
+        XCTAssertTrue(app.openTool("backdrop"))
         let gradient = app.buttons["gradient.2"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
         attachScreenshot("3 Backdrop panel", app)
@@ -73,13 +75,15 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(gradient.isSelected)
         attachScreenshot("4 Third gradient", app)
 
+        // The sliders are behind the tray's More, and the shadow is on its second row.
+        app.expandOptions("backdrop.advanced")
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
-        scrollUntilHittable(shadow, in: app)
+        app.revealInTray(shadow)
         shadow.adjust(toNormalizedSliderPosition: 0.85)
         attachScreenshot("5 Shadow raised", app)
 
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("backdrop"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         attachScreenshot("6 Ready to copy", app)
@@ -145,7 +149,7 @@ final class EditorFlowTests: XCTestCase {
             XCTAssertEqual(toggle.value as? String, "1", "\(id) turns on")
         }
         attachScreenshot("Settings switches on", app)
-        app.buttons["panel.done"].tap()
+        app.buttons["panel.done"].tap()  // Settings keeps its Done
 
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10))
@@ -153,7 +157,9 @@ final class EditorFlowTests: XCTestCase {
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 15))
         copy.tap()
-        app.tap()  // lets the interruption monitor answer a permission prompt
+        // Lets the interruption monitor answer a permission prompt. A tap on the middle of the screen would now hide
+        // a word or fold the dock, so this one lands on the page under the action row, which does nothing.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
         XCTAssertTrue(
             app.buttons["tool.redact"].waitForExistence(timeout: 10), "Keep editing leaves the editor open")
         XCTAssertFalse(app.buttons["home.photos"].exists, "The editor stayed open after Copy")
@@ -166,27 +172,21 @@ final class EditorFlowTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
-        app.buttons["tool.redact"].tap()
+        XCTAssertTrue(app.openTool("redact"))
+        // Add a box is behind the Hide tray's More.
+        app.expandOptions("redact.more")
         let add = app.buttons["editor.addBox"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
         let box = app.descendants(matching: .any)["editor.box.0"]
         XCTAssertTrue(box.waitForExistence(timeout: 15), "A box has its own accessibility element")
         XCTAssertTrue(box.label.hasPrefix("Hidden area 1 of 1"), "The box is named: \(box.label)")
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("redact"))
 
-        app.buttons["tool.crop"].tap()
+        XCTAssertTrue(app.openTool("crop"))
         let crop = app.descendants(matching: .any)["Crop area"].firstMatch
         XCTAssertTrue(crop.waitForExistence(timeout: 5))
         XCTAssertTrue((crop.value as? String ?? "").hasSuffix("pixels"), "The crop reads out its size")
-    }
-
-    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication) {
-        var attempts = 0
-        while !element.isHittable && attempts < 4 {
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-            attempts += 1
-        }
     }
 
     private func attachScreenshot(_ name: String, _ app: XCUIApplication) {

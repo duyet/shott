@@ -12,9 +12,8 @@ final class BackdropPhotoTests: XCTestCase {
         app.launchArguments = ["-fixture", "-fixturePhoto", "-uitest"]
         app.launch()
 
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-        backdrop.tap()
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("backdrop"))
         let image = app.buttons["Image"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         image.tap()

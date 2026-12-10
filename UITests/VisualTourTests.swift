@@ -46,12 +46,9 @@ final class VisualTourTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-        backdrop.tap()
-        let done = app.buttons["panel.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.tap()
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("backdrop"))
+        XCTAssertTrue(app.closeTool("backdrop"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
@@ -84,18 +81,15 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { !first.exists || first.label != before }, "Delete should remove the card")
     }
 
-    /// Two copied edits, one reopened: the stack button lists both, and a tap on the other one switches to it.
+    /// Two copied edits, one reopened: Recent in More lists both, and a tap on the other one switches to it.
     func testStackSwitchesBetweenRecentEdits() throws {
         let app = XCUIApplication()
         for _ in 0..<2 {
             app.launchArguments = ["-fixture", "-uitest"]
             app.launch()
-            let backdrop = app.buttons["tool.backdrop"]
-            XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-            backdrop.tap()
-            let done = app.buttons["panel.done"]
-            XCTAssertTrue(done.waitForExistence(timeout: 5))
-            done.tap()
+            XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.openTool("backdrop"))
+            XCTAssertTrue(app.closeTool("backdrop"))
             let copy = app.buttons["export.copy"]
             XCTAssertTrue(copy.waitForExistence(timeout: 5))
             copy.tap()
@@ -109,8 +103,11 @@ final class VisualTourTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(recentTiles(app).count, 2)
         newest.tap()
 
+        // Recent is in the tray More opens, and shows once the other edits are listed.
+        XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.openMore(), "More opens its tray")
         let stack = app.buttons["editor.stack"]
-        XCTAssertTrue(stack.waitForExistence(timeout: 10), "With another recent edit, the editor offers the stack")
+        XCTAssertTrue(stack.waitForExistence(timeout: 10), "With another recent edit, More offers Recent")
         stack.tap()
         let other = app.buttons["stack.1"]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
@@ -118,7 +115,9 @@ final class VisualTourTests: XCTestCase {
         other.tap()
 
         XCTAssertTrue(app.staticTexts["editor.size"].waitForExistence(timeout: 10), "The other edit opens in place")
-        XCTAssertTrue(stack.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.openMore(), "More opens again on the other edit")
+        XCTAssertTrue(stack.waitForExistence(timeout: 5), "The other edit still offers Recent")
+        app.buttons["editor.more"].tap()
         XCTAssertFalse(app.buttons["recent.0"].exists, "Switching stays in the editor and does not go back to Home")
         app.buttons["editor.done"].tap()
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 10), "Done still goes back to Home")
@@ -130,25 +129,23 @@ final class VisualTourTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest", "-appearance", "dark"]
         app.launch()
 
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
         attachScreenshot("Editor dark", app)
-        backdrop.tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.openTool("backdrop"))
         attachScreenshot("Backdrop dark", app)
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("backdrop"))
 
-        // A box and its bar, then the Hide panel, then Copy, all in dark.
+        // A box and its tray, then the Hide tool, then Copy, all in dark.
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.36))
         from.press(forDuration: 0.2, thenDragTo: to)
         if app.buttons["redact.scope"].waitForExistence(timeout: 10) { attachScreenshot("Box bar dark", app) }
-        let redact = app.buttons["tool.redact"]
-        XCTAssertTrue(redact.waitForExistence(timeout: 5))
-        redact.tap()
-        XCTAssertTrue(app.buttons["panel.done"].waitForExistence(timeout: 5))
+        // A tap on the tool of the picked box lets go of it. A second one opens Hide.
+        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.closeTool("redact"))
+        XCTAssertTrue(app.openTool("redact"))
         attachScreenshot("Hide panel dark", app)
-        app.buttons["panel.done"].tap()
+        XCTAssertTrue(app.closeTool("redact"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
@@ -173,12 +170,9 @@ final class VisualTourTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-        backdrop.tap()
-        let done = app.buttons["panel.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.tap()
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("backdrop"))
+        XCTAssertTrue(app.closeTool("backdrop"))
         app.buttons["editor.done"].tap()
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Back keeps the edit in Recent")
 
@@ -207,9 +201,8 @@ final class VisualTourTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-        backdrop.tap()
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("backdrop"))
         let image = app.buttons["Image"]
         XCTAssertTrue(image.waitForExistence(timeout: 5))
         image.tap()
@@ -220,20 +213,20 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Image backdrops", app)
     }
 
-    /// Inset is a main slider. Outer corners stay out of the way until More is tapped.
+    /// The sliders stay out of the way of the swatches until the tray's More is tapped.
     func testMoreRevealsTheAdvancedBackdropSliders() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
 
-        let backdrop = app.buttons["tool.backdrop"]
-        XCTAssertTrue(backdrop.waitForExistence(timeout: 15))
-        backdrop.tap()
+        XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.openTool("backdrop"))
         let more = app.buttons["backdrop.advanced"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.sliders["backdrop.slider.inset"].exists, "Inset is a main slider")
-        XCTAssertFalse(app.sliders["backdrop.slider.outerRadius"].exists, "Outer corners should wait behind More")
+        XCTAssertFalse(app.sliders["backdrop.slider.inset"].exists, "The first two rows are the swatches")
+        XCTAssertFalse(app.sliders["backdrop.slider.outerRadius"].exists, "The sliders should wait behind More")
         more.tap()
+        XCTAssertTrue(app.sliders["backdrop.slider.inset"].waitForExistence(timeout: 5), "Inset is behind More")
         XCTAssertTrue(app.sliders["backdrop.slider.outerRadius"].waitForExistence(timeout: 5))
         attachScreenshot("Backdrop more", app)
     }
