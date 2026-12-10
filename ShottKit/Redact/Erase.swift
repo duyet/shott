@@ -19,8 +19,10 @@ extension PixelBuffer {
         let hasRows = hasLeft || hasRight
         let hasColumns = hasTop || hasBottom
 
+        // The box covers the whole buffer, so there is nothing around it to fill from. Reading the box itself (a mean
+        // color, say) would leave a trace of what it hides, so the fill is a flat gray that depends on no pixel.
         guard hasRows || hasColumns else {
-            averageBlocks(in: r, block: max(r.width, r.height))
+            fill(r, with: Self.groundless)
             return
         }
 
@@ -51,6 +53,12 @@ extension PixelBuffer {
             }
         }
     }
+
+    /// What an erase leaves when it has no surroundings to copy: the neutral gray of `RedactTint.gray`, opaque.
+    static let groundless: SIMD4<Float> = {
+        let rgb = RedactTint.gray.rgb
+        return SIMD4(Float((rgb >> 16) & 0xFF), Float((rgb >> 8) & 0xFF), Float(rgb & 0xFF), 255)
+    }()
 
     /// The color most of a thin ring around `r` shares, when at least 60% of the ring is that color (within a small
     /// tolerance). nil when the surroundings are busy or there is no ring.
