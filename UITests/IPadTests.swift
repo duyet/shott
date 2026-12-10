@@ -54,12 +54,16 @@ final class IPadTests: XCTestCase {
             // and the tools stay under it, so a tap on another tool swaps it.
             let tray = app.tray
             XCTAssertTrue(tray.waitForExistence(timeout: 5), tool)
-            XCTAssertEqual(
-                tray.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 2,
-                "The \(tool) tray is centered in the dock: \(tray.frame)")
+            let middle = app.windows.firstMatch.frame.midX
+            // The tray's frame is the union of what it holds, which sits off its card by half the scroll view's
+            // inner padding, so it only shows the tray is not in a side column. The tool row under it, which spans
+            // the dock card, shows the centering.
+            XCTAssertEqual(tray.frame.midX, middle, accuracy: 12, "The \(tool) tray is in the dock: \(tray.frame)")
             // Text types in its note at once and the tools step aside until the typing ends.
             if tool != "text" {
                 XCTAssertTrue(app.buttons["tool.redact"].isHittable, "The tools stay in reach with \(tool) open")
+                let row = app.buttons["tool.backdrop"].frame.union(app.buttons["tool.crop"].frame)
+                XCTAssertEqual(row.midX, middle, accuracy: 2, "The dock is centered with \(tool) open: \(row)")
             }
             attachScreenshot("iPad Tool \(tool)")
             if tool == "text" { app.finishTyping() }

@@ -312,7 +312,10 @@ struct HomeView: View {
             .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+        // Not under the open editor: the editor covers it, and Photos and Files must not be found behind it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.opened == nil { dock }
+        }
         .foregroundStyle(Theme.ink)
         .background { Theme.page.ignoresSafeArea() }
         .accessibilityHidden(model.opened != nil)
@@ -423,9 +426,6 @@ struct HomeView: View {
                 .allowsHitTesting(false)
         }
         .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
-        // The dock is a safe area inset, which the screen's own accessibilityHidden does not reach. Without this
-        // VoiceOver still found Photos and Files under the open editor.
-        .accessibilityHidden(model.opened != nil)
     }
 
     /// Shorter on a phone on its side, with smaller art.
