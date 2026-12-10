@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Text, in the dock's tray: opening it adds a note and starts typing in it at once, on the picture, and a tap on the
 /// image adds another. The rows are the four styles and the colors (`NoteStyleOptions`); More holds the fonts, the
-/// alignment, the size, Add text and a line of help. The round buttons at the edge are More, then the keyboard's own button while the
-/// words are typed, or Delete while a note is picked.
+/// alignment, the size, Add text and a line of help. The round buttons at the edge are More, then the keyboard's own
+/// button while the words are typed, or Delete while a note is picked.
 struct TextPanel: View {
     let model: EditorModel
 
