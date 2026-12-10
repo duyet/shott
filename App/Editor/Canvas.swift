@@ -63,6 +63,7 @@ struct EditorCanvas: View {
                     .accessibilityHidden(true)
                 if let preview = model.preview {
                     let fitted = fittedSize(of: preview, in: area)
+                    let touchActivates = model.document.images.count > 1 && !model.isCropping
                     Image(preview, scale: 1, label: Text(canvasLabel))
                         .resizable()
                         .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
@@ -90,19 +91,7 @@ struct EditorCanvas: View {
                                 model: model, preview: preview, composition: shownComposition, fitted: fitted)
                         }
                         .overlay { activeRing(fitted: fitted) }
-                        .overlay {
-                            if model.isCropping {
-                                CropOverlay(model: model, displaySize: fitted)
-                            } else if model.panel == .backdrop, model.document.backdrop != nil {
-                                BackdropMoveOverlay(model: model, displaySize: fitted)
-                                    .allowsHitTesting(zoom <= 1)
-                            } else if model.drawsOnImage {
-                                let isShown = layoutIsShown
-                                drawingOverlays(fitted: fitted)
-                                    .opacity(isShown ? 1 : 0)
-                                    .allowsHitTesting(isShown)
-                            }
-                        }
+                        .overlay { toolOverlay(fitted: fitted) }
                         // At touch down, so a drag that starts on another screenshot already draws on it.
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 0)
@@ -110,7 +99,7 @@ struct EditorCanvas: View {
                                     guard value.translation == .zero else { return }
                                     activateImage(at: value.startLocation, fitted: fitted)
                                 },
-                            including: model.document.images.count > 1 && !model.isCropping ? .all : .subviews
+                            including: touchActivates ? .all : .subviews
                         )
                         .scaleEffect(zoom)
                         .offset(pan)
@@ -191,6 +180,23 @@ struct EditorCanvas: View {
         let composition = shownComposition
         guard let placement = composition.placement(of: model.document.activeImageID) else { return nil }
         return (placement, fitted.width / CGFloat(max(composition.size.width, 1)))
+    }
+
+    /// The crop handles, the backdrop's move handle or the marks of the open tool, over the picture. A function of its
+    /// own, so the picture's modifier chain stays short enough to type-check.
+    @ViewBuilder
+    private func toolOverlay(fitted: CGSize) -> some View {
+        if model.isCropping {
+            CropOverlay(model: model, displaySize: fitted)
+        } else if model.panel == .backdrop, model.document.backdrop != nil {
+            BackdropMoveOverlay(model: model, displaySize: fitted)
+                .allowsHitTesting(zoom <= 1)
+        } else if model.drawsOnImage {
+            let isShown = layoutIsShown
+            drawingOverlays(fitted: fitted)
+                .opacity(isShown ? 1 : 0)
+                .allowsHitTesting(isShown)
+        }
     }
 
     /// With two or more screenshots on screen, a coral ring marks the one the tools act on.
