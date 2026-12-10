@@ -128,12 +128,12 @@ not know, or layout math the test re-derives incorrectly. Fix the test then, and
 disagrees with `AGENTS.md`, it is a real bug: keep the property, report the case in the code's words, and do not
 weaken the check to pass. A failure only on a malformed case is still a leak if it is P1 or P2.
 
-Known finding, predicted from the code when this skill was written (confirm it on the first run, and drop this note if
-the anchor passes): **anchor `eraseWholeCrop` fails P2.** When an erase box
-covers the whole crop, `Redactor.apply` reads the whole crop into the buffer, `PixelBuffer.erase` finds no ring
-(`dominantSurrounding` is nil and `hasRows`/`hasColumns` are false) and falls back to `averageBlocks` over the box,
-so the output is the mean color of the hidden pixels, against `RedactStyle.erase`'s "nothing of the covered pixels is
-left". A generated case that hits it reads the same way. The leak is one average color, so the harm is small.
+Findings the first CI run (48595103208) made, both fixed in 8b496b1. Both had one cause: an erase box covers its whole
+buffer (the crop, in the renderer), so `PixelBuffer.erase` has no ring (`dominantSurrounding` is nil, `hasRows` and
+`hasColumns` are false) and used to fall back to `averageBlocks` over the box, leaving the mean color of the hidden
+pixels. (1) anchor `eraseWholeCrop`, P2, 1200 output pixels. (2) seed `0x20261210` case 3, P2, 1 output pixel: a
+malformed box overhanging the crop, rendered at `maxPixel=1`. Erase now fills the gray of `RedactTint.gray` there.
+Tests: `EraseNoGroundTests`. Rerun the suite to confirm both anchors and the seed pass.
 
 ## Replay a seed
 
@@ -155,8 +155,8 @@ That exact break is on `scratch/redaction-break` from when this skill was writte
 
 ## Sync record
 
-Last confirmed against commit 7b1013e (base of `test/redaction-burn-in`; the covered product code is unchanged by it).
-Confirmed by reading the code; the first CI run of the suite was pending when this was written.
+Last confirmed against commit 8b496b1 (the erase fix, on `test/redaction-burn-in`). The run that found the two erase
+findings was 48595103208; the run on 8b496b1 was pending when this was written.
 
 Move this commit forward only after you have confirmed that the test still describes the code at the new commit: the
 covered functions above still do what the oracle assumes, and the run passes, or fails only on the findings listed
