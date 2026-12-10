@@ -113,31 +113,19 @@ struct ReadyTray: View {
     }
 }
 
-/// The tray behind the action row's More: Share, Save to Photos and Add a screenshot, then Recent edits and a line
-/// about the gestures nothing on screen shows.
-struct MoreTray<Share: View>: View {
+/// The tray behind the action row's More: Add a screenshot and Recent edits, then a line about the gestures nothing on
+/// screen shows. Share and Save are in the top bar, beside Copy.
+struct MoreTray: View {
     let model: EditorModel
-    let onSave: () -> Void
     let onRecent: () -> Void
-    @ViewBuilder let share: Share
 
     var body: some View {
         ToolTray {
             HStack(spacing: 8) {
-                share
-                Button(action: onSave) {
-                    Label("Save", systemImage: "square.and.arrow.down")
-                }
-                .buttonStyle(CapsuleButtonStyle())
-                .accessibilityLabel("Save to Photos")
-                .accessibilityIdentifier("export.save")
                 if model.document.images.count == 1, model.canAddImages {
                     AddImagesButton(model: model, symbol: "photo.badge.plus")
                         .accessibilityIdentifier("editor.addImages")
                 }
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: 8) {
                 if model.hasOtherRecentEdits {
                     Button(action: onRecent) {
                         Label("Recent", systemImage: "square.stack")
@@ -146,6 +134,10 @@ struct MoreTray<Share: View>: View {
                     .accessibilityLabel("Recent edits")
                     .accessibilityIdentifier("editor.stack")
                 }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Theme.target)
+            HStack(spacing: 8) {
                 Text("Two-finger tap the picture to undo. Hold it for a menu at your finger.")
                     .font(.footnote)
                     .opacity(Theme.mutedOpacity)

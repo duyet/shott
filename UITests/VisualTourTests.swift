@@ -195,7 +195,7 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { self.recentTiles(app).count == 0 }, "Home shows no recent edit after the clear")
     }
 
-    /// Picking the Image fill applies the first wallpaper, the meadow.
+    /// The wallpapers are in the Backdrop tray's one row: a tap on the meadow applies it.
     func testImageFillAppliesAWallpaper() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -203,17 +203,13 @@ final class VisualTourTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.openTool("backdrop"))
-        let image = app.buttons["Image"]
-        XCTAssertTrue(image.waitForExistence(timeout: 5))
-        image.tap()
-
+        app.tapSwatch("wallpaper.meadow")
         let wallpaper = app.buttons["wallpaper.meadow"]
-        XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
-        XCTAssertTrue(wallpaper.isSelected)
+        XCTAssertTrue(wallpaper.waitUntilSelected(timeout: 5))
         attachScreenshot("Image backdrops", app)
     }
 
-    /// The sliders stay out of the way of the swatches until the tray's More is tapped.
+    /// Size and Inset are under the backdrops at once. The rest of the sliders wait behind the tray's More.
     func testMoreRevealsTheAdvancedBackdropSliders() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -223,10 +219,11 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(app.openTool("backdrop"))
         let more = app.buttons["backdrop.advanced"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.sliders["backdrop.slider.inset"].exists, "The first two rows are the swatches")
-        XCTAssertFalse(app.sliders["backdrop.slider.outerRadius"].exists, "The sliders should wait behind More")
+        XCTAssertTrue(app.sliders["backdrop.slider.padding"].isHittable, "Size needs no More")
+        XCTAssertTrue(app.sliders["backdrop.slider.inset"].isHittable, "Inset needs no More")
+        XCTAssertFalse(app.sliders["backdrop.slider.outerRadius"].exists, "The other sliders wait behind More")
         more.tap()
-        XCTAssertTrue(app.sliders["backdrop.slider.inset"].waitForExistence(timeout: 5), "Inset is behind More")
+        XCTAssertTrue(app.sliders["backdrop.slider.shadow"].waitForExistence(timeout: 5), "Shadow is behind More")
         XCTAssertTrue(app.sliders["backdrop.slider.outerRadius"].waitForExistence(timeout: 5))
         attachScreenshot("Backdrop more", app)
     }

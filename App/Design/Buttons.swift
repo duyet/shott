@@ -55,6 +55,7 @@ struct IconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label
+            .labelStyle(.iconOnly)
             .font(Theme.Symbol.action)
             .symbolRenderingMode(.monochrome)
             // Past this size the symbol would outgrow its circle.
@@ -80,10 +81,10 @@ struct IconButtonStyle: ButtonStyle {
 }
 
 /// A capsule with a word, or a symbol and a word: 44 points tall, 14 points of side padding. Ink is the one main
-/// action of a card or a sheet, soft is every other, and accent is Copy alone, which is 56 points tall. `isOn` fills
-/// a soft one ink, for a chip that is picked.
+/// action of a card, a sheet or a mode (Done), soft is every other on a card, card is one on the page or over the
+/// picture, and accent is Copy alone. `isOn` fills a soft one ink, for a chip that is picked.
 struct CapsuleButtonStyle: ButtonStyle {
-    enum Kind { case ink, soft, accent }
+    enum Kind { case ink, soft, card, accent }
     enum Width {
         /// As wide as its words.
         case hug
@@ -99,8 +100,6 @@ struct CapsuleButtonStyle: ButtonStyle {
     var width: Width = .hug
     @Environment(\.isEnabled) private var isEnabled
 
-    private var height: CGFloat { kind == .accent ? 56 : Theme.target }
-
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(kind == .accent ? Theme.title(.headline) : .subheadline.weight(.semibold))
@@ -109,13 +108,14 @@ struct CapsuleButtonStyle: ButtonStyle {
             .foregroundStyle(foreground)
             .padding(.horizontal, width == .round ? 0 : 14)
             .frame(
-                minWidth: width == .round ? height : nil, maxWidth: width == .fill ? .infinity : nil,
-                minHeight: height
+                minWidth: width == .round ? Theme.target : nil, maxWidth: width == .fill ? .infinity : nil,
+                minHeight: Theme.target
             )
             .background {
                 Capsule()
                     .fill(fill(isPressed: configuration.isPressed))
-                    .shadow(color: kind == .accent ? Theme.accent.opacity(0.35) : .clear, radius: 10, y: 5)
+                    .overlay { Capsule().stroke(kind == .card ? Theme.hairline : .clear, lineWidth: 1) }
+                    .shadow(color: shadow, radius: kind == .card ? 14 : 10, y: kind == .card ? 6 : 5)
             }
             .contentShape(.capsule)
             // Copy shows its progress instead of dimming.
@@ -127,7 +127,16 @@ struct CapsuleButtonStyle: ButtonStyle {
         switch kind {
         case .ink: Theme.page
         case .accent: Theme.onAccent
-        case .soft: isOn ? Theme.page : isDestructive ? Theme.danger : Theme.ink
+        case .soft, .card: isOn ? Theme.page : isDestructive ? Theme.danger : Theme.ink
+        }
+    }
+
+    /// The card's shadow is the one of `floatingCard`, and Copy glows in its own coral.
+    private var shadow: Color {
+        switch kind {
+        case .card: .black.opacity(0.14)
+        case .accent: Theme.accent.opacity(0.35)
+        case .ink, .soft: .clear
         }
     }
 
@@ -136,6 +145,7 @@ struct CapsuleButtonStyle: ButtonStyle {
         case .ink: Theme.ink.opacity(isPressed ? 0.85 : 1)
         case .accent: Theme.accent
         case .soft: isOn ? Theme.ink : isPressed ? Theme.pressedFill : Theme.softFill
+        case .card: isOn ? Theme.ink : Theme.surface
         }
     }
 }

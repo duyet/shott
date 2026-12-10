@@ -147,9 +147,12 @@ struct ToolTray<Rows: View, Actions: View>: View {
         HStack(alignment: .top, spacing: 4) {
             ScrollView {
                 VStack(alignment: .leading, spacing: TrayMetrics.gap) { rows }
+                    .scrollTargetLayout()
                     .frame(maxWidth: .infinity)
                     .padding(.leading, isWide ? 4 : TrayMetrics.padding)
             }
+            // The rows stop on a row's edge, so a scroll never leaves one cut in half at the top.
+            .scrollTargetBehavior(.viewAligned)
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             if !isWide, Actions.self != EmptyView.self {

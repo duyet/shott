@@ -14,10 +14,6 @@ final class BackdropPhotoTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.openTool("backdrop"))
-        let image = app.buttons["Image"]
-        XCTAssertTrue(image.waitForExistence(timeout: 5))
-        image.tap()
-
         let photo = app.buttons["backdrop.photo.0"]
         XCTAssertTrue(photo.waitForExistence(timeout: 5), "The fixture photo should be listed after Your photo")
 

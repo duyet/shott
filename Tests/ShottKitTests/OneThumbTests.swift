@@ -305,4 +305,78 @@ struct OneThumbTests {
         let box = try #require(model.selectedRedaction)
         #expect(model.wordFade == EditorModel.WordFade(id: box.id, rect: box.rect))
     }
+
+    /// A point left of the screenshot: on the backdrop once the edit has one.
+    private let outside = CGPoint(x: -10, y: 200)
+
+    /// The backdrop is the quickest way to its own tool: with no tool open and nothing picked, a tap on it brings the
+    /// dock up with Backdrop open. An edit with no backdrop has nothing to open, and a tap on the screenshot keeps
+    /// its meaning.
+    @Test func aTapOnTheBackdropOpensBackdrop() throws {
+        let model = try makeModel()
+        model.tapPicture(at: outside)
+        #expect(model.panel == nil && model.showsDock, "With no backdrop the tap only shows the dock")
+        model.toggleInDock(.backdrop)
+        model.toggleInDock(.backdrop)
+        #expect(model.document.backdrop != nil && model.panel == nil)
+        #expect(model.isOnBackdrop(outside) && !model.isOnBackdrop(bare))
+
+        model.foldDock()
+        model.tapPicture(at: bare)
+        #expect(model.panel == nil && model.showsDock, "A tap on the screenshot still only shows the dock")
+
+        model.foldDock()
+        model.tapPicture(at: outside)
+        #expect(model.panel == .backdrop && model.trayTool == .backdrop && model.dockIsShown)
+    }
+
+    /// The tap must not fight what is already going on: with a box picked the first tap only lets go of it, and an
+    /// open tool keeps the tap for itself.
+    @Test func aTapOnTheBackdropLetsGoFirstAndLeavesAnOpenToolAlone() throws {
+        let model = try makeModel(words: [first])
+        model.toggleInDock(.backdrop)
+        model.toggleInDock(.backdrop)
+        model.tapPicture(at: center(first))
+        #expect(model.selection != nil)
+        model.tapPicture(at: outside)
+        #expect(model.selection == nil && model.panel == nil, "The first tap only lets go of the box")
+
+        model.toggleInDock(.redact)
+        model.tapPicture(at: outside)
+        #expect(model.panel == .redact, "Hide keeps the tap")
+    }
+
+    /// A double tap zooms, so the Backdrop its first tap opened closes again and the dock is as it was.
+    @Test func aDoubleTapTakesTheBackdropTapBack() throws {
+        let model = try makeModel()
+        model.toggleInDock(.backdrop)
+        model.foldDock()
+        model.tapPicture(at: outside)
+        #expect(model.panel == .backdrop)
+        model.takeBackWordTap()
+        #expect(model.panel == nil && !model.dockIsShown)
+    }
+
+    /// The action row's Tools button folds the dock whatever is open, so there is always one visible way back to the
+    /// bare picture.
+    @Test func foldingTheDockPutsTheOpenToolAway() throws {
+        let model = try makeModel()
+        model.toggleInDock(.redact)
+        model.foldDock()
+        #expect(model.panel == nil && model.selection == nil && !model.dockIsShown)
+    }
+
+    /// Crop is a mode with Cancel and Done. Cancel puts the picture back as it was when Crop opened, however many
+    /// turns and trims were made, and closes Crop.
+    @Test func cancelInCropPutsThePictureBack() throws {
+        let model = try makeModel()
+        let before = model.document
+        model.toggleInDock(.crop)
+        model.rotateClockwise()
+        model.rotateClockwise()
+        #expect(model.document != before)
+        model.cancelCrop()
+        #expect(model.document == before, "Cancel takes back every change made in Crop")
+        #expect(model.panel == nil)
+    }
 }

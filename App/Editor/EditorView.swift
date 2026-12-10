@@ -2,10 +2,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The editor sits on the same warm page as Home (docs/design/one-thumb.md). The picture has the room. Under it is
-/// one action row: Back, Undo, Redo, More and the coral Copy. A tap on bare picture brings up the dock, a solid card
-/// over the lower part of the picture with a two-row tray above the six tools, and another tap folds it away. A tap
-/// on a word hides it, a drag hides an area, and a hold on a word copies it. Nothing opens as a sheet.
+/// The editor sits on the same warm page as Home (docs/design/one-thumb.md, "Interaction v2"). The picture has the
+/// room. Above it is the top bar: Back on the left, and Share, Save and the coral Copy on the right; while Crop is
+/// open it is Cancel and Done. Under it is the action row: Undo, Redo, Tools and More. Tools, or a tap on bare
+/// picture, brings up the dock, a solid card over the lower part of the picture with a two-row tray above the six
+/// tools, and folds it away again. A tap on a word hides it, a drag hides an area, a tap on the backdrop opens
+/// Backdrop, and a hold opens a menu. Nothing opens as a sheet.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -171,16 +173,21 @@ struct EditorView: View {
         case .stacked, .wide:
             canvas
                 .overlay(alignment: .bottom) { dock }
+                .safeAreaInset(edge: .top, spacing: 0) { topBar }
                 .safeAreaInset(edge: .bottom, spacing: 0) { actionRow }
         case .rail:
             canvas
                 .overlay(alignment: .bottomTrailing) { dock }
+                .overlay(alignment: .topLeading) { railLeading.padding(8) }
                 .safeAreaInset(edge: .trailing, spacing: 0) { actionRail }
         }
     }
 
+    /// The top bar: a 44 point row and its padding.
+    private static let topBarHeight: CGFloat = 54
+
     /// Notices sit at the top of the picture, under the output size.
-    private var noticeInset: CGFloat { 28 }
+    private var noticeInset: CGFloat { layout == .rail ? 28 : 28 + Self.topBarHeight }
 
     // MARK: Dock
 
@@ -255,7 +262,7 @@ struct EditorView: View {
     @ViewBuilder private var trayContent: some View {
         switch extra {
         case .more?:
-            MoreTray(model: model, onSave: save, onRecent: { extra = .recent }) { shareLink }
+            MoreTray(model: model) { extra = .recent }
         case .recent?:
             RecentTray(edits: model.recentEdits, currentID: model.recentID, onPick: switchTo)
         case nil:
@@ -336,16 +343,111 @@ struct EditorView: View {
         }
     }
 
+    // MARK: Top bar
+
+    /// Always on screen, above the picture: Back on the left and the ways out on the right, Share and Save beside the
+    /// coral Copy. While Crop is open it is Cancel and Done instead, so there is never doubt how to leave the mode.
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            if model.isCropping {
+                cancelButton
+                Spacer(minLength: 8)
+                doneButton
+            } else {
+                backButton
+                Spacer(minLength: 8)
+                exportPair(.horizontal)
+                copyButton
+            }
+        }
+        .frame(height: Theme.target)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .motion(.snappy(duration: 0.25), value: model.isCropping)
+        // Every control is 44 points tall. Past this size its symbol would outgrow it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// On a phone on its side Back, or Cancel in Crop, sits on the picture's top left corner.
+    @ViewBuilder private var railLeading: some View {
+        if model.isCropping { cancelButton } else { backButton }
+    }
+
+    /// Share and Save to Photos in one card, beside Copy: every way out of the editor in one place.
+    private func exportPair(_ axis: Axis) -> some View {
+        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return stack {
+            shareLink
+            Button(action: save) {
+                Image(systemName: "square.and.arrow.down")
+            }
+            .buttonStyle(IconButtonStyle(ground: .clear))
+            .disabled(isSaving)
+            .accessibilityLabel("Save to Photos")
+            .accessibilityIdentifier("export.save")
+        }
+        .floatingCard(Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("export.group")
+    }
+
+    /// Cancel in Crop puts the crop and the turn back as they were when Crop opened.
+    @ViewBuilder private var cancelButton: some View {
+        if layout == .rail {
+            Button {
+                model.cancelCrop()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(IconButtonStyle(ground: .card))
+            .accessibilityLabel("Cancel")
+            .accessibilityIdentifier("mode.cancel")
+        } else {
+            Button {
+                model.cancelCrop()
+            } label: {
+                Text("Cancel")
+            }
+            .buttonStyle(CapsuleButtonStyle(kind: .card))
+            .accessibilityIdentifier("mode.cancel")
+        }
+    }
+
+    /// Done in Crop keeps the crop and goes back to the dock at rest, with a light tap.
+    @ViewBuilder private var doneButton: some View {
+        if layout == .rail {
+            Button(action: finishCrop) {
+                Image(systemName: "checkmark")
+            }
+            .buttonStyle(IconButtonStyle(ground: .card, isOn: true))
+            .accessibilityLabel("Done")
+            .accessibilityIdentifier("mode.done")
+        } else {
+            Button(action: finishCrop) {
+                Label("Done", systemImage: "checkmark")
+            }
+            .buttonStyle(CapsuleButtonStyle(kind: .ink))
+            .accessibilityIdentifier("mode.done")
+        }
+    }
+
+    private func finishCrop() {
+        model.closeTray()
+        successCount += 1
+    }
+
     // MARK: Action row
 
-    /// Always on screen, under the picture: Back, Undo and Redo, More, and Copy in the bottom right corner, where
-    /// Home has Paste. It rides above the keyboard, so Copy stays one tap away while a note is typed.
+    /// Always on screen, under the picture and in reach of the thumb: Undo and Redo, Tools, which shows the dock and
+    /// folds it away, and More. It rides above the keyboard.
     private var actionRow: some View {
         HStack(spacing: 8) {
-            backButton
             history(.horizontal)
+            Spacer(minLength: 0)
+            dockToggle
+            Spacer(minLength: 0)
             moreButton
-            copyButton
         }
         .frame(maxWidth: LayoutStyle.barWidth)
         .padding(.horizontal, 16)
@@ -356,20 +458,26 @@ struct EditorView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// The action row as a column at the trailing edge, where the height is short, with Copy at the bottom. The
-    /// keyboard can leave it less room than it needs, so it scrolls then instead of running off the top.
+    /// The top bar and the action row as one column at the trailing edge, where the height is short: Copy, Share and
+    /// Save at the top (Done in Crop), then Undo, Redo, More and Tools at the bottom. The keyboard can leave it less
+    /// room than it needs, so it scrolls then instead of running off the top.
     private var actionRail: some View {
         ScrollView {
             VStack(spacing: 8) {
-                backButton
+                if model.isCropping {
+                    doneButton
+                } else {
+                    copyButton
+                    exportPair(.vertical)
+                }
+                Spacer(minLength: 0)
                 history(.vertical)
                 moreButton
-                Spacer(minLength: 0)
-                copyButton
+                dockToggle
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 8)
-            // Copy sits at the bottom whenever the column fits.
+            // The ways out sit at the top and the rest at the bottom whenever the column fits.
             .frame(minHeight: railHeight)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -415,8 +523,53 @@ struct EditorView: View {
         .accessibilityLabel(label)
     }
 
-    /// More swaps the tray for Share, Save to Photos, Add a screenshot and Recent edits. A second tap puts the tray
-    /// back, and the dock as it was.
+    /// Shows the dock, or folds it away with the tool that is open: one button under the dock, so there is always a
+    /// visible way to the tools. A tap on bare picture does the same.
+    @ViewBuilder private var dockToggle: some View {
+        let isUp = dockIsShown
+        let symbol = isUp ? "chevron.down" : "chevron.up"
+        // Crop ends with Cancel or Done, and typing with its own button on the tray.
+        let isOff = !toolsEnabled || model.isCropping || model.isEditingText
+        Group {
+            if layout == .rail {
+                Button {
+                    toggleDock(isUp: isUp)
+                } label: {
+                    Image(systemName: symbol)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(IconButtonStyle(ground: .card))
+            } else {
+                Button {
+                    toggleDock(isUp: isUp)
+                } label: {
+                    Label {
+                        Text("Tools")
+                    } icon: {
+                        Image(systemName: symbol)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .buttonStyle(CapsuleButtonStyle(kind: .card))
+            }
+        }
+        .disabled(isOff)
+        .accessibilityLabel(isUp ? "Hide tools" : "Show tools")
+        .accessibilityIdentifier(isUp ? "dock.fold" : "dock.expand")
+    }
+
+    private func toggleDock(isUp: Bool) {
+        toast = nil
+        if isUp {
+            extra = nil
+            model.foldDock()
+        } else {
+            model.showsDock = true
+        }
+    }
+
+    /// More swaps the tray for Add a screenshot and Recent edits. A second tap puts the tray back, and the dock as
+    /// it was.
     private var moreButton: some View {
         let isOn = extra != nil
         return Button(action: toggleMore) {
@@ -425,7 +578,7 @@ struct EditorView: View {
         .buttonStyle(IconButtonStyle(ground: .card, isOn: isOn))
         .disabled(!toolsEnabled)
         .accessibilityLabel("More")
-        .accessibilityHint("Share, save, add a screenshot and recent edits")
+        .accessibilityHint("Add a screenshot and recent edits")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("editor.more")
     }
@@ -445,8 +598,8 @@ struct EditorView: View {
         Task { await model.reloadRecentEdits() }
     }
 
-    /// Copy is the fastest way out and the one coral control: it renders at full resolution, so it shows progress and
-    /// ignores repeat taps. On a phone on its side it is a round button with the symbol alone.
+    /// Copy is the fastest way out and the one coral control, at the top right: it renders at full resolution, so it
+    /// shows progress and ignores repeat taps. On a phone on its side it is a round button with the symbol alone.
     private var copyButton: some View {
         let isRound = layout == .rail
         return Button {
@@ -463,7 +616,7 @@ struct EditorView: View {
                 if !isRound { Text(didCopy ? "Copied" : "Copy") }
             }
         }
-        .buttonStyle(CapsuleButtonStyle(kind: .accent, width: isRound ? .round : .fill))
+        .buttonStyle(CapsuleButtonStyle(kind: .accent, width: isRound ? .round : .hug))
         .disabled(isCopying)
         .accessibilityLabel(didCopy ? "Copied" : "Copy")
         .accessibilityIdentifier("export.copy")
@@ -479,7 +632,7 @@ struct EditorView: View {
         return ShareLink(item: shot, preview: sharePreview) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
-        .buttonStyle(CapsuleButtonStyle())
+        .buttonStyle(IconButtonStyle(ground: .clear))
         .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
         .accessibilityIdentifier("export.share")
     }

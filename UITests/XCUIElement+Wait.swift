@@ -88,11 +88,22 @@ extension XCUIApplication {
         return true
     }
 
-    /// Opens the action row's More: Share, Save, Add screenshot and Recent take the tray. Waits for Save.
+    /// Opens the action row's More: Add screenshot and Recent take the tray. Waits for its line of help.
     @discardableResult
     func openMore(timeout: TimeInterval = 5) -> Bool {
         buttons["editor.more"].tap()
-        return buttons["export.save"].waitForExistence(timeout: timeout)
+        return anyElement("more.hint").waitForExistence(timeout: timeout)
+    }
+
+    /// Taps a backdrop in the Backdrop tray's one row (`backdrop.choices`), which scrolls sideways: the row is
+    /// swiped until the swatch can be tapped.
+    func tapSwatch(_ identifier: String, timeout: TimeInterval = 10) {
+        let swatch = buttons[identifier]
+        XCTAssertTrue(swatch.waitForExistence(timeout: timeout), "\(identifier) is in the Backdrop row")
+        let row = anyElement("backdrop.choices")
+        for _ in 0..<12 where !swatch.isHittable { row.swipeLeft(velocity: .slow) }
+        XCTAssertTrue(swatch.isHittable, "\(identifier) did not scroll into view")
+        swatch.tap()
     }
 
     /// Opens a tool tray's own More (`redact.more`, `arrow.more`, `draw.more`, `note.more`, `backdrop.advanced`), where

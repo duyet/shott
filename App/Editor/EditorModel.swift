@@ -625,6 +625,7 @@ final class EditorModel {
             apply { $0.backdrop = Self.lastBackdrop(in: defaults) ?? Backdrop() }
             isAutomatic = false
         }
+        if tool == .crop { cropStart = document }
         panel = tool
         // Text opens with a note already on the picture, to move, style and edit. A note that is picked stays the
         // one the panel works on.
@@ -674,20 +675,58 @@ final class EditorModel {
         selection = nil
     }
 
+    /// The action row's Tools button while the dock is up: the open tool is put away, what is picked is let go of,
+    /// and the dock folds, so the picture has the room again.
+    func foldDock() {
+        closeTray()
+        holdMenu = nil
+        lastTap = nil
+        showsDock = false
+    }
+
+    // MARK: Crop is a mode
+
+    /// The edit as it was when Crop opened, for Cancel.
+    @ObservationIgnored private var cropStart: ShotDocument?
+
+    /// Cancel in Crop: the crop and the turn go back to what they were when Crop opened, as one undo step, and Crop
+    /// closes.
+    func cancelCrop() {
+        endGesture()
+        if let start = cropStart, start != document { apply { $0 = start } }
+        cropStart = nil
+        dropStaleCropAspect()
+        panel = nil
+        selection = nil
+    }
+
+    // MARK: A tap on the backdrop
+
+    /// Whether `point`, in the active screenshot's pixels, lies on the backdrop: the edit has one, and no screenshot's
+    /// card covers the point.
+    func isOnBackdrop(_ point: CGPoint) -> Bool {
+        guard document.backdrop != nil else { return false }
+        let composition = Layout.composition(for: document)
+        guard let active = composition.placement(of: document.activeImageID) else { return false }
+        return composition.placement(at: active.canvasPoint(of: point)) == nil
+    }
+
     // MARK: Taps on the picture
 
     /// What a tap on bare picture did, so a double tap or a two-finger tap can take it back.
     private enum TapEffect: Equatable {
         case dock
         case word(UUID)
+        /// Backdrop opened, and whether the dock was up before.
+        case backdrop(wasShown: Bool)
     }
 
     /// How long after a tap a double tap or a two-finger tap still takes it back.
     private static let tapWindow: Duration = .milliseconds(450)
 
     /// A tap on the active screenshot at `point`, in its pixels, with no tool open or in Hide. On a box it picks the
-    /// box. On a word the look found it hides the word at once. With something picked it lets go of it. On bare
-    /// picture with no tool open it shows the dock, or folds it away.
+    /// box. On a word the look found it hides the word at once. With something picked it lets go of it. With no tool
+    /// open, a tap on the backdrop opens Backdrop, and one on bare picture shows the dock, or folds it away.
     func tapPicture(at point: CGPoint) {
         if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
         if let box = document.activeImage.redactions.last(where: { $0.rect.cgRect.contains(point) }) {
@@ -708,6 +747,12 @@ final class EditorModel {
             return
         }
         guard panel == nil else { return }
+        if isOnBackdrop(point) {
+            lastTap = (.backdrop(wasShown: showsDock), .now)
+            showsDock = true
+            open(.backdrop)
+            return
+        }
         toggleDockByTap()
     }
 
@@ -729,14 +774,25 @@ final class EditorModel {
         lastTap = (.dock, .now)
     }
 
-    /// A double tap zooms, and its first tap may have hidden a word. That word shows again.
+    /// A double tap zooms, and its first tap may have hidden a word or opened Backdrop. The word shows again, and
+    /// Backdrop closes with the dock as it was.
     func takeBackWordTap() {
-        guard let tap = lastTap, case .word(let id) = tap.effect else { return }
-        lastTap = nil
-        guard ContinuousClock.now - tap.at < Self.tapWindow else { return }
-        guard document.activeImage.redactions.last?.id == id, canUndo else { return }
-        selection = nil
-        undo()
+        guard let tap = lastTap else { return }
+        switch tap.effect {
+        case .dock:
+            return
+        case .backdrop(let wasShown):
+            lastTap = nil
+            guard ContinuousClock.now - tap.at < Self.tapWindow, panel == .backdrop else { return }
+            panel = nil
+            showsDock = wasShown
+        case .word(let id):
+            lastTap = nil
+            guard ContinuousClock.now - tap.at < Self.tapWindow else { return }
+            guard document.activeImage.redactions.last?.id == id, canUndo else { return }
+            selection = nil
+            undo()
+        }
     }
 
     /// A two-finger tap on the picture undoes one step. Its first finger may have made a tap of its own, which is

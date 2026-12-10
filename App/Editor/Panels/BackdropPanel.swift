@@ -2,24 +2,23 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Backdrop, in the dock's tray: Solid, Colormix or Image, then that kind's swatches. More holds the rest: a
-/// gradient's style, the image blur, the sliders, the layout of several screenshots, Recenter and the aspect. The
-/// round buttons at the edge are More and Remove.
+/// Backdrop, in the dock's tray. The two rows in view are the ones used most: every backdrop in one row that scrolls
+/// sideways (None, Your photo, the remembered photos, the gradients, the wallpapers and the colors), then Size and
+/// Inset. More holds the rest: a gradient's style or the image blur, Shadow and the corners, the layout of several
+/// screenshots, Recenter and the aspect. Every row is 44 points, or a whole number of them, so the tray never cuts
+/// one. The round buttons at the edge are More and Remove.
 struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
 
-    @State private var kind: FillKind
     @State private var showsMore = false
     @State private var pickedItems: [PhotosPickerItem] = []
     @State private var photoIDs: [String]
     @State private var isSavingPhotos = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    enum FillKind: String, CaseIterable, Identifiable {
-        case solid = "Solid", colormix = "Colormix", image = "Image"
-
-        var id: Self { self }
+    enum FillKind {
+        case solid, colormix, image
 
         var analyticsLabel: String {
             switch self {
@@ -38,11 +37,10 @@ struct BackdropPanel: View {
         }
     }
 
-    /// Opens on the tab of the current backdrop, with its photos already listed, so the picked item is in view at once.
+    /// Opens with its photos already listed, so the picked backdrop is in view at once.
     init(model: EditorModel, onToast: @escaping (String, String) -> Void) {
         self.model = model
         self.onToast = onToast
-        _kind = State(initialValue: FillKind((model.document.backdrop ?? Backdrop()).fill))
         _photoIDs = State(initialValue: PhotoBackdropStore.shared.list())
     }
 
@@ -51,41 +49,35 @@ struct BackdropPanel: View {
     var body: some View {
         ToolTray {
             if showsMore {
-                switch kind {
+                switch FillKind(backdrop.fill) {
                 case .solid: EmptyView()
                 case .colormix: gradientOptions
                 case .image: imageBlur
                 }
-                sliders
+                SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
+                SliderCell(
+                    title: "Corners", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
+                    model: model)
+                SliderCell(
+                    title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
+                    model: model)
                 if model.document.images.count > 1 { LayoutControls(model: model, isCard: false) }
                 recenter
                 aspect
             } else {
-                PastelSegmented(
-                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding,
-                    isCompact: true)
-                switch kind {
-                case .solid: solids
-                case .colormix: gradientSwatches
-                case .image: imageSwatches
-                }
+                choices
+                keySliders
             }
         } actions: {
             TrayMoreButton(isOn: $showsMore, identifier: "backdrop.advanced")
             BarDeleteButton(identifier: "backdrop.remove", label: "Remove") { model.removeBackdrop() }
         }
         .motion(.snappy(duration: 0.2), value: showsMore)
-        .onAppear {
-            kind = FillKind(backdrop.fill)
-            photoIDs = PhotoBackdropStore.shared.list()
-        }
+        .onAppear { photoIDs = PhotoBackdropStore.shared.list() }
         .onChange(of: pickedItems) { _, items in
             guard !items.isEmpty else { return }
             pickedItems = []
             Task { await usePhotos(items) }
-        }
-        .onChange(of: model.document.backdrop?.fill) { _, fill in
-            if let fill { kind = FillKind(fill) }
         }
     }
 
@@ -96,26 +88,57 @@ struct BackdropPanel: View {
     /// How many photos one pick can add.
     private static let pickLimit = 6
 
-    private var kindBinding: Binding<FillKind> {
-        Binding(
-            get: { kind },
-            set: { next in
-                kind = next
-                guard FillKind(backdrop.fill) != next, let fill = defaultFill(for: next) else { return }
-                model.apply { $0.backdrop?.fill = fill }
-                Analytics.shared.track(.backdropChosen(kind: next.analyticsLabel))
-            })
+    /// Sets the backdrop's fill as one undo step, and counts a change of kind.
+    private func choose(_ fill: Fill) {
+        let kind = FillKind(fill)
+        if FillKind(backdrop.fill) != kind { Analytics.shared.track(.backdropChosen(kind: kind.analyticsLabel)) }
+        model.apply { $0.backdrop?.fill = fill }
     }
 
-    private func defaultFill(for kind: FillKind) -> Fill? {
-        switch kind {
-        case .solid:
-            BackdropPresets.solids.first.map { .solid($0) }
-        case .colormix:
-            BackdropPresets.gradients.first.map { .gradient(presetID: $0.id, style: .linear, swapped: false, angle: 0) }
-        case .image:
-            BackdropPresets.wallpaperIDs.first.map { .wallpaper(wallpaperID: $0, blur: 0) }
+    // MARK: Every backdrop, in one row
+
+    /// The picked backdrop's place in the row, so the row opens with it in view.
+    private var selectedID: String? {
+        if let id = currentPhotoID ?? currentWallpaperID ?? currentGradient?.presetID { return id }
+        guard let solid = currentSolid, let index = BackdropPresets.solids.firstIndex(of: solid) else { return nil }
+        return "solid.\(index)"
+    }
+
+    /// None, Your photo, the photos Shott remembers, the gradients, the bundled wallpapers, then the colors and a
+    /// custom one. One tap sets the backdrop.
+    private var choices: some View {
+        swatchRow(selected: selectedID) {
+            Button {
+                model.removeBackdrop()
+            } label: {
+                imageTile(isSelected: false) {
+                    Theme.softFill.overlay { Image(systemName: "circle.slash").foregroundStyle(Theme.ink) }
+                }
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityLabel("No backdrop")
+            .accessibilityIdentifier("backdrop.none")
+            PhotosPicker(
+                selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
+                matching: .images
+            ) { yourPhotoTile }
+            .buttonStyle(PressScaleButtonStyle())
+            .disabled(isSavingPhotos)
+            .accessibilityLabel("Your photo")
+            .accessibilityIdentifier("backdrop.photo.pick")
+            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
+            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
+                gradientSwatch(preset, index: index)
+            }
+            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
+            solids
+            ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
+                .labelsHidden()
+                .frame(width: Theme.target, height: Theme.target)
         }
+        .sensoryFeedback(.selection, trigger: selectedID)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("backdrop.choices")
     }
 
     // MARK: Solid
@@ -130,35 +153,30 @@ struct BackdropPanel: View {
     ]
 
     private var solids: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(BackdropPresets.solids.enumerated()), id: \.offset) { index, color in
-                Button {
-                    model.apply { $0.backdrop?.fill = .solid(color) }
-                } label: {
-                    Circle()
-                        .fill(Color(rgba: color))
-                        .overlay { Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.5) }
-                        .frame(width: 30, height: 30)
-                        .padding(4)
-                        .overlay {
-                            if currentSolid == color {
-                                Circle().strokeBorder(Theme.accent, lineWidth: 2.5)
-                            }
+        ForEach(Array(BackdropPresets.solids.enumerated()), id: \.offset) { index, color in
+            Button {
+                choose(.solid(color))
+            } label: {
+                Circle()
+                    .fill(Color(rgba: color))
+                    .overlay { Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.5) }
+                    .frame(width: 30, height: 30)
+                    .padding(4)
+                    .overlay {
+                        if currentSolid == color {
+                            Circle().strokeBorder(Theme.accent, lineWidth: 2.5)
                         }
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .frame(maxWidth: .infinity, minHeight: Theme.target)
-                .accessibilityLabel(
-                    Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)"
-                )
-                .accessibilityAddTraits(currentSolid == color ? .isSelected : [])
-                .accessibilityIdentifier("solid.\(index)")
+                    }
+                    .frame(width: Theme.target, height: Theme.target)
             }
-            ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
+            .buttonStyle(PressScaleButtonStyle())
+            .id("solid.\(index)")
+            .accessibilityLabel(
+                Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)"
+            )
+            .accessibilityAddTraits(currentSolid == color ? .isSelected : [])
+            .accessibilityIdentifier("solid.\(index)")
         }
-        .sensoryFeedback(.selection, trigger: currentSolid)
     }
 
     private var customColor: Binding<Color> {
@@ -198,12 +216,12 @@ struct BackdropPanel: View {
     private static let swatchRing: CGFloat = 3
 
     /// One row of swatches that scrolls sideways and bleeds to the panel's edges. It opens with the `selected` swatch
-    /// (a `ForEach` id) in view.
+    /// (a `ForEach` id) in view. Every swatch is built at once, so each is there for VoiceOver and the UI tests.
     private func swatchRow(selected: String?, @ViewBuilder _ swatches: () -> some View) -> some View {
         let content = swatches()
         return ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 2) {
+                HStack(spacing: 2) {
                     content
                 }
                 .padding(.horizontal, max(Self.inset - Self.swatchRing, 0))
@@ -215,15 +233,6 @@ struct BackdropPanel: View {
         }
         .frame(height: Self.swatchSide + 2 * Self.swatchRing)
         .padding(.horizontal, -Self.inset)
-    }
-
-    private var gradientSwatches: some View {
-        swatchRow(selected: currentGradient?.presetID) {
-            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
-                gradientSwatch(preset, index: index)
-            }
-        }
-        .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
     }
 
     /// Linear or Mesh, Swap and Rotate, behind More.
@@ -277,7 +286,7 @@ struct BackdropPanel: View {
             let base = current ?? GradientFill(presetID: preset.id, style: .linear, swapped: false, angle: 0)
             let fill = GradientFill(presetID: preset.id, style: base.style, swapped: base.swapped, angle: base.angle)
                 .fill
-            model.apply { $0.backdrop?.fill = fill }
+            choose(fill)
         } label: {
             RoundedRectangle(cornerRadius: Theme.Radius.swatch, style: .continuous)
                 .fill(LinearGradient(colors: colors, startPoint: start, endPoint: end))
@@ -312,23 +321,6 @@ struct BackdropPanel: View {
 
     private var currentPhotoID: String? {
         if case .photo(let id, _) = backdrop.fill { id } else { nil }
-    }
-
-    /// Your photo first, then the photos Shott remembers, then the bundled wallpapers.
-    private var imageSwatches: some View {
-        swatchRow(selected: currentPhotoID ?? currentWallpaperID) {
-            PhotosPicker(
-                selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
-                matching: .images
-            ) { yourPhotoTile }
-            .buttonStyle(PressScaleButtonStyle())
-            .disabled(isSavingPhotos)
-            .accessibilityLabel("Your photo")
-            .accessibilityIdentifier("backdrop.photo.pick")
-            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
-            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
-        }
-        .sensoryFeedback(.selection, trigger: currentWallpaperID ?? currentPhotoID)
     }
 
     /// One blur for every image backdrop, behind More.
@@ -412,8 +404,7 @@ struct BackdropPanel: View {
     private func photoTile(_ id: String, index: Int) -> some View {
         let isSelected = currentPhotoID == id
         return Button {
-            let blur = backdrop.fill.imageBlur ?? 0
-            model.apply { $0.backdrop?.fill = .photo(photoID: id, blur: blur) }
+            choose(.photo(photoID: id, blur: backdrop.fill.imageBlur ?? 0))
         } label: {
             imageTile(isSelected: isSelected) { PhotoThumbnail(id: id) }
         }
@@ -430,8 +421,7 @@ struct BackdropPanel: View {
     private func wallpaperTile(_ id: String) -> some View {
         let isSelected = currentWallpaperID == id
         return Button {
-            let blur = backdrop.fill.imageBlur ?? 0
-            model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: id, blur: blur) }
+            choose(.wallpaper(wallpaperID: id, blur: backdrop.fill.imageBlur ?? 0))
         } label: {
             imageTile(isSelected: isSelected) {
                 // The small copy: a full wallpaper per tile would not fit the share extension's memory.
@@ -458,28 +448,19 @@ struct BackdropPanel: View {
             set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
-    /// Size, Inset, Shadow, Corners and Outer corners, behind More.
-    private var sliders: some View {
+    /// Size and Inset, the two sliders used most, side by side in one row under the backdrops.
+    private var keySliders: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.gap))
-            : AnyLayout(GridLayout(horizontalSpacing: 16, verticalSpacing: Self.gap))
+            : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            GridRow {
-                SliderCell(title: "Size", identifier: "backdrop.slider.padding", value: value(\.padding), model: model)
-                SliderCell(title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model)
-            }
-            GridRow {
-                SliderCell(title: "Shadow", identifier: "backdrop.slider.shadow", value: value(\.shadow), model: model)
-                SliderCell(
-                    title: "Corners", identifier: "backdrop.slider.innerRadius", value: value(\.innerRadius),
-                    model: model)
-            }
-            GridRow {
-                SliderCell(
-                    title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
-                    model: model)
-            }
+            SliderCell(
+                title: "Size", identifier: "backdrop.slider.padding", value: value(\.padding), model: model,
+                showsValue: false)
+            SliderCell(
+                title: "Inset", identifier: "backdrop.slider.inset", value: value(\.inset), model: model,
+                showsValue: false)
         }
     }
 
@@ -506,10 +487,16 @@ struct BackdropPanel: View {
             .disabled(backdrop.offsetX == 0 && backdrop.offsetY == 0)
             .accessibilityIdentifier("backdrop.recenter")
         }
+        .frame(minHeight: Theme.target)
     }
 
+    /// The aspect of the whole picture, in one row.
     private var aspect: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.gap))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Text("Aspect")
                 .font(.subheadline)
                 .opacity(Theme.mutedOpacity)
@@ -517,7 +504,8 @@ struct BackdropPanel: View {
                 options: Aspect.allCases.map { (value: $0, title: $0.displayName) },
                 selection: Binding(
                     get: { backdrop.aspect },
-                    set: { aspect in model.apply { $0.backdrop?.aspect = aspect } })
+                    set: { aspect in model.apply { $0.backdrop?.aspect = aspect } }),
+                isCompact: true
             )
         }
     }
@@ -561,24 +549,27 @@ private struct SelectionMark: View {
     }
 }
 
-/// A labelled 0–1 slider. A drag is one undo step; ticks at each quarter.
+/// A labelled 0–1 slider in one 44 point row: its name, the slider, and the value. A drag is one undo step, with a
+/// tick at each quarter. At the accessibility text sizes the name sits above the slider.
 private struct SliderCell: View {
     let title: String
     let identifier: String
     @Binding var value: Double
     let model: EditorModel
+    /// The percent at the end. Two sliders that share a row leave it out.
+    var showsValue = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                Spacer(minLength: 4)
-                Text(value, format: .percent.precision(.fractionLength(0)))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            .lineLimit(1)
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: showsValue && !dynamicTypeSize.isAccessibilitySize ? 104 : nil, alignment: .leading)
             Slider(
                 value: $value, in: 0...1,
                 onEditingChanged: { editing in
@@ -587,7 +578,15 @@ private struct SliderCell: View {
             )
             .accessibilityLabel(title)
             .accessibilityIdentifier(identifier)
+            if showsValue, !dynamicTypeSize.isAccessibilitySize {
+                Text(value, format: .percent.precision(.fractionLength(0)))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 40, alignment: .trailing)
+            }
         }
+        .font(.subheadline)
+        .frame(minHeight: Theme.target)
         .sensoryFeedback(.selection, trigger: Int((value * 4).rounded()))
     }
 }

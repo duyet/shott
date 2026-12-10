@@ -25,9 +25,11 @@ sets these itself. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 ### Capsule
 
-- `kind: .soft` (the default) is every ordinary action. `.ink` is the one main action of a card or a sheet (Done,
-  Share on the consent card). `.accent` is Copy alone: coral, 56 points tall, words in `Theme.onAccent`. Home's Paste
-  is the system paste button with the same coral, since only it reads the clipboard without asking.
+- `kind: .soft` (the default) is every ordinary action on a card. `.card` is one on the page or over the picture
+  (Tools, Cancel, the zoom chip): a solid card with the shadow of `floatingCard`. `.ink` is the one main action of a
+  card, a sheet or a mode (Done, Share on the consent card). `.accent` is Copy alone: coral, words in
+  `Theme.onAccent`. Home's Paste is the system paste button with the same coral, since only it reads the clipboard
+  without asking.
 - `isOn` fills a soft capsule ink, for a chip that is picked (an aspect, Same size).
 - `width`: `.hug` (the default), `.fill` for the whole row, `.round` for a symbol alone (Copy on a phone on its side).
 - `PanelPillButton` and `PanelDoneButton` are this style with a title.
@@ -54,6 +56,7 @@ styles, text looks) passes the ink to its drawing itself.
 | Side padding of a capsule | 14 points. |
 | Pressed | A shrink to 0.96 (`pressFeedback`), and the soft ground one step darker (`Theme.pressedFill`). |
 | Disabled | `Theme.disabledOpacity` (0.4). Copy does not dim: it shows progress. |
+| A group | Buttons that belong together share one card: `.clear` icon buttons in a `floatingCard` capsule (Undo and Redo, Share and Save). |
 | Colors | Ink on `Theme.softFill` or `Theme.surface`; `Theme.page` on ink; `Theme.onAccent` on coral. |
 
 ## 3. Symbols

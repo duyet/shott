@@ -41,6 +41,21 @@ final class OneThumbTests: XCTestCase {
             let folded = settledFrame(of: canvas)
             attachScreenshot("OneThumb-rest\(suffix)", app)
 
+            // The ways out are one group at the top right, and Tools under the picture shows the dock.
+            XCTAssertTrue(app.anyElement("export.share").isHittable, "Share is beside Copy")
+            XCTAssertTrue(app.buttons["export.save"].isHittable, "Save is beside Copy")
+            attachScreenshot("OneThumb-export-group\(suffix)", app)
+            let expand = app.buttons["dock.expand"]
+            XCTAssertTrue(expand.isHittable, "Folded, the action row offers the tools")
+            attachScreenshot("OneThumb-folded\(suffix)", app)
+            expand.tap()
+            XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5), "Tools shows the dock")
+            assertSame(settledFrame(of: canvas), folded, "Tools moved the canvas", appearance)
+            let fold = app.buttons["dock.fold"]
+            XCTAssertTrue(fold.waitForExistence(timeout: 5), "With the dock up the same button folds it")
+            fold.tap()
+            XCTAssertTrue(app.buttons["tool.redact"].waitForNonExistence(timeout: 5), "Tools folds the dock")
+
             app.tapMargin()
             XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5), "A tap on the page shows the dock")
             XCTAssertTrue(app.buttons["tool.redact"].isHittable)
@@ -155,8 +170,36 @@ final class OneThumbTests: XCTestCase {
             // Backdrop.
             XCTAssertTrue(app.openTool("backdrop"))
             XCTAssertTrue(app.buttons["gradient.0"].waitForExistence(timeout: 5), "The tray shows the swatches")
+            XCTAssertTrue(app.anyElement("backdrop.choices").exists, "Every backdrop is in one row")
+            XCTAssertTrue(app.buttons["gradient.0"].isHittable, "A backdrop is one tap, with no More")
+            XCTAssertTrue(app.sliders["backdrop.slider.padding"].isHittable, "Size is in view, with no More")
             attachScreenshot("OneThumb-backdrop\(suffix)", app)
             XCTAssertTrue(app.closeTool("backdrop"))
+
+            // A tap on the backdrop, the strip above the screenshot, opens Backdrop.
+            app.anyElement("editor.canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.012)).tap()
+            XCTAssertTrue(
+                app.buttons["tool.backdrop"].waitUntilSelected(timeout: 5), "A tap on the backdrop opens Backdrop")
+            XCTAssertTrue(app.closeTool("backdrop"))
+
+            // Crop is a mode: Cancel and Done take the top bar. Cancel puts the turn back, Done goes back to the dock.
+            let size = app.staticTexts["editor.size"].label
+            XCTAssertTrue(app.openTool("crop"))
+            let done = app.buttons["mode.done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5), "Crop shows Done")
+            XCTAssertTrue(done.isHittable)
+            XCTAssertFalse(app.buttons["export.copy"].exists, "Done takes Copy's place while Crop is open")
+            attachScreenshot("OneThumb-crop-mode\(suffix)", app)
+            app.buttons["crop.rotate"].tap()
+            app.buttons["mode.cancel"].tap()
+            XCTAssertTrue(app.buttons["tool.crop"].waitUntilNotSelected(timeout: 5), "Cancel closes Crop")
+            XCTAssertEqual(app.staticTexts["editor.size"].label, size, "Cancel puts the turn back")
+            XCTAssertTrue(app.openTool("crop"))
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+            XCTAssertTrue(app.buttons["tool.crop"].waitUntilNotSelected(timeout: 5), "Done closes Crop")
+            XCTAssertTrue(app.buttons["tool.redact"].isHittable, "Done goes back to the dock")
+            XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5), "Copy is back after Done")
 
             // Text starts typing in a note at once, with the keyboard up and Copy still on screen.
             XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing")
@@ -167,6 +210,22 @@ final class OneThumbTests: XCTestCase {
             attachScreenshot("OneThumb-text-typing\(suffix)", app)
             app.terminate()
         }
+    }
+
+    /// A pinch zooms out below the fitted size, the chip says how far, and a double tap fits the picture again.
+    func testAPinchZoomsOutBelowFit() {
+        let app = launch("light")
+        let canvas = app.anyElement("editor.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        canvas.pinch(withScale: 0.5, velocity: -1)
+        let out = expectation(for: NSPredicate(format: "value BEGINSWITH %@", "Zoomed out"), evaluatedWith: canvas)
+        wait(for: [out], timeout: 5)
+        XCTAssertTrue(app.buttons["editor.zoom"].exists, "The chip shows the zoom after a pinch")
+        attachScreenshot("OneThumb-zoomed-out", app)
+        canvas.doubleTap()
+        let fit = expectation(
+            for: NSPredicate(format: "NOT (value BEGINSWITH %@)", "Zoomed"), evaluatedWith: canvas)
+        wait(for: [fit], timeout: 5)
     }
 
     // MARK: Helpers

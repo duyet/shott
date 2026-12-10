@@ -4,6 +4,9 @@ Status: built on `feat/redesign-one-thumb`. It replaces the top bar, the tool sh
 floating bars of `editor-redesign.md`. Sections 1.1 (tools and order), 1.2 (symbols and names) and 2 (states) of that
 file still hold. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
+**Section 8, "Interaction v2", is the newest design.** Where it and sections 1 to 5 disagree (where Copy is, the
+action row, the Backdrop tray, Done in Crop), section 8 wins.
+
 ## 1. The idea
 
 Everything is reached with the thumb of the hand that holds the phone, and the picture never jumps.
@@ -169,3 +172,105 @@ and the tray's edge has the button that puts the keyboard away.
 - In Draw the first finger of a two-finger tap can leave a dot, which the undo then takes away.
 - Copy words reads a QR code only when the hold is on words next to it, or before the screenshot's words are read.
 - The hold menu opens with no tool open and in Hide. In Draw, Arrow and Text a still finger belongs to the tool.
+
+## 8. Interaction v2
+
+Built on `feat/button-system`, from the owner's feedback on build 30: the tools were hard to find with the dock
+folded, Crop had no clear way to finish, Share and Save were two steps away from Copy, and the Backdrop tray hid what
+is used most behind More and cut its rows. The buttons are those of `docs/design/buttons.md`.
+
+### 8.1 What is where
+
+| Place | Holds | Notes |
+|---|---|---|
+| Top bar | Back on the left. On the right one export group: Share and Save in one card, then the coral Copy. | Every way out is in one place. Copy is one tap, and so are Share and Save. |
+| Top bar in Crop | Cancel on the left, Done on the right. | They take the place of Back and the export group, so there is one way to leave the mode. |
+| Picture | The canvas, with the output size at its top. | Its frame never changes: the bars are always there and the dock lies over it. |
+| Action row | Undo and Redo, Tools, More. | Under the picture, in reach of the thumb. |
+| Dock | The tray over the six tools. | Over the lower part of the picture, above the action row. |
+
+- On a phone on its side the top bar and the action row are one column at the trailing edge: Copy, Share and Save
+  at the top (Done in Crop), then Undo, Redo, More and Tools. Back (Cancel in Crop) sits on the picture's top left
+  corner.
+- On iPad the top bar spans the window and the action row and the dock are 440 points wide.
+- The share extension has the same bars.
+- More now holds Add a screenshot and Recent only. Each action is in one place.
+
+Identifiers: `editor.done` (Back), `export.copy`, `export.share`, `export.save`, `export.group`, `mode.cancel`,
+`mode.done`, `dock.expand`, `dock.fold`, `editor.undo`, `editor.redo`, `editor.more`, `editor.zoom`.
+
+### 8.2 The states
+
+| State | How to enter | How to leave |
+|---|---|---|
+| At rest (dock folded) | Open, or Tools while the dock is up. | Tools (`dock.expand`, "Show tools"), or a tap on bare picture. |
+| Dock up, no tool | Tools, or a tap on bare picture. | Tools (`dock.fold`, "Hide tools"), or a tap on bare picture. |
+| A tool open (Backdrop, Draw, Arrow, Text, Hide) | A tap on the tool. Backdrop: also a tap on the backdrop. Hold menu. | A tap on the open tool, or Tools, which also folds the dock (`EditorModel.foldDock`). |
+| Crop (a mode) | A tap on Crop, or Crop in the hold menu. | Done keeps the crop and goes back to the dock. Cancel puts the crop and the turn back as they were when Crop opened, as one undo step (`cancelCrop`). Reset, on the tray, is there once something changed. |
+| Typing a note | Opening Text, or a tap on the picked note. | The button on the tray's edge at the keyboard, as before. |
+
+Tools is one button that says where the tools are. Its chevron points up when the dock is folded and down when it is
+up. It is off in Crop and while a note is typed, since those end with their own buttons.
+
+### 8.3 A tap on the backdrop
+
+With no tool open and nothing picked, a tap on the backdrop (the canvas outside every screenshot's card, in an edit
+that has a backdrop) brings the dock up with Backdrop open (`EditorModel.tapPicture`, `isOnBackdrop`).
+
+- With a box, a line, an arrow or a note picked, the first tap only lets go of it.
+- With Draw, Arrow, Text or Hide open the tap keeps the meaning it has there.
+- A tap on a screenshot keeps its meaning: pick the screenshot, hide a word, or show the dock.
+- With no backdrop nothing new happens.
+- A double tap zooms, so the Backdrop its first tap opened closes again (`takeBackWordTap`).
+
+### 8.4 The trays: what is used most is in view
+
+A tool's first two rows hold its main choice, one tap away. More holds only what is tuned now and then.
+
+**Backdrop** (`BackdropPanel`):
+
+| Row | Holds |
+|---|---|
+| 1 | Every backdrop in one row that scrolls sideways (`backdrop.choices`): None, Your photo, the remembered photos, the gradients, the wallpapers, the colors and a custom color. It opens with the picked one in view. |
+| 2 | Size and Inset, side by side. |
+| More | Linear or Mesh, Swap and Rotate for a gradient, or the image blur; Shadow, Corners, Outer corners; the layout of several screenshots; Recenter; Aspect. |
+
+The Solid, Colormix and Image switch is gone: one row holds them all.
+
+**Nothing is cut.** Every row of a tray is 44 points tall, or a whole number of rows with their gaps (a slider is one
+row: its name, the slider, its value). The tray's rows stop on a row's edge (`scrollTargetBehavior(.viewAligned)` in
+`ToolTray`), so a scroll never leaves half a row at the top. At the accessibility text sizes a row's name sits above
+its slider and the tray shows about one row.
+
+The other tools already open on their main choice: Draw on the nibs and colors, Arrow on the styles and colors, Text
+on the looks and colors, Hide on Text or Area, the styles and colors, Crop on the shapes.
+
+### 8.5 Zoom
+
+- A pinch zooms out to a tenth of the fitted size and in to 64 times, or until one pixel is 40 points wide when that
+  is more (`ZoomRange`). Past an end the pinch is held back and the picture settles on the end with a spring.
+- A double tap goes to twice the size at the tapped spot, and from any other zoom back to the fitted size.
+- A chip with the percent (`editor.zoom`) shows during a pinch and for a moment after. A tap on it fits the picture.
+- Below the fitted size the picture stays centered. Two fingers pan a zoomed picture, and bring the part under the
+  dock into view.
+
+### 8.6 Motion
+
+All through `.motion` and `.motionTransition`, so Reduce Motion gets a fade or nothing. Nothing runs longer than
+0.35 seconds, and the picture is never rendered per frame.
+
+| What | Motion |
+|---|---|
+| A press on any button | A shrink to 0.96, snappy, 0.15 s. |
+| The dock up or down | It slides from the bottom edge with a fade, snappy. Tools' chevron turns over. |
+| Cancel and Done taking the top bar | A cross-fade, snappy, 0.25 s. |
+| Done in Crop | The success haptic, and the picture settles to its new fit. |
+| The tray's More | Its rows swap, snappy, 0.2 s. |
+| A pinch past an end | The picture springs back to the end when the fingers lift. |
+| The zoom chip | It fades in at once and out 2.5 s after the pinch. |
+
+### 8.7 Not built yet
+
+- Cancel and Done for typing a note. Typing still ends with the button on the tray's edge.
+- A matched move between a tool's button and its tray, and a first-run hint on how to close a tool.
+- A soft bound for a pan past the picture's edges, and a drag on the backdrop below the fitted size.
