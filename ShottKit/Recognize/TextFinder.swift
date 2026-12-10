@@ -12,6 +12,13 @@ enum TextFinderError: Error, Equatable {
     case emptyRegion
 }
 
+/// What one look at a whole picture finds: a box per private detail, and a box per word. The words are kept for a
+/// tap on one of them, so hiding a word never reads the picture a second time.
+struct TextScan: Sendable {
+    var sensitive: [PixelRect]
+    var words: [PixelRect]
+}
+
 enum TextFinder {
     /// Whole word boxes in pixels of `image` (origin top-left) for every word that touches `rect`. Falls back to the
     /// line box when Vision gives no word box. A word the rect cuts through is read whole: Vision looks at the rect
@@ -40,6 +47,11 @@ enum TextFinder {
     /// correction is off: it rewrites addresses, codes and keys into words. A detail Vision can't box alone takes
     /// its whole line, so it is never left showing.
     static func sensitiveBoxes(in image: CGImage) async throws -> [PixelRect] {
+        try await scan(in: image).sensitive
+    }
+
+    /// The private details and every word of the whole image, from one Vision pass, in pixels, origin top-left.
+    static func scan(in image: CGImage) async throws -> TextScan {
         let region = try Region(image, PixelRect(x: 0, y: 0, width: image.width, height: image.height))
         return try await Task.detached(priority: .userInitiated) {
             let request = textRequest(for: region)
@@ -53,7 +65,7 @@ enum TextFinder {
                     if let rect = pixelRect(box, in: region) { boxes.append(rect) }
                 }
             }
-            return boxes
+            return TextScan(sensitive: boxes, words: wordBoxes(from: request.results ?? [], in: region))
         }.value
     }
 
