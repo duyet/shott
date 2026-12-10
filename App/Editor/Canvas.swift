@@ -24,8 +24,8 @@ struct Checkerboard: View {
     private static let square = Color(light: 0xEFE8E4, dark: 0x443D39)
 }
 
-/// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom. Where one finger draws
-/// boxes or arrows, two fingers pan, and a two-finger tap undoes. The canvas keeps its frame: the dock comes up over
+/// The rendered preview, fitted to the free space, with pinch (`ZoomRange`), pan and double-tap zoom. Where one finger
+/// draws boxes or arrows, two fingers pan, and a two-finger tap undoes. The canvas keeps its frame: the dock comes up over
 /// its lower part (`cover`), and the picture moves up under it only as far as what is picked needs.
 struct EditorCanvas: View {
     let model: EditorModel
@@ -38,6 +38,9 @@ struct EditorCanvas: View {
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
     @State private var isTwoFingerPanning = false
+    /// The zoom chip shows during a pinch and for a moment after it.
+    @State private var showsZoomChip = false
+    @State private var zoomChipTask: Task<Void, Never>?
     /// The pan before a note's words were typed, put back when the typing ends.
     @State private var panBeforeTyping: CGSize?
     /// The hold menu's size as laid out, so it is placed whole on screen.
@@ -47,7 +50,6 @@ struct EditorCanvas: View {
 
     /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
     private static let margin: CGFloat = 24
-    private static let maxZoom: CGFloat = 16
     /// Past this zoom the preview is rendered at full resolution so real pixels show. During a drag it is held to
     /// `gestureDetail` times the screen's pixels and comes back to full size when the drag ends.
     private static let fullResolutionZoom: CGFloat = 1.5
@@ -72,7 +74,7 @@ struct EditorCanvas: View {
                         .frame(width: fitted.width, height: fitted.height)
                         // On the image only: an identifier on a container replaces its children's, and the boxes
                         // and handles need their own.
-                        .accessibilityValue(zoom > 1 ? "Zoomed \(Int(zoom.rounded())) times" : "")
+                        .accessibilityValue(zoomValue)
                         .accessibilityHint("Swipe up or down to zoom")
                         .accessibilityAdjustableAction { direction in
                             switch direction {
@@ -119,6 +121,8 @@ struct EditorCanvas: View {
             // The zoomed picture stays inside the canvas, off the status bar and the action row.
             .clipped()
             .contentShape(Rectangle())
+            .overlay(alignment: .top) { zoomChip(area: area) }
+            .motion(.snappy(duration: 0.2), value: showsZoomChip)
             // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes, lines and notes. The
             // crop handles keep the picture still.
             .simultaneousGesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
@@ -349,8 +353,55 @@ struct EditorCanvas: View {
 
     /// Zoom without a pinch, for VoiceOver.
     private func step(zoomBy factor: CGFloat, area: CGSize) {
-        zoom = min(max(zoom * factor, 1), Self.maxZoom)
+        zoom = zoomRange(area: area).clamped(zoom * factor)
         pan = clampedPan(pan, area: area)
+    }
+
+    /// What VoiceOver reads for the zoom. Nothing at the fitted size.
+    private var zoomValue: String {
+        if zoom > 1 { return "Zoomed \(Int(zoom.rounded())) times" }
+        if zoom < 1 { return "Zoomed out to \(Int((zoom * 100).rounded())) percent" }
+        return ""
+    }
+
+    private func zoomRange(area: CGSize) -> ZoomRange {
+        guard let preview = model.preview else { return ZoomRange(pointsPerPixel: 1) }
+        let fitted = fittedSize(of: preview, in: area)
+        let full = Renderer.outputSize(canvas: shownComposition.size)
+        return ZoomRange(pointsPerPixel: fitted.width / CGFloat(max(full.width, 1)))
+    }
+
+    /// The zoom as a percent, during a pinch and for a moment after. A tap on it fits the picture again.
+    @ViewBuilder
+    private func zoomChip(area: CGSize) -> some View {
+        if showsZoomChip {
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy) {
+                    zoom = 1
+                    pan = clampedPan(.zero, area: area)
+                }
+                showsZoomChip = false
+            } label: {
+                Text(verbatim: "\(Int((zoom * 100).rounded()))%")
+                    .monospacedDigit()
+            }
+            .buttonStyle(CapsuleButtonStyle(kind: .card))
+            .accessibilityLabel("Zoom \(Int((zoom * 100).rounded())) percent")
+            .accessibilityHint("Fits the picture")
+            .accessibilityIdentifier("editor.zoom")
+            .padding(.top, 28)
+            .motionTransition(.opacity)
+        }
+    }
+
+    /// Keeps the chip up for a moment after the pinch, then fades it out.
+    private func hideZoomChipSoon() {
+        zoomChipTask?.cancel()
+        zoomChipTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            showsZoomChip = false
+        }
     }
 
     /// Pan without a drag, for VoiceOver: a quarter of the view per step, and only while zoomed in.
@@ -501,11 +552,19 @@ struct EditorCanvas: View {
             .onChanged { value in
                 let start = zoomAtGestureStart ?? zoom
                 zoomAtGestureStart = start
-                zoom = min(max(start * value.magnification, 1), Self.maxZoom)
+                // Past either end the pinch is held back, and it settles on the end when the fingers lift.
+                zoom = zoomRange(area: area).rubberBanded(start * value.magnification)
                 pan = clampedPan(pan, area: area)
+                zoomChipTask?.cancel()
+                showsZoomChip = true
             }
             .onEnded { _ in
                 zoomAtGestureStart = nil
+                withAnimation(reduceMotion ? nil : .snappy) {
+                    zoom = zoomRange(area: area).clamped(zoom)
+                    pan = clampedPan(pan, area: area)
+                }
+                hideZoomChipSoon()
             }
         let drag = DragGesture(minimumDistance: 8)
             .onChanged { value in
@@ -520,18 +579,23 @@ struct EditorCanvas: View {
             .onEnded { _ in
                 panAtGestureStart = nil
             }
-        let doubleTap = TapGesture(count: 2)
-            .onEnded {
+        let doubleTap = SpatialTapGesture(count: 2)
+            .onEnded { tap in
                 // While a note is typed in, a double tap on it selects a word, and the picture stays where it is.
                 guard !model.isEditingText else { return }
                 // The first tap of the two may have hidden a word.
                 model.takeBackWordTap()
                 withAnimation(reduceMotion ? nil : .snappy) {
-                    if zoom > 1 {
+                    if zoom != 1 {
                         zoom = 1
                         pan = .zero
                     } else {
+                        // Twice the size, with the tapped spot kept under the finger as far as the edges allow.
                         zoom = 2
+                        pan = clampedPan(
+                            CGSize(
+                                width: 2 * pan.width - (tap.location.x - area.width / 2),
+                                height: 2 * pan.height - (tap.location.y - area.height / 2)), area: area)
                     }
                 }
             }
