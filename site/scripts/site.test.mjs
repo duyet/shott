@@ -54,6 +54,7 @@ test("every page loads PostHog with no cookies and tags website events", async (
   for (const file of ["index.html", "support/index.html", "privacy/index.html", "terms/index.html", "404.html"]) {
     const html = await page(file);
     assert.match(html, /posthog.init\("phc_[A-Za-z0-9]+", \{[^}]*persistence: "memory"[^}]*disable_session_recording: true/, file);
+    assert.match(html, /api_host: "https:\/\/shott.duyet.net\/ingest"/, file);
     assert.match(html, /posthog.register\(\{ product: "shott", surface: "website" \}\)/, file);
     assert.match(html, /posthog.capture\("app_store_click"/, file);
     assert.match(html, /posthog.capture\("video_start"/, file);
@@ -71,4 +72,24 @@ test("the privacy page names both analytics services in the app section", async 
   assert.match(app, /Google Analytics for Firebase/);
   assert.match(app, /PostHog/);
   assert.doesNotMatch(html, /no third-party code|random identifier that Shott makes/);
+});
+
+test("the worker relays /ingest to PostHog and serves every other path from the build", async () => {
+  const worker = await import("../worker.js");
+  const target = (p) => worker.ingestTarget(new URL("https://shott.duyet.net" + p)).href;
+  assert.equal(target("/ingest/e/?ip=0&ver=1"), "https://us.i.posthog.com/e/?ip=0&ver=1");
+  assert.equal(target("/ingest/flags/?v=2"), "https://us.i.posthog.com/flags/?v=2");
+  assert.equal(target("/ingest/static/array.js"), "https://us-assets.i.posthog.com/static/array.js");
+  const seen = [];
+  const env = { ASSETS: { fetch: (r) => (seen.push(new URL(r.url).pathname), new Response("asset")) } };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u, init) => (seen.push(String(u), init.headers.get("cookie")), new Response("relayed"));
+  try {
+    assert.equal(await (await worker.default.fetch(new Request("https://shott.duyet.net/privacy/"), env)).text(), "asset");
+    const sent = new Request("https://shott.duyet.net/ingest/e/", { method: "POST", body: "{}", headers: { cookie: "a=b" } });
+    assert.equal(await (await worker.default.fetch(sent, env)).text(), "relayed");
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.deepEqual(seen, ["/privacy/", "https://us.i.posthog.com/e/", null]);
 });

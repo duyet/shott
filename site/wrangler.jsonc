@@ -1,9 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shott-site",
+  "main": "worker.js",
   "compatibility_date": "2026-10-01",
   "account_id": "23050adb6c92e313643a29e1ba64c88a",
   "workers_dev": false,
-  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  // The worker runs only for /ingest/* (PostHog relay, worker.js); every other path is served from dist as before.
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/ingest/*"] },
   "routes": [{ "pattern": "shott.duyet.net", "custom_domain": true }]
 }
