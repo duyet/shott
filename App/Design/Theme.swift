@@ -13,6 +13,8 @@ enum Theme {
     static let hairline = Color(light: 0xE6DDD8, dark: 0x4D4541)
     /// The one accent: the coral of the AccentColor asset, fixed here so it never follows a tint.
     static let accent = Color(hex: 0xFF6B4A)
+    /// Words and symbols on the accent, on Copy and Paste: the light ink, fixed, since coral is the same in dark.
+    static let onAccent = Color(hex: 0x141416)
     /// A switch that is on.
     static let switchOn = accent
     /// Delete and other destructive text. System red is about 2.6:1 on the soft pill ground; this reads above 4.5:1.

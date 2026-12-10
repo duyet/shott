@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Recent edits, newest first, as a grid of thumbnails under the ways in, each with how long ago it was edited.
+/// Recent edits, newest first, as a grid of thumbnails above the dock, each with how long ago it was edited.
 /// A tap reopens the edit with every setting. A long press duplicates, shares or deletes it.
 struct RecentRow: View {
     let model: HomeModel

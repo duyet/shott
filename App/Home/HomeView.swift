@@ -218,6 +218,7 @@ struct HomeView: View {
     @State private var hasClipboardImage = HomeView.clipboardHoldsAnotherImage()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutStyle) private var layoutStyle
     private let inbox = IncomingImageInbox.shared
 
     /// UI tests pass `-appearance dark` or `-appearance light` to capture both appearances on one simulator.
@@ -280,7 +281,8 @@ struct HomeView: View {
             .preferredColorScheme(Self.requestedColorScheme)
     }
 
-    /// Home itself, with the editor laid over it while an image is open.
+    /// Home itself, with the editor laid over it while an image is open. Recent scrolls on top, and the ways in sit in
+    /// a dock at the bottom edge, where the thumb already is.
     private var screen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -295,7 +297,6 @@ struct HomeView: View {
                     UsageConsentCard()
                         .transition(.opacity)
                 }
-                entryTiles
                 if !model.recents.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Eyebrow("Recent")
@@ -308,9 +309,10 @@ struct HomeView: View {
             .padding(.horizontal, Theme.Space.page)
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.bottom, 16)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         .foregroundStyle(Theme.ink)
         .background { Theme.page.ignoresSafeArea() }
         .accessibilityHidden(model.opened != nil)
@@ -377,55 +379,115 @@ struct HomeView: View {
         .padding(.top, 4)
     }
 
-    /// The ways in, quickest first. A wide Paste card shows only while an image is on the clipboard. Photos and Files
-    /// share the row below it, and come first when there is nothing to paste.
-    private var entryTiles: some View {
-        VStack(spacing: Theme.Space.gap) {
-            if hasClipboardImage {
-                pasteTile
-                    .transition(.opacity)
-            }
-            HStack(spacing: Theme.Space.gap) {
-                PhotosPicker(
-                    selection: $model.pickerItems, maxSelectionCount: 1,
-                    matching: .images, preferredItemEncoding: .current
-                ) {
-                    EntryTile(title: "Photos", doodle: .plantFrame, pastel: .mustard) { ArrowChip() }
+    /// The ways in, pinned to the bottom edge: Photos and Files side by side, and under them a wide Paste card, only
+    /// while an image is on the clipboard. Its Paste capsule sits bottom right, where Copy sits in the editor, so
+    /// Paste then Copy is two taps on one spot. A phone on its side has little height, so there the three share one
+    /// row and Recent keeps room.
+    private var dock: some View {
+        Group {
+            if layoutStyle == .rail {
+                HStack(spacing: Theme.Space.gap) {
+                    photosEntry
+                    filesEntry
+                    if hasClipboardImage {
+                        railPasteTile
+                            .transition(.opacity)
+                    }
                 }
-                .accessibilityLabel("Choose from Photos")
-                .accessibilityIdentifier("home.photos")
-
-                Button {
-                    model.isFileImporterPresented = true
-                } label: {
-                    EntryTile(title: "Files", doodle: .folderLeaves, pastel: .mint) { ArrowChip() }
+            } else {
+                VStack(spacing: Theme.Space.gap) {
+                    HStack(spacing: Theme.Space.gap) {
+                        photosEntry
+                        filesEntry
+                    }
+                    if hasClipboardImage {
+                        pasteTile
+                            .transition(.opacity)
+                    }
                 }
-                .accessibilityLabel("Open File")
-                .accessibilityIdentifier("home.openFile")
             }
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(model.isLoading)
+        // The same centered column as the content above.
+        .frame(maxWidth: LayoutStyle.readableWidth)
+        .padding(.horizontal, Theme.Space.page)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        // Solid page, so the Recent tiles do not show through, with a short fade where they slide under.
+        .background { Theme.page.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
+                .frame(height: 16)
+                .offset(y: -16)
+                .allowsHitTesting(false)
+        }
         .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
     }
 
-    /// Carries the system paste button, which needs no permission prompt. iOS asks before an app reads the clipboard's
-    /// pixels, so the card shows line art, not the copied image, until the user taps Paste.
+    /// Shorter on a phone on its side, with smaller art.
+    private var entryHeight: CGFloat { layoutStyle == .rail ? 84 : 100 }
+    private var entryDoodleSize: CGFloat { layoutStyle == .rail ? 52 : 64 }
+
+    private var photosEntry: some View {
+        PhotosPicker(
+            selection: $model.pickerItems, maxSelectionCount: 1,
+            matching: .images, preferredItemEncoding: .current
+        ) {
+            EntryTile(
+                title: "Photos", doodle: .plantFrame, pastel: .mustard,
+                minHeight: entryHeight, doodleSize: entryDoodleSize
+            ) { ArrowChip() }
+        }
+        .accessibilityLabel("Choose from Photos")
+        .accessibilityIdentifier("home.photos")
+    }
+
+    private var filesEntry: some View {
+        Button {
+            model.isFileImporterPresented = true
+        } label: {
+            EntryTile(
+                title: "Files", doodle: .folderLeaves, pastel: .mint,
+                minHeight: entryHeight, doodleSize: entryDoodleSize
+            ) { ArrowChip() }
+        }
+        .accessibilityLabel("Open File")
+        .accessibilityIdentifier("home.openFile")
+    }
+
+    /// iOS asks before an app reads the clipboard's pixels, so the card shows line art, not the copied image, until
+    /// the user taps Paste.
     private var pasteTile: some View {
         EntryTile(
-            title: "Paste", detail: "Your copied image",
-            doodle: .clipboard, pastel: .blush, minHeight: 124, doodleAlignment: .bottom
+            title: "Paste", detail: "Your copied image", titleStyle: .title3,
+            doodle: .clipboard, pastel: .blush, minHeight: 152, doodleSize: 76, chipInset: 10
         ) {
-            PasteButton(supportedContentTypes: [.image]) { providers in
-                model.paste(providers)
-            }
-            .labelStyle(.titleAndIcon)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
-            // Dark in both appearances: the system keeps the label white, and the ink is near white in dark mode.
-            .tint(Color(hex: 0x141416))
-            .accessibilityIdentifier("home.paste")
+            pasteButton
         }
+    }
+
+    /// On its side the card is a third of the row: too narrow for a title beside the capsule, which says Paste itself.
+    private var railPasteTile: some View {
+        pasteButton
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: entryHeight)
+            .background(Theme.Pastel.blush.color, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+
+    /// The system paste button, which needs no permission prompt. Only it can read the clipboard without asking, so
+    /// it is the tap target and carries the identifier.
+    private var pasteButton: some View {
+        PasteButton(supportedContentTypes: [.image]) { providers in
+            model.paste(providers)
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        // Coral like Copy in the editor. The system draws the label and may keep it white.
+        .tint(Theme.accent)
+        .foregroundStyle(Theme.onAccent)
+        .accessibilityIdentifier("home.paste")
     }
 }
 
@@ -498,42 +560,61 @@ private struct Eyebrow: View {
     }
 }
 
-/// An entry point: the label top-left, line art peeking from the bottom, and a chip bottom-right.
+/// An entry point: the label top-left, line art peeking from the bottom left, and a chip bottom-right.
 private struct EntryTile<Chip: View>: View {
     let title: String
     var detail: String?
+    var titleStyle: Font.TextStyle = .headline
     let doodle: Doodle.Name
     let pastel: Theme.Pastel
-    var minHeight: CGFloat = 140
-    /// Where the line art peeks in. A wide tile centers it, clear of the title.
-    var doodleAlignment: Alignment = .bottomLeading
+    var minHeight: CGFloat = 100
+    var doodleSize: CGFloat = 64
+    var chipInset: CGFloat = 14
     @ViewBuilder let chip: Chip
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Large text: no art, and the chip under the words, so nothing overlaps and the dock stays short.
+                VStack(alignment: .leading, spacing: 10) {
+                    label
+                    chip
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            } else {
+                label
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+                    .overlay(alignment: .bottomLeading) {
+                        Doodle(doodle, size: doodleSize)
+                            .offset(x: 10, y: doodleSize * 0.22)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        chip
+                            .padding(chipInset)
+                    }
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .background(pastel.color)
+        .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+
+    private var label: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(Theme.title(.headline, weight: .bold))
+                .font(Theme.title(titleStyle, weight: .bold))
             if let detail {
                 Text(detail)
                     .font(.footnote)
                     .opacity(Theme.mutedOpacity)
             }
         }
-        .foregroundStyle(Theme.ink)
         .multilineTextAlignment(.leading)
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .overlay(alignment: doodleAlignment) {
-            Doodle(doodle, size: 96)
-                .offset(x: doodleAlignment == .bottom ? 0 : 12, y: 22)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            chip
-                .padding(14)
-        }
-        .background(pastel.color)
-        .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
 
