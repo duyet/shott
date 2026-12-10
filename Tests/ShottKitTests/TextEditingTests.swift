@@ -29,8 +29,9 @@ struct TextEditingTests {
         model.finishEditingText()
     }
 
-    /// Opening Text puts a placeholder note on the picture at once, picked, with no typing and no keyboard. It is one
-    /// undo step, and opening the tool again does not add a second note.
+    /// Opening Text puts a placeholder note on the picture at once, picked and ready to type in: the keyboard is up
+    /// and typing replaces the placeholder. The note is one undo step, and opening the tool again does not add a
+    /// second note.
     @Test func openingTextAddsAPlaceholderNote() throws {
         let model = try makeModel()
         model.open(.text)
@@ -38,7 +39,7 @@ struct TextEditingTests {
         let note = try #require(model.selectedText)
         #expect(model.document.activeImage.texts == [note])
         #expect(note.string == TextNote.placeholder && note.center == PixelPoint(x: 100, y: 200))
-        #expect(!model.isEditingText, "No keyboard opens for the placeholder")
+        #expect(model.isEditingText && model.isEditingPlaceholder, "The words are typed at once")
 
         model.open(.text)
         #expect(model.document.activeImage.texts == [note], "A note that is picked stays the one the panel works on")

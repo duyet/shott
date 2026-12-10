@@ -134,9 +134,10 @@ struct ArrowWidthSlider: View {
     }
 }
 
-/// A round Delete for a bar that floats next to what is picked.
+/// A round Delete, or Remove, in the dock's tray.
 struct BarDeleteButton: View {
     let identifier: String
+    var label = "Delete"
     let action: () -> Void
 
     var body: some View {
@@ -149,7 +150,7 @@ struct BarDeleteButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("Delete")
+        .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
 }
@@ -163,11 +164,13 @@ struct ArrowEdgeRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let swatches = RedactTint.arrowEdgeSwatches(current)
         HStack(spacing: 0) {
             autoButton
+            // Auto and five more targets fit the tray, so a custom edge takes the More colors dot's place.
             RedactTintSwatches(
-                swatches: RedactTint.arrowEdgeSwatches(current), current: current, prefix: "arrow.edge",
-                pick: { model.chooseArrowEdge($0) }, onMore: onMore)
+                swatches: swatches, current: current, prefix: "arrow.edge",
+                pick: { model.chooseArrowEdge($0) }, onMore: onMore, showsMore: swatches.count < 5)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Edge")
@@ -203,14 +206,13 @@ struct ArrowEdgeRow: View {
     }
 }
 
-/// How an arrow looks, all inline, for the arrow's bar and the Arrow panel alike: the four styles, the colors, the
-/// edge and the width. The More colors dot, or a hold on a color, swaps these for the fuller set of colors, for the
-/// arrow or for its edge, until one is picked or Fewer colors is tapped. The bar passes `onDelete`, which puts Delete
-/// at the end of the styles.
+/// How an arrow looks, as the rows of the dock's tray: the four styles, then the colors. `showsMore` gives the rows
+/// behind the tray's More: the edge and the width. A hold on a color, or the More colors dot, swaps the rows for the
+/// fuller set of colors, for the arrow or for its edge, until one is picked or Fewer colors is tapped.
 struct ArrowStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
-    var onDelete: (() -> Void)?
+    var showsMore = false
     /// Whether the fuller set of colors picks the edge rather than the arrow's color.
     @State private var picksEdge = false
 
@@ -218,58 +220,30 @@ struct ArrowStyleOptions: View {
         let (style, tint, _) = model.activeArrow
         let edge = model.activeArrowEdge
         let gridCurrent: RedactTint? = picksEdge ? edge : Optional(tint)
-        VStack(spacing: 2) {
-            if showsColors {
-                RedactColorGrid(current: gridCurrent, prefix: picksEdge ? "arrow.edge" : "arrow") { picked in
-                    if picksEdge { model.chooseArrowEdge(picked) } else { model.chooseArrowTint(picked) }
-                    showsColors = false
-                }
-                PanelPillButton(title: "Fewer colors") { showsColors = false }
-                    .accessibilityIdentifier("arrow.fewerColors")
-            } else {
-                HStack(spacing: 4) {
-                    ArrowStyleRow(model: model, current: style)
-                    if let onDelete { BarDeleteButton(identifier: "arrow.delete", action: onDelete) }
-                }
-                RedactTintSwatches(
-                    swatches: tint.arrowSwatches, current: tint, prefix: "arrow",
-                    pick: { model.chooseArrowTint($0) },
-                    onMore: {
-                        picksEdge = false
-                        showsColors = true
-                    })
-                ArrowEdgeRow(model: model, current: edge) {
-                    picksEdge = true
-                    showsColors = true
-                }
-                ArrowWidthSlider(model: model)
-                    .padding(.horizontal, 8)
+        if showsColors {
+            RedactColorGrid(current: gridCurrent, prefix: picksEdge ? "arrow.edge" : "arrow") { picked in
+                if picksEdge { model.chooseArrowEdge(picked) } else { model.chooseArrowTint(picked) }
+                showsColors = false
             }
+            PanelPillButton(title: "Fewer colors") { showsColors = false }
+                .accessibilityIdentifier("arrow.fewerColors")
+        } else if showsMore {
+            ArrowEdgeRow(model: model, current: edge) {
+                picksEdge = true
+                showsColors = true
+            }
+            ArrowWidthSlider(model: model)
+                .padding(.horizontal, 8)
+                .frame(minHeight: Theme.target)
+        } else {
+            ArrowStyleRow(model: model, current: style)
+            RedactTintSwatches(
+                swatches: tint.arrowSwatches, current: tint, prefix: "arrow",
+                pick: { model.chooseArrowTint($0) },
+                onMore: {
+                    picksEdge = false
+                    showsColors = true
+                }, showsMore: tint.arrowSwatches.count < 6)
         }
-        .motion(.snappy(duration: 0.2), value: style)
-        .motion(.snappy(duration: 0.2), value: showsColors)
-    }
-}
-
-/// Floats next to the picked arrow, with everything inline and nothing to open: the four styles and Delete, the
-/// colors and the edge (the More colors dot or a hold on a color opens the fuller set), and the width. The canvas
-/// places it as it places a box's bar.
-struct ArrowBar: View {
-    let model: EditorModel
-    @State private var showsColors = false
-
-    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its widest row of
-    /// colors: the colors and More colors, or Auto, the edge colors and More colors.
-    private static let gridColumns = 8
-
-    var body: some View {
-        let colors = model.activeArrow.tint.arrowSwatches.count + 1
-        let edges = RedactTint.arrowEdgeSwatches(model.activeArrowEdge).count + 2
-        let columns = showsColors ? Self.gridColumns : max(colors, edges)
-        ArrowStyleOptions(model: model, showsColors: $showsColors) { model.deleteSelectedArrow() }
-            .frame(width: CGFloat(columns) * Theme.target)
-            .padding(4)
-            .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-            .motion(.snappy(duration: 0.2), value: columns)
     }
 }

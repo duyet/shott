@@ -1,59 +1,34 @@
 import SwiftUI
 
-/// Arrow: while it is open a drag on the image draws an arrow. How an arrow looks uses the same inline controls as the
-/// arrow's own bar on the image.
+/// Arrow, in the dock's tray: while it is open a drag on the image draws an arrow. The rows are the four styles and
+/// the colors (`ArrowStyleOptions`); More holds the edge and the width. The round buttons at the edge are More, and
+/// Delete while an arrow is picked, or Add while none is.
 struct ArrowPanel: View {
     let model: EditorModel
 
     @State private var showsColors = false
+    @State private var showsMore = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                PanelHeader(title: Theme.headline("Point ", bold: "at it")) {
-                    if model.selectedArrow != nil {
-                        PanelPillButton(title: "Delete", role: .destructive) { model.deleteSelectedArrow() }
-                            .accessibilityIdentifier("arrow.delete")
-                    }
-                    PanelDoneButton { model.panel = nil }
-                }
-
-                ArrowStyleOptions(model: model, showsColors: $showsColors)
-
-                addArrowButton
-
-                Text(Self.hint(hasBackdrop: model.document.backdrop != nil))
-                    .font(.footnote)
-                    .opacity(Theme.mutedOpacity)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("arrow.hint")
+        ToolTray(isWide: showsColors) {
+            ArrowStyleOptions(model: model, showsColors: $showsColors, showsMore: showsMore)
+            if showsMore, !showsColors {
+                TrayHint(text: Self.hint(hasBackdrop: model.document.backdrop != nil), identifier: "arrow.hint")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
-            .padding(.bottom, 16)
+        } actions: {
+            TrayMoreButton(isOn: $showsMore, identifier: "arrow.more")
+            if model.selectedArrow != nil {
+                BarDeleteButton(identifier: "arrow.delete") { model.deleteSelectedArrow() }
+            } else {
+                TrayActionButton(symbol: "plus", label: "Add an arrow", identifier: "arrow.add") { model.addArrow() }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .motion(.snappy, value: model.selectedArrowID)
-        .motion(.snappy, value: showsColors)
+        .motion(.snappy(duration: 0.2), value: model.selectedArrowID)
+        .motion(.snappy(duration: 0.2), value: showsColors)
+        .motion(.snappy(duration: 0.2), value: showsMore)
     }
 
-    private var addArrowButton: some View {
-        Button {
-            model.addArrow()
-        } label: {
-            Label("Add an arrow", systemImage: "plus")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: Theme.target)
-                .background(Theme.softFill, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityIdentifier("arrow.add")
-    }
-
-    /// With a backdrop the hint says that arrows can start on it too.
+    /// With a backdrop the hint says that arrows can start on it too. It is the last row behind More.
     static func hint(hasBackdrop: Bool) -> String {
         hasBackdrop
             ? "Drag anywhere to draw an arrow, from the backdrop too. Drag its ends to aim it and its middle to bend it."

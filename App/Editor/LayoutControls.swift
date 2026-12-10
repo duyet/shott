@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// How several screenshots sit together: a row, a column, a grid or a cascade, the gap between them, how they line up
-/// and whether they share one size. Above the strip, and in the Backdrop panel, so a backdrop and its layout tune
+/// and whether they share one size. Above the dock, and behind Backdrop's More, so a backdrop and its layout tune
 /// together. Each change is one undo step; a slider drag is one too.
 struct LayoutControls: View {
     let model: EditorModel
-    /// A card of its own above the strip, or plain rows inside a panel.
+    /// A card of its own above the dock, or plain rows inside the tray.
     var isCard = true
     /// Rows, or a narrow column beside the tools on a phone on its side.
     var axis: Axis = .horizontal

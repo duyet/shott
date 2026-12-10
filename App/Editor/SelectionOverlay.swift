@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Sits on the image with no panel open, and in Hide. A drag draws a box that hides that area. A hold copies the
-/// words under the finger. A tap picks a box. The picked box moves with a drag from inside and resizes from its
+/// words under the finger. A tap picks a box, hides the word under it, or shows and folds the dock
+/// (`EditorModel.tapPicture`). The picked box moves with a drag from inside and resizes from its
 /// corners.
 struct SelectionOverlay: View {
     let model: EditorModel
@@ -43,7 +44,10 @@ struct SelectionOverlay: View {
             Color.clear
                 .contentShape(Rectangle())
                 .accessibilityElement()
-                .accessibilityLabel("Drag to hide an area, or hold a word to copy it")
+                .accessibilityLabel("Tap a word or drag over an area to hide it, or hold a word to copy it")
+                .accessibilityAction(named: model.showsDock ? "Hide the tools" : "Show the tools") {
+                    model.showsDock.toggle()
+                }
                 .accessibilityIdentifier("editor.selection")
 
             accessibleBoxes
@@ -302,7 +306,7 @@ struct SelectionOverlay: View {
                     guard let rect else {
                         let point = SelectionGeometry.pixelPoint(
                             local(value.location), displaySize: imageFrame.size, crop: crop)
-                        model.selectRedaction(at: point)
+                        model.tapPicture(at: point)
                         return
                     }
                     Task { await model.redact(rect) }

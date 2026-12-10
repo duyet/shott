@@ -16,30 +16,6 @@ enum SelectionGeometry {
         hypot(translation.width, translation.height) * zoom < tapSlop
     }
 
-    private static let barGap: CGFloat = 12
-    private static let barEdge: CGFloat = 8
-    /// The bar's grab handle sits across its top edge, so the bar keeps this much room above it.
-    private static let barHandleRoom: CGFloat = 12
-
-    /// Where the picked box's bar is centered: just above the box, or just below when there is no room above, or on
-    /// the side with more room when it fits neither. `offset` is where the user dragged it. The whole bar stays inside
-    /// `area`, and one that is larger than `area` is centered.
-    static func barCenter(box: CGRect, bar: CGSize, area: CGSize, offset: CGSize = .zero) -> CGPoint {
-        let half = CGSize(width: bar.width / 2, height: bar.height / 2)
-        let top = barEdge + barHandleRoom
-        let roomAbove = box.minY - barGap - top
-        let roomBelow = area.height - barEdge - (box.maxY + barGap)
-        let above = roomAbove >= bar.height || (roomBelow < bar.height && roomAbove >= roomBelow)
-        let y = above ? box.minY - barGap - half.height : box.maxY + barGap + half.height
-        return CGPoint(
-            x: fit(box.midX + offset.width, low: half.width + barEdge, high: area.width - half.width - barEdge),
-            y: fit(y + offset.height, low: half.height + top, high: area.height - half.height - barEdge))
-    }
-
-    private static func fit(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
-        low > high ? (low + high) / 2 : min(max(value, low), high)
-    }
-
     static func pixelPoint(_ point: CGPoint, displaySize: CGSize, crop: PixelRect) -> CGPoint {
         guard displaySize.width > 0, displaySize.height > 0 else { return .zero }
         return CGPoint(

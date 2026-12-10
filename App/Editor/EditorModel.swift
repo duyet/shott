@@ -41,21 +41,6 @@ enum EditorTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The sheet's resting height; the canvas shrinks by this much so the image stays visible above it. `scale` is
-    /// the Dynamic Type scale (1 at the default size). The height grows with it up to a cap, and a panel taller than
-    /// that scrolls.
-    func panelHeight(scale: CGFloat) -> CGFloat {
-        let base: CGFloat =
-            switch self {
-            case .backdrop: 448
-            case .crop: 150
-            case .redact: 340
-            case .draw: 280
-            case .arrow: 300
-            case .text: 356
-            }
-        return base * min(max(scale, 1), 1.3)
-    }
 }
 
 /// What a new box hides: the words in it, or all of it. A text box keeps its OCR word boxes in `RedactTarget`.
@@ -213,6 +198,11 @@ final class EditorModel {
         }
     }
     var cropAspect: CropAspect = .free
+    /// The dock (the tray and the six tools) was asked for with a tap on bare picture. At rest it is folded away and
+    /// the picture has the room. An open tool or a picked mark shows it too (`dockIsShown`).
+    var showsDock = false
+    /// Counts the words a tap hid, so the editor can answer each with a light tap of its own.
+    private(set) var wordsHiddenByTap = 0
     private(set) var preview: CGImage?
     /// The document `preview` was rendered from (while cropping, the active screenshot alone and whole). The canvas
     /// lays the ring, the boxes and the handles out from it, so they stay on the picture on screen while a newer
@@ -348,6 +338,13 @@ final class EditorModel {
     /// does by itself on the user's behalf is not counted. The loop is meant to take five or fewer.
     @ObservationIgnored private var taps = 0
     @ObservationIgnored private var isAutomatic = false
+    /// Every word the look at a screenshot found, in the frame it had then, for a tap on a word. In memory only.
+    private var foundWords: [UUID: (boxes: [PixelRect], size: PixelSize, quarters: Int)] = [:]
+    /// What the last tap on bare picture did, and when. A double tap zooms and a two-finger tap undoes, and each
+    /// starts as a tap: they take back what that tap did.
+    @ObservationIgnored private var lastTap: (effect: TapEffect, at: ContinuousClock.Instant)?
+    /// A two-finger tap just undid a step. Its first finger lifting is no tap.
+    @ObservationIgnored private var ignoresTapsUntil: ContinuousClock.Instant?
     @ObservationIgnored private var renderTask: Task<Void, Never>?
     @ObservationIgnored private var layerTask: Task<Void, Never>?
     @ObservationIgnored private var liftCount = 0
@@ -575,6 +572,9 @@ final class EditorModel {
         apply { $0.move(id, to: index) }
     }
 
+    /// The first-run line about the gestures on the picture.
+    static let gestureHint = "Tap a word to hide it, or drag over an area"
+
     /// Makes another screenshot the one the tools act on. What was picked belongs to the screenshot before, so it is
     /// let go.
     func activateImage(_ id: UUID) {
@@ -624,6 +624,8 @@ final class EditorModel {
             addTextInView()
             isAutomatic = false
         }
+        // The words are typed at once: the note is ready with the keyboard up, and typing replaces the placeholder.
+        if tool == .text, let id = selectedTextID { editText(id) }
         analytics.track(.toolOpened(tool))
     }
 
@@ -634,6 +636,179 @@ final class EditorModel {
         } else {
             open(tool)
         }
+    }
+
+    // MARK: Dock
+
+    /// The tool whose options the dock's tray shows: the open tool, or the tool of what is picked on the image. Nil
+    /// is the tray at rest.
+    var trayTool: EditorTool? { panel ?? selection?.tool }
+
+    /// The tray and the tools show when they were asked for, while a tool is open and while something is picked.
+    var dockIsShown: Bool { showsDock || trayTool != nil }
+
+    /// A tap on a tool in the dock. Nothing has a Done: a tap on the tool the tray shows puts it away and lets go of
+    /// what is picked, so the tray is at rest again. A tap on another tool opens that one.
+    func toggleInDock(_ tool: EditorTool) {
+        showsDock = true
+        guard trayTool == tool else { return open(tool) }
+        endGesture()
+        panel = nil
+        selection = nil
+    }
+
+    /// Puts the open tool away and lets go of what is picked. The dock stays as it was asked for.
+    func closeTray() {
+        endGesture()
+        panel = nil
+        selection = nil
+    }
+
+    // MARK: Taps on the picture
+
+    /// What a tap on bare picture did, so a double tap or a two-finger tap can take it back.
+    private enum TapEffect: Equatable {
+        case dock
+        case word(UUID)
+    }
+
+    /// How long after a tap a double tap or a two-finger tap still takes it back.
+    private static let tapWindow: Duration = .milliseconds(450)
+
+    /// A tap on the active screenshot at `point`, in its pixels, with no tool open or in Hide. On a box it picks the
+    /// box. On a word the look found it hides the word at once. With something picked it lets go of it. On bare
+    /// picture with no tool open it shows the dock, or folds it away.
+    func tapPicture(at point: CGPoint) {
+        if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
+        if let box = document.activeImage.redactions.last(where: { $0.rect.cgRect.contains(point) }) {
+            // The second tap of a double tap lands on the box its first tap made, and the double tap still takes
+            // that box back.
+            if lastTap?.effect != .word(box.id) { lastTap = nil }
+            selection = .redaction(box.id)
+            return
+        }
+        if let word = word(at: point) {
+            let id = hide(word)
+            lastTap = (.word(id), .now)
+            return
+        }
+        lastTap = nil
+        if selection != nil {
+            selection = nil
+            return
+        }
+        guard panel == nil else { return }
+        toggleDockByTap()
+    }
+
+    /// A tap on the page around the picture, with no tool open: it lets go of what is picked, or shows the dock, or
+    /// folds it away.
+    func tapMargin() {
+        if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
+        guard panel == nil, !isEditingText else { return }
+        if selection != nil {
+            selection = nil
+            return
+        }
+        toggleDockByTap()
+    }
+
+    /// The two taps of a double tap each toggle the dock, so a double tap, which zooms, leaves it as it was.
+    private func toggleDockByTap() {
+        showsDock.toggle()
+        lastTap = (.dock, .now)
+    }
+
+    /// A double tap zooms, and its first tap may have hidden a word. That word shows again.
+    func takeBackWordTap() {
+        guard let tap = lastTap, case .word(let id) = tap.effect else { return }
+        lastTap = nil
+        guard ContinuousClock.now - tap.at < Self.tapWindow else { return }
+        guard document.activeImage.redactions.last?.id == id, canUndo else { return }
+        selection = nil
+        undo()
+    }
+
+    /// A two-finger tap on the picture undoes one step. Its first finger may have made a tap of its own, which is
+    /// taken back first, and the tap its last finger makes on lifting is ignored.
+    func undoByTwoFingerTap() {
+        if let tap = lastTap, ContinuousClock.now - tap.at < Self.tapWindow {
+            if tap.effect == .dock { showsDock.toggle() } else { takeBackWordTap() }
+        }
+        lastTap = nil
+        ignoresTapsUntil = .now + Self.tapWindow
+        guard canUndo else { return }
+        undo()
+    }
+
+    /// The words the look found in a screenshot, in the frame it has now, without the ones a box already hides.
+    /// Empty until a look has read the screenshot.
+    func tappableWords(in imageID: UUID? = nil) -> [PixelRect] {
+        let id = imageID ?? document.activeImageID
+        guard let found = foundWords[id], let image = document.images.first(where: { $0.id == id }) else { return [] }
+        let crop = Layout.effectiveCrop(image).cgRect
+        return Orientation.rotateCW(found.boxes, in: found.size, quarters: image.quarters - found.quarters)
+            .filter { word in
+                crop.intersects(word.cgRect) && !image.redactions.contains { $0.hides(word) }
+            }
+    }
+
+    /// Whether a tap on a word of the active screenshot would hide it, for the line of help in the tray.
+    var hasTappableWords: Bool { !tappableWords().isEmpty }
+
+    /// The word of the active screenshot under `point`, in its pixels: the smallest one, when two overlap.
+    private func word(at point: CGPoint) -> PixelRect? {
+        guard panel == nil || panel == .redact else { return nil }
+        guard Layout.effectiveCrop(document.activeImage).cgRect.contains(point) else { return nil }
+        return tappableWords()
+            .filter { $0.cgRect.insetBy(dx: -4, dy: -4).contains(point) }
+            .min { $0.width * $0.height < $1.width * $1.height }
+    }
+
+    /// Hides one word as a text box with the current style, as one undo step, and picks it, so the tray shows its
+    /// options. Returns the box's id.
+    @discardableResult
+    func hide(_ word: PixelRect) -> UUID {
+        endGesture()
+        let imageID = document.activeImageID
+        let size = document.activeImage.orientedSize
+        let redaction = Redaction(
+            rect: Redactor.outline(of: [word], in: size) ?? word, style: redactStyle, target: .text(boxes: [word]),
+            tint: redactTint, strength: redactStrength)
+        apply { $0.updateImage(imageID) { $0.redactions.append(redaction) } }
+        selection = .redaction(redaction.id)
+        wordsHiddenByTap += 1
+        analytics.track(.redactionAdded(style: redaction.style, scope: .text))
+        return redaction.id
+    }
+
+    /// Keeps the words a look found in a screenshot, for taps. Tests give the words directly.
+    func rememberWords(_ boxes: [PixelRect], in imageID: UUID) {
+        guard let image = document.images.first(where: { $0.id == imageID }) else { return }
+        foundWords[imageID] = (boxes, image.orientedSize, image.quarters)
+    }
+
+    /// Reads the words of each screenshot that no look has read yet, and hides nothing. A reopened edit, or a new one
+    /// with auto-hide off, gets its words for taps this way. One Vision pass a screenshot, one at a time.
+    func readWords() async {
+        for shot in document.images where foundWords[shot.id] == nil {
+            let cache = renderCache
+            let turned = await Task.detached(priority: .utility) { cache.orientedImage(of: shot) }.value
+            guard let turned, let scan = try? await TextFinder.scan(in: turned) else { continue }
+            if foundWords[shot.id] == nil { foundWords[shot.id] = (scan.words, shot.orientedSize, shot.quarters) }
+        }
+    }
+
+    /// One tap on a gradient in the tray at rest: the backdrop takes it as one undo step. An edit with no backdrop
+    /// gets the remembered one's size, shadow and corners.
+    func chooseBackdropGradient(_ presetID: String) {
+        endGesture()
+        apply { document in
+            var backdrop = document.backdrop ?? Self.lastBackdrop(in: defaults) ?? Backdrop()
+            backdrop.fill = .gradient(presetID: presetID, style: .linear, swapped: false, angle: 0)
+            document.backdrop = backdrop
+        }
+        analytics.track(.backdropChosen(kind: "gradient"))
     }
 
     /// Removes the backdrop and remembers that choice, so the next new screenshot opens without one.
@@ -1183,7 +1358,10 @@ final class EditorModel {
         do {
             let turned = await Task.detached(priority: .userInitiated) { cache.orientedImage(of: shot) }.value
             guard let image = turned else { throw ImageLoadError.undecodable }
-            boxes = try await TextFinder.sensitiveBoxes(in: image)
+            let scan = try await TextFinder.scan(in: image)
+            boxes = scan.sensitive
+            // The same pass gives every word, kept for a tap on one of them.
+            foundWords[shot.id] = (scan.words, scanned, quarters)
         } catch {
             notice = EditorNotice(
                 message: "Couldn't look for private details. Open Hide and tap Find private to try again.")
@@ -1639,15 +1817,10 @@ final class EditorModel {
         addText(at: PixelPoint(x: center.x + shift.width, y: center.y + shift.height))
     }
 
-    /// Starts typing in a note, on the canvas. `inPanel` opens the Text panel first, where panels sit beside the
-    /// image. The note is lifted off the preview for the whole typing, as a drag lifts it: the canvas shows its own
+    /// Starts typing in a note, on the canvas. The note is lifted off the preview for the whole typing, as a drag lifts it: the canvas shows its own
     /// layer under the text view the words are typed in, so a letter draws the note alone and never the whole picture.
-    func editText(_ id: UUID, inPanel: Bool = false) {
+    func editText(_ id: UUID) {
         guard editingTextID != id, document.activeImage.texts.contains(where: { $0.id == id }) else { return }
-        if inPanel, panel != .text {
-            selection = .text(id)
-            panel = .text
-        }
         endGesture()
         beginGesture()
         selection = .text(id)

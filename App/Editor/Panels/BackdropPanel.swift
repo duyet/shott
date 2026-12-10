@@ -2,6 +2,9 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+/// Backdrop, in the dock's tray: Solid, Colormix or Image, then that kind's swatches. More holds the rest: a
+/// gradient's style, the image blur, the sliders, the layout of several screenshots, Recenter and the aspect. The
+/// round buttons at the edge are More and Remove.
 struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
@@ -12,7 +15,6 @@ struct BackdropPanel: View {
     @State private var photoIDs: [String]
     @State private var isSavingPhotos = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum FillKind: String, CaseIterable, Identifiable {
         case solid = "Solid", colormix = "Colormix", image = "Image"
@@ -47,30 +49,31 @@ struct BackdropPanel: View {
     private var backdrop: Backdrop { model.document.backdrop ?? Backdrop() }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Self.gap) {
-                header
-                PastelSegmented(
-                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
-
+        ToolTray {
+            if showsMore {
                 switch kind {
-                case .solid: solids
-                case .colormix: gradients
-                case .image: images
+                case .solid: EmptyView()
+                case .colormix: gradientOptions
+                case .image: imageBlur
                 }
-
                 sliders
                 if model.document.images.count > 1 { LayoutControls(model: model, isCard: false) }
                 recenter
-                if showsMore {
-                    aspect
+                aspect
+            } else {
+                PastelSegmented(
+                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
+                switch kind {
+                case .solid: solids
+                case .colormix: gradientSwatches
+                case .image: imageSwatches
                 }
             }
-            .padding(.horizontal, Self.inset)
-            .padding(.top, 20)
-            .padding(.bottom, 16)
+        } actions: {
+            TrayMoreButton(isOn: $showsMore, identifier: "backdrop.advanced")
+            BarDeleteButton(identifier: "backdrop.remove", label: "Remove") { model.removeBackdrop() }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .motion(.snappy(duration: 0.2), value: showsMore)
         .onAppear {
             kind = FillKind(backdrop.fill)
             photoIDs = PhotoBackdropStore.shared.list()
@@ -87,17 +90,10 @@ struct BackdropPanel: View {
 
     /// One 8 point rhythm between the rows, so the three main sliders fit above the fold.
     private static let gap: CGFloat = 8
-    private static let inset: CGFloat = 16
+    /// The swatch rows have the tray's own edge, so they bleed through no padding.
+    private static let inset: CGFloat = 0
     /// How many photos one pick can add.
     private static let pickLimit = 6
-
-    private var header: some View {
-        PanelHeader(title: Theme.headline("Pick a ", bold: "backdrop")) {
-            PanelPillButton(title: "Remove", role: .destructive) { model.removeBackdrop() }
-                .accessibilityIdentifier("backdrop.remove")
-            PanelDoneButton { model.panel = nil }
-        }
-    }
 
     private var kindBinding: Binding<FillKind> {
         Binding(
@@ -208,7 +204,7 @@ struct BackdropPanel: View {
                 LazyHStack(spacing: 2) {
                     content
                 }
-                .padding(.horizontal, Self.inset - Self.swatchRing)
+                .padding(.horizontal, max(Self.inset - Self.swatchRing, 0))
             }
             .scrollIndicators(.hidden)
             .onAppear {
@@ -219,48 +215,49 @@ struct BackdropPanel: View {
         .padding(.horizontal, -Self.inset)
     }
 
-    private var gradients: some View {
-        VStack(spacing: Self.gap) {
-            swatchRow(selected: currentGradient?.presetID) {
-                ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
-                    gradientSwatch(preset, index: index)
-                }
+    private var gradientSwatches: some View {
+        swatchRow(selected: currentGradient?.presetID) {
+            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
+                gradientSwatch(preset, index: index)
             }
-            .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
-
-            HStack(spacing: Self.gap) {
-                PastelSegmented(
-                    options: [
-                        (value: GradientStyle.linear, title: "Linear"), (value: GradientStyle.mesh, title: "Mesh"),
-                    ],
-                    selection: Binding(
-                        get: { currentGradient?.style ?? .linear },
-                        set: { style in updateGradient { $0.style = style } })
-                )
-                .frame(maxWidth: 180)
-
-                Spacer(minLength: 0)
-
-                Button {
-                    updateGradient { $0.swapped.toggle() }
-                } label: {
-                    RoundIcon(symbol: "arrow.left.arrow.right")
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("Swap colors")
-                .accessibilityIdentifier("gradient.swap")
-
-                Button {
-                    updateGradient { $0.angle = ($0.angle + 45).truncatingRemainder(dividingBy: 360) }
-                } label: {
-                    RoundIcon(symbol: "arrow.clockwise")
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("Rotate 45 degrees")
-                .accessibilityIdentifier("gradient.rotate")
-            }
-            .disabled(currentGradient == nil)
         }
+        .sensoryFeedback(.selection, trigger: currentGradient?.presetID)
+    }
+
+    /// Linear or Mesh, Swap and Rotate, behind More.
+    private var gradientOptions: some View {
+        HStack(spacing: Self.gap) {
+            PastelSegmented(
+                options: [
+                    (value: GradientStyle.linear, title: "Linear"), (value: GradientStyle.mesh, title: "Mesh"),
+                ],
+                selection: Binding(
+                    get: { currentGradient?.style ?? .linear },
+                    set: { style in updateGradient { $0.style = style } })
+            )
+            .frame(maxWidth: 180)
+
+            Spacer(minLength: 0)
+
+            Button {
+                updateGradient { $0.swapped.toggle() }
+            } label: {
+                RoundIcon(symbol: "arrow.left.arrow.right")
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityLabel("Swap colors")
+            .accessibilityIdentifier("gradient.swap")
+
+            Button {
+                updateGradient { $0.angle = ($0.angle + 45).truncatingRemainder(dividingBy: 360) }
+            } label: {
+                RoundIcon(symbol: "arrow.clockwise")
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityLabel("Rotate 45 degrees")
+            .accessibilityIdentifier("gradient.rotate")
+        }
+        .disabled(currentGradient == nil)
     }
 
     private func gradientSwatch(_ preset: GradientPreset, index: Int) -> some View {
@@ -315,35 +312,36 @@ struct BackdropPanel: View {
     }
 
     /// Your photo first, then the photos Shott remembers, then the bundled wallpapers.
-    private var images: some View {
-        VStack(alignment: .leading, spacing: Self.gap) {
-            swatchRow(selected: currentPhotoID ?? currentWallpaperID) {
-                PhotosPicker(
-                    selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
-                    matching: .images
-                ) { yourPhotoTile }
-                .buttonStyle(.plain)
-                .disabled(isSavingPhotos)
-                .accessibilityLabel("Your photo")
-                .accessibilityIdentifier("backdrop.photo.pick")
-                ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
-                ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
-            }
-            .sensoryFeedback(.selection, trigger: currentWallpaperID ?? currentPhotoID)
-
-            SliderCell(
-                title: "Image Blur", identifier: "backdrop.slider.blur",
-                value: Binding(
-                    get: { backdrop.fill.imageBlur ?? 0 },
-                    set: { blur in
-                        model.apply { document in
-                            guard let fill = document.backdrop?.fill else { return }
-                            document.backdrop?.fill = fill.settingImageBlur(blur)
-                        }
-                    }), model: model
-            )
-            .disabled(backdrop.fill.imageBlur == nil)
+    private var imageSwatches: some View {
+        swatchRow(selected: currentPhotoID ?? currentWallpaperID) {
+            PhotosPicker(
+                selection: $pickedItems, maxSelectionCount: Self.pickLimit, selectionBehavior: .ordered,
+                matching: .images
+            ) { yourPhotoTile }
+            .buttonStyle(.plain)
+            .disabled(isSavingPhotos)
+            .accessibilityLabel("Your photo")
+            .accessibilityIdentifier("backdrop.photo.pick")
+            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in photoTile(id, index: index) }
+            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id) }
         }
+        .sensoryFeedback(.selection, trigger: currentWallpaperID ?? currentPhotoID)
+    }
+
+    /// One blur for every image backdrop, behind More.
+    private var imageBlur: some View {
+        SliderCell(
+            title: "Image Blur", identifier: "backdrop.slider.blur",
+            value: Binding(
+                get: { backdrop.fill.imageBlur ?? 0 },
+                set: { blur in
+                    model.apply { document in
+                        guard let fill = document.backdrop?.fill else { return }
+                        document.backdrop?.fill = fill.settingImageBlur(blur)
+                    }
+                }), model: model
+        )
+        .disabled(backdrop.fill.imageBlur == nil)
     }
 
     /// Saves every picked photo, one at a time to keep one decoded photo in memory, and makes the first one picked the
@@ -457,7 +455,7 @@ struct BackdropPanel: View {
             set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
-    /// Size, Inset, Shadow and Corners cover most backdrops. The rest waits behind More.
+    /// Size, Inset, Shadow, Corners and Outer corners, behind More.
     private var sliders: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -475,29 +473,9 @@ struct BackdropPanel: View {
                     model: model)
             }
             GridRow {
-                Button {
-                    withAnimation(reduceMotion ? nil : .snappy) { showsMore.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("More")
-                        Image(systemName: "chevron.down")
-                            .rotationEffect(.degrees(showsMore ? 180 : 0))
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: Theme.target)
-                    .background(EditorTool.backdrop.pastel.color, in: .capsule)
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .gridCellAnchor(.bottom)
-                .accessibilityValue(showsMore ? "Expanded" : "Collapsed")
-                .accessibilityIdentifier("backdrop.advanced")
-                if showsMore {
-                    SliderCell(
-                        title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
-                        model: model)
-                }
+                SliderCell(
+                    title: "Outer corners", identifier: "backdrop.slider.outerRadius", value: value(\.outerRadius),
+                    model: model)
             }
         }
     }

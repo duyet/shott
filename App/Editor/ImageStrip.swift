@@ -24,8 +24,10 @@ enum PickedPhotos {
 struct ImageStrip: View {
     let model: EditorModel
     @Binding var showsLayout: Bool
-    /// A row above the tool bar, or a column beside the tools on a phone on its side.
+    /// A row in the dock's tray, or a column.
     var axis: Axis = .horizontal
+    /// A card of its own, or a plain row inside the dock's tray.
+    var isCard = true
 
     @State private var replacing: UUID?
     @State private var replacement: PhotosPickerItem?
@@ -33,7 +35,7 @@ struct ImageStrip: View {
     var body: some View {
         let images = model.document.images
         let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
-        ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
+        let strip = ScrollView(axis == .horizontal ? .horizontal : .vertical, showsIndicators: false) {
             stack {
                 layoutButton
                 ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
@@ -44,11 +46,18 @@ struct ImageStrip: View {
                         .accessibilityIdentifier("strip.add")
                 }
             }
-            .padding(6)
+            .padding(isCard ? 6 : 0)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .fixedSize(horizontal: axis == .horizontal, vertical: axis == .vertical)
-        .floatingCard(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        Group {
+            if isCard {
+                strip
+                    .fixedSize(horizontal: axis == .horizontal, vertical: axis == .vertical)
+                    .floatingCard(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            } else {
+                strip
+            }
+        }
         .photosPicker(
             isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }),
             selection: $replacement, matching: .images, preferredItemEncoding: .current
@@ -131,9 +140,6 @@ struct ImageStrip: View {
 struct AddImagesButton: View {
     let model: EditorModel
     let symbol: String
-    /// No ground of its own, for the top bar, where it sits on a card like its neighbors. The strip's keeps its soft
-    /// ground.
-    var isPlain = false
 
     @State private var picked: [PhotosPickerItem] = []
 
@@ -147,7 +153,7 @@ struct AddImagesButton: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .frame(width: Theme.target, height: Theme.target)
-                .background(isPlain ? Color.clear : Theme.softFill, in: Circle())
+                .background(Theme.softFill, in: Circle())
                 .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())

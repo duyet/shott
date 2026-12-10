@@ -1,47 +1,40 @@
 import SwiftUI
 
-/// Draw: Pen, Marker and Eraser in one row of nibs, then what the current one takes. While it is open a drag on the
-/// image draws a line, or erases. How a line looks uses the same inline controls as its own bar on the image. Arrows
-/// have their own tool (`ArrowPanel`).
+/// Draw, in the dock's tray: Pen, Marker and Eraser in one row of nibs, then the colors of the current one
+/// (`StrokeStyleOptions`). More holds the width. While it is open a drag on the image draws a line, or erases. The
+/// round buttons at the edge are More, and Delete while a line is picked. Arrows have their own tool (`ArrowPanel`).
 struct DrawPanel: View {
     let model: EditorModel
 
     @State private var showsColors = false
+    @State private var showsMore = false
+
+    private var isErasing: Bool { model.drawMode == .eraser }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                PanelHeader(title: Theme.headline("Draw ", bold: "on it")) {
-                    if model.selectedStroke != nil {
-                        PanelPillButton(title: "Delete", role: .destructive) { model.deleteSelectedStroke() }
-                            .accessibilityIdentifier("stroke.delete")
-                    }
-                    PanelDoneButton { model.panel = nil }
-                }
-
-                DrawModeRow(model: model)
-
-                switch model.drawMode {
-                case .pen, .marker:
-                    StrokeStyleOptions(model: model, showsColors: $showsColors)
-                case .eraser:
-                    EmptyView()
-                }
-
-                Text(model.drawMode.hint(hasBackdrop: model.document.backdrop != nil))
-                    .font(.footnote)
-                    .opacity(Theme.mutedOpacity)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("draw.hint")
+        ToolTray(isWide: showsColors && !isErasing) {
+            if isErasing {
+                DrawModeRow(model: model, height: Theme.target)
+                hint
+            } else {
+                if !showsColors, !showsMore { DrawModeRow(model: model, height: Theme.target) }
+                StrokeStyleOptions(model: model, showsColors: $showsColors, showsMore: showsMore)
+                if showsMore, !showsColors { hint }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
-            .padding(.bottom, 16)
+        } actions: {
+            if !isErasing { TrayMoreButton(isOn: $showsMore, identifier: "draw.more") }
+            if model.selectedStroke != nil {
+                BarDeleteButton(identifier: "stroke.delete") { model.deleteSelectedStroke() }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .motion(.snappy, value: model.selectedStrokeID)
-        .motion(.snappy, value: model.drawMode)
-        .motion(.snappy, value: showsColors)
+        .motion(.snappy(duration: 0.2), value: model.selectedStrokeID)
+        .motion(.snappy(duration: 0.2), value: model.drawMode)
+        .motion(.snappy(duration: 0.2), value: showsColors)
+        .motion(.snappy(duration: 0.2), value: showsMore)
         .onChange(of: model.drawMode) { showsColors = false }
+    }
+
+    private var hint: some View {
+        TrayHint(text: model.drawMode.hint(hasBackdrop: model.document.backdrop != nil), identifier: "draw.hint")
     }
 }

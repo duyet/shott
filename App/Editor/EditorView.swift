@@ -2,8 +2,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The editor sits on the same warm page as Home: Back on the left, export on the right, and one compact bottom bar
-/// with the six tools and Copy. A drag on the image hides an area. Hold a word to copy it.
+/// The editor sits on the same warm page as Home (docs/design/one-thumb.md). The picture has the room. Under it is
+/// one action row: Back, Undo, Redo, More and the coral Copy. A tap on bare picture brings up the dock, a solid card
+/// over the lower part of the picture with a two-row tray above the six tools, and another tap folds it away. A tap
+/// on a word hides it, a drag hides an area, and a hold on a word copies it. Nothing opens as a sheet.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -11,7 +13,10 @@ struct EditorView: View {
     @State private var isCopying = false
     @State private var isSaving = false
     @State private var didCopy = false
-    @State private var showsStack = false
+    /// The tray shows More's actions, or the recent edits, in place of a tool's options.
+    @State private var extra: ExtraTray?
+    /// Whether the dock was up before More opened, so closing More leaves it as it was.
+    @State private var dockWasShown = false
     @State private var isSwitching = false
     @State private var successCount = 0
     @State private var failureCount = 0
@@ -23,17 +28,16 @@ struct EditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The text size as a multiplier, so the sheets and the bar keep up with Dynamic Type.
+    /// The text size as a multiplier. The tray is a little taller with larger text.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
-    @ScaledMetric(relativeTo: .body) private var stackSheetHeight: CGFloat = 236
     @AppStorage(SettingKey.drawHint, store: SharedContainer.defaults) private var didShowDrawHint = false
     @AppStorage(SettingKey.backdropMarksHint, store: SharedContainer.defaults) private var didShowBackdropMarksHint =
         false
-    /// The bar's width, which decides whether the tools show their names and Copy its word.
+    /// The dock's width, which decides whether the tools show their names.
     @State private var barWidth: CGFloat = 0
-    /// The top bar's height, so a notice sits right under it at any text size.
-    @State private var topBarHeight: CGFloat = 52
-    /// The height the left column has on a phone on its side. The keyboard can make it shorter than the column.
+    /// How much of the canvas the dock covers from the bottom while it is up.
+    @State private var dockCover: CGFloat = TrayMetrics.height + 70
+    /// The height the action column has on a phone on its side. The keyboard can make it shorter than the column.
     @State private var railHeight: CGFloat = 0
     @Environment(\.layoutStyle) private var layout
     private let onClose: () -> Void
@@ -58,34 +62,32 @@ struct EditorView: View {
                         .transition(.opacity)
                 }
             }
-            .overlay(alignment: noticeAlignment) { toastView }
-            .overlay(alignment: noticeAlignment) { textResultBar }
+            .overlay(alignment: .top) { toastView }
+            .overlay(alignment: .top) { textResultBar }
             .onChange(of: model.notice) { _, notice in
                 if let notice { show(Toast(message: notice.message, symbol: "info.circle.fill")) }
             }
             .onChange(of: model.panel) { _, panel in
                 // A toast written for the bare editor, such as the first-run hint, is wrong over a tool.
-                // Beside the image, a tool takes the stack's place.
                 if panel != nil {
                     toast = nil
-                    showsStack = false
                     showsLayout = false
                 }
                 if let panel { showBackdropMarksHintOnce(for: panel) }
             }
-            .onChange(of: showsStack) { _, shows in
-                // The first-run hint is about the image, which the stack covers.
-                if shows { toast = nil }
+            .onChange(of: model.trayTool) { _, tool in
+                // A tool's options, or those of what was just picked, take the tray from More.
+                if tool != nil { extra = nil }
             }
-            .onChange(of: isPhotosAccessDenied) { _, denied in
-                // An alert cannot show while a tool's sheet is up. Close it, then ask again.
-                guard denied, model.panel != nil else { return }
-                model.panel = nil
-                isPhotosAccessDenied = false
-                Task {
-                    try? await Task.sleep(for: .milliseconds(600))
-                    isPhotosAccessDenied = true
-                }
+            .onChange(of: model.showsDock) { _, shows in
+                // A tap on bare picture folds the dock away, More's tray with it.
+                if !shows { extra = nil }
+            }
+            .onAppear {
+                // UI tests drive the tools, so they open with the dock up. `-dockAtRest` keeps it folded, as it is
+                // for everyone else.
+                let arguments = ProcessInfo.processInfo.arguments
+                if arguments.contains("-uitest"), !arguments.contains("-dockAtRest") { model.showsDock = true }
             }
             .onChange(of: model.recognized) { _, copy in
                 guard let copy else { return }
@@ -117,33 +119,21 @@ struct EditorView: View {
                 }
                 guard !Task.isCancelled else { return }
                 showDrawHintOnce()
+                // A reopened edit, or a new one with auto-hide off, has had no look. Its words are read once, so a tap
+                // on a word hides it there too. Nothing is hidden by this.
+                if !EditorModel.isMemoryLow { await model.readWords() }
             }
             .motion(.snappy, value: model.panel)
             .motion(.snappy, value: coach)
             .motion(.snappy, value: model.selection)
-            .sheet(item: sheetPanel) { slot in
-                panel(for: slot.tool)
-                    .foregroundStyle(Theme.ink)
-                    .presentationDetents([.height(slot.tool.panelHeight(scale: textScale))])
-                    .presentationBackgroundInteraction(
-                        .enabled(upThrough: .height(slot.tool.panelHeight(scale: textScale)))
-                    )
-                    .presentationBackground(Theme.page)
-                    .presentationDragIndicator(.visible)
-                    .tint(Theme.ink)
-            }
-            .sheet(isPresented: sheetStack) {
-                recentStack
-                    .foregroundStyle(Theme.ink)
-                    .presentationDetents([.height(min(stackSheetHeight, 360))])
-                    .presentationBackground(Theme.page)
-                    .presentationDragIndicator(.visible)
-                    .tint(Theme.ink)
-            }
+            .motion(.snappy, value: dockIsShown)
+            .motion(.snappy, value: extra)
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
+            // A tap that hides a word answers with a light tap.
+            .sensoryFeedback(.impact(weight: .light), trigger: model.wordsHiddenByTap)
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
                 if SharedContainer.isExtension {
                     Button("OK", role: .cancel) {}
@@ -160,153 +150,226 @@ struct EditorView: View {
 
     // MARK: Arrangement
 
-    /// The image with its controls around it, arranged for the space there is (`LayoutStyle`).
+    /// The picture fills the screen above the action row (beside it on a phone on its side) and keeps that frame from
+    /// open to Copy. The dock comes up over its lower part and changes no layout under it; the canvas pans what is
+    /// picked out from under the dock (`EditorCanvas.cover`).
     @ViewBuilder private var arranged: some View {
-        let canvas = EditorCanvas(model: model).id(ObjectIdentifier(model))
+        let canvas = EditorCanvas(model: model, cover: dockIsShown ? dockCover : 0).id(ObjectIdentifier(model))
+            .overlay(alignment: .top) {
+                // A notice takes the top edge, so the size steps aside for it.
+                OutputSizeLabel(size: model.outputSize)
+                    .padding(.top, 2)
+                    .opacity(toast == nil && model.recognized == nil ? 1 : 0)
+            }
         switch layout {
-        case .stacked:
+        case .stacked, .wide:
             canvas
-                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
-                .safeAreaInset(edge: .top, spacing: 0) { topBar }
-                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+                .overlay(alignment: .bottom) { dock }
+                .safeAreaInset(edge: .bottom, spacing: 0) { actionRow }
         case .rail:
             canvas
-                .overlay(alignment: .bottom) {
-                    // A notice takes the bottom edge here, so the size steps aside for it.
-                    sizeLabel.padding(.bottom, 4).opacity(toast == nil && model.recognized == nil ? 1 : 0)
-                }
-                .safeAreaInset(edge: .leading, spacing: 0) { controlRail }
-                .safeAreaInset(edge: .trailing, spacing: 0) {
-                    if hasSideContent {
-                        sidePanel
-                    } else {
-                        HStack(spacing: 0) {
-                            if showsStrip {
-                                VStack(spacing: 8) {
-                                    if showsLayout { LayoutControls(model: model, axis: .vertical) }
-                                    ImageStrip(model: model, showsLayout: $showsLayout, axis: .vertical)
-                                }
-                                .frame(maxHeight: .infinity)
-                                .padding(.leading, 8)
-                            }
-                            toolRail
-                        }
-                    }
-                }
-        case .wide:
-            canvas
-                .overlay(alignment: .bottom) { sizeLabel.padding(.bottom, 4) }
-                .safeAreaInset(edge: .top, spacing: 0) { topBar }
-                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-                .safeAreaInset(edge: .trailing, spacing: 0) { sidePanel }
+                .overlay(alignment: .bottomTrailing) { dock }
+                .safeAreaInset(edge: .trailing, spacing: 0) { actionRail }
         }
     }
 
-    /// The open tool's sheet, only where panels do not open beside the image. Turning the phone moves an open panel
-    /// between the sheet and the column, so the sheet closing for that reason leaves the tool open. While a note's
-    /// words are typed on the canvas the sheet steps aside, so the picture keeps the room above the keyboard, and the
-    /// tool stays open.
-    private var sheetPanel: Binding<SheetSlot?> {
-        Binding(
-            get: { layout.panelsBeside || model.isEditingText ? nil : model.panel.map(SheetSlot.init) },
-            set: { if !layout.panelsBeside, !model.isEditingText { model.panel = $0?.tool } })
+    /// Notices sit at the top of the picture, under the output size.
+    private var noticeInset: CGFloat { 28 }
+
+    // MARK: Dock
+
+    /// The tray More opens from the action row.
+    private enum ExtraTray: Equatable {
+        case more, recent
     }
 
-    private var sheetStack: Binding<Bool> {
-        Binding(
-            get: { showsStack && !layout.panelsBeside },
-            set: { if !layout.panelsBeside { showsStack = $0 } })
+    /// The dock is up when it was asked for with a tap on bare picture, while a tool is open, while a box, a line,
+    /// an arrow or a note is picked, and while More is open.
+    private var dockIsShown: Bool { model.dockIsShown || extra != nil }
+
+    /// The tray is two rows at the standard text sizes and a little taller with larger text, where it shows about one
+    /// row and scrolls to the rest.
+    private var trayHeight: CGFloat { TrayMetrics.height * min(max(textScale, 1), 1.3) }
+
+    /// The layout card opens from the strip in the tray, above the dock.
+    private var showsLayoutCard: Bool {
+        showsLayout && model.trayTool == nil && extra == nil && model.document.images.count > 1
     }
 
-    private var hasSideContent: Bool { model.panel != nil || showsStack }
-
-    /// A tool's panel, or the stack of recent edits, in a column beside the image on `Theme.page`, like a sheet
-    /// docked to the side.
-    @ViewBuilder private var sidePanel: some View {
-        if hasSideContent {
-            let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+    /// The tray and the six tools: one card under the picture, 440 points wide at most. On a phone on its side the
+    /// tools run down the trailing edge with the tray beside them. While a note's words are typed the tools step
+    /// aside, so the picture keeps more of the room above the keyboard.
+    @ViewBuilder private var dock: some View {
+        if dockIsShown {
             Group {
-                if let tool = model.panel {
-                    panel(for: tool)
+                if layout == .rail {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        coveringColumn { trayCard }
+                        if !model.isEditingText { toolRail }
+                    }
+                    .padding(.trailing, 4)
                 } else {
-                    recentStack
+                    coveringColumn { dockCard }
+                        .padding(.horizontal, 16)
                 }
             }
-            .frame(width: LayoutStyle.panelWidth)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background(Theme.page, in: shape)
-            .clipShape(shape)
-            .overlay { shape.stroke(Theme.hairline, lineWidth: 1) }
-            .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
-            .padding(8)
-            .motionTransition(.move(edge: .trailing).combined(with: .opacity))
+            .padding(.bottom, 8)
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
-    private var recentStack: some View {
-        RecentStackSheet(
-            edits: model.recentEdits, currentID: model.recentID, onPick: switchTo,
-            onDone: { showsStack = false }
-        )
-    }
-
-    /// Notices sit under the top bar. On a phone on its side the controls are at the sides and the top of the image
-    /// is the screenshot's title, so they come in from the bottom edge instead.
-    private var noticeEdge: Edge { layout == .rail ? .bottom : .top }
-    private var noticeAlignment: Alignment { layout == .rail ? .bottom : .top }
-    private var noticeInset: CGFloat { layout == .rail ? 8 : topBarHeight + 8 }
-
-    // MARK: Top bar
-
-    private var topBar: some View {
-        HStack(spacing: 8) {
-            backButton
-
-            if model.hasOtherRecentEdits { stackButton }
-            if model.document.images.count == 1, model.canAddImages { addImagesButton }
-
-            history(.horizontal)
-
-            Spacer(minLength: 0)
-
-            exportMenu
-                .accessibilityLabel("Share, save or copy")
-                .accessibilityIdentifier("export.share")
+    /// The part of the dock that lies over the bottom of the picture, measured for the canvas.
+    private func coveringColumn(@ViewBuilder card: () -> some View) -> some View {
+        VStack(spacing: 8) {
+            if showsLayoutCard {
+                LayoutControls(model: model)
+                    .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            card()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        // Every control is a 44 point circle. Past this size its symbol would outgrow it.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .motion(.snappy, value: showsLayoutCard)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
-            topBarHeight = $0
+            dockCover = $0 + 8
         }
     }
 
-    /// The top bar's controls in a column, where the height is short. The keyboard can leave it less room than it
-    /// needs, so it scrolls then instead of running off the top.
-    private var controlRail: some View {
+    private var tray: some View {
+        trayContent
+            .frame(maxWidth: .infinity)
+            .frame(height: trayHeight)
+            .clipped()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("editor.tray")
+    }
+
+    /// What the tray holds: More's actions or the recent edits, else the options of the open tool or of what is
+    /// picked, else the tray at rest.
+    @ViewBuilder private var trayContent: some View {
+        switch extra {
+        case .more?:
+            MoreTray(model: model, onSave: save, onRecent: { extra = .recent }) { shareLink }
+        case .recent?:
+            RecentTray(edits: model.recentEdits, currentID: model.recentID, onPick: switchTo)
+        case nil:
+            if let tool = model.trayTool {
+                panel(for: tool)
+            } else {
+                ReadyTray(model: model, showsLayout: $showsLayout)
+            }
+        }
+    }
+
+    /// The names fit from a 324 point dock (an iPhone SE).
+    private var showsToolLabels: Bool { barWidth >= 324 && !dynamicTypeSize.isAccessibilitySize }
+    /// A tap during Copy's "Copied" or while another edit opens would open a tool over the way out.
+    private var toolsEnabled: Bool { !(isCopying || didCopy || isSwitching) }
+
+    /// The tray over the six tools, in one card. The card's measured width decides the names: the tools share the
+    /// width, so a ViewThatFits would always pick the names, and with the tools inside one SwiftUI's async renderer
+    /// ran their main-actor ForEach off the main thread and the app trapped on iPad.
+    private var dockCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        return VStack(spacing: 0) {
+            tray
+            if !model.isEditingText {
+                Rectangle()
+                    .fill(Theme.hairline)
+                    .frame(height: 1)
+                EditorTools(model: model, coach: $coach, showsLabels: showsToolLabels, isEnabled: toolsEnabled)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 3)
+            }
+        }
+        .frame(maxWidth: LayoutStyle.barWidth)
+        .clipShape(shape)
+        .floatingCard(shape)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            barWidth = $0
+        }
+    }
+
+    /// The tray alone in a card, beside the tools on a phone on its side.
+    private var trayCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return
+            tray
+            .frame(width: LayoutStyle.trayWidth)
+            .clipShape(shape)
+            .floatingCard(shape)
+    }
+
+    /// The tools in a column, where the height is short. The symbols stand alone, and a hold names them.
+    private var toolRail: some View {
+        EditorTools(model: model, coach: $coach, axis: .vertical, showsLabels: false, isEnabled: toolsEnabled)
+            .padding(.vertical, 6)
+            .frame(width: 56)
+            .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    /// A tool's options, as the rows of the tray.
+    @ViewBuilder private func panel(for tool: EditorTool) -> some View {
+        switch tool {
+        case .backdrop:
+            BackdropPanel(model: model) { message, symbol in
+                show(Toast(message: message, symbol: symbol))
+            }
+        case .crop:
+            CropPanel(model: model)
+        case .redact:
+            RedactPanel(model: model)
+        case .draw:
+            DrawPanel(model: model)
+        case .arrow:
+            ArrowPanel(model: model)
+        case .text:
+            TextPanel(model: model)
+        }
+    }
+
+    // MARK: Action row
+
+    /// Always on screen, under the picture: Back, Undo and Redo, More, and Copy in the bottom right corner, where
+    /// Home has Paste. It rides above the keyboard, so Copy stays one tap away while a note is typed.
+    private var actionRow: some View {
+        HStack(spacing: 8) {
+            backButton
+            history(.horizontal)
+            moreButton
+            copyButton
+        }
+        .frame(maxWidth: LayoutStyle.barWidth)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        // Every control is a 44 point circle. Past this size its symbol would outgrow it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// The action row as a column at the trailing edge, where the height is short, with Copy at the bottom. The
+    /// keyboard can leave it less room than it needs, so it scrolls then instead of running off the top.
+    private var actionRail: some View {
         ScrollView {
             VStack(spacing: 8) {
                 backButton
-                if model.hasOtherRecentEdits { stackButton }
-                if model.document.images.count == 1, model.canAddImages { addImagesButton }
                 history(.vertical)
+                moreButton
                 Spacer(minLength: 0)
-                exportMenu
-                    .accessibilityLabel("Share, save or copy")
-                    .accessibilityIdentifier("export.share")
+                copyButton
             }
-            .padding(.leading, 8)
+            .padding(.horizontal, 6)
             .padding(.vertical, 8)
-            // Export sits at the bottom whenever the column fits.
+            // Copy sits at the bottom whenever the column fits.
             .frame(minHeight: railHeight)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-        .frame(width: Theme.target + 8)
+        .frame(width: 68)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
@@ -339,57 +402,117 @@ struct EditorView: View {
         .floatingCard(Capsule())
     }
 
-    /// Jumps to another recent edit without going back to Home. It shows only when there is one to jump to.
-    private var stackButton: some View {
-        Button {
-            // One sheet at a time: an open tool closes before the stack shows.
-            model.panel = nil
-            Task {
-                await model.reloadRecentEdits()
-                showsStack = true
-            }
-        } label: {
-            Image(systemName: "square.stack")
+    private func historyButton(
+        _ symbol: String, label: String, isEnabled: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.body.weight(.semibold))
+                .frame(width: Theme.target, height: Theme.target)
+                .contentShape(.rect)
+                .opacity(isEnabled ? 1 : 0.6)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityLabel(label)
+    }
+
+    /// More swaps the tray for Share, Save to Photos, Add a screenshot and Recent edits. A second tap puts the tray
+    /// back, and the dock as it was.
+    private var moreButton: some View {
+        let isOn = extra != nil
+        return Button(action: toggleMore) {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.bold))
+                .foregroundStyle(isOn ? Theme.page : Theme.ink)
                 .frame(width: 44, height: 44)
+                .background {
+                    if isOn { Circle().fill(Theme.ink) }
+                }
                 .floatingCard(Circle())
                 .contentShape(.circle)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("Recent edits")
-        .accessibilityIdentifier("editor.stack")
+        .disabled(!toolsEnabled)
+        .accessibilityLabel("More")
+        .accessibilityHint("Share, save, add a screenshot and recent edits")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("editor.more")
     }
 
-    /// With one screenshot, "+" beside the stack adds more. With two or more the strip takes its place.
-    private var addImagesButton: some View {
-        AddImagesButton(model: model, symbol: "photo.badge.plus", isPlain: true)
-            .floatingCard(Circle())
-            .accessibilityIdentifier("editor.addImages")
+    private func toggleMore() {
+        if extra != nil {
+            extra = nil
+            model.showsDock = dockWasShown
+            return
+        }
+        dockWasShown = model.showsDock
+        model.closeTray()
+        model.showsDock = true
+        toast = nil
+        extra = .more
+        // The Recent button shows only when there is another edit to jump to.
+        Task { await model.reloadRecentEdits() }
     }
 
-    /// The strip shows with two or more screenshots while no tool is open. The share extension edits one.
-    private var showsStrip: Bool { model.document.images.count > 1 && model.panel == nil && !model.isEditingText }
-
-    private var sizeLabel: some View {
-        let size = model.outputSize
-        return Text(verbatim: "\(size.width) × \(size.height)")
-            .font(.caption2.weight(.medium).monospacedDigit())
-            .foregroundStyle(Theme.ink.opacity(Theme.mutedOpacity))
-            .contentTransition(.numericText())
-            .motion(.snappy, value: size)
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            // A zoomed picture can run under the label, so it keeps a ground of its own.
-            .background(Theme.page.opacity(0.85), in: .capsule)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .allowsHitTesting(false)
-            .accessibilityLabel(Text(verbatim: "Output size \(size.width) by \(size.height) pixels"))
-            .accessibilityIdentifier("editor.size")
+    /// Copy is the fastest way out and the one coral control: it renders at full resolution, so it shows progress and
+    /// ignores repeat taps. On a phone on its side it is a round button with the symbol alone.
+    private var copyButton: some View {
+        let isRound = layout == .rail
+        return Button {
+            copy()
+        } label: {
+            HStack(spacing: 8) {
+                if isCopying {
+                    ProgressView()
+                        .tint(Theme.onAccent)
+                } else {
+                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc.fill")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                if !isRound { Text(didCopy ? "Copied" : "Copy") }
+            }
+            .font(Theme.title(.headline))
+            .foregroundStyle(Theme.onAccent)
+            .frame(maxWidth: isRound ? 56 : .infinity, minHeight: 56)
+            .background {
+                Capsule()
+                    .fill(Theme.accent)
+                    .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 5)
+            }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(isCopying)
+        .accessibilityLabel(didCopy ? "Copied" : "Copy")
+        .accessibilityIdentifier("export.copy")
     }
 
-    /// Done goes straight back. Edits are kept in Recent first, so leaving never loses work. This holds in the share
-    /// extension too, where Recent is the app's.
+    /// Share settles the edit before it renders, and stays off while the look for private details runs or a box is
+    /// being placed, since the edit does not have them hidden yet. Copy and Save wait inside `exportPNG`.
+    private var shareLink: some View {
+        let shot = ShotPNG(
+            settledDocument: { [model] in await model.settledDocument() },
+            render: { [model] document in try await model.pngData(of: document) },
+            onExport: { [model] in model.trackExport(.share) })
+        return ShareLink(item: shot, preview: sharePreview) {
+            TrayPillLabel(title: "Share", symbol: "square.and.arrow.up")
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
+        .accessibilityIdentifier("export.share")
+    }
+
+    private var sharePreview: SharePreview<Image, Never> {
+        if let preview = model.preview {
+            SharePreview("Screenshot", image: Image(decorative: preview, scale: 1))
+        } else {
+            SharePreview("Screenshot", image: Image(systemName: "photo"))
+        }
+    }
+
+    /// Back goes straight to Home. Edits are kept in Recent first, so leaving never loses work. This holds in the
+    /// share extension too, where Recent is the app's.
     private func close() {
         Task {
             if await model.keepEdits() || didFailToKeep { return finish() }
@@ -412,9 +535,9 @@ struct EditorView: View {
     }
 
     /// Keeps this edit in Recent when it has changes, then opens the chosen one in place. Loading runs in the store, off
-    /// the main thread, as Home's does.
+    /// the main thread, as Home's does. The dock stays as it was asked for.
     private func switchTo(_ edit: RecentEdit) {
-        showsStack = false
+        extra = nil
         guard edit.id != model.recentID, !isSwitching else { return }
         isSwitching = true
         Task {
@@ -422,183 +545,12 @@ struct EditorView: View {
             if let next = await model.switched(to: edit.id) {
                 model.trackClosed()
                 Analytics.shared.track(.editorOpened(.recent))
+                next.showsDock = dockWasShown
                 model = next
             } else {
                 failureCount += 1
                 show(Toast(message: "This edit couldn't be opened.", symbol: "exclamationmark.triangle.fill"))
             }
-        }
-    }
-
-    private func historyButton(
-        _ symbol: String, label: String, isEnabled: Bool, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .frame(width: Theme.target, height: Theme.target)
-                .contentShape(.rect)
-                .opacity(isEnabled ? 1 : 0.6)
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .accessibilityLabel(label)
-    }
-
-    private var exportMenu: some View {
-        Menu {
-            // Share settles the edit before it renders, and stays off while the look for private details runs or a box
-            // is being placed, since the edit does not have them hidden yet. Copy and Save wait inside `exportPNG`.
-            let shot = ShotPNG(
-                settledDocument: { [model] in await model.settledDocument() },
-                render: { [model] document in try await model.pngData(of: document) },
-                onExport: { [model] in model.trackExport(.share) })
-            ShareLink(item: shot, preview: sharePreview) {
-                Label("Share", systemImage: "square.and.arrow.up")
-            }
-            .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
-            Button("Save to Photos", systemImage: "square.and.arrow.down") { save() }
-                .accessibilityIdentifier("export.save")
-            Button("Copy", systemImage: "doc.on.doc") { copy() }
-        } label: {
-            Image(systemName: "square.and.arrow.up")
-                .font(.body.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .floatingCard(Circle())
-                .contentShape(.circle)
-        }
-    }
-
-    private var sharePreview: SharePreview<Image, Never> {
-        if let preview = model.preview {
-            SharePreview("Screenshot", image: Image(decorative: preview, scale: 1))
-        } else {
-            SharePreview("Screenshot", image: Image(systemName: "photo"))
-        }
-    }
-
-    // MARK: Bottom bar
-
-    /// One compact card: the six tools, each a symbol over its name, and Copy at the trailing end. A box picked on the
-    /// image gets its own bar next to it, from the canvas. Adding a box and finding private details live in the Hide
-    /// panel. While a note's words are typed on the canvas, a slim bar with Done takes the bar's place and rides above
-    /// the keyboard, so the picture keeps the rest of the room. On iPad the bar stays while a panel is open, so a tap
-    /// on another tool swaps the panel.
-    @ViewBuilder private var bottomBar: some View {
-        if model.isEditingText, !layout.panelsBeside {
-            NoteTypingBar {
-                model.finishEditingText()
-                // Done shows the note with its bar, where it is styled.
-                model.panel = nil
-            }
-            .padding(8)
-            .frame(maxWidth: LayoutStyle.barWidth)
-            .floatingCard(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-        } else if model.panel == nil || layout == .wide {
-            VStack(spacing: 8) {
-                if showsLayout, showsStrip { LayoutControls(model: model) }
-                if showsStrip { ImageStrip(model: model, showsLayout: $showsLayout) }
-                toolBar
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let panel = model.panel {
-            Color.clear
-                .frame(height: panel.panelHeight(scale: textScale))
-        }
-    }
-
-    /// The bar is a little taller at the accessibility text sizes, where the tools show larger symbols and no names.
-    private var barHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 64 : 56 }
-    /// The names fit from a 324 point bar (an iPhone SE), Copy's word from 388 points (a Plus or Pro Max phone).
-    private var showsToolLabels: Bool { barWidth >= 324 && !dynamicTypeSize.isAccessibilitySize }
-    private var showsCopyWord: Bool { barWidth >= 388 && !dynamicTypeSize.isAccessibilitySize }
-    /// A tap during Copy's "Copied" or while another edit opens would open a panel over the way out.
-    private var toolsEnabled: Bool { !(isCopying || didCopy || isSwitching) }
-
-    /// The tools and Copy in one card. The bar's measured width decides the names and Copy's word: the tools share
-    /// the width, so a ViewThatFits would always pick the word, and with the tools inside one SwiftUI's async
-    /// renderer ran their main-actor ForEach off the main thread and the app trapped on iPad.
-    private var toolBar: some View {
-        HStack(spacing: 4) {
-            EditorTools(model: model, coach: $coach, showsLabels: showsToolLabels, isEnabled: toolsEnabled)
-            copyButton(showsWord: showsCopyWord, side: dynamicTypeSize.isAccessibilitySize ? 52 : Theme.target)
-                .layoutPriority(1)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .frame(minHeight: barHeight)
-        .frame(maxWidth: LayoutStyle.barWidth)
-        .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
-        } action: {
-            barWidth = $0
-        }
-    }
-
-    /// The bar's tools and Copy in a column, where the height is short. The symbols stand alone, and a hold names
-    /// them.
-    private var toolRail: some View {
-        VStack(spacing: 8) {
-            EditorTools(model: model, coach: $coach, axis: .vertical, showsLabels: false, isEnabled: toolsEnabled)
-                .padding(.vertical, 6)
-                .frame(width: 56)
-                .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            copyButton(showsWord: false)
-        }
-        .frame(maxHeight: .infinity)
-        .padding(.horizontal, 8)
-        .motionTransition(.move(edge: .trailing).combined(with: .opacity))
-    }
-
-    /// Copy is the fastest way out: it renders at full resolution, so it shows progress and ignores repeat taps.
-    private func copyButton(showsWord: Bool, side: CGFloat = Theme.target) -> some View {
-        Button {
-            copy()
-        } label: {
-            HStack(spacing: 6) {
-                if isCopying {
-                    ProgressView()
-                        .tint(Theme.page)
-                } else {
-                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc.fill")
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                // Where the text is huge the bar has no room for the word, so the symbol stands for it.
-                if showsWord, !dynamicTypeSize.isAccessibilitySize { Text(didCopy ? "Copied" : "Copy") }
-            }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(Theme.page)
-            .padding(.horizontal, showsWord ? 14 : 0)
-            .frame(minWidth: side, minHeight: side)
-            .background(Theme.ink, in: .capsule)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .disabled(isCopying)
-        .accessibilityLabel(didCopy ? "Copied" : "Copy")
-        .accessibilityIdentifier("export.copy")
-    }
-
-    @ViewBuilder private func panel(for tool: EditorTool) -> some View {
-        switch tool {
-        case .backdrop:
-            BackdropPanel(model: model) { message, symbol in show(Toast(message: message, symbol: symbol)) }
-        case .crop:
-            CropPanel(model: model)
-        case .redact:
-            RedactPanel(model: model, onCopy: copy)
-        case .draw:
-            DrawPanel(model: model)
-        case .arrow:
-            ArrowPanel(model: model)
-        case .text:
-            TextPanel(model: model)
         }
     }
 
@@ -640,8 +592,8 @@ struct EditorView: View {
             .padding(.trailing, 8)
             .padding(.vertical, 8)
             .floatingCard(Capsule())
-            .padding(Edge.Set(noticeEdge), noticeInset)
-            .motionTransition(.move(edge: noticeEdge).combined(with: .opacity))
+            .padding(.top, noticeInset)
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
@@ -657,22 +609,22 @@ struct EditorView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .floatingCard(Capsule())
-            .padding(Edge.Set(noticeEdge), model.recognized == nil ? noticeInset : noticeInset + 56)
+            .padding(.top, model.recognized == nil ? noticeInset : noticeInset + 56)
             // A notice has nothing to tap, so a touch on it reaches the image or the control under it.
             .allowsHitTesting(false)
             // A new toast replaces the old one whole, so a message never slides in apart from its card.
             .id(toast.id)
-            .motionTransition(.move(edge: noticeEdge).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("toast")
         }
     }
 
-    /// The first time the editor opens, it says that a drag on the image hides an area.
+    /// The first time the editor opens, it says what a tap and a drag on the image do.
     private func showDrawHintOnce() {
         // With a tool open a drag does something else, so the hint waits for the next edit.
         guard !didShowDrawHint, model.panel == nil else { return }
         didShowDrawHint = true
-        show(Toast(message: "Drag on the image to hide something", symbol: "hand.draw"), for: .seconds(3))
+        show(Toast(message: EditorModel.gestureHint, symbol: "hand.draw"), for: .seconds(3))
     }
 
     /// The first time Draw, Arrow or Text opens over a backdrop, the editor says that marks can go on it too.
@@ -800,46 +752,6 @@ struct EditorView: View {
     }
 }
 
-/// The editor's stack of recent edits: thumbnails newest first, the open one outlined in the accent.
-private struct RecentStackSheet: View {
-    let edits: [RecentEdit]
-    let currentID: UUID?
-    let onPick: (RecentEdit) -> Void
-    let onDone: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PanelHeader(title: Theme.headline("Recent ", bold: "edits")) {
-                PanelDoneButton(action: onDone)
-            }
-            ScrollView(.horizontal) {
-                HStack(spacing: Theme.Space.gap) {
-                    ForEach(Array(edits.enumerated()), id: \.element.id) { index, edit in
-                        Button {
-                            onPick(edit)
-                        } label: {
-                            RecentTile(recent: edit, isCurrent: edit.id == currentID)
-                                .frame(width: 92)
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-                        .accessibilityLabel(
-                            edit.id == currentID
-                                ? "Open edit"
-                                : "Recent edit, \(edit.updatedAt.formatted(.relative(presentation: .named)))"
-                        )
-                        .accessibilityAddTraits(edit.id == currentID ? .isSelected : [])
-                        .accessibilityIdentifier("stack.\(index)")
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .padding(.horizontal, Theme.Space.page)
-        .padding(.top, 20)
-    }
-}
-
 /// The Copied confirmation: a hand-drawn check that draws itself, with two sparkles.
 private struct CopiedHUD: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -875,13 +787,6 @@ private struct CopiedHUD: View {
             .frame(width: size, height: size)
             .opacity(progress)
     }
-}
-
-/// The open tool's sheet. Its identity stays the same while the tool in it changes, so a tap on an arrow in Draw
-/// swaps the panel inside the sheet instead of closing it.
-private struct SheetSlot: Identifiable {
-    let tool: EditorTool
-    var id: Int { 0 }
 }
 
 private struct Toast: Equatable {

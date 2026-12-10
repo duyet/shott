@@ -218,60 +218,58 @@ struct NoteSizeSlider: View {
     }
 }
 
-/// How a note looks, all inline, for the note's bar and the Text panel alike: the four styles, the five fonts and
-/// the alignment, the colors and the size. The More colors dot, or a hold on a color, swaps these for the fuller set
-/// of colors until one is picked or Fewer colors is tapped. The bar passes `onEdit` and `onDelete`, which go after
-/// the styles.
+/// How a note looks, as the rows of the dock's tray: the four styles, with Edit while a note is picked, then the
+/// colors. `showsMore` gives the rows behind the tray's More: the five fonts with the alignment, and the size. A hold
+/// on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked or Fewer
+/// colors is tapped.
 struct NoteStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
+    var showsMore = false
     var onEdit: (() -> Void)?
-    var onDelete: (() -> Void)?
 
     var body: some View {
         let (style, font, _, tint, _) = model.activeText
-        VStack(spacing: 2) {
-            if showsColors {
-                RedactColorGrid(current: tint, prefix: "note") { picked in
-                    model.chooseTextTint(picked)
-                    showsColors = false
-                }
-                PanelPillButton(title: "Fewer colors") { showsColors = false }
-                    .accessibilityIdentifier("note.fewerColors")
-            } else {
-                HStack(spacing: 4) {
-                    NoteChoiceRow(
-                        choices: TextStyle.allCases, current: style, prefix: "note.style", title: { $0.title },
-                        pick: { model.chooseTextStyle($0) }
-                    ) { choice, isSelected in
-                        NoteStyleGlyph(
-                            style: choice, ink: isSelected ? Theme.page : Theme.ink,
-                            ground: isSelected ? Theme.ink : Theme.page)
-                    }
-                    if let onEdit { editButton(onEdit) }
-                    if let onDelete { BarDeleteButton(identifier: "note.delete", action: onDelete) }
-                }
-                HStack(spacing: 4) {
-                    NoteChoiceRow(
-                        choices: TextFont.allCases, current: font, prefix: "note.font", title: { $0.title },
-                        pick: { model.chooseTextFont($0) }
-                    ) { choice, isSelected in
-                        Text(verbatim: "Aa")
-                            .font(choice.glyphFont(size: 17))
-                            .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                            .accessibilityHidden(true)
-                    }
-                    NoteAlignButton(model: model)
-                }
-                RedactTintSwatches(
-                    swatches: tint.arrowSwatches, current: tint, prefix: "note",
-                    pick: { model.chooseTextTint($0) }, onMore: { showsColors = true })
-                NoteSizeSlider(model: model)
-                    .padding(.horizontal, 8)
+        if showsColors {
+            RedactColorGrid(current: tint, prefix: "note") { picked in
+                model.chooseTextTint(picked)
+                showsColors = false
             }
+            PanelPillButton(title: "Fewer colors") { showsColors = false }
+                .accessibilityIdentifier("note.fewerColors")
+        } else if showsMore {
+            HStack(spacing: 4) {
+                NoteChoiceRow(
+                    choices: TextFont.allCases, current: font, prefix: "note.font", title: { $0.title },
+                    pick: { model.chooseTextFont($0) }
+                ) { choice, isSelected in
+                    Text(verbatim: "Aa")
+                        .font(choice.glyphFont(size: 17))
+                        .foregroundStyle(isSelected ? Theme.page : Theme.ink)
+                        .accessibilityHidden(true)
+                }
+                NoteAlignButton(model: model)
+            }
+            NoteSizeSlider(model: model)
+                .padding(.horizontal, 8)
+                .frame(minHeight: Theme.target)
+        } else {
+            HStack(spacing: 4) {
+                NoteChoiceRow(
+                    choices: TextStyle.allCases, current: style, prefix: "note.style", title: { $0.title },
+                    pick: { model.chooseTextStyle($0) }
+                ) { choice, isSelected in
+                    NoteStyleGlyph(
+                        style: choice, ink: isSelected ? Theme.page : Theme.ink,
+                        ground: isSelected ? Theme.ink : Theme.page)
+                }
+                if let onEdit { editButton(onEdit) }
+            }
+            RedactTintSwatches(
+                swatches: tint.arrowSwatches, current: tint, prefix: "note",
+                pick: { model.chooseTextTint($0) }, onMore: { showsColors = true },
+                showsMore: tint.arrowSwatches.count < 6)
         }
-        .motion(.snappy(duration: 0.2), value: style)
-        .motion(.snappy(duration: 0.2), value: showsColors)
     }
 
     private func editButton(_ action: @escaping () -> Void) -> some View {
@@ -286,64 +284,5 @@ struct NoteStyleOptions: View {
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel("Edit text")
         .accessibilityIdentifier("note.edit")
-    }
-}
-
-/// Floats next to the picked note, with everything inline and nothing to open: the styles, Edit and Delete, the
-/// fonts and the alignment, the colors (the More colors dot or a hold on one opens the fuller set) and the size. The
-/// canvas places it as it places a box's bar.
-struct NoteBar: View {
-    let model: EditorModel
-    @State private var showsColors = false
-    @Environment(\.layoutStyle) private var layout
-
-    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its rows of six, or
-    /// as its colors and the More colors dot when they are more.
-    private static let gridColumns = 8
-    private static let columns = 6
-
-    var body: some View {
-        let colors = model.activeText.tint.arrowSwatches.count + 1
-        let columns = showsColors ? Self.gridColumns : max(Self.columns, colors)
-        NoteStyleOptions(
-            model: model, showsColors: $showsColors,
-            onEdit: {
-                if let id = model.selectedTextID { model.editText(id, inPanel: layout.panelsBeside) }
-            },
-            onDelete: { model.deleteSelectedText() }
-        )
-        .frame(width: CGFloat(columns) * Theme.target)
-        .padding(4)
-        .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .motion(.snappy(duration: 0.2), value: columns)
-    }
-}
-
-/// While a note's words are typed on the canvas: where they go, and Done. Under the image it takes the bar's place and
-/// rides above the keyboard; beside the image it sits at the top of the Text panel.
-struct NoteTypingBar: View {
-    let onDone: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("Type on the picture")
-                .font(.subheadline.weight(.semibold))
-                .opacity(Theme.mutedOpacity)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.leading, 8)
-            Spacer(minLength: 0)
-            Button(action: onDone) {
-                Image(systemName: "checkmark")
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(Theme.page)
-                    .frame(width: Theme.target, height: Theme.target)
-                    .background(Theme.ink, in: .circle)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(PressScaleButtonStyle())
-            .accessibilityLabel("Done typing")
-            .accessibilityIdentifier("note.doneTyping")
-        }
     }
 }

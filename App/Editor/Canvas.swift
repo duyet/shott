@@ -25,9 +25,12 @@ struct Checkerboard: View {
 }
 
 /// The rendered preview, fitted to the free space, with pinch (1–16×), pan and double-tap zoom. Where one finger draws
-/// boxes or arrows, two fingers pan.
+/// boxes or arrows, two fingers pan, and a two-finger tap undoes. The canvas keeps its frame: the dock comes up over
+/// its lower part (`cover`), and the picture moves up under it only as far as what is picked needs.
 struct EditorCanvas: View {
     let model: EditorModel
+    /// How much of the canvas the dock covers from the bottom, in points. Zero while the dock is folded away.
+    var cover: CGFloat = 0
 
     @Environment(\.displayScale) private var displayScale
     @State private var zoom: CGFloat = 1
@@ -35,9 +38,6 @@ struct EditorCanvas: View {
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
     @State private var isTwoFingerPanning = false
-    @State private var barSize = CGSize(width: 340, height: 50)
-    @State private var barOffset: CGSize = .zero
-    @State private var barOffsetAtDragStart: CGSize?
     /// The pan before a note's words were typed, put back when the typing ends.
     @State private var panBeforeTyping: CGSize?
     @Environment(\.colorScheme) private var colorScheme
@@ -54,14 +54,20 @@ struct EditorCanvas: View {
     var body: some View {
         GeometryReader { geometry in
             let area = geometry.size
+            let lift = dockLift(area: area)
             ZStack {
+                // The page around the picture. A tap on it shows the dock or folds it away, as one on bare picture.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.tapMargin() }
+                    .accessibilityHidden(true)
                 if let preview = model.preview {
                     let fitted = fittedSize(of: preview, in: area)
                     Image(preview, scale: 1, label: Text(canvasLabel))
                         .resizable()
                         .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
                         .frame(width: fitted.width, height: fitted.height)
-                        // On the image only: an identifier on a container replaces its children's, and the box bar
+                        // On the image only: an identifier on a container replaces its children's, and the boxes
                         // and handles need their own.
                         .accessibilityValue(zoom > 1 ? "Zoomed \(Int(zoom.rounded())) times" : "")
                         .accessibilityHint("Swipe up or down to zoom")
@@ -108,14 +114,17 @@ struct EditorCanvas: View {
                         )
                         .scaleEffect(zoom)
                         .offset(pan)
+                        // A transform, so the dock coming up lays nothing out again.
+                        .offset(y: lift)
+                        .motion(.snappy, value: cover)
+                        .motion(.snappy, value: model.selection)
                 } else {
                     ProgressView()
                         .controlSize(.large)
                 }
             }
             .frame(width: area.width, height: area.height)
-            // The zoomed picture stays inside the canvas, off the top bar and the status bar. The box's bar is an
-            // overlay below, so it is not clipped.
+            // The zoomed picture stays inside the canvas, off the status bar and the action row.
             .clipped()
             .contentShape(Rectangle())
             // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes, lines and notes. The
@@ -131,8 +140,12 @@ struct EditorCanvas: View {
                     isTwoFingerPanning = false
                 }
             )
-            .overlay { redactionBar(area: area) }
+            .simultaneousGesture(TwoFingerTap { model.undoByTwoFingerTap() })
             .onAppear { updatePreviewResolution(area) }
+            .onChange(of: cover) {
+                // The dock folding away takes back the room a pan had under it.
+                withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
+            }
             .onChange(of: area) {
                 updatePreviewResolution(area)
                 // The keyboard coming up makes the canvas shorter.
@@ -148,7 +161,6 @@ struct EditorCanvas: View {
                 }
             }
             .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
-            .onChange(of: model.selection) { barOffset = .zero }
         }
         // The crop view is another picture, so the zoom starts over. Hide, Draw and Text keep it.
         .onChange(of: model.isCropping) {
@@ -303,30 +315,36 @@ struct EditorCanvas: View {
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
 
-    /// The picked box's bar, the picked arrow's or the picked note's, outside the zoomed and panned view so a pinch, a pan or a double
-    /// tap on it never moves the picture. It sits next to what is picked, and its handle drags it out of the way.
-    @ViewBuilder
-    private func redactionBar(area: CGSize) -> some View {
-        if let preview = model.preview, model.panel == nil, !model.isReshaping, layoutIsShown {
-            let fitted = fittedSize(of: preview, in: area)
-            if let selected = model.selectedRedaction {
-                let box = boxFrame(selected.rect, fitted: fitted, area: area)
-                floatingBar(RedactionBar(model: model), box: box, area: area, handleID: "redact.bar.handle")
-            } else if let arrow = model.selectedArrow {
-                let box = boxFrame(pixelBounds(of: arrow), fitted: fitted, area: area)
-                floatingBar(ArrowBar(model: model), box: box, area: area, handleID: "arrow.bar.handle")
-            } else if let stroke = model.selectedStroke {
-                let size = model.document.activeImage.orientedSize
-                let bounds = StrokeGeometry.bounds(of: stroke, shortSide: Double(min(size.width, size.height)))
-                let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
-                floatingBar(StrokeBar(model: model), box: box, area: area, handleID: "stroke.bar.handle")
-            } else if let note = model.selectedText, !model.isEditingText {
-                let size = model.document.activeImage.orientedSize
-                let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds
-                let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
-                floatingBar(NoteBar(model: model), box: box, area: area, handleID: "note.bar.handle")
-            }
+    /// What is picked, as a frame in the canvas: the box, the line, the arrow or the note. Nil when nothing is.
+    private func pickedFrame(fitted: CGSize, area: CGSize) -> CGRect? {
+        guard layoutIsShown else { return nil }
+        if let selected = model.selectedRedaction {
+            return boxFrame(selected.rect, fitted: fitted, area: area)
         }
+        if let arrow = model.selectedArrow {
+            return boxFrame(pixelRect(arrow.bounds), fitted: fitted, area: area)
+        }
+        let size = model.document.activeImage.orientedSize
+        let shortSide = Double(min(size.width, size.height))
+        if let stroke = model.selectedStroke {
+            return boxFrame(
+                pixelRect(StrokeGeometry.bounds(of: stroke, shortSide: shortSide)), fitted: fitted, area: area)
+        }
+        if let note = model.selectedText {
+            return boxFrame(pixelRect(TextNoteLayout(note, shortSide: shortSide).bounds), fitted: fitted, area: area)
+        }
+        return nil
+    }
+
+    /// How far the picture moves up while the dock is over its lower part. What is picked stays in view: when it
+    /// would sit under the dock the picture moves up just enough, and no further than the dock is tall. While
+    /// cropping the picture is fitted above the dock instead, so it moves up by half the dock to sit in that room.
+    private func dockLift(area: CGSize) -> CGFloat {
+        guard cover > 0, let preview = model.preview else { return 0 }
+        if model.isCropping { return -cover / 2 }
+        guard let picked = pickedFrame(fitted: fittedSize(of: preview, in: area), area: area) else { return 0 }
+        let room = max(area.height - cover, 2 * Self.margin + 1)
+        return max(min(Self.shift(picked.minY, picked.maxY, within: room), 0), -cover)
     }
 
     /// The canvas sits above the keyboard, so the fitted picture already shows whole there. Zoomed in, the note whose
@@ -340,6 +358,7 @@ struct EditorCanvas: View {
         let size = model.document.activeImage.orientedSize
         let bounds = TextNoteLayout(note, shortSide: Double(min(size.width, size.height))).bounds
         let box = boxFrame(pixelRect(bounds), fitted: fitted, area: area)
+        // The dock's own lift covers the room it takes, so the pan answers only for the canvas itself.
         let shift = CGSize(
             width: Self.shift(box.minX, box.maxX, within: area.width),
             height: Self.shift(box.minY, box.maxY, within: area.height))
@@ -358,11 +377,6 @@ struct EditorCanvas: View {
         return 0
     }
 
-    /// The whole pixels an arrow's curve spans, for placing its bar.
-    private func pixelBounds(of arrow: Arrow) -> PixelRect {
-        pixelRect(arrow.bounds)
-    }
-
     /// The whole pixels a rectangle in image pixels covers.
     private func pixelRect(_ bounds: CGRect) -> PixelRect {
         let x = Int(bounds.minX.rounded(.down))
@@ -370,51 +384,6 @@ struct EditorCanvas: View {
         return PixelRect(
             x: x, y: y, width: max(Int(bounds.maxX.rounded(.up)) - x, 1),
             height: max(Int(bounds.maxY.rounded(.up)) - y, 1))
-    }
-
-    private func floatingBar(_ bar: some View, box: CGRect, area: CGSize, handleID: String) -> some View {
-        let center = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: barOffset)
-        return ZStack {
-            bar
-                .onGeometryChange(for: CGSize.self) {
-                    $0.size
-                } action: {
-                    barSize = $0
-                }
-                .position(center)
-            barHandle(box: box, area: area, identifier: handleID)
-                .position(x: center.x, y: center.y - barSize.height / 2)
-        }
-        .motionTransition(.scale(scale: 0.9).combined(with: .opacity))
-    }
-
-    /// The grip across the bar's top edge. The offset is stored as the clamped distance from where the bar would sit,
-    /// so dragging past an edge and back does not feel dead.
-    private func barHandle(box: CGRect, area: CGSize, identifier: String) -> some View {
-        Capsule()
-            .fill(Theme.ink.opacity(0.35))
-            .frame(width: 36, height: 5)
-            .frame(width: 44, height: 24)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                    .onChanged { value in
-                        let start = barOffsetAtDragStart ?? barOffset
-                        barOffsetAtDragStart = start
-                        let wanted = CGSize(
-                            width: start.width + value.translation.width,
-                            height: start.height + value.translation.height)
-                        let home = SelectionGeometry.barCenter(box: box, bar: barSize, area: area)
-                        let moved = SelectionGeometry.barCenter(box: box, bar: barSize, area: area, offset: wanted)
-                        barOffset = CGSize(width: moved.x - home.x, height: moved.y - home.y)
-                    }
-                    .onEnded { _ in barOffsetAtDragStart = nil }
-            )
-            .accessibilityElement()
-            .accessibilityLabel("Move controls")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: "Reset position") { barOffset = .zero }
-            .accessibilityIdentifier(identifier)
     }
 
     /// Where the active screenshot sits in the displayed render, before its tilt. The render carries the backdrop
@@ -436,9 +405,12 @@ struct EditorCanvas: View {
         return preview.width >= full.width && preview.height >= full.height
     }
 
+    /// The crop view is fitted above the dock, so its four corners are in reach. Everything else keeps its size
+    /// whether the dock is up or not.
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
+        let height = model.isCropping ? area.height - cover : area.height
         let available = CGSize(
-            width: max(area.width - 2 * Self.margin, 1), height: max(area.height - 2 * Self.margin, 1))
+            width: max(area.width - 2 * Self.margin, 1), height: max(height - 2 * Self.margin, 1))
         let scale = min(available.width / CGFloat(image.width), available.height / CGFloat(image.height))
         return CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
     }
@@ -446,12 +418,14 @@ struct EditorCanvas: View {
     private func clampedPan(_ proposed: CGSize, area: CGSize) -> CGSize {
         guard let preview = model.preview else { return .zero }
         let fitted = fittedSize(of: preview, in: area)
-        let limitX = max(0, (fitted.width * zoom - area.width) / 2 + Self.margin)
-        let limitY = max(0, (fitted.height * zoom - area.height) / 2 + Self.margin)
-        guard zoom > 1 else { return .zero }
+        let limitX = zoom > 1 ? max(0, (fitted.width * zoom - area.width) / 2 + Self.margin) : 0
+        let limitY = zoom > 1 ? max(0, (fitted.height * zoom - area.height) / 2 + Self.margin) : 0
+        // While the dock is over the lower part of the picture, two fingers can bring that part up into view.
+        let up = model.isCropping ? 0 : cover
+        guard zoom > 1 || up > 0 else { return .zero }
         return CGSize(
             width: min(max(proposed.width, -limitX), limitX),
-            height: min(max(proposed.height, -limitY), limitY))
+            height: min(max(proposed.height, -limitY - up), limitY))
     }
 
     private func updatePreviewResolution(_ area: CGSize) {
@@ -488,6 +462,8 @@ struct EditorCanvas: View {
             .onEnded {
                 // While a note is typed in, a double tap on it selects a word, and the picture stays where it is.
                 guard !model.isEditingText else { return }
+                // The first tap of the two may have hidden a word.
+                model.takeBackWordTap()
                 withAnimation(reduceMotion ? nil : .snappy) {
                     if zoom > 1 {
                         zoom = 1
@@ -555,7 +531,35 @@ private struct TwoFingerPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// With the Backdrop panel open, a drag on the screenshots slides them, together, across the backdrop. One drag is one
+/// A tap with two fingers. SwiftUI's tap cannot ask for two touches.
+private struct TwoFingerTap: UIGestureRecognizerRepresentable {
+    let action: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// The pinch and the two-finger pan start with the same two touches.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let recognizer = UITapGestureRecognizer()
+        recognizer.numberOfTouchesRequired = 2
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+        if recognizer.state == .ended { action() }
+    }
+}
+
+/// With Backdrop open, a drag on the screenshots slides them, together, across the backdrop. One drag is one
 /// undo step.
 struct BackdropMoveOverlay: View {
     let model: EditorModel

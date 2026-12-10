@@ -65,44 +65,6 @@ struct SelectionGeometryTests {
         #expect(!SelectionGeometry.isTap(CGSize(width: 8, height: 7), zoom: 1))
     }
 
-    private let area = CGSize(width: 400, height: 800)
-    private let bar = CGSize(width: 300, height: 50)
-
-    @Test func theBarSitsAboveABoxInTheMiddle() {
-        let center = SelectionGeometry.barCenter(
-            box: CGRect(x: 100, y: 400, width: 200, height: 60), bar: bar, area: area)
-        #expect(center == CGPoint(x: 200, y: 363))
-    }
-
-    @Test func theBarDropsBelowABoxAtTheTopEdge() {
-        let center = SelectionGeometry.barCenter(
-            box: CGRect(x: 100, y: 10, width: 200, height: 60), bar: bar, area: area)
-        #expect(center == CGPoint(x: 200, y: 107))
-    }
-
-    @Test func theBarStaysInsideTheAreaForABoxTallerThanIt() {
-        let center = SelectionGeometry.barCenter(
-            box: CGRect(x: 50, y: 0, width: 300, height: 900), bar: bar, area: area)
-        #expect(center.y - bar.height / 2 >= 8)
-        #expect(center.y + bar.height / 2 <= area.height - 8)
-    }
-
-    @Test func aDraggedBarCannotLeaveTheArea() {
-        let box = CGRect(x: 100, y: 400, width: 200, height: 60)
-        let lowOffset = CGSize(width: -1000, height: 1000)
-        let low = SelectionGeometry.barCenter(box: box, bar: bar, area: area, offset: lowOffset)
-        #expect(low == CGPoint(x: 158, y: 767))
-        let highOffset = CGSize(width: 1000, height: -1000)
-        let high = SelectionGeometry.barCenter(box: box, bar: bar, area: area, offset: highOffset)
-        #expect(high == CGPoint(x: 242, y: 45))
-    }
-
-    @Test func aBarWiderThanTheAreaIsCentered() {
-        let center = SelectionGeometry.barCenter(
-            box: CGRect(x: 10, y: 400, width: 50, height: 60), bar: CGSize(width: 500, height: 50), area: area)
-        #expect(center.x == 200)
-    }
-
     @Test func aMappingRoundTripsBetweenPixelsAndPoints() {
         let mapping = ImageMapping(
             imageFrame: CGRect(x: 30, y: 12, width: 300, height: 200),

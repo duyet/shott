@@ -1,38 +1,15 @@
 import SwiftUI
 
+/// Crop, in the dock's tray: the shapes to trim to, then a line of help. The round buttons at the edge are Rotate and
+/// Reset.
 struct CropPanel: View {
     let model: EditorModel
 
+    /// Nothing to put back: the crop is whole and free.
+    private var isUntouched: Bool { !model.isCropped && model.cropAspect == .free }
+
     var body: some View {
-        ScrollView {
-            content
-        }
-        .scrollBounceBehavior(.basedOnSize)
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PanelHeader(title: Theme.headline("Trim the ", bold: "edges")) {
-                Button {
-                    model.rotateClockwise()
-                } label: {
-                    Image(systemName: "rotate.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: Theme.target, height: Theme.target)
-                        .background(Theme.softFill, in: .circle)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel("Rotate")
-                .accessibilityIdentifier("crop.rotate")
-                PanelPillButton(title: "Reset") { model.resetCrop() }
-                    .disabled(!model.isCropped && model.cropAspect == .free)
-                    .opacity(!model.isCropped && model.cropAspect == .free ? 0.4 : 1)
-                    .accessibilityIdentifier("crop.reset")
-                PanelDoneButton { model.panel = nil }
-            }
-
+        ToolTray {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(CropAspect.allCases) { aspect in
@@ -44,14 +21,20 @@ struct CropPanel: View {
                         }
                     }
                 }
-                .padding(.vertical, 2)
             }
             .scrollIndicators(.hidden)
             .sensoryFeedback(.selection, trigger: model.cropAspect)
+
+            TrayHint(text: "Drag the corners to trim the picture.", identifier: "crop.hint")
+        } actions: {
+            TrayActionButton(symbol: "rotate.right", label: "Rotate", identifier: "crop.rotate") {
+                model.rotateClockwise()
+            }
+            TrayActionButton(symbol: "arrow.counterclockwise", label: "Reset", identifier: "crop.reset") {
+                model.resetCrop()
+            }
+            .disabled(isUntouched)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
     }
 }
 

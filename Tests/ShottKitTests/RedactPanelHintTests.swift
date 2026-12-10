@@ -3,7 +3,7 @@ import Testing
 @testable import Shott
 
 @Suite struct RedactPanelHintTests {
-    /// The hint sits under the strength slider in a short panel, so it stays one sentence. A second sentence was cut
+    /// The hint is one row of the tray, two lines at most, so it stays one sentence. A second sentence was cut
     /// through the middle of its line.
     @Test func theHintIsOneShortSentence() {
         let hint = RedactPanel.hint
@@ -12,7 +12,7 @@ import Testing
         #expect(hint.count <= 70)
     }
 
-    /// A style with a strength slider leaves no room for the hint in the 340 point panel, so it stays out.
+    /// A style with a strength slider leaves no room for the hint in the tray's two rows, so it stays out.
     @Test func theHintIsLeftOutWhereTheSliderShows() {
         #expect(!RedactPanel.showsHint(for: .blur))
         #expect(!RedactPanel.showsHint(for: .pixelate))

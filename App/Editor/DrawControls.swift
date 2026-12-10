@@ -79,6 +79,8 @@ struct DrawNib: View {
 /// switches what a drag on the image does.
 struct DrawModeRow: View {
     let model: EditorModel
+    /// A row of the dock's tray is 44 points.
+    var height: CGFloat = 52
 
     var body: some View {
         HStack(spacing: 2) {
@@ -88,7 +90,7 @@ struct DrawModeRow: View {
                     model.chooseDrawMode(mode)
                 } label: {
                     DrawNib(mode: mode, isSelected: isSelected, tint: tint(for: mode))
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .bottom)
+                        .frame(maxWidth: .infinity, minHeight: height, alignment: .bottom)
                         .contentShape(.rect)
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -97,7 +99,7 @@ struct DrawModeRow: View {
                 .accessibilityIdentifier("draw.mode.\(mode.rawValue)")
             }
         }
-        .frame(height: 52)
+        .frame(height: height)
         // The nibs rise out of the bottom edge, as tools out of a tray.
         .clipped()
         .overlay(alignment: .bottom) {
@@ -152,55 +154,32 @@ struct StrokeWidthSlider: View {
     }
 }
 
-/// How a line looks, all inline, for the line's bar and the Draw panel alike: the colors and the width. The More
-/// colors dot, or a hold on a color, swaps these for the fuller set of colors until one is picked or Fewer colors is
-/// tapped. The bar passes `onDelete`, which puts Delete after the colors.
+/// How a line looks, as rows of the dock's tray: the colors. `showsMore` gives the row behind the tray's More: the
+/// width. A hold on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked
+/// or Fewer colors is tapped.
 struct StrokeStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
-    var onDelete: (() -> Void)?
+    var showsMore = false
 
     var body: some View {
         let (kind, tint, _) = model.activeStroke
-        VStack(spacing: 2) {
-            if showsColors {
-                RedactColorGrid(current: tint, prefix: "stroke") { picked in
-                    model.chooseStrokeTint(picked)
-                    showsColors = false
-                }
-                PanelPillButton(title: "Fewer colors") { showsColors = false }
-                    .accessibilityIdentifier("stroke.fewerColors")
-            } else {
-                HStack(spacing: 4) {
-                    RedactTintSwatches(
-                        swatches: tint.strokeSwatches(kind), current: tint, prefix: "stroke",
-                        pick: { model.chooseStrokeTint($0) }, onMore: { showsColors = true })
-                    if let onDelete { BarDeleteButton(identifier: "stroke.delete", action: onDelete) }
-                }
-                StrokeWidthSlider(model: model)
-                    .padding(.horizontal, 8)
+        if showsColors {
+            RedactColorGrid(current: tint, prefix: "stroke") { picked in
+                model.chooseStrokeTint(picked)
+                showsColors = false
             }
+            PanelPillButton(title: "Fewer colors") { showsColors = false }
+                .accessibilityIdentifier("stroke.fewerColors")
+        } else if showsMore {
+            StrokeWidthSlider(model: model)
+                .padding(.horizontal, 8)
+                .frame(minHeight: Theme.target)
+        } else {
+            let swatches = tint.strokeSwatches(kind)
+            RedactTintSwatches(
+                swatches: swatches, current: tint, prefix: "stroke",
+                pick: { model.chooseStrokeTint($0) }, onMore: { showsColors = true }, showsMore: swatches.count < 6)
         }
-        .motion(.snappy(duration: 0.2), value: showsColors)
-    }
-}
-
-/// Floats next to the picked line, with everything inline: the colors and Delete, then the width. The canvas places
-/// it as it places an arrow's bar.
-struct StrokeBar: View {
-    let model: EditorModel
-    @State private var showsColors = false
-
-    private static let gridColumns = 8
-
-    var body: some View {
-        let (kind, tint, _) = model.activeStroke
-        // The colors, the More colors dot and Delete.
-        let columns = showsColors ? Self.gridColumns : tint.strokeSwatches(kind).count + 2
-        StrokeStyleOptions(model: model, showsColors: $showsColors) { model.deleteSelectedStroke() }
-            .frame(width: CGFloat(columns) * Theme.target)
-            .padding(4)
-            .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-            .motion(.snappy(duration: 0.2), value: columns)
     }
 }

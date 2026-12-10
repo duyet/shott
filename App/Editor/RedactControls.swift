@@ -45,7 +45,7 @@ struct RedactStyleGlyph: View {
     }
 }
 
-/// Text or Area: what the box hides. One control, shown the same on the box's bar and in the Hide panel. It shows
+/// Text or Area: what the box hides, in the Hide tray. It shows
 /// both names with the current one filled, and a tap anywhere on it flips to the other.
 struct RedactScopeToggle: View {
     let model: EditorModel
@@ -212,6 +212,8 @@ struct RedactTintSwatches: View {
     let pick: (RedactTint) -> Void
     var onMore: (() -> Void)?
     var clear: RedactTint?
+    /// The More colors dot. Without it a hold on a color still opens the fuller set.
+    var showsMore = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -226,7 +228,7 @@ struct RedactTintSwatches: View {
                     .accessibilityAction(named: "More colors") { onMore?() }
                     .accessibilityIdentifier("\(prefix).tint.\(tint.storage)")
             }
-            if let onMore {
+            if let onMore, showsMore {
                 Button(action: onMore) {
                     MoreColorsDot(size: 28)
                 }
@@ -245,68 +247,49 @@ struct RedactTintSwatches: View {
     }
 }
 
-/// How a box hides, all inline, for the box's bar and the Hide panel alike: the four styles, then only what the
-/// style takes: the colors, and for blur and pixelate a strength. The More colors dot, or a hold on a color, swaps
-/// these for the fuller set of colors until one is picked or Fewer colors is tapped.
+/// How a box hides, as the rows of the dock's tray: Text or Area with the four styles, then the colors, or the
+/// strength for pixelate, which takes no color. `showsMore` gives the rows behind the tray's More: a blur's strength.
+/// A hold on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked or Fewer
+/// colors is tapped.
 struct RedactStyleOptions: View {
     let model: EditorModel
     let style: RedactStyle
+    let scope: RedactScope
     let tint: RedactTint
     @Binding var showsColors: Bool
+    var showsMore = false
 
     var body: some View {
-        VStack(spacing: 2) {
-            if showsColors, style.takesTint {
-                RedactColorGrid(current: tint) { picked in
-                    model.chooseRedactTint(picked)
-                    showsColors = false
-                }
-                PanelPillButton(title: "Fewer colors") { showsColors = false }
-                    .accessibilityIdentifier("redact.fewerColors")
-            } else {
-                RedactStyleRow(model: model, current: style)
-                if style.takesTint {
-                    RedactTintSwatches(
-                        swatches: tint.swatches, current: tint, pick: { model.chooseRedactTint($0) },
-                        onMore: { showsColors = true }, clear: style.clearTint)
-                }
-                if style.takesStrength {
-                    RedactStrengthSlider(model: model, style: style)
-                        .padding(.horizontal, 8)
-                }
+        if showsColors, style.takesTint {
+            RedactColorGrid(current: tint) { picked in
+                model.chooseRedactTint(picked)
+                showsColors = false
             }
-        }
-        .motion(.snappy(duration: 0.2), value: style)
-        .motion(.snappy(duration: 0.2), value: showsColors)
-    }
-}
-
-/// Floats next to the picked box, with everything inline and nothing to open. Row one is the Text or Area switch (a
-/// tap flips it) and Delete. Row two is the four styles. Row three holds only what the style takes: the colors (the
-/// More colors dot or a hold on one opens the fuller set) and, for blur and pixelate, a strength. The canvas places
-/// the bar above the box, or below it when there is no room above.
-struct RedactionBar: View {
-    let model: EditorModel
-    @State private var showsColors = false
-
-    /// The fuller set of colors is eight 44 point targets wide. Otherwise the bar is as wide as its colors.
-    private static let gridColumns = 8
-
-    var body: some View {
-        let (style, scope, tint, _) = model.activeRedact
-        // The colors and the More colors dot.
-        let columns = showsColors && style.takesTint ? Self.gridColumns : tint.swatches.count + 1
-        VStack(spacing: 4) {
+            PanelPillButton(title: "Fewer colors") { showsColors = false }
+                .accessibilityIdentifier("redact.fewerColors")
+        } else if showsMore {
+            if style.takesTint, style.takesStrength { strength }
+        } else {
             HStack(spacing: 4) {
                 RedactScopeToggle(model: model, current: scope)
-                BarDeleteButton(identifier: "redact.delete") { model.deleteSelectedRedaction() }
+                    .frame(width: 128)
+                RedactStyleRow(model: model, current: style)
             }
-            RedactStyleOptions(model: model, style: style, tint: tint, showsColors: $showsColors)
+            if style.takesTint {
+                // Six targets fit beside the tray's buttons, so a custom color takes the More colors dot's place.
+                RedactTintSwatches(
+                    swatches: tint.swatches, current: tint, pick: { model.chooseRedactTint($0) },
+                    onMore: { showsColors = true }, clear: style.clearTint, showsMore: tint.swatches.count < 6)
+            } else if style.takesStrength {
+                strength
+            }
         }
-        .frame(width: CGFloat(columns) * Theme.target)
-        .padding(4)
-        .floatingCard(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .motion(.snappy(duration: 0.2), value: columns)
+    }
+
+    private var strength: some View {
+        RedactStrengthSlider(model: model, style: style)
+            .padding(.horizontal, 8)
+            .frame(minHeight: Theme.target)
     }
 }
 

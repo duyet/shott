@@ -14,9 +14,9 @@ extension EditorTool {
     }
 }
 
-/// The six tools on the bar, each an ink symbol over its name. A small ink dot under a tool says the edit uses it, the
-/// open tool sits on an ink ground, and a pressed one on its own pastel. A tap opens a tool or closes the open one. A
-/// hold shows its name and a short demo.
+/// The six tools on the dock, each an ink symbol over its name. A small ink dot under a tool says the edit uses it, the
+/// tool whose options the tray shows sits on an ink ground, and a pressed one on its own pastel. A tap opens a tool,
+/// or puts away the one the tray shows (`EditorModel.toggleInDock`). A hold shows its name and a short demo.
 struct EditorTools: View {
     let model: EditorModel
     @Binding var coach: EditorTool?
@@ -38,8 +38,8 @@ struct EditorTools: View {
         }
         .opacity(isEnabled ? 1 : 0.4)
         .allowsHitTesting(isEnabled)
-        .motion(.snappy(duration: 0.2), value: model.panel)
-        .sensoryFeedback(.selection, trigger: model.panel)
+        .motion(.snappy(duration: 0.2), value: model.trayTool)
+        .sensoryFeedback(.selection, trigger: model.trayTool)
     }
 
     /// The rail keeps its size at every text size. The bar's symbols grow at the accessibility sizes instead of its
@@ -48,11 +48,11 @@ struct EditorTools: View {
 
     private func cell(_ tool: EditorTool) -> some View {
         let isInUse = model.isInUse(tool)
-        let isOpen = model.panel == tool
+        let isOpen = model.trayTool == tool
         return Button {
             // A hold shows the coach, and the finger lifting after it must not open the tool too.
             guard coach == nil else { return }
-            model.toggle(tool)
+            model.toggleInDock(tool)
         } label: {
             ToolCell(
                 tool: tool, isInUse: isInUse, isOpen: isOpen,
@@ -106,7 +106,7 @@ private struct ToolCell: View {
         .padding(.vertical, 4)
         .frame(
             minWidth: axis == .horizontal ? 36 : Theme.target, maxWidth: axis == .horizontal ? .infinity : Theme.target,
-            minHeight: axis == .horizontal ? (isLarge ? 56 : 52) : Theme.target,
+            minHeight: axis == .horizontal ? (isLarge ? 56 : 46) : Theme.target,
             maxHeight: axis == .horizontal ? nil : Theme.target
         )
         // Without a name the dot sits near the cell's bottom edge.
@@ -152,37 +152,105 @@ private struct ToolCellStyle: ButtonStyle {
     }
 }
 
-/// A panel's top row: a light-and-bold title, then the panel's own buttons.
-struct PanelHeader<Trailing: View>: View {
-    let title: Text
-    @ViewBuilder let trailing: Trailing
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+/// The dock's tray keeps one size: two 44 point rows, the gap between them and the padding around them.
+enum TrayMetrics {
+    static let gap: CGFloat = 8
+    static let padding: CGFloat = 10
+    static let height: CGFloat = 2 * Theme.target + gap + 2 * padding
+}
 
-    var body: some View {
-        // At the accessibility sizes the buttons would squeeze the title, so they move under it.
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 8) {
-                heading
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    trailing
-                }
-            }
-        } else {
-            HStack(spacing: 8) {
-                heading
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                trailing
-            }
-        }
+/// A tool's options in the dock's tray: rows that scroll inside the tray's fixed height, two in view at the standard
+/// text sizes and about one at the accessibility sizes, and the tool's one or two round buttons in a column at the
+/// trailing edge, always in view (More on top, then Delete or Add). `isWide` gives the rows the whole tray, for the
+/// fuller set of colors.
+struct ToolTray<Rows: View, Actions: View>: View {
+    let isWide: Bool
+    let rows: Rows
+    let actions: Actions
+
+    init(isWide: Bool = false, @ViewBuilder rows: () -> Rows, @ViewBuilder actions: () -> Actions) {
+        self.isWide = isWide
+        self.rows = rows()
+        self.actions = actions()
     }
 
-    private var heading: some View {
-        title
-            .font(.system(.title3, design: .rounded))
-            .accessibilityAddTraits(.isHeader)
+    var body: some View {
+        HStack(alignment: .top, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: TrayMetrics.gap) { rows }
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            if !isWide, Actions.self != EmptyView.self {
+                VStack(spacing: TrayMetrics.gap) { actions }
+                    .frame(width: Theme.target)
+            }
+        }
+        .padding(.vertical, TrayMetrics.padding)
+        .padding(.horizontal, isWide ? 4 : TrayMetrics.padding)
+    }
+}
+
+extension ToolTray where Actions == EmptyView {
+    init(@ViewBuilder rows: () -> Rows) {
+        self.init(rows: rows) { EmptyView() }
+    }
+}
+
+/// A round button in the column at the trailing edge of the dock's tray: More, add one, find private details, turn,
+/// reset. `isOn` fills it ink, as More is while its rows show.
+struct TrayActionButton: View {
+    let symbol: String
+    let label: String
+    let identifier: String
+    var isOn = false
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isOn ? Theme.page : Theme.ink)
+                .frame(width: Theme.target, height: Theme.target)
+                .background(isOn ? Theme.ink : Theme.softFill, in: .circle)
+                .contentShape(.circle)
+                .opacity(isEnabled ? 1 : 0.4)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The tray's More: the options that do not fit its two rows wait behind it. A second tap brings the first rows back.
+struct TrayMoreButton: View {
+    @Binding var isOn: Bool
+    let identifier: String
+
+    var body: some View {
+        TrayActionButton(symbol: "ellipsis", label: "More options", identifier: identifier, isOn: isOn) {
+            isOn.toggle()
+        }
+        .accessibilityValue(isOn ? "Expanded" : "Collapsed")
+    }
+}
+
+/// One line of help in a row of the dock's tray.
+struct TrayHint: View {
+    let text: String
+    let identifier: String
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .opacity(Theme.mutedOpacity)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: Theme.target, alignment: .leading)
+            .padding(.horizontal, 6)
+            .accessibilityIdentifier(identifier)
     }
 }
 

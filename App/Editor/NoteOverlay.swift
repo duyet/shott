@@ -15,7 +15,6 @@ struct NoteOverlay: View {
     /// A pinch or a two-finger pan is running. A move or a turn in progress ends where it is.
     let hasSecondFinger: Bool
 
-    @Environment(\.layoutStyle) private var layoutStyle
     @State private var phase = Phase.idle
     /// The turn sits on upright, which the handle snaps to.
     @State private var isUpright = false
@@ -57,9 +56,8 @@ struct NoteOverlay: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
+                        // The note stays picked, with its options in the tray.
                         model.finishEditingText()
-                        // As Done does: the note shows with its bar, where it is styled.
-                        if !layoutStyle.panelsBeside { model.panel = nil }
                     }
                     .accessibilityHidden(true)
             } else if model.panel == .text {
@@ -208,7 +206,7 @@ struct NoteOverlay: View {
         lastTouchWasTap = false
         if model.editingTextID == note.id { return }
         if model.selectedTextID == note.id {
-            model.editText(note.id, inPanel: layoutStyle.panelsBeside)
+            model.editText(note.id)
         } else {
             model.selectText(note.id)
         }
@@ -250,7 +248,7 @@ struct NoteOverlay: View {
             .accessibilityDirectionActions { step in
                 nudge(note, dx: step.width, dy: step.height)
             }
-            .accessibilityAction(named: "Edit") { model.editText(note.id, inPanel: layoutStyle.panelsBeside) }
+            .accessibilityAction(named: "Edit") { model.editText(note.id) }
             .accessibilityAction(named: "Delete") {
                 model.selectText(note.id)
                 model.deleteSelectedText()
