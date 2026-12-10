@@ -621,54 +621,124 @@ private struct TwoFingerTap: UIGestureRecognizerRepresentable {
     }
 }
 
-/// With Backdrop open, a drag on the screenshots slides them, together, across the backdrop. One drag is one
-/// undo step.
+/// With Backdrop open, a drag on the screenshot slides it across the backdrop. With two or more screenshots a drag
+/// that starts on one moves that one alone (`ShotImage.offset`), and a drag that starts on the backdrop slides them
+/// all together. It lives in Backdrop because a drag on the picture means something else everywhere else: it draws a
+/// box, a line or an arrow. One drag is one undo step.
 struct BackdropMoveOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
 
-    @State private var start: (x: Double, y: Double)?
+    /// What the drag moves, and where that was when the drag began.
+    private enum Moving {
+        case group(x: Double, y: Double)
+        case image(UUID, from: ImageOffset)
+    }
+
+    @State private var moving: Moving?
+
+    private static let space = "backdropMove"
 
     var body: some View {
         let layout = Layout.composition(for: model.document)
         let k = displaySize.width / CGFloat(max(layout.size.width, 1))
         let card = layout.group
-        let frame = CGRect(x: card.minX * k, y: card.minY * k, width: card.width * k, height: card.height * k)
+        let isSeveral = layout.placements.count > 1
+        // One screenshot is moved by a drag on it. Several are moved from anywhere on the canvas.
+        let frame =
+            isSeveral
+            ? CGRect(origin: .zero, size: displaySize)
+            : CGRect(x: card.minX * k, y: card.minY * k, width: card.width * k, height: card.height * k)
         let isCentered = model.document.backdrop.map { $0.offsetX == 0 && $0.offsetY == 0 } ?? true
-        Color.clear
-            .contentShape(Rectangle())
-            .frame(width: frame.width, height: frame.height)
-            .accessibilityElement()
-            .accessibilityLabel("Screenshot position")
-            .accessibilityValue(isCentered ? "Centered" : "Moved off center")
-            .accessibilityHint("Use the actions to move it. Recenter puts it back.")
-            .accessibilityDirectionActions { step in slide(dx: step.width, dy: step.height) }
-            .position(x: frame.midX, y: frame.midY)
-            .gesture(
-                DragGesture(minimumDistance: 4)
-                    .onChanged { value in
-                        guard let backdrop = model.document.backdrop else { return }
-                        let origin = start ?? (backdrop.offsetX, backdrop.offsetY)
-                        if start == nil {
-                            start = origin
-                            model.beginGesture()
-                        }
-                        let freeX = Double(layout.size.width) - card.width
-                        let freeY = Double(layout.size.height) - card.height
-                        let x = Layout.movedOffset(from: origin.x, by: value.translation.width / k, free: freeX)
-                        let y = Layout.movedOffset(from: origin.y, by: value.translation.height / k, free: freeY)
-                        model.apply {
-                            $0.backdrop?.offsetX = x
-                            $0.backdrop?.offsetY = y
-                        }
+        let inPlace = model.document.images.filter { $0.offset == .zero }.count
+        ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .frame(width: frame.width, height: frame.height)
+                .accessibilityElement()
+                .accessibilityLabel(isSeveral ? "Position of all screenshots" : "Screenshot position")
+                .accessibilityValue(isCentered ? "Centered" : "Moved off center")
+                .accessibilityHint("Use the actions to move it. Recenter puts it back.")
+                .accessibilityDirectionActions { step in slide(dx: step.width, dy: step.height) }
+                .position(x: frame.midX, y: frame.midY)
+                .gesture(drag(layout: layout, k: k))
+            if isSeveral { accessibleImages(layout: layout, k: k) }
+        }
+        .frame(width: displaySize.width, height: displaySize.height)
+        .coordinateSpace(.named(Self.space))
+        .sensoryFeedback(.selection, trigger: isCentered) { _, centered in centered && moving != nil }
+        // A screenshot dragged back onto its own place snaps there, with a tick.
+        .sensoryFeedback(.selection, trigger: inPlace) { before, now in now > before && moving != nil }
+    }
+
+    private func drag(layout: Composition, k: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                guard let backdrop = model.document.backdrop else { return }
+                let current = moving ?? begin(at: value.startLocation, layout: layout, k: k, backdrop: backdrop)
+                if moving == nil {
+                    moving = current
+                    model.beginGesture()
+                }
+                switch current {
+                case .group(let startX, let startY):
+                    let freeX = Double(layout.size.width) - layout.group.width
+                    let freeY = Double(layout.size.height) - layout.group.height
+                    let x = Layout.movedOffset(from: startX, by: value.translation.width / k, free: freeX)
+                    let y = Layout.movedOffset(from: startY, by: value.translation.height / k, free: freeY)
+                    model.apply {
+                        $0.backdrop?.offsetX = x
+                        $0.backdrop?.offsetY = y
                     }
-                    .onEnded { _ in
-                        start = nil
-                        model.endGesture()
-                    }
-            )
-            .frame(width: displaySize.width, height: displaySize.height)
-            .sensoryFeedback(.selection, trigger: isCentered) { _, centered in centered && start != nil }
+                case .image(let id, let from):
+                    let offset = ImageOffset(
+                        x: from.x + Double(value.translation.width / k) / Double(max(layout.size.width, 1)),
+                        y: from.y + Double(value.translation.height / k) / Double(max(layout.size.height, 1)))
+                    model.setImageOffset(offset, of: id)
+                }
+            }
+            .onEnded { _ in
+                moving = nil
+                model.endGesture()
+            }
+    }
+
+    /// A drag that starts on one screenshot of several moves it. Any other drag slides the group.
+    private func begin(at point: CGPoint, layout: Composition, k: CGFloat, backdrop: Backdrop) -> Moving {
+        let canvasPoint = CGPoint(x: point.x / k, y: point.y / k)
+        if layout.placements.count > 1, let under = layout.placement(at: canvasPoint),
+            let image = model.document.images.first(where: { $0.id == under.imageID })
+        {
+            return .image(image.id, from: image.offset)
+        }
+        return .group(x: backdrop.offsetX, y: backdrop.offsetY)
+    }
+
+    /// One element a screenshot, so VoiceOver can move each by itself without a drag.
+    private func accessibleImages(layout: Composition, k: CGFloat) -> some View {
+        let images = model.document.images
+        return ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
+            if let placement = layout.placement(of: image.id) {
+                let card = placement.cardRect
+                Color.clear
+                    .frame(width: max(card.width * k, 1), height: max(card.height * k, 1))
+                    .accessibilityElement()
+                    .accessibilityLabel("Position of screenshot \(index + 1) of \(images.count)")
+                    .accessibilityValue(image.offset == .zero ? "In its place" : "Moved")
+                    .accessibilityHint("Use the actions to move it. Reset positions puts it back.")
+                    .accessibilityDirectionActions { step in nudge(image, dx: step.width, dy: step.height) }
+                    .accessibilityIdentifier("backdrop.move.\(index)")
+                    .position(x: card.midX * k, y: card.midY * k)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// Moves one screenshot a twentieth of the canvas, for VoiceOver. One call is one undo step.
+    private func nudge(_ image: ShotImage, dx: Double, dy: Double) {
+        model.beginGesture()
+        model.setImageOffset(ImageOffset(x: image.offset.x + dx / 20, y: image.offset.y + dy / 20), of: image.id)
+        model.endGesture()
     }
 
     /// Slides the screenshot a tenth of the free space on the backdrop, for VoiceOver. One call is one undo step.

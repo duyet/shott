@@ -548,7 +548,9 @@ final class EditorModel {
     /// Puts another picture in the place of a screenshot. Its boxes, marks and crop belonged to the old picture, so
     /// the new one starts bare.
     func replaceImage(_ id: UUID, with source: SourceImage) async {
-        let image = ShotImage(source: source)
+        var image = ShotImage(source: source)
+        // The new picture takes the place the old one was moved to.
+        image.offset = document.images.first { $0.id == id }?.offset ?? .zero
         endGesture()
         selection = nil
         apply { $0.replace(id, with: image) }
@@ -890,6 +892,22 @@ final class EditorModel {
         guard foundWords[image.id] != nil else { return true }
         let reach = max(CGFloat(min(crop.width, crop.height)) * 0.02, 4)
         return tappableWords().contains { $0.cgRect.insetBy(dx: -reach, dy: -reach).contains(point) }
+    }
+
+    // MARK: Moving one screenshot
+
+    /// Puts one screenshot of several `offset` away from its place in the arrangement, held on the canvas. Inside a
+    /// drag (`beginGesture`, then `endGesture`) the whole drag is one undo step.
+    func setImageOffset(_ offset: ImageOffset, of id: UUID) {
+        let held = Layout.heldOffset(offset, of: id, in: document)
+        apply { $0.updateImage(id) { $0.offset = held } }
+    }
+
+    /// Puts every screenshot back where the arrangement has it, as one undo step.
+    func resetImagePositions() {
+        guard document.hasMovedImages else { return }
+        endGesture()
+        apply { $0.resetImageOffsets() }
     }
 
     /// Keeps the words a look found in a screenshot, for taps. Tests give the words directly.

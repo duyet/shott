@@ -17,12 +17,25 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 
 ## Editor
 - Active image: a tap on an image makes it active (coral ring, 2+ images only). Crop, Hide, Arrow, Text and the wand act on it. Every gesture maps through the rect of the image under the finger or the active one. While Crop is open the active image shows alone.
-- A drag on the backdrop moves the whole group (per-image positions later).
+- A drag on the backdrop moves the whole group. With Backdrop open, a drag that starts on one screenshot moves that one alone (see "Moving one screenshot").
 - Image strip: with 2+ images, a row of small thumbnails above the tool bar (rounded squares, not the Recent stack's fanned cards), the active one ringed, "+" at the end, a hold to reorder by drag, a context menu with Replace, Duplicate, Delete. The layout button sits at the strip's start and opens the layout controls inline: four arrangement icons, gap slider, align, match sizes. With 1 image: a "+" (photo.badge.plus) in the top bar next to the Recent stack.
 - Backdrop panel also shows the layout row when 2+ images, so a backdrop and its layout tune together.
 - Adding images: PhotosPicker up to 6 (ordered). Auto-hide runs once per added image, one undo step each. Home's Photos, Paste and Files open one image, so the core loop stays within 5 taps; more come from the editor's +.
 - A hold opens the menu at the finger (`docs/design/one-thumb.md`, 4.1), and its Copy words reads the image under the finger.
 - No new tool on the bar (it is full at five tools).
+
+## Moving one screenshot (TestFlight feedback #42)
+
+"More than one images - we can freely move position of them."
+
+- Where: the Backdrop tool, which already slides the group (`BackdropMoveOverlay`). A drag that starts on a screenshot moves that one; a drag that starts on the backdrop moves them all. Everywhere else a drag on the picture draws a box, a line or an arrow, so a move there would clash. A hold-then-drag was the other choice: it would work with no tool open, but the hold now opens the menu, and a second meaning for a still finger is hard to find and easy to trigger by mistake.
+- Storage: `ShotImage.offset` (`ImageOffset`), `Models.swift` first. It is a share of the canvas (1 is the whole width or height), so it keeps its meaning when the padding, the aspect or a screenshot's size changes. Older edits have none and decode with zero.
+- Layout: `Layout.composition` arranges and places the group as before, then moves each card by its offset in whole pixels (`Layout.shift`). The canvas never changes size and the other screenshots keep their places. The card as drawn is held on the canvas. A zero offset is skipped, and one screenshot ignores its offset, so both render as before (`GoldenRenderTests`, `ImageOffsetTests`).
+- The drag stores the offset the canvas allowed (`Layout.heldOffset`), so the next drag starts where the screenshot is, and a move that ends within 1.5% of the canvas of the screenshot's own place, along an axis, snaps onto it with a tick.
+- One drag is one undo step. Reset positions in the layout controls puts every screenshot back, as one step.
+- A new arrangement keeps the moves: they are "from where the arrangement puts it", and Reset positions is next to the arrangements. The last screenshot left after a delete drops its move, a duplicate keeps it, and a replacement takes the place of the old picture.
+- Marks need nothing: the preview and the export place them through the same `Placement`.
+- VoiceOver: with Backdrop open each screenshot is an element with Move left, right, up and down.
 
 ## v1 limits (told to the owner)
 - Arrows and text belong to one image, so an arrow cannot point from screen 1 to screen 2.

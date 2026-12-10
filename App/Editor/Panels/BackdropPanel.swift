@@ -483,12 +483,19 @@ struct BackdropPanel: View {
         }
     }
 
-    /// The screenshot moves by dragging it on the canvas. This row says so and puts it back in the middle.
+    /// The screenshot moves by dragging it on the canvas. This row says so and puts it back in the middle. With
+    /// several, a drag on one moves that one, and Reset positions in the layout rows puts each back.
     private var recenter: some View {
-        HStack(spacing: 8) {
-            Label("Drag the screenshot to move it", systemImage: "hand.draw")
-                .font(.footnote)
-                .opacity(Theme.mutedOpacity)
+        let isSeveral = model.document.images.count > 1
+        return HStack(spacing: 8) {
+            Label(
+                isSeveral ? "Drag a screenshot or the backdrop to move" : "Drag the screenshot to move it",
+                systemImage: "hand.draw"
+            )
+            .font(.footnote)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .opacity(Theme.mutedOpacity)
             Spacer(minLength: 0)
             PanelPillButton(title: "Recenter") {
                 model.apply {

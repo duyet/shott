@@ -402,6 +402,16 @@ struct Arrangement: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// How far a screenshot sits from where its arrangement puts it, as a share of the canvas: 1 is the canvas's whole
+/// width or height. A share keeps the move through a new size, padding or aspect. `Layout.composition` holds the
+/// card inside the canvas. One screenshot ignores it.
+struct ImageOffset: Codable, Equatable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+
+    static let zero = ImageOffset(x: 0, y: 0)
+}
+
 /// The saved part of one screenshot in an edit. Its pixels are stored beside it.
 struct ImageState: Codable, Equatable, Sendable {
     var id: UUID
@@ -416,13 +426,15 @@ struct ImageState: Codable, Equatable, Sendable {
     var texts: [TextNote]
     /// Drawn under the arrows, markers first. Edits saved before drawing existed omit it.
     var strokes: [Stroke]
+    /// Edits saved before a screenshot could be moved by itself omit it.
+    var offset: ImageOffset
 
     /// The screenshot of an edit saved before an edit could hold several. Its pixels are `source.png`.
     static let legacyID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
     init(
         id: UUID, crop: PixelRect, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
-        texts: [TextNote] = [], strokes: [Stroke] = []
+        texts: [TextNote] = [], strokes: [Stroke] = [], offset: ImageOffset = .zero
     ) {
         self.id = id
         self.crop = crop
@@ -431,9 +443,12 @@ struct ImageState: Codable, Equatable, Sendable {
         self.arrows = arrows
         self.texts = texts
         self.strokes = strokes
+        self.offset = offset
     }
 
-    private enum CodingKeys: String, CodingKey { case id, crop, redactions, quarters, arrows, texts, strokes }
+    private enum CodingKeys: String, CodingKey {
+        case id, crop, redactions, quarters, arrows, texts, strokes, offset
+    }
 
     /// Also reads the top level of an edit saved before an edit could hold several, which has no id.
     init(from decoder: any Decoder) throws {
@@ -445,6 +460,7 @@ struct ImageState: Codable, Equatable, Sendable {
         arrows = try c.decodeIfPresent([Arrow].self, forKey: .arrows) ?? []
         texts = try c.decodeIfPresent([TextNote].self, forKey: .texts) ?? []
         strokes = try c.decodeIfPresent([Stroke].self, forKey: .strokes) ?? []
+        offset = try c.decodeIfPresent(ImageOffset.self, forKey: .offset) ?? .zero
     }
 }
 
@@ -491,6 +507,8 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var arrows: [Arrow]
     var texts: [TextNote]
     var strokes: [Stroke]
+    /// Where a drag put this screenshot, away from its place in the arrangement. Zero until it is moved.
+    var offset: ImageOffset
 
     init(id: UUID = UUID(), source: SourceImage) {
         self.id = id
@@ -501,6 +519,7 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.arrows = []
         self.texts = []
         self.strokes = []
+        self.offset = .zero
     }
 
     init(source: SourceImage, state: ImageState) {
@@ -512,6 +531,7 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.arrows = state.arrows
         self.texts = state.texts
         self.strokes = state.strokes
+        self.offset = state.offset
     }
 
     /// The same screenshot with every edit on it, under a new id. The pixels are shared, never copied.
@@ -524,7 +544,7 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var state: ImageState {
         ImageState(
             id: id, crop: crop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
-            strokes: strokes)
+            strokes: strokes, offset: offset)
     }
 }
 
@@ -572,6 +592,14 @@ struct ShotDocument: Equatable, Sendable {
     /// Whether another screenshot fits in the edit.
     var canAddImage: Bool { images.count < Self.maxImages }
 
+    /// Whether a drag moved any screenshot away from its place in the arrangement.
+    var hasMovedImages: Bool { images.contains { $0.offset != .zero } }
+
+    /// Puts every screenshot back where the arrangement has it.
+    mutating func resetImageOffsets() {
+        for index in images.indices { images[index].offset = .zero }
+    }
+
     /// Adds a screenshot after the others, or at `index`, and makes it active. Nothing changes when the edit is full.
     @discardableResult
     mutating func insert(_ image: ShotImage, at index: Int? = nil) -> Bool {
@@ -581,10 +609,12 @@ struct ShotDocument: Equatable, Sendable {
         return true
     }
 
-    /// Takes a screenshot out. The last one always stays. When the active one goes, its neighbor becomes active.
+    /// Takes a screenshot out. The last one always stays. When the active one goes, its neighbor becomes active. A
+    /// screenshot left alone sits where the backdrop puts it, so its own move is dropped.
     mutating func remove(_ id: UUID) {
         guard images.count > 1, let index = images.firstIndex(where: { $0.id == id }) else { return }
         images.remove(at: index)
+        if images.count == 1 { images[0].offset = .zero }
         if activeImageID == id { activeImageID = images[min(index, images.count - 1)].id }
     }
 

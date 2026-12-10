@@ -2,7 +2,8 @@ import SwiftUI
 
 /// How several screenshots sit together: a row, a column, a grid or a cascade, the gap between them, how they line up
 /// and whether they share one size. Above the dock, and behind Backdrop's More, so a backdrop and its layout tune
-/// together. Each change is one undo step; a slider drag is one too.
+/// together. Each change is one undo step; a slider drag is one too. Reset positions takes back the moves a drag on
+/// single screenshots made.
 struct LayoutControls: View {
     let model: EditorModel
     /// A card of its own above the dock, or plain rows inside the tray.
@@ -24,7 +25,15 @@ struct LayoutControls: View {
                 gap
                 aligns
             }
-            matchSizes
+            if axis == .horizontal {
+                HStack(spacing: 8) {
+                    matchSizes
+                    resetPositions
+                }
+            } else {
+                matchSizes
+                resetPositions
+            }
         }
         if isCard {
             content
@@ -102,6 +111,27 @@ struct LayoutControls: View {
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityAddTraits(arrangement.matchSizes ? .isSelected : [])
         .accessibilityIdentifier("layout.matchSizes")
+    }
+
+    /// Puts every screenshot a drag moved (in Backdrop) back where the arrangement has it. One undo step.
+    private var resetPositions: some View {
+        let hasMoved = model.document.hasMovedImages
+        return Button {
+            model.resetImagePositions()
+        } label: {
+            Label("Reset positions", systemImage: "arrow.counterclockwise")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(Theme.softFill, in: Capsule())
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(!hasMoved)
+        .opacity(hasMoved ? 1 : 0.4)
+        .accessibilityIdentifier("layout.resetPositions")
     }
 
     private func choice(

@@ -1,8 +1,8 @@
 import XCTest
 
 /// Several screenshots in one edit: three open together on one backdrop, the strip picks the active one, the layout
-/// controls turn the row into a grid, and Copy keeps the edit. Captured in light and dark as "Multi-backdrop",
-/// "Multi-row", "Multi-strip" and "Multi-grid".
+/// controls turn the row into a grid, a drag in Backdrop moves one screenshot by itself, and Copy keeps the edit.
+/// Captured in light and dark as "Multi-backdrop", "Multi-row", "Multi-strip", "Multi-grid" and "Multi-moved".
 @MainActor
 final class MultiImageFlowTests: XCTestCase {
     override func setUpWithError() throws {
@@ -59,6 +59,31 @@ final class MultiImageFlowTests: XCTestCase {
             app.buttons["strip.layout"].tap()
             XCTAssertTrue(grid.waitForNonExistence(timeout: 5))
             attachScreenshot("Multi-grid\(suffix)", app)
+
+            // With Backdrop open a drag on one screenshot moves that one alone, as one undo step. The second one
+            // sits in the top row, clear of the dock, and goes down and to the left over its neighbors.
+            XCTAssertTrue(app.openTool("backdrop"))
+            let moved = element(app, "backdrop.move.1")
+            XCTAssertTrue(moved.waitForExistence(timeout: 5), "Backdrop offers each screenshot to move")
+            XCTAssertEqual(moved.value as? String, "In its place")
+            let from = moved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let by = CGVector(dx: -moved.frame.width * 0.4, dy: moved.frame.height * 0.3)
+            from.press(forDuration: 0.2, thenDragTo: from.withOffset(by))
+            let isMoved = expectation(for: NSPredicate(format: "value == %@", "Moved"), evaluatedWith: moved)
+            wait(for: [isMoved], timeout: 5)
+            XCTAssertTrue(app.closeTool("backdrop"))
+            attachScreenshot("Multi-moved\(suffix)", app)
+
+            // Reset positions, with the arrangements, puts it back.
+            app.buttons["strip.layout"].tap()
+            let reset = app.buttons["layout.resetPositions"]
+            XCTAssertTrue(reset.waitForExistence(timeout: 5), "The layout controls offer Reset positions")
+            XCTAssertTrue(reset.isEnabled, "A moved screenshot can be put back")
+            reset.tap()
+            let isReset = expectation(for: NSPredicate(format: "isEnabled == false"), evaluatedWith: reset)
+            wait(for: [isReset], timeout: 5)
+            app.buttons["strip.layout"].tap()
+            XCTAssertTrue(reset.waitForNonExistence(timeout: 5))
 
             let copy = app.buttons["export.copy"]
             XCTAssertTrue(copy.waitForExistence(timeout: 5))

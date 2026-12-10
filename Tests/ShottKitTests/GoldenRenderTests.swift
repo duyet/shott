@@ -185,6 +185,7 @@ struct GoldenRenderTests {
         #expect(doc.activeImage.arrows.map(\.style) == [.line])
         #expect(doc.activeImage.texts.map(\.string) == ["Hi"])
         #expect(doc.activeImage.strokes.isEmpty)
+        #expect(doc.activeImage.offset == .zero, "Saved before a screenshot could be moved")
         #expect(doc.backdrop?.padding == 0.2)
         _ = try Renderer.render(doc)
     }

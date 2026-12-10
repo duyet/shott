@@ -49,7 +49,8 @@ struct Placement: Equatable, Sendable {
 struct Composition: Equatable, Sendable {
     var size: PixelSize
     var placements: [Placement]
-    /// The box around every card as drawn, which a drag on the backdrop moves.
+    /// The box around every card where the arrangement puts it, which a drag on the backdrop moves. A screenshot
+    /// moved by itself (`ShotImage.offset`) may sit outside it.
     var group: CGRect
 
     /// The screenshot drawn on top at `canvasPoint`, if any.
@@ -173,10 +174,48 @@ enum Layout {
             placements[index].imageRect = placements[index].imageRect.offsetBy(dx: dx, dy: dy)
             placements[index].cardRect = placements[index].cardRect.offsetBy(dx: dx, dy: dy)
         }
-        return Composition(
-            size: PixelSize(width: max(width, 1), height: max(height, 1)), placements: placements,
-            group: CGRect(origin: origin, size: groupSize))
+        let size = PixelSize(width: max(width, 1), height: max(height, 1))
+        // After the arrangement, so the canvas keeps its size and the other screenshots their places. A zero offset
+        // touches nothing, so an edit nobody moved renders as it did.
+        for index in placements.indices where doc.images[index].offset != .zero {
+            let move = shift(doc.images[index].offset, of: placements[index], on: size)
+            placements[index].imageRect = placements[index].imageRect.offsetBy(dx: move.width, dy: move.height)
+            placements[index].cardRect = placements[index].cardRect.offsetBy(dx: move.width, dy: move.height)
+        }
+        return Composition(size: size, placements: placements, group: CGRect(origin: origin, size: groupSize))
     }
+
+    /// A screenshot's own move in whole canvas pixels, held so its card as drawn stays on the canvas.
+    static func shift(_ offset: ImageOffset, of placement: Placement, on canvas: PixelSize) -> CGSize {
+        let drawn = placement.cardRect.applying(placement.transform)
+        func held(_ share: Double, span: Int, low: CGFloat, high: CGFloat) -> CGFloat {
+            min(max(CGFloat((share * Double(span)).rounded()), min(-low, 0)), max(CGFloat(span) - high, 0))
+        }
+        return CGSize(
+            width: held(offset.x, span: canvas.width, low: drawn.minX, high: drawn.maxX),
+            height: held(offset.y, span: canvas.height, low: drawn.minY, high: drawn.maxY))
+    }
+
+    /// `offset` as the canvas lets the screenshot have it: the part its edges hold back is taken off, so the next
+    /// drag starts where the screenshot is, and a move that ends near the screenshot's own place snaps onto it.
+    static func heldOffset(_ offset: ImageOffset, of imageID: UUID, in doc: ShotDocument) -> ImageOffset {
+        guard doc.images.count > 1 else { return .zero }
+        var moved = doc
+        var still = doc
+        let snapped = ImageOffset(
+            x: abs(offset.x) < offsetSnap ? 0 : offset.x, y: abs(offset.y) < offsetSnap ? 0 : offset.y)
+        moved.updateImage(imageID) { $0.offset = snapped }
+        still.updateImage(imageID) { $0.offset = .zero }
+        let canvas = composition(for: moved)
+        guard let to = canvas.placement(of: imageID), let from = composition(for: still).placement(of: imageID)
+        else { return .zero }
+        return ImageOffset(
+            x: Double(to.cardRect.minX - from.cardRect.minX) / Double(canvas.size.width),
+            y: Double(to.cardRect.minY - from.cardRect.minY) / Double(canvas.size.height))
+    }
+
+    /// A screenshot dragged to within this share of the canvas of its own place, along an axis, goes back onto it.
+    static let offsetSnap = 0.015
 
     /// How much each screenshot is scaled. Matched sizes share the median height in a row, a grid and a cascade, and
     /// the median width in a column. Otherwise each keeps its own pixels.
