@@ -554,7 +554,9 @@ struct EditorView: View {
             }
         }
         .disabled(isOff)
-        .accessibilityLabel(isUp ? "Hide tools" : "Show tools")
+        // The label is the words on the button, so what is drawn is what is read; the value says which way it goes.
+        .accessibilityLabel(layout == .rail ? (isUp ? "Hide tools" : "Show tools") : "Tools")
+        .accessibilityValue(layout == .rail ? "" : (isUp ? "Shown" : "Hidden"))
         .accessibilityIdentifier(isUp ? "dock.fold" : "dock.expand")
     }
 

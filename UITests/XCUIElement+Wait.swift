@@ -101,8 +101,12 @@ extension XCUIApplication {
         let swatch = buttons[identifier]
         XCTAssertTrue(swatch.waitForExistence(timeout: timeout), "\(identifier) is in the Backdrop row")
         let row = anyElement("backdrop.choices")
-        for _ in 0..<12 where !swatch.isHittable { row.swipeLeft(velocity: .slow) }
+        // The row opens on the picked backdrop, so the swatch may lie either side of it. A swipe is quick enough to cross
+        // the row in a few tries, and the row settles before the tap.
+        for _ in 0..<10 where !swatch.isHittable { row.swipeLeft() }
+        for _ in 0..<20 where !swatch.isHittable { row.swipeRight() }
         XCTAssertTrue(swatch.isHittable, "\(identifier) did not scroll into view")
+        Thread.sleep(forTimeInterval: 0.5)
         swatch.tap()
     }
 

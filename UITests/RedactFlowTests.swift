@@ -6,8 +6,8 @@ final class RedactFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The tray of the Hide tool sits whole above the action row: it is not cut by the screen, and it leaves Copy
-    /// clear. The hint is behind the tray's More, and is either absent or entirely inside the screen.
+    /// The tray of the Hide tool sits whole above the action row: it is not cut by the screen, and it leaves the
+    /// bottom action row clear. The hint is behind the tray's More, and is either absent or entirely inside the screen.
     func testHidePanelKeepsItsLastRowWhole() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -17,11 +17,13 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.openTool("redact"))
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        let fold = app.buttons["dock.fold"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 5), "The bottom action row has the Tools button")
         let tray = app.tray
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "The Hide tool shows its tray")
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(window.contains(tray.frame), "The tray is cut off: \(tray.frame)")
-        XCTAssertLessThanOrEqual(tray.frame.maxY, copy.frame.minY, "The tray sits above Copy: \(tray.frame)")
+        XCTAssertLessThanOrEqual(tray.frame.maxY, fold.frame.minY, "The tray sits above the action row: \(tray.frame)")
         app.expandOptions("redact.more")
         let hint = app.staticTexts["redact.hint"]
         if hint.exists {

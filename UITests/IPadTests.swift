@@ -180,16 +180,13 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), "Copy goes back to Home")
     }
 
-    /// The bundled wallpapers in the Image tab, the first one applied.
+    /// The bundled wallpapers in the Backdrop row, the first one applied.
     func testStoreBackdrop() {
         let app = launchFixture()
         XCTAssertTrue(app.openTool("backdrop"))
-        let image = app.buttons["Image"]
-        XCTAssertTrue(image.waitForExistence(timeout: 5))
-        image.tap()
         let wallpaper = app.buttons["wallpaper.meadow"]
         XCTAssertTrue(wallpaper.waitForExistence(timeout: 5))
-        XCTAssertTrue(wallpaper.isSelected)
+        XCTAssertTrue(wallpaper.waitUntilSelected(timeout: 5), "The row opens on the picked wallpaper")
         attachScreenshot("iPad Store backdrop")
     }
 
