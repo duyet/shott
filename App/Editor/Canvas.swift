@@ -129,7 +129,9 @@ struct EditorCanvas: View {
                     isTwoFingerPanning = false
                 }
             )
-            .simultaneousGesture(TwoFingerTap { model.undoByTwoFingerTap() })
+            // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
+            // pinch and the two-finger pan.
+            .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: cover) {
                 // The dock folding away takes back the room a pan had under it.
