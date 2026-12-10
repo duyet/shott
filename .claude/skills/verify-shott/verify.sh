@@ -45,17 +45,25 @@ wait)
 evidence)
   [ -n "$arg" ] || die "evidence needs a run id"
   dir="$EVID_ROOT/$arg"; mkdir -p "$dir"
-  gh run download "$arg" -n ui-screenshots -D "$dir/ui-screenshots" 2>/dev/null || echo "no ui-screenshots artifact (did the UI step run?)" >&2
-  gh run download "$arg" -n TestResults -D "$dir/TestResults" 2>/dev/null || echo "no TestResults artifact" >&2
-  log=$(gh run view "$arg" --log 2>/dev/null || true)
+  for a in ui-screenshots TestResults; do
+    if [ -n "$(ls -A "$dir/$a" 2>/dev/null)" ]; then continue; fi
+    gh run download "$arg" -n "$a" -D "$dir/$a" 2>/dev/null || echo "no $a artifact (the step did not run, or 7 days passed)" >&2
+  done
   {
     gh run view "$arg" --json headBranch,headSha,conclusion,url --jq '"run \(.url)\nbranch \(.headBranch) at \(.headSha[0:7]): \(.conclusion // "running")"'
-    echo "--- tests that passed"
-    grep -oE "Test Case '-\[[A-Za-z.]+ [A-Za-z0-9_]+\]' passed" <<<"$log" | sort -u || true
-    echo "--- failures"
-    grep -E "error: -\[|: error:|Test Case .*failed" <<<"$log" | sed -E 's/^[^\t]*\t[^\t]*\t[^ ]+ //' | sort -u | cut -c1-300 || true
-    echo "--- passed only on retry"
-    grep -E "passed on retry" <<<"$log" | sed -E 's/^[^\t]*\t[^\t]*\t[^ ]+ //' | sort -u || true
+    # The log keeps only the last 120 lines of each test step, so read the result bundles: every attempt of every test
+    # (CI retries a failure once: "Failure,Success" passed only on retry) and every issue a test raised.
+    found=0
+    for db in "$dir"/TestResults/*.xcresult/database.sqlite3; do
+      [ -f "$db" ] || continue; found=1
+      echo "--- $(basename "$(dirname "$db")")  (test | attempts | seconds)"
+      sqlite3 -separator ' | ' "$db" "select tc.identifier, group_concat(r.result, ','), round(sum(r.duration),1) from TestCaseRuns r join TestCases tc on tc.rowid = r.testCase_fk group by tc.rowid order by tc.identifier;"
+      sqlite3 -separator ' | ' "$db" "select tc.identifier, i.compactDescription from TestIssues i join TestCaseRuns r on r.rowid = i.testCaseRun_fk join TestCases tc on tc.rowid = r.testCase_fk;" | sed 's/^/ISSUE: /' | cut -c1-300
+    done
+    if [ $found = 0 ]; then
+      echo "--- no result bundle; failure lines from the log"
+      gh run view "$arg" --log 2>/dev/null | grep -vE '\[36;1m|##\[group\]' | grep -E "error: -\[|Test Case .*failed" | sed -E 's/^[^\t]*\t[^\t]*\t[^ ]+ //' | sort -u | cut -c1-300 || true
+    fi
   } > "$dir/summary.txt"
   echo "$dir"; ls "$dir/ui-screenshots" 2>/dev/null | head -40
   ;;

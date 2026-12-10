@@ -62,7 +62,9 @@ Then `verify.sh launch <branch> ShottUITests/<YourClass>`.
 - `ui-screenshots/*.png`: every `XCTAttachment` the tests kept, named by the test (`attachScreenshot("1 Arrow panel dark", app)`).
   Open them with the Read tool and look: a passing test whose capture shows the wrong screen proves nothing.
 - `TestResults/*.xcresult`: the full result bundles (7 days on GitHub, kept here for good).
-- `summary.txt`: the run, the commit, every test that passed, every failure line, and tests that passed only on retry.
+- `summary.txt`: the run, the commit, and from each result bundle's `database.sqlite3` every test with each attempt's
+  result (`Failure,Success` passed only on retry) and every issue a test raised. The CI log keeps only the last 120
+  lines of a test step, so never read pass/fail from it. Needs `sqlite3`.
 
 Proof standards: drive the user's path (taps on the real controls a user sees, not setters or test-only hooks);
 capture before and after the action, not only the end; assert the side effect too (`editor.undo` enabled after an
