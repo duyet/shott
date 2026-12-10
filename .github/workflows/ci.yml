@@ -11,6 +11,12 @@ on:
         description: Also shoot the launch film's captures (FilmCaptureTests, FilmFixtureTests' renders in ui-screenshots)
         type: boolean
         default: false
+      only:
+        description: >-
+          Run one test target, class or test (e.g. ShottUITests/ArrowFlowTests) and skip the rest, the iPad step and the
+          device build. Branches only: such a run is never a green CI run for main, a tag or screens.yml.
+        type: string
+        default: ""
   push:
     branches: [main]
     # Nothing here is built into the app, so a push of only these needs no macOS run. `screens.yml` commits
@@ -86,6 +92,15 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # A run with only= tests one slice, so it must never stand as a green CI run for main, a tag or screens.yml.
+      - name: Refuse only= outside a branch
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          [ -z "$ONLY" ] && exit 0
+          if [[ ! "$ONLY" =~ ^Shott(Kit|UI)Tests(/[A-Za-z0-9_]+){0,2}$ ]]; then echo "::error::only=$ONLY is not a test target, class or test"; exit 1; fi
+          case "$GITHUB_REF" in refs/heads/main|refs/tags/*) echo "::error::only= runs on branches, never on $GITHUB_REF"; exit 1 ;; esac
 
       - name: Select Xcode 26
         run: |
@@ -213,8 +228,13 @@ jobs:
         env:
           TEST_RUNNER_SHOTT_PERF: ${{ inputs.perf && '1' || '0' }}
           FILM: ${{ inputs.film }}
+          ONLY: ${{ inputs.only }}
         run: |
           set -o pipefail
+          UNIT=ShottKitTests
+          if [ -n "$ONLY" ]; then
+            case "$ONLY" in ShottKitTests*) UNIT=$ONLY ;; *) echo "only=$ONLY: unit tests skipped"; exit 0 ;; esac
+          fi
           if [ "$FILM" = true ]; then
             mkdir -p ui-screenshots
             export TEST_RUNNER_FILM_DIR="$PWD/ui-screenshots"
@@ -223,7 +243,7 @@ jobs:
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath DerivedData \
-            -only-testing:ShottKitTests \
+            -only-testing:"$UNIT" \
             -parallel-testing-enabled NO \
             -resultBundlePath TestResults-unit.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
@@ -241,15 +261,20 @@ jobs:
         timeout-minutes: 50
         env:
           FILM: ${{ inputs.film }}
+          ONLY: ${{ inputs.only }}
         run: |
           set -o pipefail
+          UI=ShottUITests
+          if [ -n "$ONLY" ]; then
+            case "$ONLY" in ShottUITests*) UI=$ONLY ;; *) echo "only=$ONLY: UI tests skipped"; exit 0 ;; esac
+          fi
           SKIP_FILM=""
           if [ "$FILM" != true ]; then SKIP_FILM="-skip-testing:ShottUITests/FilmCaptureTests"; fi
           xcodebuild test-without-building \
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath DerivedData \
-            -only-testing:ShottUITests ${SKIP_FILM:+"$SKIP_FILM"} \
+            -only-testing:"$UI" ${SKIP_FILM:+"$SKIP_FILM"} \
             -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath TestResults-ui.xcresult \
@@ -260,7 +285,7 @@ jobs:
       # The other classes skip there or only run on iPhone, so only this class runs.
       - name: Pick an iPad simulator
         id: ipad
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (!inputs.only || contains(inputs.only, 'IPadTests')) }}
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -375,6 +400,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Select newest Xcode for the device build
+        if: ${{ !inputs.only }}
         run: |
           XCODE=$(printf '%s\n' /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | grep -vi beta | grep -E 'Xcode_[0-9.]+\.app$' | sort -V | tail -1)
           sudo xcode-select -s "$XCODE/Contents/Developer"
@@ -385,6 +411,7 @@ jobs:
       # compile the app and both packages again from scratch (DerivedData cannot be shared across runners) and would
       # add a third place a queue can stall the gate. If macOS capacity grows, move it to its own job.
       - name: Cache Swift packages for the device build
+        if: ${{ !inputs.only }}
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: SourcePackagesDevice
@@ -392,6 +419,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-newest-
 
       - name: Build for a device (unsigned, no tests)
+        if: ${{ !inputs.only }}
         run: |
           set -o pipefail
           xcodebuild build -quiet \
@@ -409,6 +437,7 @@ jobs:
       # own Assets.car: the extension's copy is the cost of sharing the catalog. This is a Debug build, so the
       # numbers read larger than the Release archive; compare them run to run.
       - name: App size
+        if: ${{ !inputs.only }}
         run: |
           APP=DerivedDataDevice/Build/Products/Debug-iphoneos/Shott.app
           APPEX="$APP/PlugIns/ShottAction.appex"
@@ -430,6 +459,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check device family and privacy manifests
+        if: ${{ !inputs.only }}
         run: |
           APP=DerivedDataDevice/Build/Products/Debug-iphoneos/Shott.app
           APPEX="$APP/PlugIns/ShottAction.appex"

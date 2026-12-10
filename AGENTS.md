@@ -5,6 +5,7 @@ Shott is an iPhone and iPad app that beautifies and redacts screenshots. It uses
 ## Build and ship
 
 - The dev machine has no Mac. GitHub Actions is the compiler. Run CI on a branch with `gh workflow run ci.yml --ref <branch>` and read the run. Failed assertions print in the Test failures step (`gh run view <id> --log`). CI also runs `swift-format` (`.swift-format`) and `actionlint`. Fix style with `scripts/swift-format.sh fix` (needs Docker), or apply `swift-format.patch` from the failed run's artifact.
+- To drive the real app for one feature, use `.claude/skills/verify-shott` (`verify.sh launch <branch> ShottUITests/<Class>` dispatches `ci.yml` with `only=`, which runs that class alone, on branches only). Its `features/` map lists each feature's journey.
 - `project.yml` generates the Xcode project (`xcodegen generate`). Never commit `*.xcodeproj`.
 - Ship directly to `main`. Do not open PRs. Run CI on your branch (`gh workflow run ci.yml --ref <branch>`), rebase on `origin/main`, then push with `git push origin HEAD:main`. Never force-push `main`.
 - To ship a build, merge the open `chore(main): release 0.1.x` PR. That PR is the only one release-please opens. Merging it tags `v0.1.x` and uploads the build to TestFlight.
