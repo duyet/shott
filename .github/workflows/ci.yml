@@ -7,6 +7,10 @@ on:
         description: Also run the slow perf tests that only print numbers (RenderABPerfTests, RenderPipelinePerfTests, the scan A/B)
         type: boolean
         default: false
+      film:
+        description: Also shoot the launch film's captures (FilmCaptureTests, FilmFixtureTests' renders in ui-screenshots)
+        type: boolean
+        default: false
   push:
     branches: [main]
     # Nothing here is built into the app, so a push of only these needs no macOS run. `screens.yml` commits
@@ -203,12 +207,18 @@ jobs:
       # The perf tests that only print numbers doubled this step (3 to 6 minutes), so they wait for a run started
       # with perf=true. xcodebuild hands the test runner only variables that start with TEST_RUNNER_, without the
       # prefix: the tests read SHOTT_PERF (Tests/ShottKitTests/PerfGate.swift).
+      # FilmFixtureTests writes the film's fixtures and the stat card's renders to FILM_DIR, set only with film=true.
       - name: Unit tests
         timeout-minutes: 10
         env:
           TEST_RUNNER_SHOTT_PERF: ${{ inputs.perf && '1' || '0' }}
+          FILM: ${{ inputs.film }}
         run: |
           set -o pipefail
+          if [ "$FILM" = true ]; then
+            mkdir -p ui-screenshots
+            export TEST_RUNNER_FILM_DIR="$PWD/ui-screenshots"
+          fi
           xcodebuild test-without-building \
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
@@ -219,17 +229,27 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test-unit.log | tail -n 120
 
+      # The film's share capture opens the stat card from Photos. Added last, so it is the newest photo.
+      - name: Film stat card in Photos
+        if: ${{ !cancelled() && inputs.film }}
+        run: xcrun simctl addmedia "$SIM_UDID" ui-screenshots/fixture-post.png
+
       # The one-thumb editor's captures and hold menu took the suite past 30 minutes (main took 26 before them).
+      # The launch film (FilmCaptureTests, about ten minutes) runs only in a run started with film=true.
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 50
+        env:
+          FILM: ${{ inputs.film }}
         run: |
           set -o pipefail
+          SKIP_FILM=""
+          if [ "$FILM" != true ]; then SKIP_FILM="-skip-testing:ShottUITests/FilmCaptureTests"; fi
           xcodebuild test-without-building \
             -project Shott.xcodeproj -scheme Shott \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath DerivedData \
-            -only-testing:ShottUITests \
+            -only-testing:ShottUITests ${SKIP_FILM:+"$SKIP_FILM"} \
             -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath TestResults-ui.xcresult \
