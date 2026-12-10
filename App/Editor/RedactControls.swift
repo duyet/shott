@@ -45,12 +45,14 @@ struct RedactStyleGlyph: View {
     }
 }
 
-/// Text or Area: what the box hides, in the Hide tray. It shows
-/// both names with the current one filled, and a tap anywhere on it flips to the other.
+/// Text or Area: what the box hides, in the Hide tray. It shows both names in full, with the current one filled, and
+/// a tap anywhere on it flips to the other. It is 44 points tall, one row of the tray.
 struct RedactScopeToggle: View {
     let model: EditorModel
     let current: RedactScope
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// A symbol beside each name. The tray leaves them out where the switch shares a phone's row with the four styles,
+    /// so the names never give way.
+    var showsSymbols = true
 
     private var other: RedactScope { current == .text ? .area : .text }
 
@@ -62,15 +64,14 @@ struct RedactScopeToggle: View {
                 ForEach(RedactScope.allCases) { scope in
                     let isSelected = scope == current
                     HStack(spacing: 5) {
-                        Image(systemName: scope.symbol)
-                        if !typeSize.isAccessibilitySize { Text(scope.title) }
+                        if showsSymbols { Image(systemName: scope.symbol) }
+                        Text(scope.title)
                     }
                     .font(.footnote.weight(.bold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
                     .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                    .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, minHeight: Theme.target)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: Theme.target - 6)
                     .background {
                         if isSelected { Capsule().fill(Theme.ink) }
                     }
@@ -81,6 +82,8 @@ struct RedactScopeToggle: View {
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
+        // Both names with their symbols fit a row of the tray up to this size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .disabled(model.pendingSelection != nil)
         .accessibilityLabel("Hide")
         .accessibilityValue(current.title)
@@ -248,7 +251,9 @@ struct RedactTintSwatches: View {
 }
 
 /// How a box hides, as the rows of the dock's tray: Text or Area with the four styles, then the colors, or the
-/// strength for pixelate, which takes no color. `showsMore` gives the rows behind the tray's More: a blur's strength.
+/// strength for pixelate, which takes no color. The switch always shows both names in full: it takes the width they
+/// need and the styles share the rest, and at the accessibility text sizes it takes a row of its own, with the styles
+/// on the next. `showsMore` gives the rows behind the tray's More: a blur's strength.
 /// A hold on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked or Fewer
 /// colors is tapped.
 struct RedactStyleOptions: View {
@@ -258,6 +263,8 @@ struct RedactStyleOptions: View {
     let tint: RedactTint
     @Binding var showsColors: Bool
     var showsMore = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutStyle) private var layout
 
     var body: some View {
         if showsColors, style.takesTint {
@@ -270,10 +277,16 @@ struct RedactStyleOptions: View {
         } else if showsMore {
             if style.takesTint, style.takesStrength { strength }
         } else {
-            HStack(spacing: 4) {
+            if typeSize.isAccessibilitySize {
                 RedactScopeToggle(model: model, current: scope)
-                    .frame(width: 128)
                 RedactStyleRow(model: model, current: style)
+            } else {
+                HStack(spacing: 4) {
+                    // The dock is wide enough for the symbols on iPad only.
+                    RedactScopeToggle(model: model, current: scope, showsSymbols: layout == .wide)
+                        .fixedSize(horizontal: true, vertical: false)
+                    RedactStyleRow(model: model, current: style)
+                }
             }
             if style.takesTint {
                 // Six targets fit beside the tray's buttons, so a custom color takes the More colors dot's place.

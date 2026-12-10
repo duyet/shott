@@ -162,7 +162,8 @@ enum TrayMetrics {
 /// A tool's options in the dock's tray: rows that scroll inside the tray's fixed height, two in view at the standard
 /// text sizes and about one at the accessibility sizes, and the tool's one or two round buttons in a column at the
 /// trailing edge, always in view (More on top, then Delete or Add). `isWide` gives the rows the whole tray, for the
-/// fuller set of colors.
+/// fuller set of colors. The tray's leading edge is part of the scroll view, so a swipe that starts there scrolls the
+/// rows even where sliders fill them.
 struct ToolTray<Rows: View, Actions: View>: View {
     let isWide: Bool
     let rows: Rows
@@ -179,6 +180,7 @@ struct ToolTray<Rows: View, Actions: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: TrayMetrics.gap) { rows }
                     .frame(maxWidth: .infinity)
+                    .padding(.leading, isWide ? 4 : TrayMetrics.padding)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -188,7 +190,7 @@ struct ToolTray<Rows: View, Actions: View>: View {
             }
         }
         .padding(.vertical, TrayMetrics.padding)
-        .padding(.horizontal, isWide ? 4 : TrayMetrics.padding)
+        .padding(.trailing, isWide ? 4 : TrayMetrics.padding)
     }
 }
 
@@ -294,6 +296,11 @@ struct PanelPillButton: View {
 struct PastelSegmented<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     @Binding var selection: Value
+    /// 44 points tall in all, for a row of the dock's tray. The ink capsule is drawn smaller, and each option still
+    /// takes touches over the whole height.
+    var isCompact = false
+
+    private static var inset: CGFloat { 3 }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -309,17 +316,19 @@ struct PastelSegmented<Value: Hashable>: View {
                         .minimumScaleFactor(0.75)
                         .padding(.horizontal, 8)
                         .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: Theme.target)
+                        .frame(maxWidth: .infinity, minHeight: Theme.target - (isCompact ? 2 * Self.inset : 0))
                         .background {
                             if isSelected { Capsule().fill(Theme.ink) }
                         }
-                        .contentShape(.capsule)
+                        .padding(.vertical, isCompact ? Self.inset : 0)
+                        .contentShape(isCompact ? AnyShape(Rectangle()) : AnyShape(Capsule()))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(.horizontal, Self.inset)
+        .padding(.vertical, isCompact ? 0 : Self.inset)
         .background(Theme.softFill, in: .capsule)
         .motion(.snappy(duration: 0.2), value: selection)
         .sensoryFeedback(.selection, trigger: selection)

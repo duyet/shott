@@ -94,12 +94,19 @@ extension XCUIApplication {
         if (more.value as? String) == "Expanded" { more.tap() }
     }
 
-    /// The tray holds two rows and scrolls to the rest, so a control on a later row needs a swipe up inside it.
+    /// The tray holds two rows and scrolls to the rest, so a control on a later row needs a drag up inside it. The drag
+    /// runs up the tray's leading edge, which holds no control: a swipe from the tray's middle began on a slider, which
+    /// took it, so the rows never moved (CI run 48476363439). It is as long as the control is far below the rows.
     func revealInTray(_ element: XCUIElement) {
-        var attempts = 0
-        while !element.isHittable, attempts < 4 {
-            tray.swipeUp(velocity: .slow)
-            attempts += 1
-        }
+        let visible = tray.frame
+        // The rows end 10 points above the tray's bottom edge.
+        let hidden = element.frame.maxY - (visible.maxY - 14)
+        guard hidden > 0 else { return }
+        let start = coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.minX + 5, dy: visible.maxY - 24))
+        // A scroll starts after about 10 points of travel, and the hold at the end keeps it from coasting on.
+        start.press(
+            forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -(hidden + 12))),
+            withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 }

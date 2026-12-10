@@ -62,7 +62,8 @@ struct BackdropPanel: View {
                 aspect
             } else {
                 PastelSegmented(
-                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding)
+                    options: FillKind.allCases.map { (value: $0, title: $0.rawValue) }, selection: kindBinding,
+                    isCompact: true)
                 switch kind {
                 case .solid: solids
                 case .colormix: gradientSwatches
@@ -192,7 +193,8 @@ struct BackdropPanel: View {
         model.apply { $0.backdrop?.fill = fill }
     }
 
-    private static let swatchSide: CGFloat = 40
+    /// With its ring a swatch is 44 points, one row of the tray.
+    private static let swatchSide: CGFloat = 38
     private static let swatchRing: CGFloat = 3
 
     /// One row of swatches that scrolls sideways and bleeds to the panel's edges. It opens with the `selected` swatch
@@ -233,7 +235,8 @@ struct BackdropPanel: View {
                 ],
                 selection: Binding(
                     get: { currentGradient?.style ?? .linear },
-                    set: { style in updateGradient { $0.style = style } })
+                    set: { style in updateGradient { $0.style = style } }),
+                isCompact: true
             )
             .frame(maxWidth: 180)
 

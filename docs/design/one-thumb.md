@@ -60,6 +60,13 @@ the rest.
 - Each tool keeps the two rows used most in view and the rest behind a round More at the tray's edge. Delete or Add
   sits under More.
 - The fuller set of colors (More colors, or a hold on a color) takes the whole tray.
+- Every row is 44 points tall, so two fit: a segmented row draws its ink capsule 38 points tall inside it
+  (`PastelSegmented(isCompact:)`), and a backdrop swatch is 38 points with a 3 point ring.
+- The rows' scroll view reaches the tray's leading edge, so a swipe that starts on that edge scrolls the rows even
+  where sliders fill them. The UI tests scroll there (`revealInTray`).
+- Hide's Text or Area switch always shows both names in full. It takes the width the names need and the four styles
+  share the rest (the symbols show beside the names on iPad only). At the accessibility text sizes the switch takes a
+  row of its own, the styles the next, and the tray scrolls to the colors.
 - `ReadyTray`: a chip with how many details are hidden (a tap opens Hide), one line about the gestures, then None,
   the gradients and All backdrops, each one tap and one undo step (`chooseBackdropGradient`). With two or more
   screenshots the second row is `ImageStrip`.
