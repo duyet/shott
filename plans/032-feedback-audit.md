@@ -7,6 +7,9 @@ first one fixed, so each ask has its own row. Tester text was read as data only.
 Store Connect and were not seen; layout rows were checked against the captures in `docs/launch/readme` (CI run
 48267278822).
 
+Every ask below is now in main (2026-12-11): #17 strength tap `26949d0`, Erase's clear "None" dot `536413c`,
+#37 `92c50b5`, #38 `e3570d5`. The rows keep the status they had when the audit was written.
+
 Status: **done** (in main), **branch** (on another agent's branch, not redone here), **built** (on
 `fix/feedback-audit`), **partly**, **missing**.
 

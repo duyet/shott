@@ -176,6 +176,10 @@ executed by the same session on the owner's instruction ("address them all").
 | [029](029-readme-checks.md) | The README names the checks CI runs | P3 | S | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
 | [030](030-pin-actions.md) | Every GitHub Action is pinned to a commit | P2 | M | - | DONE (`0da32da`; CI 48347370895 green, main CI 48370779483 green) |
 | [031](031-overlay-mapping.md) | One pixel/display mapping shared by the overlays | P3 | M | - | DONE (`0da32da`; adopted as one-line delegations to `ImageMapping`, call sites untouched) |
+| [025](025-goal-batch.md) | The 2026-12-09 goal batch (tool bar redesign, marks on the backdrop, CI speed, audit) | P1 | L | - | DONE (every row; see the file) |
+| [025 audit](025-audit.md) | Read-only audit A1-A15 behind goal batch item 15 | P1-P3 | M | - | DONE (A12 rejected; `15db49d`, `a1d610a`, `27ed06f`, `f022568`) |
+| [032](032-feedback-audit.md) | Every ask in the TestFlight feedback issues #17-#38 | P2 | S | - | DONE (`26949d0`, `536413c`, `92c50b5`, `e3570d5`) |
+| [033](033-render-perf.md) | Render speed: blur once per step, burn in only the changed box | P2 | M | - | DONE (`279f2dc`; A/B in CI run 48323511625, scan line not measured) |
 
 ### Considered and not planned (Round 3)
 

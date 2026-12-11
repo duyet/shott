@@ -11,8 +11,8 @@ Owner's ask (2026-12-09): "improve performance, hardware acceleration".
   taught").
 - **Second pass** (this file): the two real causes are fixed, and every change is measured old against new in one
   process.
-- **Not done yet**: the "A/B" table below has no numbers. The agent that wrote it does not wait on CI. Copy them
-  from the "Perf report" step of the CI run on this branch (the `name_old_ms` and `name_new_ms` lines).
+- **Done**: in main (`279f2dc`). The A/B numbers below are from CI run 48323511625. Only the `scan` line was not
+  measured; rerun with `gh workflow run ci.yml --ref main -f perf=true` to get it.
 
 There is no Mac and no device here. Every number is from the iOS Simulator on a GitHub runner, in a debug build.
 The simulator's Core Image is slow whatever the context (about 500 ms for one 0.5 MP blur, on "Metal" and in
