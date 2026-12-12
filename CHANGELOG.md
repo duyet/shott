@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.32](https://github.com/duyet/shott/compare/v0.1.31...v0.1.32) (2026-12-12)
+
+
+### Chores
+
+* **release:** cut 0.1.32 for the refreshed App Store listing ([91d8e41](https://github.com/duyet/shott/commit/91d8e41c9406244a39d9d10e1bf080a79e9d9844))
+
 ## [0.1.31](https://github.com/duyet/shott/compare/v0.1.30...v0.1.31) (2026-12-10)
 
 
