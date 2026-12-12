@@ -1,6 +1,5 @@
 import PhotosUI
 import SwiftUI
-import UIKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -217,7 +216,6 @@ struct HomeView: View {
     @State private var isSettingsPresented = false
     @State private var hasClipboardImage = HomeView.clipboardHoldsAnotherImage()
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutStyle) private var layoutStyle
     private let inbox = IncomingImageInbox.shared
@@ -468,63 +466,19 @@ struct HomeView: View {
             .background(Theme.Pastel.blush.color, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 
-    /// The system paste control, which needs no permission prompt. Only it can read the clipboard without asking, so
+    /// The system paste button, which needs no permission prompt. Only it can read the clipboard without asking, so
     /// it is the tap target and carries the identifier.
     private var pasteButton: some View {
-        PasteCapsule(colorScheme: colorScheme) { providers in
+        PasteButton(supportedContentTypes: [.image]) { providers in
             model.paste(providers)
         }
-        .fixedSize()
-        .background {
-            Capsule().fill(Theme.accentSoft).shadow(color: Theme.accentShadow, radius: 10, y: 5)
-        }
-        // The control takes its colors once, when it is made.
-        .id(colorScheme)
-    }
-}
-
-/// Home's Paste: `UIPasteControl` in the peach of Copy with the dark ink. SwiftUI's `PasteButton` takes a tint but
-/// keeps its label white, which does not read on the peach.
-private struct PasteCapsule: UIViewRepresentable {
-    let colorScheme: ColorScheme
-    let onPaste: ([NSItemProvider]) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onPaste: onPaste) }
-
-    func makeUIView(context: Context) -> UIPasteControl {
-        let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
-        let configuration = UIPasteControl.Configuration()
-        configuration.displayMode = .iconAndLabel
-        configuration.cornerStyle = .capsule
-        configuration.baseBackgroundColor = UIColor(Theme.accentSoft).resolvedColor(with: traits)
-        configuration.baseForegroundColor = UIColor(Theme.onAccent)
-        let control = UIPasteControl(configuration: configuration)
-        control.target = context.coordinator
-        control.isAccessibilityElement = true
-        control.accessibilityTraits = .button
-        control.accessibilityLabel = "Paste"
-        control.accessibilityIdentifier = "home.paste"
-        return control
-    }
-
-    func updateUIView(_ control: UIPasteControl, context: Context) {
-        context.coordinator.onPaste = onPaste
-        control.isUserInteractionEnabled = context.environment.isEnabled
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, UIPasteConfigurationSupporting {
-        var pasteConfiguration: UIPasteConfiguration? = UIPasteConfiguration(
-            acceptableTypeIdentifiers: [UTType.image.identifier])
-        var onPaste: ([NSItemProvider]) -> Void
-
-        init(onPaste: @escaping ([NSItemProvider]) -> Void) {
-            self.onPaste = onPaste
-        }
-
-        func paste(itemProviders: [NSItemProvider]) {
-            onPaste(itemProviders)
-        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        // Coral like Copy in the editor. The system draws the label and may keep it white.
+        .tint(Theme.accent)
+        .foregroundStyle(Theme.onAccent)
+        .accessibilityIdentifier("home.paste")
     }
 }
 

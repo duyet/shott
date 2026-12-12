@@ -31,7 +31,8 @@ sets these itself. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
   peach `Theme.accentSoft` (the coral softened to a pastel, `#F6AE96`, `#EFA188` in dark), words in
   `Theme.onAccent`, the dark ink in both appearances, and a neutral shadow (`Theme.accentShadow`), not a coral glow.
   The coral `Theme.accent` is kept for thin marks: the Copied check, a selection ring, a switch. Home's Paste is the
-  system paste control with the same peach and ink, since only it reads the clipboard without asking.
+  system `PasteButton`, kept coral (`Theme.accent`): iOS draws its label white, and only that control reads the
+  clipboard without asking.
 - `isOn` fills a soft capsule ink, for a chip that is picked (an aspect, Same size).
 - `width`: `.hug` (the default), `.fill` for the whole row, `.round` for a symbol alone (Copy on a phone on its side).
 - `PanelPillButton` and `PanelDoneButton` are this style with a title.
@@ -74,7 +75,7 @@ styles, text looks) passes the ink to its drawing itself.
 ## 4. What is not in the set
 
 - Settings rows and context menus are the system's list rows and menus, tinted ink.
-- Home's Paste is the system `UIPasteControl` (`PasteCapsule` in `HomeView.swift`). SwiftUI's `PasteButton` keeps a
-  white label, which does not read on the peach.
+- Home's Paste is the system `PasteButton`, coral, with iOS's white label; a custom `UIPasteControl` did not open the
+  editor on paste.
 - Sliders, switches and `PastelSegmented` are controls, not buttons. A segment takes `PressScaleButtonStyle`.
 - No Liquid Glass, no `.bordered`, no `.plain`, and no system toolbar buttons.
