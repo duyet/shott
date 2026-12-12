@@ -147,10 +147,10 @@ Count: 100/100
 ### What's New (limit 4000)
 
 ```text
-Hold a line, arrow or note to bring it to the front or send it to the back. Add more screenshots straight from the tools: Add now sits next to Crop. Backdrop shows your pictures and wallpapers before the colors, and the Text and Area switch in Hide always fits.
+Two or more screenshots? Pick one to resize it from a corner, turn it with the knob or move it with the grip; its marks and hidden areas go with it. Hold a line, arrow or note to bring it to the front or send it to the back, and a tap now picks the one on top. Add sits in the tool row, Backdrop shows pictures before colors, and Copy wears a softer peach.
 ```
 
-Count: 261/4000
+Count: 356/4000
 
 ## URLs and contact
 
