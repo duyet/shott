@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.34](https://github.com/duyet/shott/compare/v0.1.33...v0.1.34) (2026-12-12)
+
+
+### Features
+
+* **design:** soft peach Copy and Paste in place of the coral capsule ([3efbfc6](https://github.com/duyet/shott/commit/3efbfc61f06f172cb98ed36feb06a6833d8b22fb))
+* **editor:** resize and turn one screenshot of several with handles ([d1c2f2e](https://github.com/duyet/shott/commit/d1c2f2e1c6baf930c37d6171a49f0d4c341d2ae7))
+
+
+### Bug Fixes
+
+* **editor:** taps and drags pick the mark drawn on top ([4632996](https://github.com/duyet/shott/commit/46329969fbf18b2d3da28fb121bc68256b45a720))
+* **home:** keep the system PasteButton, coral; Copy stays soft peach ([fa5853b](https://github.com/duyet/shott/commit/fa5853be02d72e4ac14efdffb085c805781870b8))
+
 ## [0.1.33](https://github.com/duyet/shott/compare/v0.1.32...v0.1.33) (2026-12-12)
 
 
