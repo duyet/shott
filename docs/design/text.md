@@ -1,7 +1,7 @@
 # Text
 
-A text note puts words on a screenshot: a label that says what to look at. It is drawn over the arrows and exported
-with the picture.
+A text note puts words on a screenshot: a label that says what to look at. It is drawn over the arrows, unless one is
+brought to the front (`docs/design/canvas-marks.md`, "Order"), and exported with the picture.
 
 ## Now
 

@@ -15,9 +15,18 @@ struct LiftedMarkView: View {
                     if let box = image.redactions.first(where: { $0.id == id }) {
                         boxStandIn(box, placement: placement)
                     }
-                } else if let layer = model.liftLayer, let mark = model.liftedMark(lift) {
+                } else {
                     let size = image.orientedSize
-                    layerView(layer, now: mark, placement: placement, shortSide: Double(min(size.width, size.height)))
+                    let shortSide = Double(min(size.width, size.height))
+                    if let layer = model.liftLayer, let mark = model.liftedMark(lift) {
+                        layerView(layer, now: mark, placement: placement, shortSide: shortSide)
+                    }
+                    // The marks over the lifted one stay over it, where they are.
+                    if let cover = model.liftCover, cover.token == lift.token {
+                        ForEach(cover.layers, id: \.mark.id) { layer in
+                            layerView(layer, now: layer.mark, placement: placement, shortSide: shortSide)
+                        }
+                    }
                 }
             }
         }
@@ -40,7 +49,7 @@ struct LiftedMarkView: View {
 
     // MARK: Lines, arrows and notes
 
-    private func layerView(_ layer: MarkLayer, now mark: LiftedMark, placement: Placement, shortSide: Double)
+    private func layerView(_ layer: MarkLayer, now mark: Mark, placement: Placement, shortSide: Double)
         -> some View
     {
         let frame = CGRect(

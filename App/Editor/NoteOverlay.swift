@@ -13,6 +13,9 @@ struct NoteOverlay: View {
     /// The last touch on a note or its handle lifted inside the tap slop. Its tap comes after the double-tap window,
     /// once the drag has ended, so a press that moved the note never also counts as a tap.
     @State private var lastTouchWasTap = false
+    /// A still press on a note with no panel open opens the hold menu there, as it does on bare picture.
+    @State private var hold: Task<Void, Never>?
+    @State private var didHold = false
 
     private enum Phase: Equatable {
         case idle
@@ -64,6 +67,7 @@ struct NoteOverlay: View {
                 if phase == .cancelled { phase = .idle }
                 return
             }
+            cancelHold()
             switch phase {
             case .moving, .turning:
                 model.finishTextGesture()
@@ -120,6 +124,7 @@ struct NoteOverlay: View {
             .contentShape(polygon(noteLayout(of: note).corners(margin: Self.reach / zoom / max(scale, 0.0001))))
             .gesture(
                 drag(
+                    holds: true,
                     begin: { model.beginTextReshape(note.id).map { Phase.moving($0) } },
                     shape: { phase, moved in
                         guard case .moving(let from) = phase else { return nil }
@@ -229,6 +234,7 @@ struct NoteOverlay: View {
                 nudge(note, dx: step.width, dy: step.height)
             }
             .accessibilityAction(named: "Edit") { model.editText(note.id) }
+            .markOrderActions(note.id, model: model)
             .accessibilityAction(named: "Delete") {
                 model.selectText(note.id)
                 model.deleteSelectedText()
@@ -293,9 +299,13 @@ struct NoteOverlay: View {
 
     // MARK: Gesture
 
-    private func drag(begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?) -> some Gesture {
+    /// `holds`: a still press with no panel open opens the hold menu (`armHold`).
+    private func drag(
+        holds: Bool = false, begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?
+    ) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                guard !didHold else { return }
                 switch phase {
                 case .cancelled:
                     return
@@ -305,9 +315,13 @@ struct NoteOverlay: View {
                     guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
                         let started = begin()
                     else {
+                        if holds, phase == .idle, model.panel == nil, !model.isEditingText {
+                            armHold(at: value.startLocation)
+                        }
                         phase = .pressing
                         return
                     }
+                    cancelHold()
                     phase = started
                 }
                 let k = scale
@@ -318,6 +332,12 @@ struct NoteOverlay: View {
                 let finished = phase
                 phase = .idle
                 isUpright = false
+                cancelHold()
+                if didHold {
+                    didHold = false
+                    lastTouchWasTap = false
+                    return
+                }
                 lastTouchWasTap = finished == .idle || finished == .pressing
                 switch finished {
                 case .moving, .turning:
@@ -326,5 +346,24 @@ struct NoteOverlay: View {
                     break
                 }
             }
+    }
+
+    /// After half a second of a still finger on a note, opens the hold menu there, as a hold on bare picture does.
+    private func armHold(at start: CGPoint) {
+        guard hold == nil, !hasSecondFinger else { return }
+        let model = model
+        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
+        let reach = Double(Self.reach / zoom / max(scale, 0.0001))
+        hold = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            didHold = true
+            model.openHoldMenu(atCanvas: point, reach: reach)
+        }
+    }
+
+    private func cancelHold() {
+        hold?.cancel()
+        hold = nil
     }
 }

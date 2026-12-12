@@ -1,13 +1,10 @@
 import CoreGraphics
 import Foundation
 
-/// A line, an arrow or a note the editor lifts off the preview while a drag moves it (docs/design/canvas-marks.md,
-/// "Lifted marks"). Preview only: an export never draws it, so exports keep their pixels.
-enum LiftedMark: Equatable, Sendable {
-    case stroke(Stroke)
-    case arrow(Arrow)
-    case note(TextNote)
-
+/// What the editor needs of a line, an arrow or a note it lifts off the preview while a drag moves it
+/// (docs/design/canvas-marks.md, "Lifted marks"). Preview only: an export never draws a lift, so exports keep their
+/// pixels.
+extension Mark {
     var anchor: PixelPoint {
         switch self {
         case .stroke(let stroke): stroke.points.first ?? PixelPoint(x: 0, y: 0)
@@ -18,7 +15,7 @@ enum LiftedMark: Equatable, Sendable {
 
     /// Whether `other` is this mark moved and nothing else, so this mark's layer, shifted, shows it. A move adds the
     /// same shift to every point, give or take rounding.
-    func isMoved(to other: LiftedMark) -> Bool {
+    func isMoved(to other: Mark) -> Bool {
         let dx = other.anchor.x - anchor.x
         let dy = other.anchor.y - anchor.y
         func near(_ a: PixelPoint, _ b: PixelPoint) -> Bool {
@@ -38,14 +35,6 @@ enum LiftedMark: Equatable, Sendable {
             return moved == b
         default:
             return false
-        }
-    }
-
-    var marks: MarkRenderer.Marks {
-        switch self {
-        case .stroke(let stroke): MarkRenderer.Marks(strokes: [stroke], arrows: [], notes: [])
-        case .arrow(let arrow): MarkRenderer.Marks(strokes: [], arrows: [arrow], notes: [])
-        case .note(let note): MarkRenderer.Marks(strokes: [], arrows: [], notes: [note])
         }
     }
 
@@ -70,7 +59,7 @@ enum LiftedMark: Equatable, Sendable {
 /// The editor shows it over a preview rendered without the mark, so a drag moves the mark with its outline and never
 /// renders the whole picture per move.
 struct MarkLayer: Sendable {
-    let mark: LiftedMark
+    let mark: Mark
     let image: CGImage
     let frame: CGRect
 
@@ -78,7 +67,7 @@ struct MarkLayer: Sendable {
     /// screenshot's placement and the output scale, with the same `MarkRenderer.draw`. The edge of the canvas cuts it,
     /// as it cuts the render. Nil when the mark lies wholly off the canvas or the screenshot is not in `doc`.
     static func render(
-        _ mark: LiftedMark, of imageID: UUID, in doc: ShotDocument, maxPixel: Int?
+        _ mark: Mark, of imageID: UUID, in doc: ShotDocument, maxPixel: Int?
     ) throws -> MarkLayer? {
         let composition = Layout.composition(for: doc)
         guard let placement = composition.placement(of: imageID),
@@ -109,7 +98,7 @@ struct MarkLayer: Sendable {
         ctx.scaleBy(x: 1, y: -1)
         ctx.translateBy(x: -box.minX, y: -box.minY)
         MarkRenderer.draw(
-            mark.marks, shortSide: shortSide, scale: placement.scale * min(sx, sy), rotation: placement.rotation,
+            [mark], shortSide: shortSide, scale: placement.scale * min(sx, sy), rotation: placement.rotation,
             place: place, in: ctx)
         return MarkLayer(
             mark: mark, image: try Raster.finish(ctx),

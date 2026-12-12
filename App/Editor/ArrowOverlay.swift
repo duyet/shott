@@ -9,6 +9,9 @@ struct ArrowOverlay: View {
     let hasSecondFinger: Bool
 
     @State private var phase = Phase.idle
+    /// A still press on an arrow with no panel open opens the hold menu there, as it does on bare picture.
+    @State private var hold: Task<Void, Never>?
+    @State private var didHold = false
 
     private enum Phase: Equatable {
         case idle
@@ -56,6 +59,7 @@ struct ArrowOverlay: View {
             if phase == .cancelled { phase = .idle }
             return
         }
+        cancelHold()
         switch phase {
         case .drawing:
             model.cancelArrowDrawing()
@@ -92,6 +96,7 @@ struct ArrowOverlay: View {
             .gesture(
                 drag(
                     draws: false,
+                    holds: true,
                     begin: { _ in model.beginArrowReshape(arrow.id) },
                     shape: { from, moved in from.moved(by: limited(moved, for: from)) },
                     tap: { model.selectArrow(arrow.id) })
@@ -157,6 +162,7 @@ struct ArrowOverlay: View {
                 model.deleteSelectedArrow()
                 AccessibilityNotification.Announcement("Arrow deleted").post()
             }
+            .markOrderActions(arrow.id, model: model)
             .accessibilityIdentifier("editor.arrow.\(index)")
             .position(x: frame.midX, y: frame.midY)
             .allowsHitTesting(false)
@@ -246,12 +252,14 @@ struct ArrowOverlay: View {
 
     // MARK: Gesture
 
+    /// `holds`: a still press with no panel open opens the hold menu (`armHold`).
     private func drag(
-        draws: Bool, begin: @escaping (CGPoint) -> Arrow?, shape: @escaping (Arrow, CGSize) -> Arrow,
-        tap: @escaping () -> Void
+        draws: Bool, holds: Bool = false, begin: @escaping (CGPoint) -> Arrow?,
+        shape: @escaping (Arrow, CGSize) -> Arrow, tap: @escaping () -> Void
     ) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                guard !didHold else { return }
                 let origin: Arrow
                 switch phase {
                 case .cancelled:
@@ -262,9 +270,11 @@ struct ArrowOverlay: View {
                     guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
                         let arrow = begin(value.startLocation)
                     else {
+                        if holds, phase == .idle, model.panel == nil { armHold(at: value.startLocation) }
                         phase = .pressing
                         return
                     }
+                    cancelHold()
                     origin = arrow
                     phase = draws ? .drawing(arrow) : .reshaping(arrow)
                 }
@@ -275,6 +285,11 @@ struct ArrowOverlay: View {
             .onEnded { _ in
                 let finished = phase
                 phase = .idle
+                cancelHold()
+                if didHold {
+                    didHold = false
+                    return
+                }
                 switch finished {
                 case .drawing, .reshaping:
                     model.finishArrowGesture()
@@ -284,5 +299,24 @@ struct ArrowOverlay: View {
                     break
                 }
             }
+    }
+
+    /// After half a second of a still finger on an arrow, opens the hold menu there, as a hold on bare picture does.
+    private func armHold(at start: CGPoint) {
+        guard hold == nil, !hasSecondFinger else { return }
+        let model = model
+        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
+        let reach = Double(Self.shaftReach / zoom / scale)
+        hold = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            didHold = true
+            model.openHoldMenu(atCanvas: point, reach: reach)
+        }
+    }
+
+    private func cancelHold() {
+        hold?.cancel()
+        hold = nil
     }
 }

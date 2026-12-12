@@ -17,7 +17,7 @@ were drawn into the screenshot's own bitmap, so the crop and the card's rounded 
 
 - `Renderer.render`: for each screenshot turn, crop and redactions (`burned`), then `BackdropRenderer` draws the
   backdrop and every card, then every screenshot's marks over all of them (`BackdropRenderer.render(overlay:)`), in
-  document order: markers, pens, arrows, then text. A mark is drawn above every screenshot, also one that overlaps
+  each screenshot's order (`ShotImage.marks`, section "Order"): by default markers, pens, arrows, then text. A mark is drawn above every screenshot, also one that overlaps
   its own in a cascade.
 - Each point goes through its screenshot's `Placement` (`Renderer.canvasPoint(of:at:)`, the card's tilt included),
   then the output scale. Lines, edges and shadows are sized in output pixels (`MarkRenderer.draw`), never by
@@ -28,6 +28,24 @@ were drawn into the screenshot's own bitmap, so the crop and the card's rounded 
 - Redactions stay per screenshot, burned into its pixels and cut by the crop.
 - One screenshot and no backdrop keeps the old path: the canvas is the crop, so a mark past the edge is cut there.
   The marks are drawn into the shot's bitmap at the output size, as before.
+
+## Order
+
+TestFlight report #50 asked to bring a mark to the front or send it to the back. Marks were drawn by kind, so an arrow
+could never lie over a note.
+
+- `ShotImage.markOrder` (and `ImageState.markOrder` in `document.json`) holds the ids of the lines, arrows and notes
+  bottom to top. It is empty until a mark is reordered, and an edit saved before it existed opens with it empty.
+- `ShotImage.marks` is the one order every renderer and hit test reads. Empty means the order by kind as before:
+  markers, pens, arrows, then notes, each kind in the order it was added. So every render of an edit with no order
+  keeps its bytes (`MarkOrderTests` renders both ways and compares them; `GoldenRenderTests` hold the rest).
+- Otherwise the marks the order lists come first, in its order, and a mark added since lies over them, in the order by
+  kind. A deleted mark's id is skipped, so a delete, the eraser and undo need no bookkeeping. Bring to front and Send
+  to back write the whole order out again with live ids only (`ShotImage.bringToFront`, `sendToBack`). A duplicated
+  screenshot keeps its marks' ids and so their order.
+- The order is per screenshot, as marks are. Every mark of a later screenshot is still drawn over an earlier one's.
+- Redactions are not in it: they burn into the screenshot's pixels, under every mark.
+- An undo snapshot holds one more array of ids per screenshot.
 
 ## Pixel differences
 
@@ -89,6 +107,11 @@ the mark (`EditorModel.Lift`):
   letters sits on the note and takes the keys (`NoteTextEditor`, docs/design/text.md "Typing"); the note's layer under
   it draws the words, so a letter draws the note alone and never the whole picture. The corner handle keeps that lift
   while the note is typed in, and the typing's end lands it.
+- A lifted line, arrow or note keeps its place in the order. The preview also leaves out the marks of its screenshot
+  drawn over it (`ShotImage.marks(over:)`), and the canvas shows each of them on its own layer over the lifted one
+  (`EditorModel.liftCover`), drawn once when the lift starts. A marker's layer multiplies, as the render does. With
+  nothing over the lifted mark there are no extra layers. Marks of a later screenshot stay in the preview, under the
+  lifted layer, until it lands.
 - Preview only: `Renderer.render` and every export are unchanged, so `GoldenRenderTests` keep their bytes.
 - `LiveDragPerfTests` moves a note, an arrow, a line and a box 30 steps through the model and holds each drag to one
   render to lift, none per move and one to land, and a move to one layer. It types 30 letters in a note the same way,
@@ -107,3 +130,8 @@ the mark (`EditorModel.Lift`):
   it; an old saved edit with a line past the edge opens and shows it; `mark_added` events; the canvas limits for
   arrows and notes.
 - UI: `DrawFlowTests.testDrawingALineOnTheBackdrop`, capture "Draw-on-backdrop".
+- `MarkOrderTests`: the order by default, after a reorder, after a delete and in a duplicate; an old saved edit opens
+  with no order; no order renders byte for byte as the order by kind; an arrow brought to the front is drawn over a
+  note, with and without a backdrop; the hold menu's items and one undo step; a lifted mark stays under the marks over
+  it.
+- UI: `OneThumbTests.testAHoldOnAMarkBringsItToTheFrontOrSendsItBack`, capture "OneThumb-hold-mark-order".

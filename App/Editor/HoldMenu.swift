@@ -57,3 +57,24 @@ struct HoldMenuView: View {
         .accessibilityIdentifier("hold.\(item.rawValue)")
     }
 }
+
+extension View {
+    /// Bring to front and Send to back as VoiceOver actions on a line, an arrow or a note of the active screenshot,
+    /// each only when it would change the order, as in the hold menu.
+    func markOrderActions(_ id: UUID, model: EditorModel) -> some View {
+        accessibilityActions {
+            if model.document.activeImage.canBringToFront(id) {
+                Button(EditorModel.HoldMenu.Item.bringToFront.title) {
+                    model.bringToFront(id)
+                    AccessibilityNotification.Announcement("Brought to front").post()
+                }
+            }
+            if model.document.activeImage.canSendToBack(id) {
+                Button(EditorModel.HoldMenu.Item.sendToBack.title) {
+                    model.sendToBack(id)
+                    AccessibilityNotification.Announcement("Sent to back").post()
+                }
+            }
+        }
+    }
+}

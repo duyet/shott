@@ -356,6 +356,22 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
     var isBlank: Bool { string.allSatisfy(\.isWhitespace) }
 }
 
+/// A line, an arrow or a note: the marks drawn over the screenshots. They stack in an order the user can change
+/// (`ShotImage.marks`).
+enum Mark: Equatable, Sendable {
+    case stroke(Stroke)
+    case arrow(Arrow)
+    case note(TextNote)
+
+    var id: UUID {
+        switch self {
+        case .stroke(let stroke): stroke.id
+        case .arrow(let arrow): arrow.id
+        case .note(let note): note.id
+        }
+    }
+}
+
 struct Arrangement: Codable, Equatable, Hashable, Sendable {
     enum Style: String, Codable, CaseIterable, Sendable {
         case row
@@ -406,13 +422,16 @@ struct ImageState: Codable, Equatable, Sendable {
     var strokes: [Stroke]
     /// Edits saved before a screenshot could be moved by itself omit it.
     var offset: ImageOffset
+    /// The ids of the lines, arrows and notes bottom to top, once one was brought to the front or sent to the back
+    /// (`ShotImage.marks`). Edits saved before marks could be reordered omit it.
+    var markOrder: [UUID]
 
     /// The screenshot of an edit saved before an edit could hold several. Its pixels are `source.png`.
     static let legacyID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
 
     init(
         id: UUID, crop: PixelRect, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
-        texts: [TextNote] = [], strokes: [Stroke] = [], offset: ImageOffset = .zero
+        texts: [TextNote] = [], strokes: [Stroke] = [], offset: ImageOffset = .zero, markOrder: [UUID] = []
     ) {
         self.id = id
         self.crop = crop
@@ -422,10 +441,11 @@ struct ImageState: Codable, Equatable, Sendable {
         self.texts = texts
         self.strokes = strokes
         self.offset = offset
+        self.markOrder = markOrder
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, crop, redactions, quarters, arrows, texts, strokes, offset
+        case id, crop, redactions, quarters, arrows, texts, strokes, offset, markOrder
     }
 
     /// Also reads the top level of an edit saved before an edit could hold several, which has no id.
@@ -439,6 +459,7 @@ struct ImageState: Codable, Equatable, Sendable {
         texts = try c.decodeIfPresent([TextNote].self, forKey: .texts) ?? []
         strokes = try c.decodeIfPresent([Stroke].self, forKey: .strokes) ?? []
         offset = try c.decodeIfPresent(ImageOffset.self, forKey: .offset) ?? .zero
+        markOrder = try c.decodeIfPresent([UUID].self, forKey: .markOrder) ?? []
     }
 }
 
@@ -487,6 +508,8 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var strokes: [Stroke]
     /// Where a drag put this screenshot, away from its place in the arrangement. Zero until it is moved.
     var offset: ImageOffset
+    /// How the marks stack once one was reordered (`marks`). Empty until then.
+    var markOrder: [UUID]
 
     init(id: UUID = UUID(), source: SourceImage) {
         self.id = id
@@ -498,6 +521,7 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.texts = []
         self.strokes = []
         self.offset = .zero
+        self.markOrder = []
     }
 
     init(source: SourceImage, state: ImageState) {
@@ -510,6 +534,7 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.texts = state.texts
         self.strokes = state.strokes
         self.offset = state.offset
+        self.markOrder = state.markOrder
     }
 
     /// The same screenshot with every edit on it, under a new id. The pixels are shared, never copied.
@@ -522,7 +547,65 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var state: ImageState {
         ImageState(
             id: id, crop: crop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
-            strokes: strokes, offset: offset)
+            strokes: strokes, offset: offset, markOrder: markOrder)
+    }
+
+    /// The lines, arrows and notes bottom to top, the order `Renderer.render` draws them in. With no order of its own
+    /// (`markOrder` empty, as in every edit saved before marks could be reordered) that is markers, pens, arrows, then
+    /// notes, each kind in the order it was added. Otherwise the marks `markOrder` lists come first, in its order, and
+    /// a mark added since lies over them, in that same order by kind. An id of a mark no longer here is skipped.
+    var marks: [Mark] {
+        let byKind: [Mark] =
+            strokes.filter { $0.kind == .marker }.map(Mark.stroke) + strokes.filter { $0.kind == .pen }.map(Mark.stroke)
+            + arrows.map(Mark.arrow) + texts.map(Mark.note)
+        guard !markOrder.isEmpty else { return byKind }
+        var rank: [UUID: Int] = [:]
+        for (index, id) in markOrder.enumerated() where rank[id] == nil { rank[id] = index }
+        let listed = byKind.filter { rank[$0.id] != nil }.sorted { rank[$0.id, default: 0] < rank[$1.id, default: 0] }
+        return listed + byKind.filter { rank[$0.id] == nil }
+    }
+
+    /// The marks drawn over the mark `id`, bottom to top. Empty when it is on top or not here.
+    func marks(over id: UUID) -> [Mark] {
+        Array(marks.drop { $0.id != id }.dropFirst())
+    }
+
+    /// Whether `id` is a mark here with another drawn over it, so Bring to front would change something.
+    func canBringToFront(_ id: UUID) -> Bool {
+        let ids = marks.map(\.id)
+        return ids.contains(id) && ids.last != id
+    }
+
+    /// Whether `id` is a mark here with another drawn under it, so Send to back would change something.
+    func canSendToBack(_ id: UUID) -> Bool {
+        let ids = marks.map(\.id)
+        return ids.contains(id) && ids.first != id
+    }
+
+    /// Draws the mark over every other mark of this screenshot. The whole order is written out, so a mark added later
+    /// lies over this one.
+    mutating func bringToFront(_ id: UUID) {
+        restack(id) { ids in ids.append(id) }
+    }
+
+    /// Draws the mark under every other mark of this screenshot.
+    mutating func sendToBack(_ id: UUID) {
+        restack(id) { ids in ids.insert(id, at: 0) }
+    }
+
+    private mutating func restack(_ id: UUID, _ place: (inout [UUID]) -> Void) {
+        var ids = marks.map(\.id)
+        guard let index = ids.firstIndex(of: id) else { return }
+        ids.remove(at: index)
+        place(&ids)
+        markOrder = ids
+    }
+
+    /// Takes out the lines, arrows and notes with these ids.
+    mutating func removeMarks(_ ids: Set<UUID>) {
+        strokes.removeAll { ids.contains($0.id) }
+        arrows.removeAll { ids.contains($0.id) }
+        texts.removeAll { ids.contains($0.id) }
     }
 }
 

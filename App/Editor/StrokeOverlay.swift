@@ -235,11 +235,12 @@ struct StrokeOverlay: View {
         guard hold == nil, !hasSecondFinger else { return }
         let model = model
         let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
+        let reach = reachPixels
         hold = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             didHold = true
-            model.openHoldMenu(atCanvas: point)
+            model.openHoldMenu(atCanvas: point, reach: reach)
         }
     }
 
@@ -288,6 +289,7 @@ struct StrokeOverlay: View {
                 model.deleteSelectedStroke()
                 AccessibilityNotification.Announcement("Line deleted").post()
             }
+            .markOrderActions(stroke.id, model: model)
             .accessibilityIdentifier("editor.stroke.\(index)")
             .position(x: frame.midX, y: frame.midY)
             .allowsHitTesting(false)

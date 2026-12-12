@@ -2,14 +2,14 @@ import CoreGraphics
 
 enum Renderer {
     /// For each screenshot turn, crop and redactions, then the backdrop under every card, then every screenshot's
-    /// strokes, arrows and text over all of them. A mark belongs to its screenshot and is placed through that
-    /// screenshot's place on the canvas, so it moves with it, but it is not cut by the crop or the card: it can sit on
-    /// the backdrop. With one screenshot and no backdrop the canvas is the crop, so a mark past it is cut there.
-    /// Preview and export both call this, so they cannot drift. maxPixel caps the longest output side; everything is
-    /// laid out at that size rather than downscaled afterwards. Throws when a redaction cannot be burned in, so a
-    /// caller can never export the unredacted pixels. `cache` lets renders of one edit share the burned-in shots. It
-    /// never changes the picture. The cache forgets the screenshots `doc` no longer holds, unless `prunesCache` is
-    /// false, for a render of part of the edit, such as the crop view's one screenshot.
+    /// lines, arrows and text over all of them, in each screenshot's order (`ShotImage.marks`). A mark belongs to its
+    /// screenshot and is placed through that screenshot's place on the canvas, so it moves with it, but it is not cut
+    /// by the crop or the card: it can sit on the backdrop. With one screenshot and no backdrop the canvas is the crop,
+    /// so a mark past it is cut there. Preview and export both call this, so they cannot drift. maxPixel caps the
+    /// longest output side; everything is laid out at that size rather than downscaled afterwards. Throws when a
+    /// redaction cannot be burned in, so a caller can never export the unredacted pixels. `cache` lets renders of one
+    /// edit share the burned-in shots. It never changes the picture. The cache forgets the screenshots `doc` no longer
+    /// holds, unless `prunesCache` is false, for a render of part of the edit, such as the crop view's one screenshot.
     static func render(
         _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil,
         prunesCache: Bool = true
@@ -22,9 +22,8 @@ enum Renderer {
             let turned = image.orientedSize
             return try Raster.scaled(
                 MarkRenderer.marked(
-                    burned(image, cache: cache), strokes: image.strokes, arrows: image.arrows, notes: image.texts,
-                    crop: Layout.effectiveCrop(image), shortSide: Double(min(turned.width, turned.height)),
-                    size: outSize), to: outSize)
+                    burned(image, cache: cache), marks: image.marks, crop: Layout.effectiveCrop(image),
+                    shortSide: Double(min(turned.width, turned.height)), size: outSize), to: outSize)
         }
         let sx = Double(outSize.width) / Double(composition.size.width)
         let sy = Double(outSize.height) / Double(composition.size.height)
@@ -79,8 +78,8 @@ enum Renderer {
     private static func drawMarks(
         of image: ShotImage, at placement: Placement, sx: Double, sy: Double, in ctx: CGContext
     ) {
-        let marks = MarkRenderer.Marks(image)
-        guard !marks.isEmpty else { return }
+        let marks = image.marks
+        guard marks.contains(where: MarkRenderer.drawsSomething) else { return }
         let turned = image.orientedSize
         MarkRenderer.draw(
             marks, shortSide: Double(min(turned.width, turned.height)), scale: placement.scale * min(sx, sy),

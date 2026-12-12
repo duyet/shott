@@ -128,6 +128,60 @@ final class OneThumbTests: XCTestCase {
         }
     }
 
+    /// TestFlight report #50: a hold on a mark offers Bring to front and Send to back, each only when it changes the
+    /// order. An arrow and a note: notes stack over arrows until one is moved.
+    func testAHoldOnAMarkBringsItToTheFrontOrSendsItBack() {
+        let app = launch("light")
+        let canvas = app.anyElement("editor.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        let menu = app.anyElement("editor.holdMenu")
+        let front = app.buttons["hold.bringToFront"]
+        let back = app.buttons["hold.sendToBack"]
+        // Apart, so each hold lands on one mark: the arrow's tail runs down and to the left of its head.
+        let arrowHead = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.15))
+        let noteSpot = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3))
+
+        arrowHead.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["hold.arrow"].waitForExistence(timeout: 5), "A hold opens the menu")
+        XCTAssertFalse(front.exists || back.exists, "Bare picture has no order to change")
+        app.buttons["hold.arrow"].tap()
+        XCTAssertTrue(app.anyElement("editor.arrow.0").waitForExistence(timeout: 10), "Arrow adds an arrow")
+        app.tapMargin()
+
+        noteSpot.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["hold.text"].waitForExistence(timeout: 5))
+        app.buttons["hold.text"].tap()
+        app.finishTyping()
+        XCTAssertTrue(app.closeTool("text"), "Text puts away")
+        XCTAssertTrue(app.anyElement("editor.note.0").waitForExistence(timeout: 5), "Text adds a note")
+
+        arrowHead.press(forDuration: 1.0)
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "A hold on the arrow opens the menu")
+        XCTAssertTrue(front.exists, "The arrow is under the note, so it can come to the front")
+        XCTAssertFalse(back.exists, "It is at the back already")
+        app.tapMargin()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+
+        noteSpot.press(forDuration: 1.0)
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "The note is on top, so it can go to the back")
+        XCTAssertFalse(front.exists, "It is on top already")
+        attachScreenshot("OneThumb-hold-mark-order", app)
+        back.tap()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5), "A pick puts the menu away")
+
+        noteSpot.press(forDuration: 1.0)
+        XCTAssertTrue(front.waitForExistence(timeout: 5), "The note went to the back")
+        XCTAssertFalse(back.exists)
+        app.tapMargin()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+
+        app.buttons["editor.undo"].tap()
+        noteSpot.press(forDuration: 1.0)
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "One undo puts the note on top again")
+        XCTAssertFalse(front.exists)
+        app.terminate()
+    }
+
     func testEachToolsTrayOnTheDock() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)

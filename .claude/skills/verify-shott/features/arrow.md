@@ -9,6 +9,8 @@ bend and aim it, and the dock marks Arrow as in use while the edit has one.
 - `arrow.style`: `arrow.style.bold|outline|line|double`, `arrow.tint.<color>`; the last choice is remembered.
 - `arrow.pick`: a tap on an arrow picks it again; `arrow.delete` removes it.
 - `arrow.inuse`: `tool.arrow` value "In use".
+- `arrow.order`: a hold on an arrow, a line or a note offers `hold.bringToFront` and `hold.sendToBack`, each only
+  when it changes the order (`OneThumbTests.testAHoldOnAMarkBringsItToTheFrontOrSendsItBack`).
 
 ## How to get to it (user POV)
 

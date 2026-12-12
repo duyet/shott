@@ -22,7 +22,8 @@ struct SymbolTests {
             "ellipsis", "doc.on.doc", "checkmark", "square.and.arrow.up", "square.and.arrow.down", "square.stack",
             "gearshape", "pencil", "pencil.tip", "keyboard.chevron.compact.down", "arrow.counterclockwise",
             "arrow.left.arrow.right", "circle.slash", "arrow.up.right", "text.alignleft", "text.aligncenter",
-            "text.alignright", "textformat.size.smaller", "textformat.size.larger",
+            "text.alignright", "textformat.size.smaller", "textformat.size.larger", "arrow.up.to.line",
+            "arrow.down.to.line",
         ])
     func symbolExists(name: String) {
         #expect(UIImage(systemName: name) != nil, "No SF Symbol named \(name)")

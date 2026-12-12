@@ -225,6 +225,10 @@ final class EditorModel {
 
     private(set) var lift: Lift?
     private(set) var liftLayer: MarkLayer?
+    /// The marks drawn over the lifted one in its screenshot, each on its own layer, drawn once for the lift with
+    /// `token`. The preview leaves them out too and the canvas shows them over the lifted layer, so a lifted mark keeps
+    /// its place in the order (`ShotImage.marks`).
+    private(set) var liftCover: (token: Int, layers: [MarkLayer])?
     private(set) var previewLiftToken: Int?
     /// The lift the canvas draws: only while the preview on screen lacks its mark. At the start of a drag it waits for
     /// the first render without the mark, so the mark never shows twice.
@@ -251,6 +255,12 @@ final class EditorModel {
             case .arrow: .arrow
             case .stroke: .draw
             case .text: .text
+            }
+        }
+
+        var id: UUID {
+            switch self {
+            case .redaction(let id), .arrow(let id), .text(let id), .stroke(let id): id
             }
         }
     }
@@ -786,12 +796,14 @@ final class EditorModel {
     /// picked from it lands where the finger held.
     struct HoldMenu: Equatable, Identifiable {
         enum Item: String, Identifiable {
-            case arrow, text, pen, hideArea, crop, copyWords
+            case bringToFront, sendToBack, arrow, text, pen, hideArea, crop, copyWords
 
             var id: String { rawValue }
 
             var title: String {
                 switch self {
+                case .bringToFront: "Bring to front"
+                case .sendToBack: "Send to back"
                 case .arrow: "Arrow"
                 case .text: "Text"
                 case .pen: "Pen"
@@ -803,6 +815,8 @@ final class EditorModel {
 
             var symbol: String {
                 switch self {
+                case .bringToFront: "arrow.up.to.line"
+                case .sendToBack: "arrow.down.to.line"
                 case .arrow: EditorTool.arrow.symbol
                 case .text: EditorTool.text.symbol
                 case .pen: "pencil.tip"
@@ -817,21 +831,44 @@ final class EditorModel {
         let canvasPoint: CGPoint
         /// The same spot in the turned frame of the screenshot that was active when the menu opened.
         let point: CGPoint
+        /// The line, arrow or note of that screenshot drawn on top at the spot, which Bring to front and Send to back
+        /// move.
+        let mark: UUID?
         let items: [Item]
     }
 
-    /// A hold on the picture, at a canvas point, with no tool open or in Hide: opens the menu there. A hold over
-    /// another screenshot of the edit makes that one active first. Copy words is offered on a word the look found
-    /// that no box hides, and anywhere on a screenshot no look has read yet, so the words can always be copied.
-    func openHoldMenu(atCanvas canvasPoint: CGPoint) {
-        guard
-            let target = Self.holdTarget(
-                at: canvasPoint, in: Layout.composition(for: document), active: document.activeImageID)
-        else { return }
-        if target.imageID != document.activeImageID { activateImage(target.imageID) }
-        var items: [HoldMenu.Item] = [.arrow, .text, .pen, .hideArea, .crop]
-        if holdsWord(at: target.point) { items.append(.copyWords) }
-        holdMenu = HoldMenu(canvasPoint: canvasPoint, point: target.point, items: items)
+    /// A hold on the picture, at a canvas point, with no tool open or in Hide: opens the menu there. A hold on a line,
+    /// an arrow or a note of the active screenshot, within `reach` image pixels, keeps it active, since a mark can lie
+    /// over another screenshot. A hold over another screenshot of the edit makes that one active first. On a mark the
+    /// menu offers Bring to front and Send to back, each only when it would change the order. Copy words is offered
+    /// on a word the look found that no box hides, and anywhere on a screenshot no look has read yet, so the words can
+    /// always be copied.
+    func openHoldMenu(atCanvas canvasPoint: CGPoint, reach: Double = 0) {
+        let composition = Layout.composition(for: document)
+        var mark = topMark(atCanvas: canvasPoint, reach: reach, in: composition)
+        if mark == nil {
+            guard let target = Self.holdTarget(at: canvasPoint, in: composition, active: document.activeImageID)
+            else { return }
+            if target.imageID != document.activeImageID {
+                activateImage(target.imageID)
+                mark = topMark(atCanvas: canvasPoint, reach: reach, in: composition)
+            }
+        }
+        guard let placement = composition.placement(of: document.activeImageID) else { return }
+        let point = placement.imagePoint(of: canvasPoint)
+        var items: [HoldMenu.Item] = []
+        if let mark, document.activeImage.canBringToFront(mark) { items.append(.bringToFront) }
+        if let mark, document.activeImage.canSendToBack(mark) { items.append(.sendToBack) }
+        items += [.arrow, .text, .pen, .hideArea, .crop]
+        if holdsWord(at: point) { items.append(.copyWords) }
+        holdMenu = HoldMenu(canvasPoint: canvasPoint, point: point, mark: mark, items: items)
+    }
+
+    /// The line, arrow or note of the active screenshot drawn on top within `reach` image pixels of a canvas point.
+    private func topMark(atCanvas canvasPoint: CGPoint, reach: Double, in composition: Composition) -> UUID? {
+        guard let placement = composition.placement(of: document.activeImageID) else { return nil }
+        let point = PixelPoint(placement.imagePoint(of: canvasPoint))
+        return document.activeImage.marks.last { touches($0, at: point, reach: reach) }?.id
     }
 
     func closeHoldMenu() {
@@ -842,6 +879,10 @@ final class EditorModel {
         guard let menu = holdMenu else { return }
         holdMenu = nil
         switch item {
+        case .bringToFront:
+            if let mark = menu.mark { bringToFront(mark) }
+        case .sendToBack:
+            if let mark = menu.mark { sendToBack(mark) }
         case .arrow:
             addArrow(pointingAt: menu.point)
         case .text:
@@ -868,6 +909,23 @@ final class EditorModel {
         guard foundWords[image.id] != nil else { return true }
         let reach = max(CGFloat(min(crop.width, crop.height)) * 0.02, 4)
         return tappableWords().contains { $0.cgRect.insetBy(dx: -reach, dy: -reach).contains(point) }
+    }
+
+    // MARK: The order of the marks
+
+    /// Draws a line, an arrow or a note of the active screenshot over its other marks, as one undo step. Nothing
+    /// changes when it is on top already.
+    func bringToFront(_ id: UUID) {
+        guard document.activeImage.canBringToFront(id) else { return }
+        endGesture()
+        apply { $0.activeImage.bringToFront(id) }
+    }
+
+    /// Draws a line, an arrow or a note of the active screenshot under its other marks, as one undo step.
+    func sendToBack(_ id: UUID) {
+        guard document.activeImage.canSendToBack(id) else { return }
+        endGesture()
+        apply { $0.activeImage.sendToBack(id) }
     }
 
     // MARK: Moving one screenshot
@@ -2049,12 +2107,18 @@ final class EditorModel {
             return false
         }
         let point = PixelPoint(placement.imagePoint(of: canvasPoint))
-        let image = document.activeImage
-        return topStroke(at: point, reach: reach) != nil
-            || image.arrows.contains { touches($0, at: point, reach: reach) }
-            || image.texts.contains {
-                TextNoteLayout($0, shortSide: shortSide).contains(point.cgPoint, margin: CGFloat(reach))
-            }
+        return document.activeImage.marks.contains { touches($0, at: point, reach: reach) }
+    }
+
+    private func touches(_ mark: Mark, at point: PixelPoint, reach: Double) -> Bool {
+        switch mark {
+        case .stroke(let stroke):
+            StrokeGeometry.touches(stroke, at: point, reach: reach, shortSide: shortSide)
+        case .arrow(let arrow):
+            touches(arrow, at: point, reach: reach)
+        case .note(let note):
+            TextNoteLayout(note, shortSide: shortSide).contains(point.cgPoint, margin: CGFloat(reach))
+        }
     }
 
     /// Where a point of the active screenshot's turned frame lands on the canvas. A press takes this when it starts,
@@ -2193,10 +2257,11 @@ final class EditorModel {
             var input = document
             input.updateImage(lift.imageID) { image in
                 switch lift.mark {
-                case .redaction(let id): image.redactions.removeAll { $0.id == id }
-                case .stroke(let id): image.strokes.removeAll { $0.id == id }
-                case .arrow(let id): image.arrows.removeAll { $0.id == id }
-                case .text(let id): image.texts.removeAll { $0.id == id }
+                case .redaction(let id):
+                    image.redactions.removeAll { $0.id == id }
+                case .stroke(let id), .arrow(let id), .text(let id):
+                    // The marks over it are shown on their own layers, over the lifted one (`liftCover`).
+                    image.removeMarks(Set([id] + image.marks(over: id).map(\.id)))
                 }
             }
             return (input, lift.token)
@@ -2257,6 +2322,7 @@ final class EditorModel {
         guard let landedToken, let landed = lift, landed.token == landedToken, !landed.isHeld else { return }
         lift = nil
         liftLayer = nil
+        liftCover = nil
     }
 
     // MARK: Lifted marks
@@ -2265,6 +2331,7 @@ final class EditorModel {
         liftCount += 1
         lift = Lift(token: liftCount, mark: mark, imageID: document.activeImageID)
         liftLayer = nil
+        liftCover = nil
         scheduleRender()
         scheduleLayerRender()
     }
@@ -2290,18 +2357,18 @@ final class EditorModel {
         return held.token
     }
 
-    func liftedMark(_ lift: Lift) -> LiftedMark? {
+    func liftedMark(_ lift: Lift) -> Mark? {
         guard let image = document.images.first(where: { $0.id == lift.imageID }) else { return nil }
         switch lift.mark {
-        case .stroke(let id): return image.strokes.first { $0.id == id }.map(LiftedMark.stroke)
-        case .arrow(let id): return image.arrows.first { $0.id == id }.map(LiftedMark.arrow)
-        case .text(let id): return image.texts.first { $0.id == id }.map(LiftedMark.note)
+        case .stroke(let id): return image.strokes.first { $0.id == id }.map(Mark.stroke)
+        case .arrow(let id): return image.arrows.first { $0.id == id }.map(Mark.arrow)
+        case .text(let id): return image.texts.first { $0.id == id }.map(Mark.note)
         case .redaction: return nil
         }
     }
 
     /// Latest wins, as `scheduleRender`. The lifted mark is drawn alone again only when it changed by more than a
-    /// move: the canvas shifts the layer it has for a move.
+    /// move: the canvas shifts the layer it has for a move. The marks over it are drawn once for the lift.
     private func scheduleLayerRender() {
         guard layerTask == nil else { return }
         layerTask = Task { [weak self] in await self?.layerLoop() }
@@ -2309,16 +2376,25 @@ final class EditorModel {
 
     private func layerLoop() async {
         while let lift = self.lift, let mark = liftedMark(lift) {
-            if let shown = liftLayer, shown.mark == mark || shown.mark.isMoved(to: mark) { break }
+            let isShown = liftLayer.map { $0.mark == mark || $0.mark.isMoved(to: mark) } ?? false
+            let over =
+                liftCover?.token == lift.token
+                ? nil : document.images.first(where: { $0.id == lift.imageID })?.marks(over: mark.id)
+            if isShown, over == nil { break }
             let doc = document
             let maxPixel = renderMaxPixel
             let imageID = lift.imageID
-            let layer = await Task.detached(priority: .userInitiated) {
-                try? MarkLayer.render(mark, of: imageID, in: doc, maxPixel: maxPixel)
+            let (layer, cover) = await Task.detached(priority: .userInitiated) {
+                var layer: MarkLayer?
+                if !isShown { layer = try? MarkLayer.render(mark, of: imageID, in: doc, maxPixel: maxPixel) }
+                let cover = over?.compactMap { try? MarkLayer.render($0, of: imageID, in: doc, maxPixel: maxPixel) }
+                return (layer, cover)
             }.value
-            layerRenders += 1
+            if !isShown { layerRenders += 1 }
             // A newer lift draws its own mark next.
             guard self.lift?.token == lift.token else { continue }
+            if let cover { liftCover = (lift.token, cover) }
+            if isShown { continue }
             liftLayer = layer
             if layer == nil { break }
         }
