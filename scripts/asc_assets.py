@@ -154,7 +154,12 @@ def place(key):
     for pid, image in stale:
         m.call("DELETE", f"/v1/appAssetLibraryPlacements/{pid}")
         if image:
-            m.call("DELETE", f"/v1/appAssetLibraryImages/{image['id']}")
+            try:
+                m.call("DELETE", f"/v1/appAssetLibraryImages/{image['id']}")
+            except m.ApiError as e:
+                # Apple keeps an image that went to App Review; the placement is gone, which is enough.
+                if "ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW" not in str(e):
+                    raise
     library = m.call("GET", f"/v1/apps/{m.APP}/assetLibrary")["data"]["id"]
     image = m.call("POST", "/v1/appAssetLibraryImages", {"data": {"type": "appAssetLibraryImages",
         "attributes": {"fileName": file_name, "fileSize": len(data), "category": "CREATIVE_ASSETS"},
