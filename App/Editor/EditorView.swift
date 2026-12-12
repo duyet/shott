@@ -257,9 +257,12 @@ struct EditorView: View {
                 Rectangle()
                     .fill(Theme.hairline)
                     .frame(height: 1)
-                EditorTools(model: model, coach: $coach, showsLabels: showsToolLabels, isEnabled: toolsEnabled)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 3)
+                EditorTools(
+                    model: model, coach: $coach, showsLabels: showsToolLabels, rowWidth: barWidth - 8,
+                    isEnabled: toolsEnabled
+                )
+                .padding(.horizontal, 4)
+                .padding(.vertical, 3)
             }
         }
         .frame(maxWidth: LayoutStyle.barWidth)

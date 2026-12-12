@@ -179,9 +179,11 @@ struct OneThumbTests {
     /// Issue #48: Add is the dock's seventh tool. A phone's dock cannot hold seven names, so it shows six tools and
     /// half of Add, which tells the row scrolls. A dock with room shows all seven, and six always share the row.
     @Test func theDockShowsHalfOfTheSeventhToolWhereSevenDoNotFit() {
-        #expect(EditorTools.cellWidth(inRow: 351, count: 7) == 54)
-        #expect(EditorTools.cellWidth(inRow: 432, count: 7) == 432.0 / 7)
-        #expect(EditorTools.cellWidth(inRow: 312, count: 6) == 52)
+        // Only the narrow row of seven scrolls. The others are a plain row, as before Add, so they stay centered.
+        #expect(EditorTools.scrollingCellWidth(inRow: 351, count: 7) == 54)
+        #expect(EditorTools.scrollingCellWidth(inRow: 432, count: 7) == nil)
+        #expect(EditorTools.scrollingCellWidth(inRow: 312, count: 6) == nil)
+        #expect(EditorTools.scrollingCellWidth(inRow: 0, count: 7) == nil)
     }
 
     /// One Vision pass gives both the private details and every word, so a tap on a word needs no second look.

@@ -17,6 +17,8 @@ struct EditorTools: View {
     @Binding var coach: EditorTool?
     var axis: Axis = .horizontal
     var showsLabels = true
+    /// The width the dock gives the row, which the dock measures. Zero until then, and in the rail.
+    var rowWidth: CGFloat = 0
     /// Off while Copy finishes or another edit opens, so a tap cannot open a panel over the way out.
     var isEnabled = true
 
@@ -24,14 +26,19 @@ struct EditorTools: View {
 
     var body: some View {
         Group {
-            if axis == .horizontal {
+            if axis == .vertical {
+                VStack(spacing: 2) { cells(width: nil) }
+            } else if let width = Self.scrollingCellWidth(inRow: rowWidth, count: count) {
+                // Each tool has a set width, from the width the dock measured. Sized from the scroll view
+                // (containerRelativeFrame), the tools' accessibility frames sat half a tool off what was drawn once
+                // the accessibility audit had changed the text size, and a tap aimed at Hide missed it (CI run
+                // 48975801065).
                 ScrollView(.horizontal) {
-                    HStack(spacing: 0) { cells }
+                    HStack(spacing: 0) { cells(width: width) }
                 }
                 .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
             } else {
-                VStack(spacing: 2) { cells }
+                HStack(spacing: 0) { cells(width: nil) }
             }
         }
         .opacity(isEnabled ? 1 : 0.4)
@@ -44,30 +51,24 @@ struct EditorTools: View {
     /// names, which hide there.
     private var isLarge: Bool { axis == .horizontal && dynamicTypeSize.isAccessibilitySize }
 
-    /// The six tools, then Add while the edit has room for another screenshot (never in the share extension).
-    @ViewBuilder private var cells: some View {
-        let count = EditorTool.allCases.count + (model.canAddImages ? 1 : 0)
+    private var count: Int { EditorTool.allCases.count + (model.canAddImages ? 1 : 0) }
+
+    /// The six tools, then Add while the edit has room for another screenshot (never in the share extension). With
+    /// no `width` they share their stack.
+    @ViewBuilder private func cells(width: CGFloat?) -> some View {
         ForEach(EditorTool.allCases) { tool in
-            sized(cell(tool), count: count)
+            cell(tool).frame(width: width)
         }
         if model.canAddImages {
-            sized(addCell, count: count)
+            addCell.frame(width: width)
         }
     }
 
-    /// How wide a tool is in a row that holds `count` of them. Seven share a wide dock. A narrower one shows six and
-    /// half of the seventh, so the row reads as one that scrolls sideways.
-    nonisolated static func cellWidth(inRow row: CGFloat, count: Int) -> CGFloat {
-        let shared = row / CGFloat(count)
-        return count > 6 && shared < 56 ? row / 6.5 : shared
-    }
-
-    @ViewBuilder private func sized(_ cell: some View, count: Int) -> some View {
-        if axis == .horizontal {
-            cell.containerRelativeFrame(.horizontal) { row, _ in Self.cellWidth(inRow: row, count: count) }
-        } else {
-            cell
-        }
+    /// How wide a tool is in a row of `count` that scrolls sideways: the row shows six and half of the seventh, so
+    /// it reads as one that scrolls. Nil where the tools share the row with no scroll view: six tools, a dock with
+    /// 56 points for each of seven, and a row not measured yet.
+    nonisolated static func scrollingCellWidth(inRow row: CGFloat, count: Int) -> CGFloat? {
+        count > 6 && row > 0 && row / CGFloat(count) < 56 ? row / 6.5 : nil
     }
 
     private var showsCellLabels: Bool { showsLabels && axis == .horizontal && !isLarge }

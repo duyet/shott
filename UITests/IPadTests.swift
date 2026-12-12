@@ -53,7 +53,8 @@ final class IPadTests: XCTestCase {
             XCTAssertEqual(tray.frame.midX, middle, accuracy: 12, "The \(tool) tray is in the dock: \(tray.frame)")
             if tool != "text" {
                 XCTAssertTrue(app.buttons["tool.redact"].isHittable, "The tools stay in reach with \(tool) open")
-                let row = app.buttons["tool.backdrop"].frame.union(app.buttons["tool.crop"].frame)
+                // The row runs from Backdrop to Add, its seventh tool since issue #48: an iPad's dock holds all seven.
+                let row = app.buttons["tool.backdrop"].frame.union(app.buttons["tool.add"].frame)
                 XCTAssertEqual(row.midX, middle, accuracy: 2, "The dock is centered with \(tool) open: \(row)")
             }
             attachScreenshot("iPad Tool \(tool)")
