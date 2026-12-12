@@ -133,31 +133,31 @@ class Slide:
 
 # The crop panel is not a slide: its "Free" chip reads as a price word in a store screenshot.
 SLIDES = [
-    Slide("beautiful", ("Make your screenshot", "*beautiful*"), "Blur private info, add a backdrop, then copy.",
+    Slide("beautiful", ("Make it pretty.", "*Keep it private.*"), "Blur the private stuff, add a backdrop, copy.",
           ("*6-ready-to-copy*",), ("ipad-store-beautiful",), "lavender"),
-    Slide("backdrop", ("Pick a", "*backdrop*"), "Gradients, wallpapers or your own photo.",
+    Slide("backdrop", ("Dress it up with", "a *backdrop*"), "Gradients, wallpapers or a photo of your cat.",
           ("*image-backdrops*",), ("ipad-store-backdrop",), "mustard"),
-    Slide("redact", ("Blur and redact", "*private info*"), "Emails and keys hide on open. Pixelate or erase too.",
+    Slide("redact", ("Blur and redact", "*the private bits*"), "Tap a word and poof. Or drag a box over anything.",
           ("*2-box-drawn*",), ("ipad-store-redact",), "mint"),
     # The UI test grabs six frames around the Copied confirmation. Which frame holds it depends on
     # the run's timing, so look at the frames before you render from a new artifact.
-    Slide("copy", ("*Copy* it", "anywhere"), "A full-resolution PNG, ready to paste.",
+    Slide("copy", ("One tap.", "*Copied.*"), "A full-resolution PNG, ready to paste anywhere.",
           ("*7-copied-frame-3*",), ("ipad-store-copy",), "blush"),
-    Slide("arrow", ("Point at", "*what matters*"), "Draw an arrow, then bend it, color it or make it bold.",
+    Slide("arrow", ("Point at", "*the good part*"), "Draw an arrow. Bend it, color it, make it bold.",
           ("*2-arrow-drawn", "*2-arrow-drawn*"), ("ipad-store-arrow",), "lavender"),
     # The light capture of the Text tool: a note typed, Done, and its bar next to it. The exact pattern comes first so
     # the dark capture ("2 Label added dark") is never taken.
-    Slide("text", ("Add *text*", "right on it"), "Add a note, type over it, size it, pick its look.",
+    Slide("text", ("Add *text*.", "Make your point."), "Four looks, five fonts, as big as the picture.",
           ("*2-label-added", "*2-label-added*"), ("ipad-store-text",), "mustard"),
     # The light Draw capture: pen lines and a marker highlight with the palette open. The exact pattern comes first so
     # the dark capture ("Draw-marker dark") is never taken.
-    Slide("draw", ("*Draw* and", "highlight"), "A pen, a see-through marker and an eraser.",
+    Slide("draw", ("*Draw* and highlight", "like it's paper"), "A pen, a see-through marker, an eraser for regrets.",
           ("*draw-marker", "*draw-marker*"), ("ipad-store-draw",), "sky"),
-    Slide("open", ("Start from any", "*screenshot*"), "Or paste, pick a photo, or open a file.",
+    Slide("open", ("Got a *screenshot*?", "Toss it in."), "Paste it, pick it from Photos, or open a file.",
           ("*home-empty-light*",), ("ipad-store-open",), "sky"),
-    Slide("hidden", ("Private details,", "*hidden* for you"), "Emails, keys and cards hide when you open.",
+    Slide("hidden", ("Your email?", "*Already hidden.*"), "Emails, card numbers and keys hide on open.",
           ("*2-auto-hidden*",), ("ipad-store-hidden",), "blush"),
-    Slide("dark", ("Easy on the eyes", "*after dark*"), "The editor follows your system appearance.",
+    Slide("dark", ("Looks good", "*after dark*"), "Dark mode is a warm cocoa. It follows your system.",
           ("*editor-dark*",), ("ipad-store-dark",), "mint"),
 ]
 

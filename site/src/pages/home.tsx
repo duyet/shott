@@ -19,58 +19,58 @@ type Feature = { light: string; bold: string; text: string; ground: string; dood
 const features: Feature[] = [
   {
     light: "Open a ", bold: "screenshot", doodle: "camera", more: "open", ground: "bg-sky",
-    text: "Pick from Photos, open a file, or paste an image. They sit at the bottom, under your thumb.",
+    text: "Got a screenshot? Toss it in. Pick from Photos, open a file, or paste. All three sit at the bottom, right under your thumb.",
     shots: [{ name: "home", alt: "Shott Home with recent edits above the Photos and Files tiles" }],
   },
   {
     light: "Pick a ", bold: "backdrop", doodle: "palette", more: "backdrop", ground: "bg-mustard",
-    text: "Colors, linear and mesh gradients, wallpapers, or your own photo with a blur slider. Shott remembers your photos and your default look.",
+    text: "Colors, linear and mesh gradients, wallpapers, or a photo of your cat, with a blur slider. Shott remembers your photos and your last look, so the next screenshot opens already dressed.",
     shots: [
       { name: "backdrop", alt: "Backdrop choices under a screenshot on a blue gradient" },
     ],
   },
   {
     light: "Hidden ", bold: "on open", doodle: "shield", more: "redact", ground: "bg-blush",
-    text: "Emails, phone and card numbers, codes and keys are hidden the moment a screenshot opens. Undo takes it back, and Find private in Hide looks again.",
+    text: "Your email? Already hidden. Emails, phone and card numbers, codes and keys hide the moment a screenshot opens. Changed your mind? Undo takes it back, and Find private in Hide looks again.",
     shots: [{ name: "hidden", alt: "A screenshot opened in Shott with an email address already blurred and a toast saying it hid 1 private detail" }],
   },
   {
     light: "Tap to ", bold: "hide", doodle: "redact", more: "redact", ground: "bg-mint",
-    text: "Tap a word and it is hidden. Drag over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
+    text: "Tap a word and poof, it is hidden. Drag a box over anything else. Blur just the words, pixelate, black it out or erase it, in the color you pick.",
     shots: [{ name: "redact", alt: "A redaction box on a screenshot, with Text and Area, four styles and colors under the picture" }],
   },
   {
     light: "Several on ", bold: "one backdrop", doodle: "plantFrame", more: "several", ground: "bg-lavender",
-    text: "Open one screenshot, then add up to five more with +. Lay them out in a row, a column, a grid or a cascade, and tap one to edit it.",
+    text: "Open one screenshot, then add up to five more. A row, a column, a grid or a cascade, your call. They share one backdrop and copy as one picture.",
   },
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
-    text: "Pick the pen or the marker and draw with one finger. The marker is see-through, so the words under it stay readable. The eraser takes a line away.",
+    text: "Draw and highlight like it is paper. The marker is see-through, so the words under it stay readable, and the eraser is there for regrets.",
     shots: [{ name: "draw", alt: "A screenshot with a highlighted line, an underline and a check mark, above the pen, the marker and the eraser" }],
   },
   {
     light: "Point with an ", bold: "arrow", doodle: "shot", more: "arrow", ground: "bg-lavender",
-    text: "Tap Arrow and drag at what matters. Bend it, and pick from four styles, any color and any width.",
+    text: "Tap Arrow and drag at the good part. Bend it, then pick one of four styles, a color and a width.",
     shots: [{ name: "arrow", alt: "Two arrows on a screenshot, one bent, with the arrow styles and colors under the picture" }],
   },
   {
     light: "Add ", bold: "text", doodle: "sparkle", more: "note", ground: "bg-sky",
-    text: "Tap Text and type. Pick a label, plain words, an outline or a highlight, then a font, a color and a size. Drag the corner to size and turn it.",
+    text: "Tap Text and type, right on the picture. Pick a label, plain words, an outline or a highlight, then one of five fonts and a color. Drag the corner to size and turn it, as big as the picture.",
     shots: [{ name: "label", alt: "A note reading Look here on a screenshot, with four looks and colors under the picture" }],
   },
   {
     light: "Crop and ", bold: "turn", doodle: "sparkle", more: "crop", ground: "bg-sage",
-    text: "Drag the corners or lock an aspect, then turn the screenshot a quarter. Pinch to zoom in close.",
+    text: "Drag the corners or lock an aspect, then turn the screenshot a quarter. Pinch to zoom in until you can count the pixels.",
     shots: [{ name: "crop", alt: "Corner handles on a screenshot, with aspect choices under it" }],
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
-    text: "Hold a word in a screenshot and tap Copy words to copy the text around it. QR codes and links are read too, all on your iPhone.",
+    text: "Hold a word in a screenshot and tap Copy words to grab the text around it. QR codes and links are read too, all on your device.",
     shots: [{ name: "text", alt: "Shott after a hold on a message, with a toast saying Copied 2 lines" }],
   },
   {
     light: "Copy in ", bold: "one tap", doodle: "check", ground: "bg-coral-card", more: "export",
-    text: "Copy sits in the bottom corner, always one tap away. It puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
+    text: "One tap. Copied. Copy sits in the bottom corner, puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
     shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the coral Copy button in the bottom corner" }],
   },
   {
@@ -83,21 +83,21 @@ const features: Feature[] = [
   },
   {
     light: "Light or ", bold: "dark", doodle: "sparkle", ground: "bg-lavender",
-    text: "The editor follows your system appearance.",
+    text: "Shott follows your system. Dark mode is a warm cocoa, and it looks good after dark.",
     shots: [{ name: "dark", alt: "The Shott editor in dark mode" }],
   },
   {
     light: "From the ", bold: "share sheet", doodle: "share", more: "shortcuts", ground: "bg-mustard",
-    text: "Take a screenshot, tap Share, then Edit in Shott. The full editor opens right there, with backdrops and hiding.",
+    text: "Take a screenshot, tap Share, then Edit in Shott. The whole editor opens right there, backdrops and hiding included.",
     shots: [{ name: "share", alt: "The iOS share sheet with Edit in Shott in the list of actions" }],
   },
   {
     light: "Private by ", bold: "design", doodle: "shield", more: "data", ground: "bg-sage",
-    text: "Images never leave your iPhone. Shott only counts anonymous usage and crashes if you say yes, and one switch in Settings turns that off.",
+    text: "Your images never leave your device. Shott only counts anonymous usage and crashes if you say yes, and one switch in Settings turns that off.",
   },
   {
     light: "Everything ", bold: "included", doodle: "sparkle", ground: "bg-coral-card",
-    text: "Every backdrop and tool is yours. One paid download, no in-app purchase, no watermark.",
+    text: "Every backdrop and tool is yours from the first launch. One paid download, no in-app purchase, no watermark.",
   },
 ];
 
@@ -149,10 +149,10 @@ export function Home() {
             <span className="size-2 rounded-full bg-coral" /> An iPhone and iPad app
           </p>
           <h1 className="mt-5 text-5xl tracking-tight text-balance sm:text-7xl">
-            <Headline light="Make your screenshot " bold="beautiful" />
+            <Headline light="Screenshots that " bold="keep secrets" />
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
-            The iPhone screenshot editor that hides what is private. Shott blurs emails, phone and card numbers the moment a screenshot opens, then you add a backdrop and copy. All on your iPhone.
+            The screenshot editor for iPhone and iPad that hides your email before you hit send. Shott blurs emails, phone and card numbers the moment a screenshot opens. Add a backdrop, tap Copy, done. Your images stay on your device.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a href={APP_STORE_URL} className="inline-flex transition-transform active:scale-95">
@@ -204,7 +204,7 @@ export function Home() {
         <h2 className="text-4xl tracking-tight sm:text-5xl">
           <Headline light="See it in " bold="action" />
         </h2>
-        <p className="mt-3 max-w-xl text-lg text-muted-foreground">Before you send a screenshot: hide what is private, add a backdrop, copy.</p>
+        <p className="mt-3 max-w-xl text-lg text-muted-foreground">Before you hit send: hide what is private, add a backdrop, copy.</p>
         <div className="mt-8 overflow-hidden rounded-[2rem] shadow-xl shadow-black/15 max-sm:hidden">
           <video controls playsInline preload="none" poster="/film/poster-16x9.jpg" className="block aspect-video w-full">
             <source src="/film/shott-launch-16x9.mp4" type="video/mp4" />

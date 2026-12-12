@@ -38,7 +38,7 @@ uv run --with pillow --with cairosvg python scripts/appstore_header.py /tmp/ui-s
 uv run --with pillow --with cairosvg python scripts/appstore_screens.py /tmp/ui-shots
 ```
 
-`SHOTT_FONT_DIR` must hold `InterVariable.ttf` from github.com/rsms/inter. Inter stands in for SF Pro. The colors come from `App/Design/Theme.swift`, and the header uses the headline on Home.
+`SHOTT_FONT_DIR` must hold `InterVariable.ttf` from github.com/rsms/inter. Inter stands in for SF Pro. The colors come from `App/Design/Theme.swift`. The header's headline is `HEADLINE` in `scripts/appstore_header.py`, and the site's hero says the same.
 
 | Output in `docs/launch/` | Size | Use |
 | --- | --- | --- |

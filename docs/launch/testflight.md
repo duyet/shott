@@ -28,7 +28,7 @@ What works in this beta
 • Add up to six screenshots to one edit with +, laid out on one backdrop as a row, column, grid or cascade, and copy them as one picture.
 • Add text notes in four looks, with a font and a color. A note starts as a placeholder to edit later, and its corner sizes it as big as the picture.
 • Hold on a word to copy the text around it, with Join lines and Open link, or on a QR code to read it.
-• Crop, zoom up to 16x, undo, and redo.
+• Crop, zoom in close, undo, and redo.
 • Copy a full-resolution PNG, save to Photos, or share it.
 • Edit in Shott from the share sheet, with the full editor.
 
@@ -38,7 +38,7 @@ Your images never leave your device. There is no account and no tracking across 
 Thank you for testing. Tell me what feels slow, confusing, or missing.
 ```
 
-Count: 1826/4000
+Count: 1825/4000
 
 ## What to Test
 
@@ -76,7 +76,7 @@ What I most want to know
 Include your iPhone or iPad model and iOS version if something breaks.
 ```
 
-Count: 2453/4000
+Count: 2602/4000
 
 ## How testers send feedback
 
