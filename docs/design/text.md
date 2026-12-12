@@ -8,7 +8,7 @@ brought to the front (`docs/design/canvas-marks.md`, "Order"), and exported with
 Where an older section below disagrees, this section wins.
 
 - Opening the Text tool adds a note holding the placeholder "Text" at the visible center and starts typing in it at once: the keyboard is up and the placeholder is selected, so typing replaces it. A tap on the image or the backdrop with Text open adds another there.
-- While the words are typed the six tools step aside, and the action row and the tray ride above the keyboard, so Copy stays one tap away. The tray's edge has the button that puts the keyboard away (`note.doneTyping`).
+- While the words are typed the tools step aside, and the action row and the tray ride above the keyboard, so Copy stays one tap away. The tray's edge has the button that puts the keyboard away (`note.doneTyping`).
 - Adding a note is one undo step and editing its words another. Clearing all the words removes the note. A note never edited keeps "Text" and is exported.
 - A note's size is a share of the picture's short side: 0...1 is the slider's span, and the corner handle takes it up to letters as tall as the picture, held to what fits the canvas, backdrop included.
 - The tray shows the picked note's styles, Edit, the color dots and Delete, with the fonts, the alignment and the size slider behind More. Text shows the same controls (`NoteStyleOptions`). The last choices are remembered.

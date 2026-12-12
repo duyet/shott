@@ -162,6 +162,28 @@ struct OneThumbTests {
         #expect(model.document.backdrop == nil && !model.canUndo)
     }
 
+    /// The tray at rest offers the wallpapers too (issue #51), and a second one keeps the blur the first was given.
+    @Test func aQuickWallpaperIsOneUndoStepAndKeepsItsBlur() throws {
+        let model = try makeModel()
+        model.chooseBackdropWallpaper("meadow")
+        #expect(model.document.backdrop?.fill == .wallpaper(wallpaperID: "meadow", blur: 0) && model.panel == nil)
+        model.undo()
+        #expect(model.document.backdrop == nil && !model.canUndo)
+
+        model.chooseBackdropWallpaper("meadow")
+        model.apply { $0.backdrop?.fill = .wallpaper(wallpaperID: "meadow", blur: 0.4) }
+        model.chooseBackdropWallpaper("sorbet")
+        #expect(model.document.backdrop?.fill == .wallpaper(wallpaperID: "sorbet", blur: 0.4))
+    }
+
+    /// Issue #48: Add is the dock's seventh tool. A phone's dock cannot hold seven names, so it shows six tools and
+    /// half of Add, which tells the row scrolls. A dock with room shows all seven, and six always share the row.
+    @Test func theDockShowsHalfOfTheSeventhToolWhereSevenDoNotFit() {
+        #expect(EditorTools.cellWidth(inRow: 351, count: 7) == 54)
+        #expect(EditorTools.cellWidth(inRow: 432, count: 7) == 432.0 / 7)
+        #expect(EditorTools.cellWidth(inRow: 312, count: 6) == 52)
+    }
+
     /// One Vision pass gives both the private details and every word, so a tap on a word needs no second look.
     @Test func oneScanGivesTheWordsAndThePrivateDetails() async throws {
         let image = Fixtures.text(

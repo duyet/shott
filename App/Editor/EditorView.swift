@@ -246,7 +246,7 @@ struct EditorView: View {
     /// A tap during Copy's "Copied" or while another edit opens would open a tool over the way out.
     private var toolsEnabled: Bool { !(isCopying || didCopy || isSwitching) }
 
-    /// The tray over the six tools, in one card. The card's measured width decides the names: the tools share the
+    /// The tray over the tools, in one card. The card's measured width decides the names: the tools share the
     /// width, so a ViewThatFits would always pick the names, and with the tools inside one SwiftUI's async renderer
     /// ran their main-actor ForEach off the main thread and the app trapped on iPad.
     private var dockCard: some View {

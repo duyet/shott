@@ -9,12 +9,12 @@ row into a column, grid or cascade, and in Backdrop a drag on one screenshot mov
 - `multi.layout`: `layout.style.row|column|grid|cascade`, `layout.gap` (a slider); the same controls sit behind Backdrop's `backdrop.advanced`.
 - `multi.move`: with Backdrop open, `backdrop.move.<n>` (value "In its place" or "Moved"); a drag on one moves it; one drag is one undo step.
 - `multi.reset`: `layout.resetPositions`, enabled only while a screenshot is moved.
-- `multi.add`: `editor.addImages` (Add screenshot) under the action row's `editor.more`; a single screenshot has no strip.
+- `multi.add`: `tool.add` (Add screenshots), the dock's seventh tool; a single screenshot has no strip.
 - `multi.copy`: Copy keeps the edit in Recent.
 
 ## How to get to it (user POV)
 
-- Pick several photos at once on Home (Photos), or open one and tap More, then Add screenshot.
+- Pick several photos at once on Home (Photos), or open one and tap Add on the dock.
 
 ## Driving it with XCUITest on CI
 
@@ -28,8 +28,8 @@ Preconditions: `["-fixtureSeveral", "-uitest", "-appearance", "light"|"dark"]` o
 - Move: open Backdrop, find `backdrop.move.1` (value "In its place"), press and drag it by about (-0.4 width, +0.3 height). Result: value "Moved".
 - Reset: `strip.layout`, tap `layout.resetPositions`. Result: it becomes disabled.
 - Copy: `export.copy`. Result: `recent.0` exists.
-- One screenshot: with `-fixture`, `editor.strip` does not exist; `app.openMore()` then `editor.addImages` exists.
-- Class: `MultiImageFlowTests` (`testSeveralScreenshotsOnOneBackdrop`, `testOneScreenshotOffersAdd`).
+- One screenshot: with `-fixture`, `editor.strip` does not exist and `tool.add` shows at the dock's edge; a tap on its near half (`coordinate(withNormalizedOffset: (0.2, 0.5))`) opens the photo picker.
+- Class: `MultiImageFlowTests` (`testSeveralScreenshotsOnOneBackdrop`, `testOneScreenshotOffersAddOnTheDock`).
   Run: `verify.sh launch <branch> ShottUITests/MultiImageFlowTests`.
   Captures: "Multi-backdrop", "Multi-row", "Multi-strip", "Multi-grid", "Multi-moved", each with " dark" in dark.
   On an iPad the same flow is `IPadTests/testSeveralScreenshots`; on its side it is `LandscapeTests/testSeveralScreenshotsOnItsSide`.

@@ -23,7 +23,7 @@ Always on screen, under the picture: Back, Undo and Redo, More, Copy.
 |---|---|---|
 | Back | `editor.done` | Keeps the edit in Recent and goes Home. |
 | Undo, Redo | `editor.undo`, `editor.redo` | One capsule. A two-finger tap on the picture undoes too. |
-| More | `editor.more` | Swaps the tray for Share, Save, Add a screenshot and Recent. |
+| More | `editor.more` | Swaps the tray for Recent. |
 | Copy | `export.copy` | The one coral control (`AccentColor`, words in `Theme.onAccent`), 56 points tall. |
 
 On a phone on its side the row is a column at the trailing edge, with a round Copy at the bottom. On iPad it is
@@ -33,7 +33,7 @@ The output size is a small label at the top of the picture.
 
 ## 3. The dock
 
-The dock is one solid card over the lower part of the picture: a tray above the six tools.
+The dock is one solid card over the lower part of the picture: a tray above the tools.
 
 - At rest it is folded away. A tap on bare picture, or on the page around it, brings it up. The next such tap folds
   it. Opening a tool, picking a box, a line, an arrow or a note, and the action row's More bring it up too
@@ -67,11 +67,13 @@ the rest.
   (`PastelSegmented(isCompact:)`), and a backdrop swatch is 38 points with a 3 point ring.
 - The rows' scroll view reaches the tray's leading edge, so a swipe that starts on that edge scrolls the rows even
   where sliders fill them. The UI tests scroll there (`revealInTray`).
-- Hide's Text or Area switch always shows both names in full. It takes the width the names need and the four styles
-  share the rest (the symbols show beside the names on iPad only). At the accessibility text sizes the switch takes a
-  row of its own, the styles the next, and the tray scrolls to the colors.
+- Hide's Text or Area switch never cuts a name short. It shows the widest of three that fits beside the four styles:
+  the symbols with the names, the names, then the symbols alone (`ViewThatFits` in `RedactScopeToggle`). VoiceOver
+  reads the same either way. At the accessibility text sizes the switch takes a row of its own, the styles the next,
+  and the tray scrolls to the colors.
 - `ReadyTray`: a chip with how many details are hidden (a tap opens Hide), one line about the gestures, then None,
-  the gradients and All backdrops, each one tap and one undo step (`chooseBackdropGradient`). With two or more
+  the wallpapers, the gradients and All backdrops, each one tap and one undo step (`chooseBackdropWallpaper`,
+  `chooseBackdropGradient`). With two or more
   screenshots the second row is `ImageStrip`.
 
 | Tool | Two rows | Behind More | Edge |
@@ -160,7 +162,7 @@ fade, with Reduce Motion), and never by rendering the picture each frame.
 ## 5. Text
 
 Opening Text adds the placeholder note and starts typing in it at once: the keyboard is up and the placeholder is
-selected. While the words are typed the six tools step aside, the tray and the action row sit above the keyboard,
+selected. While the words are typed the tools step aside, the tray and the action row sit above the keyboard,
 and the tray's edge has the button that puts the keyboard away.
 
 ## 6. Tests
@@ -198,14 +200,14 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 | Top bar in Crop | Cancel on the left, Done on the right. | They take the place of Back and the export group, so there is one way to leave the mode. |
 | Picture | The canvas, with the output size at its top. | Its frame never changes: the bars are always there and the dock lies over it. |
 | Action row | Undo and Redo, Tools, More. | Under the picture, in reach of the thumb. |
-| Dock | The tray over the six tools. | Over the lower part of the picture, above the action row. |
+| Dock | The tray over the tools. | Over the lower part of the picture, above the action row. |
 
 - On a phone on its side the top bar and the action row are one column at the trailing edge: Copy, Share and Save
   at the top (Done in Crop), then Undo, Redo, More and Tools. Back (Cancel in Crop) sits on the picture's top left
   corner.
 - On iPad the top bar spans the window and the action row and the dock are 440 points wide.
 - The share extension has the same bars.
-- More now holds Add a screenshot and Recent only. Each action is in one place.
+- More now holds Recent only. Add a screenshot is a tool on the dock. Each action is in one place.
 
 Identifiers: `editor.done` (Back), `export.copy`, `export.share`, `export.save`, `export.group`, `mode.cancel`,
 `mode.done`, `dock.expand`, `dock.fold`, `editor.undo`, `editor.redo`, `editor.more`, `editor.zoom`.
@@ -242,7 +244,7 @@ A tool's first two rows hold its main choice, one tap away. More holds only what
 
 | Row | Holds |
 |---|---|
-| 1 | Every backdrop in one row that scrolls sideways (`backdrop.choices`): None, Your photo, the remembered photos, the gradients, the wallpapers, the colors and a custom color. It opens with the picked one in view. |
+| 1 | Every backdrop in one row that scrolls sideways (`backdrop.choices`): None, Your photo, the remembered photos, the wallpapers, the gradients, the colors and a custom color. It opens with the picked one in view. |
 | 2 | Size and Inset, side by side. |
 | More | Linear or Mesh, Swap and Rotate for a gradient, or the image blur; Shadow, Corners, Outer corners; the layout of several screenshots; Recenter; Aspect. |
 
@@ -292,9 +294,9 @@ Where an older section above disagrees, this section and section 8 win.
 
 ### The dock
 
-- The six tools run in this order: Backdrop, Draw, Arrow, Text, Hide, Crop, each an ink symbol over its name. The names go where the dock is too narrow (the rail, and the accessibility text sizes). A hold on a tool shows its name.
+- The six tools run in this order: Backdrop, Draw, Arrow, Text, Hide, Crop, each an ink symbol over its name. Add comes seventh while the edit has room for another screenshot (never in the share extension), and opens the photo picker. A dock with room shows all seven. A narrower one shows six and half of Add and scrolls sideways (`EditorTools.cellWidth`). On a phone on its side the seven are one column. The names go where the dock is too narrow (the rail, and the accessibility text sizes). A hold on a tool shows its name.
 - A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot under it (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
-- The action row's More swaps the tray for Add a screenshot (while the edit has one, not in the share extension) and Recent, which lists the other Recent edits in the tray and swaps the editor to one in place. The current edit is kept first.
+- The action row's More swaps the tray for Recent, which lists the other Recent edits in the tray and swaps the editor to one in place. The current edit is kept first.
 - `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the action row is a column at the trailing edge with Copy at the bottom right, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
 
 ### Hide
@@ -308,4 +310,4 @@ Where an older section above disagrees, this section and section 8 win.
 
 ### Backdrop
 
-- The one row of backdrops has "Your photo" after None (`PhotosPicker`, which needs no Photos permission). It takes up to 6 photos at once, and the first one picked becomes the backdrop. Then come the remembered photos (a hold on one deletes it), the gradients, the bundled wallpapers and the colors. All of the photos and wallpapers share the Image Blur slider.
+- The one row of backdrops has "Your photo" after None (`PhotosPicker`, which needs no Photos permission). It takes up to 6 photos at once, and the first one picked becomes the backdrop. Then come the remembered photos (a hold on one deletes it), the bundled wallpapers, the gradients and the colors. All of the photos and wallpapers share the Image Blur slider.

@@ -23,10 +23,15 @@ struct EditorTools: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 2))
-        stack {
-            ForEach(EditorTool.allCases) { tool in
-                cell(tool)
+        Group {
+            if axis == .horizontal {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) { cells }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                VStack(spacing: 2) { cells }
             }
         }
         .opacity(isEnabled ? 1 : 0.4)
@@ -39,6 +44,44 @@ struct EditorTools: View {
     /// names, which hide there.
     private var isLarge: Bool { axis == .horizontal && dynamicTypeSize.isAccessibilitySize }
 
+    /// The six tools, then Add while the edit has room for another screenshot (never in the share extension).
+    @ViewBuilder private var cells: some View {
+        let count = EditorTool.allCases.count + (model.canAddImages ? 1 : 0)
+        ForEach(EditorTool.allCases) { tool in
+            sized(cell(tool), count: count)
+        }
+        if model.canAddImages {
+            sized(addCell, count: count)
+        }
+    }
+
+    /// How wide a tool is in a row that holds `count` of them. Seven share a wide dock. A narrower one shows six and
+    /// half of the seventh, so the row reads as one that scrolls sideways.
+    nonisolated static func cellWidth(inRow row: CGFloat, count: Int) -> CGFloat {
+        let shared = row / CGFloat(count)
+        return count > 6 && shared < 56 ? row / 6.5 : shared
+    }
+
+    @ViewBuilder private func sized(_ cell: some View, count: Int) -> some View {
+        if axis == .horizontal {
+            cell.containerRelativeFrame(.horizontal) { row, _ in Self.cellWidth(inRow: row, count: count) }
+        } else {
+            cell
+        }
+    }
+
+    private var showsCellLabels: Bool { showsLabels && axis == .horizontal && !isLarge }
+
+    private var addCell: some View {
+        AddImagesButton(model: model) {
+            ToolCell(
+                symbol: "photo.badge.plus", title: "Add", isInUse: false, isOpen: false, showsLabel: showsCellLabels,
+                axis: axis, isLarge: isLarge)
+        }
+        .buttonStyle(ToolButtonStyle())
+        .accessibilityIdentifier("tool.add")
+    }
+
     private func cell(_ tool: EditorTool) -> some View {
         let isInUse = model.isInUse(tool)
         let isOpen = model.trayTool == tool
@@ -48,8 +91,7 @@ struct EditorTools: View {
             model.toggleInDock(tool)
         } label: {
             ToolCell(
-                tool: tool, isInUse: isInUse, isOpen: isOpen,
-                showsLabel: showsLabels && axis == .horizontal && !isLarge,
+                symbol: tool.symbol, title: tool.title, isInUse: isInUse, isOpen: isOpen, showsLabel: showsCellLabels,
                 axis: axis, isLarge: isLarge)
         }
         .buttonStyle(ToolButtonStyle(pressed: tool.pastel.color, isOpen: isOpen))
@@ -75,7 +117,8 @@ struct EditorTools: View {
 /// One tool: its symbol, its name when there is room, and the slot of the in-use dot, which is always there so the
 /// cell never changes height.
 private struct ToolCell: View {
-    let tool: EditorTool
+    let symbol: String
+    let title: String
     let isInUse: Bool
     let isOpen: Bool
     let showsLabel: Bool
@@ -84,7 +127,7 @@ private struct ToolCell: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            ToolLabel(symbol: tool.symbol, title: showsLabel ? tool.title : nil, isLarge: isLarge)
+            ToolLabel(symbol: symbol, title: showsLabel ? title : nil, isLarge: isLarge)
             if showsLabel { dotSlot }
         }
         .padding(.vertical, 4)

@@ -958,13 +958,24 @@ final class EditorModel {
     }
 
     func chooseBackdropGradient(_ presetID: String) {
+        chooseBackdrop(kind: "gradient") { _ in
+            .gradient(presetID: presetID, style: .linear, swapped: false, angle: 0)
+        }
+    }
+
+    /// A wallpaper keeps the blur the backdrop's picture already had.
+    func chooseBackdropWallpaper(_ wallpaperID: String) {
+        chooseBackdrop(kind: "wallpaper") { .wallpaper(wallpaperID: wallpaperID, blur: $0.imageBlur ?? 0) }
+    }
+
+    private func chooseBackdrop(kind: String, fill: (Fill) -> Fill) {
         endGesture()
         apply { document in
             var backdrop = document.backdrop ?? Self.lastBackdrop(in: defaults) ?? Backdrop()
-            backdrop.fill = .gradient(presetID: presetID, style: .linear, swapped: false, angle: 0)
+            backdrop.fill = fill(backdrop.fill)
             document.backdrop = backdrop
         }
-        analytics.track(.backdropChosen(kind: "gradient"))
+        analytics.track(.backdropChosen(kind: kind))
     }
 
     func removeBackdrop() {

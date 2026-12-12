@@ -10,7 +10,7 @@ sets these itself. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 |---|---|---|
 | `IconButtonStyle` | A 44 point circle with one symbol. | One action that a symbol says alone: Back, Undo, More, Delete, Add, Settings. |
 | `CapsuleButtonStyle` | A capsule 44 points tall with a word, or a symbol and a word. | An action that needs a word: Done, Share, Save, Recenter, a chip. |
-| `ToolButtonStyle` with `ToolLabel` | A symbol over its name. | The six tools on the dock and the items of the hold menu. |
+| `ToolButtonStyle` with `ToolLabel` | A symbol over its name. | The tools on the dock and the items of the hold menu. |
 | `ChoiceButtonStyle` | A cell at least 44 points each way, the picked one on ink. | One of a row of choices: a style, a font, an arrangement. |
 | `PressScaleButtonStyle` | The picture itself. | A picture that is tapped: a tile, a swatch, a thumbnail, a color dot, a segment. |
 

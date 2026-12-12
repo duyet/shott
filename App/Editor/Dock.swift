@@ -51,6 +51,10 @@ struct ReadyTray: View {
         if case .gradient(let presetID, _, _, _)? = model.document.backdrop?.fill { presetID } else { nil }
     }
 
+    private var currentWallpaperID: String? {
+        if case .wallpaper(let wallpaperID, _)? = model.document.backdrop?.fill { wallpaperID } else { nil }
+    }
+
     private var backdrops: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
@@ -61,6 +65,17 @@ struct ReadyTray: View {
                 }
                 .accessibilityLabel("No backdrop")
                 .accessibilityIdentifier("ready.backdrop.none")
+
+                // The pictures come before the colors, as in the Backdrop tray's row.
+                ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in
+                    swatch(isSelected: currentWallpaperID == id) {
+                        Color.clear.overlay { WallpaperThumbnail(id: id) }
+                    } action: {
+                        model.chooseBackdropWallpaper(id)
+                    }
+                    .accessibilityLabel(id.replacingOccurrences(of: "-", with: " ").capitalized)
+                    .accessibilityIdentifier("ready.wallpaper.\(id)")
+                }
 
                 ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
                     swatch(isSelected: currentGradientID == preset.id) {
@@ -117,22 +132,14 @@ struct MoreTray: View {
 
     var body: some View {
         ToolTray {
-            HStack(spacing: 8) {
-                if model.document.images.count == 1, model.canAddImages {
-                    AddImagesButton(model: model, symbol: "photo.badge.plus")
-                        .accessibilityIdentifier("editor.addImages")
+            if model.hasOtherRecentEdits {
+                Button(action: onRecent) {
+                    Label("Recent", systemImage: "square.stack")
                 }
-                if model.hasOtherRecentEdits {
-                    Button(action: onRecent) {
-                        Label("Recent", systemImage: "square.stack")
-                    }
-                    .buttonStyle(CapsuleButtonStyle())
-                    .accessibilityLabel("Recent edits")
-                    .accessibilityIdentifier("editor.stack")
-                }
-                Spacer(minLength: 0)
+                .buttonStyle(CapsuleButtonStyle())
+                .accessibilityLabel("Recent edits")
+                .accessibilityIdentifier("editor.stack")
             }
-            .frame(minHeight: Theme.target)
             HStack(spacing: 8) {
                 Text("Two-finger tap the picture to undo. Hold it for a menu at your finger.")
                     .font(.footnote)

@@ -122,10 +122,10 @@ struct BackdropPanel: View {
             ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in
                 photoTile(id, index: index).id("photo.\(id)")
             }
+            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id).id("wallpaper.\(id)") }
             ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
                 gradientSwatch(preset, index: index).id("gradient.\(preset.id)")
             }
-            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id).id("wallpaper.\(id)") }
             solids
             ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
                 .labelsHidden()
@@ -417,16 +417,7 @@ struct BackdropPanel: View {
         return Button {
             choose(.wallpaper(wallpaperID: id, blur: backdrop.fill.imageBlur ?? 0))
         } label: {
-            imageTile(isSelected: isSelected) {
-                // The small copy: a full wallpaper per tile would not fit the share extension's memory.
-                if let image = Wallpaper.image(named: "\(id)-thumb") {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    TilePlaceholder()
-                }
-            }
+            imageTile(isSelected: isSelected) { WallpaperThumbnail(id: id) }
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(id.replacingOccurrences(of: "-", with: " ").capitalized)
@@ -505,6 +496,21 @@ private struct TilePlaceholder: View {
     var body: some View {
         LinearGradient(colors: [Theme.hairline, Theme.surface], startPoint: .top, endPoint: .bottom)
             .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
+    }
+}
+
+/// The small copy of a bundled wallpaper: a full wallpaper per tile would not fit the share extension's memory.
+struct WallpaperThumbnail: View {
+    let id: String
+
+    var body: some View {
+        if let image = Wallpaper.image(named: "\(id)-thumb") {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            TilePlaceholder()
+        }
     }
 }
 

@@ -42,12 +42,43 @@ struct RedactStyleGlyph: View {
     }
 }
 
+/// Both scopes in one capsule, the picked one on ink. Each cell hugs what it shows, so a name is never cut short.
+private struct RedactScopeLabel: View {
+    enum Parts { case both, names, symbols }
+
+    let current: RedactScope
+    let parts: Parts
+
+    var body: some View {
+        HStack(spacing: 2) {
+            cell(.text)
+            cell(.area)
+        }
+        .padding(3)
+        .background(Theme.softFill, in: .capsule)
+    }
+
+    private func cell(_ scope: RedactScope) -> some View {
+        let isSelected = scope == current
+        return HStack(spacing: 5) {
+            if parts != .names { Image(systemName: scope.symbol) }
+            if parts != .symbols { Text(scope.title) }
+        }
+        .font(.footnote.weight(.bold))
+        .lineLimit(1)
+        .fixedSize()
+        .foregroundStyle(isSelected ? Theme.page : Theme.ink)
+        .padding(.horizontal, 8)
+        .frame(minWidth: Theme.target - 6, minHeight: Theme.target - 6)
+        .background {
+            if isSelected { Capsule().fill(Theme.ink) }
+        }
+    }
+}
+
 struct RedactScopeToggle: View {
     let model: EditorModel
     let current: RedactScope
-    /// A symbol beside each name. The tray leaves them out where the switch shares a phone's row with the four styles,
-    /// so the names never give way.
-    var showsSymbols = true
 
     private var other: RedactScope { current == .text ? .area : .text }
 
@@ -55,29 +86,16 @@ struct RedactScopeToggle: View {
         Button {
             Task { await model.chooseRedactScope(other) }
         } label: {
-            HStack(spacing: 2) {
-                ForEach(RedactScope.allCases) { scope in
-                    let isSelected = scope == current
-                    HStack(spacing: 5) {
-                        if showsSymbols { Image(systemName: scope.symbol) }
-                        Text(scope.title)
-                    }
-                    .font(.footnote.weight(.bold))
-                    .lineLimit(1)
-                    .foregroundStyle(isSelected ? Theme.page : Theme.ink)
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity, minHeight: Theme.target - 6)
-                    .background {
-                        if isSelected { Capsule().fill(Theme.ink) }
-                    }
-                }
+            // The widest that fits the room: the symbols with the names, the names, then the symbols alone.
+            ViewThatFits(in: .horizontal) {
+                RedactScopeLabel(current: current, parts: .both)
+                RedactScopeLabel(current: current, parts: .names)
+                RedactScopeLabel(current: current, parts: .symbols)
             }
-            .padding(3)
-            .background(Theme.softFill, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(PressScaleButtonStyle())
-        // Both names with their symbols fit a row of the tray up to this size.
+        // Past this size the symbols would outgrow the row.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .disabled(model.pendingSelection != nil)
         .accessibilityLabel("Hide")
@@ -234,7 +252,6 @@ struct RedactStyleOptions: View {
     @Binding var showsColors: Bool
     var showsMore = false
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.layoutStyle) private var layout
 
     var body: some View {
         if showsColors, style.takesTint {
@@ -252,9 +269,9 @@ struct RedactStyleOptions: View {
                 RedactStyleRow(model: model, current: style)
             } else {
                 HStack(spacing: 4) {
-                    // The dock is wide enough for the symbols on iPad only.
-                    RedactScopeToggle(model: model, current: scope, showsSymbols: layout == .wide)
-                        .fixedSize(horizontal: true, vertical: false)
+                    // The switch is offered what the four styles can spare, and shows what fits in it.
+                    RedactScopeToggle(model: model, current: scope)
+                        .layoutPriority(1)
                     RedactStyleRow(model: model, current: style)
                 }
             }

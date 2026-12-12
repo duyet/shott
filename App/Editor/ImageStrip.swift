@@ -35,7 +35,8 @@ struct ImageStrip: View {
                     thumbnail(image, index: index, count: images.count)
                 }
                 if model.canAddImages {
-                    AddImagesButton(model: model, symbol: "plus")
+                    AddImagesButton(model: model) { Image(systemName: "plus") }
+                        .buttonStyle(IconButtonStyle())
                         .accessibilityIdentifier("strip.add")
                 }
             }
@@ -124,9 +125,10 @@ struct ImageStrip: View {
     }
 }
 
-struct AddImagesButton: View {
+/// Opens the photo picker and adds what is picked to the edit. The call site gives the label and its button style.
+struct AddImagesButton<Content: View>: View {
     let model: EditorModel
-    let symbol: String
+    @ViewBuilder let label: () -> Content
 
     @State private var picked: [PhotosPickerItem] = []
 
@@ -135,9 +137,8 @@ struct AddImagesButton: View {
             selection: $picked, maxSelectionCount: max(model.imageRoom, 1), selectionBehavior: .ordered,
             matching: .images, preferredItemEncoding: .current
         ) {
-            Image(systemName: symbol)
+            label()
         }
-        .buttonStyle(IconButtonStyle())
         .accessibilityLabel("Add screenshots")
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }

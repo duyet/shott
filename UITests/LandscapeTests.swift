@@ -30,8 +30,8 @@ final class LandscapeTests: XCTestCase {
         let canvas = app.descendants(matching: .any)["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 15))
         for identifier in [
-            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.arrow", "tool.text", "export.copy",
-            "editor.done",
+            "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.arrow", "tool.text", "tool.add",
+            "export.copy", "editor.done",
         ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach on its side")
         }
@@ -114,9 +114,7 @@ final class LandscapeTests: XCTestCase {
         let thumbnail = app.descendants(matching: .any)["strip.image.2"].firstMatch
         XCTAssertTrue(thumbnail.waitForExistence(timeout: 15), "The strip shows on its side")
         XCTAssertTrue(app.openTool("backdrop"))
-        let gradient = app.buttons["gradient.2"]
-        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
-        gradient.tap()
+        app.tapSwatch("gradient.2")
         XCTAssertTrue(app.closeTool("backdrop"))
         XCTAssertTrue(thumbnail.waitForExistence(timeout: 5), "The strip comes back when the tool is put away")
         XCTAssertTrue(thumbnail.isHittable, "The strip is in reach on its side")

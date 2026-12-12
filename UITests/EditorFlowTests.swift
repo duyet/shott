@@ -68,8 +68,8 @@ final class EditorFlowTests: XCTestCase {
         let gradient = app.buttons["gradient.2"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
         attachScreenshot("3 Backdrop panel", app)
-        gradient.tap()
-        XCTAssertTrue(gradient.isSelected)
+        app.tapSwatch("gradient.2")
+        XCTAssertTrue(gradient.waitUntilSelected())
         attachScreenshot("4 Third gradient", app)
 
         app.expandOptions("backdrop.advanced")

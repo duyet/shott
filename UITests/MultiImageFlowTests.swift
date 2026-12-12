@@ -19,14 +19,12 @@ final class MultiImageFlowTests: XCTestCase {
             XCTAssertTrue(element(app, "strip.image.2").exists)
             XCTAssertFalse(element(app, "strip.image.3").exists, "One thumbnail for each screenshot")
             XCTAssertTrue(element(app, "strip.add").exists, "The strip ends with +")
-            XCTAssertFalse(app.buttons["editor.addImages"].exists, "Add screenshot is in More, for one screenshot")
+            XCTAssertTrue(app.buttons["tool.add"].exists, "Add stays on the dock while the edit has room")
             waitForTheScanOnOpen(app)
             XCTAssertTrue(first.isSelected, "The first screenshot starts active")
 
             XCTAssertTrue(app.openTool("backdrop"))
-            let gradient = app.buttons["gradient.2"]
-            XCTAssertTrue(gradient.waitForExistence(timeout: 5))
-            gradient.tap()
+            app.tapSwatch("gradient.2")
             app.expandOptions("backdrop.advanced")
             XCTAssertTrue(
                 app.buttons["layout.style.grid"].waitForExistence(timeout: 5),
@@ -88,14 +86,33 @@ final class MultiImageFlowTests: XCTestCase {
         }
     }
 
-    func testOneScreenshotOffersAdd() {
+    /// Issue #48: adding another screenshot was two steps away, behind More. Add is the dock's seventh tool. On a
+    /// phone half of it shows at the row's edge, and a tap on that half opens the photo picker with no swipe.
+    /// The captures also show the Hide tray's Text or Area switch at a phone's width (issue #49).
+    func testOneScreenshotOffersAddOnTheDock() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
-        XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 15))
+        let add = app.buttons["tool.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "One screenshot offers Add on the dock")
         XCTAssertFalse(element(app, "editor.strip").exists, "One screenshot has no strip")
-        XCTAssertTrue(app.openMore(), "More opens its tray")
-        XCTAssertTrue(app.buttons["editor.addImages"].waitForExistence(timeout: 5), "One screenshot offers +")
+        XCTAssertLessThan(
+            add.frame.minX, app.tray.frame.maxX - 16, "Add shows at the row's edge before any swipe: \(add.frame)")
+        XCTAssertTrue(app.buttons["tool.crop"].isHittable, "The six tools stay in reach beside it")
+        attachScreenshot("Dock with Add", app)
+
+        XCTAssertTrue(app.openTool("redact"))
+        let scope = app.buttons["redact.scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 5), "Hide shows its Text or Area switch")
+        XCTAssertEqual(scope.label, "Hide", "The switch keeps its name where only its symbols fit")
+        attachScreenshot("Hide tray switch", app)
+        XCTAssertTrue(app.closeTool("redact"))
+
+        add.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        // The picker is the system's: it has a Cancel, or it covers the dock.
+        let pickerIsUp = app.buttons["Cancel"].waitForExistence(timeout: 10) || !app.buttons["tool.redact"].isHittable
+        attachScreenshot("Add opens the picker", app)
+        XCTAssertTrue(pickerIsUp, "A tap on Add opens the photo picker")
     }
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {

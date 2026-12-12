@@ -114,9 +114,7 @@ final class DrawFlowTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["tool.backdrop"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.openTool("backdrop"))
-        let gradient = app.buttons["gradient.2"]
-        XCTAssertTrue(gradient.waitForExistence(timeout: 5))
-        gradient.tap()
+        app.tapSwatch("gradient.2")
         XCTAssertTrue(app.closeTool("backdrop"))
 
         XCTAssertTrue(app.openTool("draw"))

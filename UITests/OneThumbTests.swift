@@ -208,7 +208,10 @@ final class OneThumbTests: XCTestCase {
             XCTAssertTrue(app.openTool("backdrop"))
             XCTAssertTrue(app.buttons["gradient.0"].waitForExistence(timeout: 5), "The tray shows the swatches")
             XCTAssertTrue(app.anyElement("backdrop.choices").exists, "Every backdrop is in one row")
-            XCTAssertTrue(app.buttons["gradient.0"].isHittable, "A backdrop is one tap, with no More")
+            XCTAssertTrue(app.buttons["gradient.0"].waitUntilHittable(), "A backdrop is one tap, with no More")
+            XCTAssertLessThan(
+                app.buttons["wallpaper.meadow"].frame.minX, app.buttons["gradient.0"].frame.minX,
+                "The pictures come before the colors (issue #51)")
             XCTAssertTrue(app.sliders["backdrop.slider.padding"].isHittable, "Size is in view, with no More")
             attachScreenshot("OneThumb-backdrop\(suffix)", app)
             XCTAssertTrue(app.closeTool("backdrop"))
