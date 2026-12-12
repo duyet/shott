@@ -147,10 +147,10 @@ Count: 100/100
 ### What's New (limit 4000)
 
 ```text
-No new buttons to learn this time. The App Store page got a fresh look: new words, new screenshots and a new banner. The app is the same Shott you know.
+Hold a line, arrow or note to bring it to the front or send it to the back. Add more screenshots straight from the tools: Add now sits next to Crop. Backdrop shows your pictures and wallpapers before the colors, and the Text and Area switch in Hide always fits.
 ```
 
-Count: 152/4000
+Count: 261/4000
 
 ## URLs and contact
 
