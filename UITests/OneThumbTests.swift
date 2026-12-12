@@ -307,10 +307,16 @@ final class OneThumbTests: XCTestCase {
         wait(for: [out], timeout: 5)
         XCTAssertTrue(app.buttons["editor.zoom"].exists, "The chip shows the zoom after a pinch")
         attachScreenshot("OneThumb-zoomed-out", app)
-        canvas.doubleTap()
-        let fit = expectation(
-            for: NSPredicate(format: "NOT (value BEGINSWITH %@)", "Zoomed"), evaluatedWith: canvas)
-        wait(for: [fit], timeout: 15)
+        // A double tap that lands while the pinch's snap-back still runs on a busy runner can be lost (CI run
+        // 49022839435: both tries timed out, with the picture still zoomed out). Tap again while it is, so the test
+        // still proves that a double tap returns to fit, and never taps at fit, which would zoom in.
+        let fit = NSPredicate(format: "NOT (value BEGINSWITH %@)", "Zoomed")
+        for _ in 0..<3 {
+            canvas.doubleTap()
+            let fitted = XCTNSPredicateExpectation(predicate: fit, object: canvas)
+            if XCTWaiter.wait(for: [fitted], timeout: 5) == .completed { return }
+        }
+        XCTFail("Double taps did not return the picture to fit. Value: \(String(describing: canvas.value))")
     }
 
     // MARK: Helpers

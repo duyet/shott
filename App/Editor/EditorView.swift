@@ -775,7 +775,9 @@ struct EditorView: View {
                 let message = "Copied, but couldn't save to Photos."
                 if !didSave(await PhotoLibrary.add(png), failureMessage: message) { staysOpen = true }
             }
-            let remaining = Duration.milliseconds(1000) - shown.duration(to: .now)
+            // A UI test that must see the check asks for a longer hold (`-copiedHold`).
+            let hold = ProcessInfo.processInfo.arguments.contains("-copiedHold") ? 4000 : 1000
+            let remaining = Duration.milliseconds(hold) - shown.duration(to: .now)
             if remaining > .zero { try? await Task.sleep(for: remaining) }
             if staysOpen {
                 withAnimation(.snappy) { didCopy = false }

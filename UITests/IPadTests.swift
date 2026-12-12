@@ -136,7 +136,9 @@ final class IPadTests: XCTestCase {
     /// then the Copied confirmation. The iPhone capture picks the third gradient; on the iPad a tap on that swatch
     /// selected the fourth (CI runs 47521196000 and 47524505162), so this one keeps the gradient the tool applies.
     func testStoreBeautifulThenCopy() throws {
-        let app = launchFixture()
+        // -copiedHold keeps the confirmation up for 4 seconds: a tap returns when the app is idle, which on a busy
+        // runner was after the 1 second check had gone (CI run 49022839435).
+        let app = launchFixture(extra: ["-copiedHold"])
         XCTAssertTrue(app.openTool("backdrop"))
         let gradient = app.buttons["gradient.0"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
@@ -278,12 +280,8 @@ final class IPadTests: XCTestCase {
         app.launch()
         let toast = app.staticTexts["Hid 1 private detail"]
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Opening should hide the email")
-        var frame = toast.frame
-        for _ in 0..<10 {
-            Thread.sleep(forTimeInterval: 0.15)
-            if toast.frame == frame { break }
-            frame = toast.frame
-        }
+        // The notice goes after about 2 seconds, so the capture comes at once. Reading its frame again found it gone
+        // (CI run 49022839435), and animations are off under -uitest, so nothing is left to settle.
         attachScreenshot("iPad Store hidden")
     }
 
@@ -319,9 +317,9 @@ final class IPadTests: XCTestCase {
         }
     }
 
-    private func launchFixture(appearance: String = "light") -> XCUIApplication {
+    private func launchFixture(appearance: String = "light", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-fixture", "-uitest", "-appearance", appearance]
+        app.launchArguments = ["-fixture", "-uitest", "-appearance", appearance] + extra
         app.launch()
         XCTAssertTrue(canvas(app).waitForExistence(timeout: 15))
         XCTAssertTrue(app.openTool("redact"))
