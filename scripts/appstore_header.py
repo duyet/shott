@@ -31,7 +31,7 @@ import store_kit as k
 
 OUT_DIR = k.ROOT / "docs" / "launch" / "appstore"
 WORDMARK = "shott."
-HEADLINE = "Make your screenshot *beautiful*"  # the headline on Home, App/Home/HomeView.swift
+HEADLINE = "Screenshots that *keep secrets*"  # the site's hero says the same, site/src/pages/home.tsx
 Box = tuple[int, int, int, int]
 
 # Left to right: open an image, hide what is private, the finished shot, the backdrop that made it.
@@ -130,7 +130,7 @@ def universal(shots: dict[str, Path]) -> tuple[Image.Image, dict[str, Box]]:
     k.place_phone(img, shots["redact"], (1330, cy + 330), 1740)
     k.place_phone(img, shots["backdrop"], (w - 640, cy + 640), 1500)
     k.place_phone(img, shots["finished"], (w - 1330, cy + 330), 1740)
-    words = lockup(img, (sx0 + 30, sy0, sx1 - 30, sy1), ["Make your screenshot", "*beautiful*"], 136, 330, 96)
+    words = lockup(img, (sx0 + 30, sy0, sx1 - 30, sy1), ["Screenshots that", "*keep secrets*"], 136, 330, 96)
     return img, {"wordmark and headline": words}
 
 
@@ -141,7 +141,7 @@ def search(shots: dict[str, Path]) -> tuple[Image.Image, dict[str, Box]]:
     sx0, sy0, sx1, sy1 = a.safe
     cy = (sy0 + sy1) / 2
     k.card(img, (sx0 + 1060, 560, sx1 + 112, h - 560), 170, k.PASTELS["lavender"])
-    words = lockup(img, (sx0 + 20, sy0, sx0 + 1040, sy1), ["Make your", "screenshot", "*beautiful*"], 160, 300, 96, center=False)
+    words = lockup(img, (sx0 + 20, sy0, sx0 + 1040, sy1), ["Screenshots", "that *keep*", "*secrets*"], 160, 300, 96, center=False)
     redact = k.place_phone(img, shots["redact"], (sx0 + 1418, cy), 1014)
     finished = k.place_phone(img, shots["finished"], (sx0 + 1918, cy), 1014)
     return img, {"wordmark and headline": words, "the two phones": union(redact, finished)}

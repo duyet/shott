@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/launch/appstore/header-3840x1646.png" alt="Shott. Make your screenshot beautiful." width="100%">
+  <img src="docs/launch/appstore/header-3840x1646.png" alt="Shott. Screenshots that keep secrets." width="100%">
 </p>
 
 # Shott

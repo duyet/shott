@@ -14,8 +14,10 @@ Every sentence in the listing traces to a row here.
 | Blur, Pixelate, Redact, Erase; text or area; color and strength | `RedactStyle` in `Models.swift`, `Redactor.swift`, `RedactControls.swift` |
 | Backdrop: solid colors, 18 gradients with Linear or Mesh, 12 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
 | Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
-| Crop, rotate, zoom to 16x, undo and redo | `CropPanel.swift`, `Canvas.swift`, `History.swift` |
-| Copy text, read QR codes; Join lines and Open link | `TextFinder.recognize`, `RecognizedCopy`, a hold in `SelectionOverlay.swift`, `EditorView.textResultBar` |
+| Crop, rotate, zoom in to 64 times or one pixel at 40 points, undo and redo | `CropPanel.swift`, `Canvas.swift`, `ZoomRange.swift`, `History.swift` |
+| Copy text: a hold on a word, then Copy words, reads the patch around it, a QR code in it too; Join lines and Open link | `EditorModel.openHoldMenu`, `EditorModel.copyText(atCanvas:)`, `TextFinder.recognize`, `RecognizedCopy` |
+| A tap on a word hides it | `EditorModel.tapPicture(at:)`, `tappableWords` |
+| New screenshots open with the last backdrop; light and dark follow the system, dark is a warm cocoa | `SettingKey.lastBackdrop`, `Theme.swift` |
 | Arrow tool: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |
 | Draw: pen, see-through marker, eraser, color and width, tap a line to move or delete it | `Stroke`, `StrokeKind` in `Models.swift`, `StrokeRenderer`, `DrawPanel`, `StrokeOverlay`, `StrokeBar`, `docs/design/draw.md` |
 | Text notes: a placeholder note to edit later, four looks, five fonts, left, center or right, five colors, a size as big as the picture, drag to move, a corner to size and turn freely | `TextNote`, `TextStyle`, `TextFont`, `TextAlign` in `Models.swift`, `TextPanel`, `NoteControls`, `NoteOverlay`, `docs/design/text.md` |
@@ -23,7 +25,7 @@ Every sentence in the listing traces to a row here.
 | iPhone upright and on its side, iPad in every orientation and window size | `TARGETED_DEVICE_FAMILY` and the orientation keys in `project.yml`, `LayoutStyle.swift` |
 | Paste, Photos, Files; Recent | `HomeView.swift`, `RecentStore.swift` |
 | Share sheet and Shortcuts "Edit in Shott" with the full editor | `ShottAction/`, `EditInShottIntent.swift` |
-| Paid download, no in-app purchase | No StoreKit code |
+| Every tool and backdrop is in the app, nothing to unlock (a paid download with no in-app purchase; the listing itself uses no price words) | No StoreKit code |
 | Anonymous usage and crash reports only after consent | `App/Analytics`, `CrashReporter.swift`, `UsageConsentCard` |
 
 ## Before you submit
@@ -48,10 +50,10 @@ Count: 25/30
 ### Subtitle (limit 30)
 
 ```text
-Blur, Redact, Beautify
+Blur, redact, beautify. Done.
 ```
 
-Count: 22/30
+Count: 29/30
 
 ## Promotional text
 
@@ -60,74 +62,71 @@ You can change this at any time without a new build.
 ### Promotional text (limit 170)
 
 ```text
-Open a screenshot and Shott hides emails, phone and card numbers, codes and keys for you. Blur or redact the rest, add a backdrop, then copy. Images stay on your device.
+About to share a screenshot with your email in it? Shott hides it the moment it opens. Add a backdrop, point an arrow, tap Copy. Your images stay on your device.
 ```
 
-Count: 169/170
+Count: 161/170
 
 ## Description
 
 ### Description (limit 4000)
 
 ```text
-Shott is a screenshot editor for iPhone and iPad that hides what is private and makes the rest look good. Open a screenshot, check what Shott hid, blur or redact anything else, add a backdrop, and copy. Put up to six screenshots in one edit if you want them side by side. Everything happens on your device.
+Shott is the screenshot editor that hides your email before you hit send. Open a screenshot on iPhone or iPad and Shott hides the private details it spots. Blur or redact anything else, drop it on a backdrop, tap Copy. Done. Your images never leave your device.
 
-HIDE WHAT IS PRIVATE
-• When a screenshot opens, Shott looks for common private details, such as email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys, and hides them for you. Check the result before you share, tap Find private in Hide to look again, or turn it off in Settings.
-• Drag over anything to hide it. Hide only the words in the box, or the whole area.
-• Four styles: Blur, Pixelate, Redact (a solid bar) and Erase (fills from the edges, so nothing of the original is left).
-• Pick the color and set how strong the blur or how coarse the blocks are.
-• Move a box by dragging it, and resize it from its corners.
+HIDE THE PRIVATE BITS
+• Open a screenshot and Shott looks for the usual suspects: email addresses, phone and card numbers, IBANs, IP addresses, one-time codes and API keys. It hides what it finds. Have a look before you share, tap Find private in Hide to look again, or turn it off in Settings.
+• Tap a word and it is hidden. Drag a box over anything else.
+• Hide only the words in the box, or the whole area.
+• Four styles: Blur, Pixelate, Redact (a solid bar) and Erase (fills in from the edges, so nothing of the original is left).
+• Pick a color, then set how soft the blur is or how chunky the blocks are.
+• Drag a box to move it. Pull a corner to resize it.
 
-DRAW AND POINT
-• Tap Draw to draw with a pen, or mark words with a see-through marker that leaves them readable. The eraser takes a line away.
-• Tap Arrow and drag on the image to point at something, in four styles: bold, outline, line or double.
-• Pick its color and width, and drag its middle to bend it.
-• Lines, arrows and notes can sit on the backdrop around the screenshot too, and they move with it.
+MAKE IT PRETTY
+• Drop your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh, 12 wallpapers, or a photo of your own, with a blur slider.
+• Tune the size, shadow, inset and corners. Drag the screenshot to put it where you want.
+• Pick a shape: auto, square, 4:5, 9:16 or 16:9.
+• Crop by hand or lock an aspect, and turn it a quarter at a time.
+• Shott remembers your last backdrop, so the next screenshot opens already dressed.
 
-ADD TEXT
-• Tap Text and a note appears on the picture. Tap it to edit the words, or tap the image for another. What you see is what you copy.
-• Four looks: a label on a pill, plain words, an outline or a highlight. Pick one of five fonts, left, center or right, a color and a size.
-• Drag a note to move it, and drag its corner to size and turn it, as big as the picture.
+POINT, DRAW, TYPE
+• Arrow: drag to point at the good part. Four styles (bold, outline, line and double), your pick of color and width, and a middle you can bend.
+• Draw: a pen, a see-through marker that leaves the words readable, and an eraser for regrets.
+• Text: tap Text and start typing, right on the picture. Four looks (label, plain, outline and highlight), five fonts, and a corner you drag to size and turn it, as big as the picture.
+• Arrows, lines and notes can sit on the backdrop around the screenshot too, and they move with it.
 
-SEVERAL SCREENSHOTS
-• Tap + in the editor to add more screenshots to the edit, up to six. They sit together on one backdrop and copy as one picture.
+SEVERAL SCREENSHOTS, ONE PICTURE
+• Add more screenshots from the editor, up to six. They share one backdrop and copy as one picture.
 • Lay them out in a row, a column, a grid or a cascade. Set the gap, how they line up, and whether they share one size.
-• Tap a screenshot to work on it: its own crop, hidden details, arrows, drawing and text. Hold one in the strip to replace, duplicate or delete it, or drag it to change the order.
+• Tap one to work on it: its own crop, hidden details, arrows, drawing and text. Hold one in the strip to replace, duplicate or delete it, or drag it to reorder.
 
-BEAUTIFY
-• Put your screenshot on a backdrop: solid colors, 18 gradients in linear or mesh style, 12 wallpapers, or your own photo, with blur.
-• Set padding, shadow, inset and corner radius. Drag the screenshot to place it.
-• Choose the shape: auto, square, 4:5, 9:16 or 16:9.
-• Crop freely or lock an aspect, and rotate.
-• Pinch to zoom up to 16x. Undo and redo every change.
-• New screenshots open with the last backdrop you picked.
+GRAB THE WORDS
+• Hold on a word and tap Copy words to copy the text around it. Join lines turns wrapped lines into one.
+• A QR code in that spot is read too, and Open link appears when what you copied has a web address.
 
-COPY TEXT
-• Hold a finger on a word in the image to copy the text around it. Tap Join lines to turn wrapped lines into one.
-• Hold on a QR code to read it. Tap Open link when what you copied holds a web address.
-
-OPEN AND SHARE FROM ANYWHERE
+IN AND OUT
 • Paste an image, or pick one from Photos or Files.
-• Use Shott upright or on its side on iPhone, and in every orientation and window size on iPad.
-• Take a screenshot, tap Share, then Edit in Shott: the full editor opens right in the share sheet.
-• Use the Edit in Shott action in Shortcuts, and run it from Back Tap or the Action button.
+• Take a screenshot, tap Share, then Edit in Shott: the whole editor opens right in the share sheet.
+• Add the Edit in Shott action in Shortcuts, and run it from Back Tap or the Action button.
 • Copy a full-resolution PNG, save it to Photos, or share it.
-• Every copied edit stays in Recent on Home, ready to reopen.
+• Every edit stays in Recent on Home, ready to pick up again.
+• Works upright or sideways on iPhone, and in every orientation and window size on iPad.
+• Pinch to zoom in until you can count the pixels. Undo and redo every step.
+• Light or dark, it follows your system. Dark is a warm cocoa.
 
 PRIVATE BY DESIGN
-• Your images and the text in them never leave your device.
+• Your images and the words in them never leave your device.
 • No account. No ads. No tracking across apps.
 • Shott asks before it shares anonymous usage counts and crash reports, and a switch in Settings changes your answer.
-• Shott never asks to read your photos. Saving uses add-only access.
+• Shott never asks to read your photo library. Saving uses add-only access.
 
-EVERYTHING INCLUDED
-• Every tool and backdrop is in the app. No subscription and no in-app purchase.
+ALL IN
+• Every tool and every backdrop is in the app from the first launch. Nothing to unlock.
 
 Shott is a small, focused app, and I read every piece of feedback. Tell me what is missing through the support link below.
 ```
 
-Count: 3724/4000
+Count: 3706/4000
 
 ## Keywords
 
@@ -136,27 +135,22 @@ No word from the name, the subtitle or the category (Graphics & Design, Photo & 
 ### Keywords (limit 100)
 
 ```text
-pixelate,censor,hide,private,sensitive,image,text,copy,ocr,backdrop,background,wallpaper,gradient
+pixelate,censor,hide,private,image,text,annotate,markup,arrow,highlight,draw,background,copy,collage
 ```
 
-Count: 97/100
+Count: 100/100
 
 ## What's New
 
-Not shown for a first version. `scripts/asc_metadata.json` (`version.localization.whatsNew`) holds the text for the next update, and `appstore.yml` pushes it.
+`scripts/asc_metadata.json` (`version.localization.whatsNew`) holds the text for the next update, and `appstore.yml` pushes it. Version 0.1.32 changes nothing in the app since 0.1.31, so the text says only that the listing has a new look.
 
 ### What's New (limit 4000)
 
 ```text
-• New bar: six named tools, Backdrop, Draw, Arrow, Text, Hide and Crop, with a dot under each one the edit uses. Draw is for the pen, the marker and the eraser, and Arrow has its own tool.
-• Lines, arrows and notes can go on the backdrop around the screenshot, not only on it, and they move with their screenshot.
-• The wand is gone from the bar. Shott still hides private details when a screenshot opens; tap Find private in Hide to look again.
-• Dark mode is a warm cocoa.
-• Put up to six screenshots in one edit: tap + in the editor to add more, and lay them out on one backdrop in a row, column, grid or cascade. Copy them as one picture.
-• Text: a note now appears on the picture for you to edit later, and you can drag its corner to any size, as big as the picture.
+No new buttons to learn this time. The App Store page got a fresh look: new words, new screenshots and a new banner. The app is the same Shott you know.
 ```
 
-Count: 409/4000
+Count: 152/4000
 
 ## URLs and contact
 
@@ -220,4 +214,4 @@ No account or sign-in is needed. Every feature is included in the paid download;
 Data: images, recognized text and anything you type never leave the device. Optional anonymous usage counts and MetricKit crash summaries go to PostHog and Google Analytics over HTTPS, only after the first-launch answer; Settings, "Share anonymous usage" turns them off. Shott does not read the advertising identifier, shows no tracking prompt and has no ads; Google Analytics ad storage and personalization are off.
 ```
 
-Count: 3163/4000
+Count: 3183/4000
