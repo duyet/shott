@@ -62,9 +62,12 @@ report "Every button takes a style from App/Design/Buttons.swift: IconButtonStyl
     | grep -vE "buttonStyle\((IconButtonStyle|CapsuleButtonStyle|ToolButtonStyle|ChoiceButtonStyle|PressScaleButtonStyle)\b" \
     | grep -v "App/Design/Buttons.swift" || true)"
 
-# The editor is an overlay in Home. A cover presented while a picker closed came up with no safe area.
-report "Nothing opens as a sheet, cover or popover in the editor or the share extension" \
-  "$(git grep -nE "\.sheet\(|fullScreenCover|\.popover\(" -- App/Editor ShottAction || true)"
+# The editor is an overlay inside Home, not a modal cover. A cover presented while a picker closed came up with no safe area.
+report "Nothing opens as a sheet in the editor or the share extension" \
+  "$(git grep -nE "\.sheet\(" -- App/Editor ShottAction || true)"
+
+report "The editor is an overlay inside Home: no full-screen cover or popover anywhere" \
+  "$(git grep -nE "fullScreenCover|\.popover\(" -- App ShottAction || true)"
 
 report "Every sheet sets presentationBackground(Theme.page)" \
   "$(sheets=$(git grep -hE "\.sheet\(" -- App ShottAction | wc -l)

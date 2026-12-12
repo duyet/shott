@@ -39,6 +39,9 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 
 ## Current rules
 
+Where an older section above disagrees, this section wins.
+
+- With two or more screenshots, `ImageStrip` is the second row of the tray at rest (not a row above the tool bar), and the editor's + adds more (Home opens one). Its thumbnails are rounded and in order, with the active one ringed in coral. A tap makes one active, a drag reorders, and a hold gives Replace, Duplicate and Delete.
 - The active screenshot (`activeImageID`) is picked in `ImageStrip` or by a touch on it. Picking is no undo step.
 - An old `document.json` with top-level fields still opens (`DocumentState`).
 - Duplicate copies the edit's files (`RecentStore.duplicate`). A screenshot not edited since it was opened at a smaller size keeps its stored geometry and `sourceSizes`, so reopening it in the app and the extension never rescales it again.

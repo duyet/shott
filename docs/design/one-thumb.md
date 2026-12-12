@@ -297,4 +297,4 @@ Where an older section above disagrees, this section and section 8 win.
 
 ### Backdrop
 
-- The one row of backdrops has "Your photo" after None (`PhotosPicker`, which needs no Photos permission). It takes up to 6 photos at once, and the first one picked becomes the backdrop. Then come the remembered photos (a hold on one deletes it), the bundled wallpapers and the colors. All of the photos and wallpapers share the Image Blur slider.
+- The one row of backdrops has "Your photo" after None (`PhotosPicker`, which needs no Photos permission). It takes up to 6 photos at once, and the first one picked becomes the backdrop. Then come the remembered photos (a hold on one deletes it), the gradients, the bundled wallpapers and the colors. All of the photos and wallpapers share the Image Blur slider.
