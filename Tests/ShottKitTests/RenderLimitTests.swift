@@ -37,7 +37,6 @@ struct RenderLimitTests {
         #expect(Renderer.appOutputPixels > Renderer.extensionOutputPixels)
     }
 
-    /// The size the editor shows is the size that is exported.
     @Test func theRenderComesOutAtTheReportedSize() throws {
         let document = RenderFixture.document(width: 300, height: 600, backdrop: Backdrop())
         let image = try Renderer.render(document)

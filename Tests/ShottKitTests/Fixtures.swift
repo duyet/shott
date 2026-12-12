@@ -50,7 +50,6 @@ enum Fixtures {
         return image(width: width, height: height) { _, _ in (next(), next(), next()) }
     }
 
-    /// Black system-style text on `background`, one line per entry, top to bottom.
     static func text(
         _ lines: [String], width: Int, height: Int, fontSize: CGFloat,
         background: (UInt8, UInt8, UInt8) = (255, 255, 255)

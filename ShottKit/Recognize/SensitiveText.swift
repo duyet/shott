@@ -1,9 +1,6 @@
 import Foundation
 
-/// Finds private details in one line of recognized text: email addresses, phone numbers, card numbers, IBANs, IP
-/// addresses, one-time codes, passwords and API keys. Pure string work, so it is tested without Vision.
 enum SensitiveText {
-    /// The ranges to hide, in order, with overlaps merged.
     static func ranges(in line: String) -> [Range<String.Index>] {
         // Match on the folded text and map the ranges back onto `line`: the text Vision read, not the text drawn.
         let text = folded(line)
@@ -51,21 +48,16 @@ enum SensitiveText {
     /// pattern matches. Each maps one UTF-16 unit to one, so a range found in the folded text is the same range in
     /// the original.
     static let confusables: [Unicode.Scalar: Unicode.Scalar] = [
-        // Cyrillic capitals
         "\u{0410}": "A", "\u{0412}": "B", "\u{0415}": "E", "\u{041A}": "K", "\u{041C}": "M", "\u{041D}": "H",
         "\u{041E}": "O", "\u{0420}": "P", "\u{0421}": "C", "\u{0422}": "T", "\u{0423}": "Y", "\u{0425}": "X",
         "\u{0405}": "S", "\u{0406}": "I", "\u{0408}": "J",
-        // Greek capitals
         "\u{0391}": "A", "\u{0392}": "B", "\u{0395}": "E", "\u{0396}": "Z", "\u{0397}": "H", "\u{0399}": "I",
         "\u{039A}": "K", "\u{039C}": "M", "\u{039D}": "N", "\u{039F}": "O", "\u{03A1}": "P", "\u{03A4}": "T",
         "\u{03A5}": "Y", "\u{03A7}": "X",
-        // Lower case: Cyrillic, then the Greek omicron
         "\u{0430}": "a", "\u{0435}": "e", "\u{043E}": "o", "\u{0440}": "p", "\u{0441}": "c", "\u{0443}": "y",
         "\u{0445}": "x", "\u{0455}": "s", "\u{0456}": "i", "\u{0458}": "j", "\u{03BF}": "o",
     ]
 
-    /// The line with each look-alike letter replaced by its Latin one, so the patterns below see "API_KEY". Same length
-    /// as `line` in UTF-16 units, so ranges found in it index `line` too.
     static func folded(_ line: String) -> String {
         String(String.UnicodeScalarView(line.unicodeScalars.map { confusables[$0] ?? $0 }))
     }
@@ -178,7 +170,6 @@ enum SensitiveText {
         text.contains(where: \.isNumber) && text.filter(\.isLetter).count >= 6
     }
 
-    /// The longest start of `range` that the pattern's check accepts, ending on a character, not a separator.
     private static func longestValidStart(
         of range: NSRange, in ns: NSString, pattern: NSRegularExpression
     ) -> NSRange? {
@@ -198,7 +189,6 @@ enum SensitiveText {
         return nil
     }
 
-    /// A card number passes the Luhn check. Most other long digit runs, such as order numbers, do not.
     static func passesLuhn(_ digits: String) -> Bool {
         guard (13...19).contains(digits.count) else { return false }
         var sum = 0
@@ -213,7 +203,6 @@ enum SensitiveText {
         return sum % 10 == 0
     }
 
-    /// The ISO 13616 check: move the first four characters to the end, letters to numbers, mod 97 is 1.
     static func isIBAN(_ text: String) -> Bool {
         guard (15...34).contains(text.count) else { return false }
         let rearranged = text.dropFirst(4) + text.prefix(4)

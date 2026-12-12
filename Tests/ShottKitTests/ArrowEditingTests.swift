@@ -19,7 +19,6 @@ struct ArrowEditingTests {
         try #require(UserDefaults(suiteName: "ArrowEditingTests.\(UUID().uuidString)"))
     }
 
-    /// Draws an arrow the way a drag does: a start, the finger's path, then the end of the drag.
     private func draw(_ model: EditorModel, from start: PixelPoint, to end: PixelPoint) {
         let origin = model.beginArrow(at: start)
         for step in [0.3, 0.7, 1.0] {
@@ -29,7 +28,6 @@ struct ArrowEditingTests {
         model.finishArrowGesture()
     }
 
-    /// However far the finger travels, drawing an arrow is one step for Undo.
     @Test func drawingAnArrowIsOneUndoStep() throws {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
@@ -46,7 +44,6 @@ struct ArrowEditingTests {
         #expect(model.document.activeImage.arrows == [arrow])
     }
 
-    /// A slip of the finger must not leave a speck on the picture or a step in Undo.
     @Test func aDragTooShortToSeeLeavesNothing() throws {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 50, y: 50), to: PixelPoint(x: 54, y: 53))
@@ -74,7 +71,6 @@ struct ArrowEditingTests {
         #expect(model.document.activeImage.arrows == [straight])
     }
 
-    /// The last look is the next arrow's look, in this editor and the next one.
     @Test func theLastChoicesAreRemembered() throws {
         let defaults = try makeDefaults()
         let first = try makeModel(defaults: defaults)
@@ -134,7 +130,6 @@ struct ArrowEditingTests {
         #expect(model.selectedArrow?.style == .outline)
     }
 
-    /// One thing is picked at a time, so one bar shows at a time.
     @Test func pickingABoxLetsGoOfTheArrowAndBack() async throws {
         let model = try makeModel()
         draw(model, from: PixelPoint(x: 20, y: 300), to: PixelPoint(x: 160, y: 80))
@@ -166,8 +161,6 @@ struct ArrowEditingTests {
         #expect(model.selectedArrow == nil)
     }
 
-    /// An arrow added exactly over another hides it, so the user would see one arrow where there are two. Each add
-    /// steps down and to the right by the same visible amount, and stays inside the picture.
     @Test func eachAddedArrowSitsOffsetFromThePreviousOne() throws {
         let model = try makeModel()
         model.addArrow()
@@ -191,7 +184,6 @@ struct ArrowEditingTests {
         }
     }
 
-    /// The offset exists to tell arrows apart, so it applies only to an arrow that would cover another exactly.
     @Test func anArrowThatCoversNothingKeepsTheDefaultPlace() throws {
         let model = try makeModel()
         model.addArrow()
@@ -204,8 +196,6 @@ struct ArrowEditingTests {
         #expect(model.document.activeImage.arrows.count == 2)
     }
 
-    /// Once another step would leave the picture the arrows stop moving, so every arrow stays whole inside it and
-    /// adding never fails, however many are added.
     @Test func addedArrowsNeverLeaveThePicture() throws {
         let model = try makeModel()
         for _ in 0..<40 { model.addArrow() }
@@ -216,7 +206,6 @@ struct ArrowEditingTests {
         }
     }
 
-    /// Offsetting an added arrow is part of the add, so Undo takes back the arrow and nothing else.
     @Test func addingAnOffsetArrowIsOneUndoStep() throws {
         let model = try makeModel()
         model.addArrow()
@@ -237,7 +226,6 @@ struct ArrowEditingTests {
         #expect(model.document.activeImage.arrows.count == 1)
     }
 
-    /// A second finger turns the drag into a pinch. The arrow that was being drawn goes, with no step left behind.
     @Test func aCancelledDrawLeavesNothing() throws {
         let model = try makeModel()
         let origin = model.beginArrow(at: PixelPoint(x: 20, y: 20))
@@ -256,7 +244,6 @@ struct ArrowEditingTests {
         #expect(turned.end == PixelPoint(x: 320, y: 160))
     }
 
-    /// What Copy exports has the arrow on it.
     @Test func theExportHasTheArrow() async throws {
         let model = try makeModel()
         model.chooseArrowStyle(.line)

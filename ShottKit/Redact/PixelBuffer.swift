@@ -84,7 +84,6 @@ struct PixelBuffer {
         return context.makeImage()
     }
 
-    /// The part of `rect` inside the image, or nil when nothing is left.
     func clamped(_ rect: PixelRect) -> PixelRect? {
         let x0 = max(rect.x, 0)
         let y0 = max(rect.y, 0)

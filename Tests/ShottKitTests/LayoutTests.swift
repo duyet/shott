@@ -121,9 +121,7 @@ struct LayoutTests {
         #expect(Layout.movedOffset(from: 0, by: 100, free: 200) == 1)
         #expect(Layout.movedOffset(from: 0, by: -500, free: 200) == -1)
         #expect(Layout.movedOffset(from: 0.5, by: -25, free: 200) == 0.25)
-        // Close to the middle it lands exactly centered, so Recenter is not needed after a rough drag.
         #expect(Layout.movedOffset(from: 0.5, by: -49, free: 200) == 0)
-        // No room on an axis: nothing moves.
         #expect(Layout.movedOffset(from: 0.7, by: 40, free: 0) == 0)
     }
 }

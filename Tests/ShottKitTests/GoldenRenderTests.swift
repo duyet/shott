@@ -117,8 +117,6 @@ struct GoldenRenderTests {
         }
     }
 
-    /// The editor always renders through a cache. A cached render, and the second one that reuses it, match the
-    /// uncached one.
     @Test func cachedRendersMatchUncached() throws {
         for golden in Self.cases {
             let cache = RenderCache()
@@ -161,7 +159,6 @@ struct GoldenRenderTests {
         "sourceSize":{"width":100,"height":200}}
         """
 
-    /// An edit saved before arrows, text, turns or a recorded source size.
     static let savedBeforeArrows = """
         {"edit":{"id":"6F1C2B8E-0F5A-4B8E-9C1D-2A3B4C5D6E7F","createdAt":0,"updatedAt":1,\
         "pixelSize":{"width":100,"height":200}},\

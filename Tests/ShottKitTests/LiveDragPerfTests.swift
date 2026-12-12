@@ -89,8 +89,6 @@ struct LiveDragPerfTests {
         #expect(model.selectedText?.center == PixelPoint(x: 300, y: 300), "The drag is one undo step")
     }
 
-    /// Typing in a note lifts it the same way: the text view on the canvas takes the letters over the note's own
-    /// layer, so a letter draws the note alone and never the whole picture, and the end of the typing renders once.
     @Test func typingInANoteRendersThePreviewOnlyAtItsEnds() async throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 300, y: 300))
@@ -183,7 +181,6 @@ struct LiveDragPerfTests {
             CGRect(x: 0, y: 0, width: composition.size.width, height: composition.size.height)
                 .insetBy(dx: -0.5, dy: -0.5).contains(layer.frame),
             "The canvas edge cuts the layer, as it cuts the render")
-        // The arrow's middle is opaque coral in the layer.
         let placement = try #require(composition.placement(of: imageID))
         let middle = Renderer.canvasPoint(of: arrow.control, at: placement)
         let sx = CGFloat(layer.image.width) / layer.frame.width

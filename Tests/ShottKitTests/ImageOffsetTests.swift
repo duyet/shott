@@ -34,8 +34,6 @@ struct ImageOffsetTests {
                 photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops"))))
     }
 
-    /// An edit saved before a screenshot could be moved has no offset. It opens with every screenshot in its place,
-    /// and an offset that was saved comes back.
     @Test func anOldEditDecodesWithNoOffset() throws {
         let old = """
             {"images":[{"id":"6F1C2B8E-0F5A-4B8E-9C1D-2A3B4C5D6E7F","crop":{"x":0,"y":0,"width":10,"height":10},\
@@ -79,7 +77,6 @@ struct ImageOffsetTests {
         #expect(!doc.hasMovedImages)
     }
 
-    /// A screenshot never leaves the canvas, however far its offset says.
     @Test func anOffsetIsHeldOnTheCanvas() {
         var doc = document()
         let id = doc.images[1].id
@@ -91,8 +88,6 @@ struct ImageOffsetTests {
         #expect(card.minX == 0 && card.minY == 0)
     }
 
-    /// What a drag stores is where the screenshot is, so the next drag starts there, and a move that ends near the
-    /// screenshot's own place snaps onto it.
     @Test func aDragStoresTheHeldOffset() {
         let doc = document()
         let id = doc.images[1].id
@@ -118,7 +113,6 @@ struct ImageOffsetTests {
         #expect(low.b > 200 && low.g < 100, "The screenshot is drawn where it was moved to")
     }
 
-    /// A drag is one undo step, however many times the finger moved.
     @Test func aDragIsOneUndoStep() throws {
         let model = try makeModel(document())
         let id = model.document.images[1].id
@@ -133,7 +127,6 @@ struct ImageOffsetTests {
         #expect(!model.canUndo, "The drag was one step")
     }
 
-    /// Reset positions puts every screenshot back as one undo step, and does nothing when none was moved.
     @Test func resetPositionsPutsEveryScreenshotBack() throws {
         let model = try makeModel(document())
         model.resetImagePositions()
@@ -150,7 +143,6 @@ struct ImageOffsetTests {
         #expect(model.document.images.map(\.offset) == [ImageOffset(x: 0, y: 0.1), ImageOffset(x: 0, y: 0.1)])
     }
 
-    /// One screenshot is placed by the backdrop alone, so the last one left drops its own move.
     @Test func theLastScreenshotLeftDropsItsMove() {
         var doc = document()
         doc.updateImage(doc.images[1].id) { $0.offset = ImageOffset(x: 0.1, y: 0.1) }
@@ -158,7 +150,6 @@ struct ImageOffsetTests {
         #expect(doc.images.map(\.offset) == [.zero])
     }
 
-    /// One screenshot ignores an offset: every golden render keeps its exact pixels with one set.
     @Test func oneScreenshotRendersTheGoldensWithAnOffsetSet() throws {
         for golden in GoldenRenderTests.cases {
             var doc = golden.doc
@@ -168,7 +159,6 @@ struct ImageOffsetTests {
         }
     }
 
-    /// Several screenshots nobody moved are laid out as they were before a screenshot could be moved.
     @Test func zeroOffsetsChangeNoPlacement() {
         var doc = document()
         doc.arrangement = Arrangement(style: .cascade)

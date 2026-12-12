@@ -4,7 +4,6 @@ import Testing
 @testable import Shott
 
 struct ArrowModelTests {
-    /// Recent edits are stored as JSON, so an arrow must come back exactly as it was saved.
     @Test func anArrowSurvivesTheRoundTripThroughJSON() throws {
         let arrow = Arrow(
             start: PixelPoint(x: 10.5, y: 20), control: PixelPoint(x: 40, y: 80.25), end: PixelPoint(x: 90, y: 30),
@@ -16,7 +15,6 @@ struct ArrowModelTests {
         #expect(decoded.arrows.first?.id == arrow.id)
     }
 
-    /// An edit kept in Recent before arrows existed has no `arrows` key. It must still open, with none.
     @Test func anEditSavedBeforeArrowsOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1}"#
         let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
@@ -66,7 +64,6 @@ struct ArrowModelTests {
         #expect(turned.end == PixelPoint(x: 50, y: 60))
     }
 
-    /// A Recent decoded smaller than it was saved scales its arrows with the picture.
     @Test func anArrowScalesWithASmallerDecode() {
         let arrow = Arrow(start: PixelPoint(x: 20, y: 40), end: PixelPoint(x: 100, y: 80))
         let state = ImageState(
@@ -85,7 +82,6 @@ struct ArrowGeometryTests {
         abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance
     }
 
-    /// The middle handle sits on the arrow: the curve must pass through it, not merely bend toward it.
     @Test func theCurvePassesThroughItsMiddleHandle() {
         let curve = ArrowGeometry.Curve(
             start: CGPoint(x: 0, y: 0), through: CGPoint(x: 40, y: 70), end: CGPoint(x: 100, y: 10))
@@ -114,7 +110,6 @@ struct ArrowGeometryTests {
         #expect(near(head.right, CGPoint(x: 70, y: -10)))
     }
 
-    /// On a bend the head turns with the curve: it points along the last stretch, not along start to end.
     @Test func theHeadFollowsABend() {
         let curve = ArrowGeometry.Curve(
             start: CGPoint(x: 0, y: 0), through: CGPoint(x: 50, y: 60), end: CGPoint(x: 100, y: 0))
@@ -126,7 +121,6 @@ struct ArrowGeometryTests {
         #expect(abs(left - right) < 0.001, "The two corners are the same distance from the tip")
     }
 
-    /// The head grows with the line: twice the width gives a V twice as wide.
     @Test func theHeadIsProportionalToTheWidth() throws {
         let curve = ArrowGeometry.Curve(
             start: CGPoint(x: 0, y: 0), through: CGPoint(x: 200, y: 0), end: CGPoint(x: 400, y: 0))
@@ -154,7 +148,6 @@ struct ArrowGeometryTests {
             start: CGPoint(x: 100, y: 0), through: CGPoint(x: 300, y: 0), end: CGPoint(x: 500, y: 0))
         let one = try #require(ArrowGeometry.shape(.line, curve: curve, lineWidth: 10))
         let two = try #require(ArrowGeometry.shape(.double, curve: curve, lineWidth: 10))
-        // Halfway along one side of the V at the start.
         let onTheStartHead = CGPoint(
             x: 100 + 10 * ArrowGeometry.wingLength / 2, y: 10 * ArrowGeometry.wingHalfWidth / 2)
         func stroked(_ shape: ArrowGeometry.Shape) -> CGPath {
@@ -173,7 +166,6 @@ struct ArrowGeometryTests {
         #expect(ArrowGeometry.shape(.line, curve: point, lineWidth: 10) == nil)
     }
 
-    /// Dragging an end must not bend a straight arrow, and a bent one keeps its bend.
     @Test func movingAnEndCarriesTheMiddle() {
         let straight = Arrow(start: PixelPoint(x: 0, y: 0), end: PixelPoint(x: 100, y: 0))
         let moved = straight.moving(end: PixelPoint(x: 60, y: 80))
@@ -245,13 +237,11 @@ struct ArrowRenderTests {
                 tint: .blue)
         ]
         let grid = PixelGrid(try Renderer.render(document))
-        // The outline style is tinted along its edges only, so each column is looked at across the arrow.
         let blues = (0..<400).filter { x in (88...112).contains { y in isBlue(grid.pixel(x, y)) } }
         #expect(blues.count > 150, "\(style) leaves a long run of the tint along the arrow")
         #expect(isOrange(grid.pixel(200, 300)))
     }
 
-    /// The preview is the same render at a smaller size, so the arrow lands on the same part of the picture.
     @Test func theExportMatchesThePreview() throws {
         let export = PixelGrid(try Renderer.render(makeDocument()))
         let preview = PixelGrid(try Renderer.render(makeDocument(), maxPixel: 100))
@@ -263,7 +253,6 @@ struct ArrowRenderTests {
         #expect(isOrange(preview.pixel(30, 70)) && isOrange(export.pixel(60, 140)))
     }
 
-    /// Under a backdrop the arrow stays on the screenshot, wherever the layout puts it, in preview and export.
     @Test func anArrowFollowsTheScreenshotOntoABackdrop() throws {
         let backdrop = Backdrop(padding: 0.5, shadow: 0, innerRadius: 0, fill: .solid(RGBA(0, 1, 0, 1)))
         let document = makeDocument(backdrop: backdrop)
@@ -280,7 +269,6 @@ struct ArrowRenderTests {
         #expect(isBlue(preview.pixel((x + 60) / 2, (y + 60) / 2)))
     }
 
-    /// An arrow is cut by the crop like the picture under it, and one that is wholly outside leaves no trace.
     @Test func anArrowIsClippedByTheCrop() throws {
         var cropped = makeDocument()
         cropped.activeImage.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
@@ -334,7 +322,6 @@ struct ArrowRenderTests {
         #expect(matches(pixel, ArrowRenderer.contrast(of: RedactTint.blue.rgb)), "White under blue, not \(pixel)")
     }
 
-    /// The edge under the tint is what keeps a dark arrow readable on a dark picture.
     @Test func aDarkArrowGetsALightEdgeAndALightArrowADarkOne() {
         #expect(ArrowRenderer.contrast(of: RedactTint.ink.rgb) == 0xFFFFFF)
         #expect(ArrowRenderer.contrast(of: RedactTint.coral.rgb) == 0xFFFFFF)

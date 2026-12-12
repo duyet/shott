@@ -19,8 +19,6 @@ struct TextEditingTests {
         try #require(UserDefaults(suiteName: "TextEditingTests.\(UUID().uuidString)"))
     }
 
-    /// Types words the way the text view on the canvas does: it starts editing the picked note, then one change per
-    /// letter, then Done.
     private func type(_ words: String, in model: EditorModel) {
         if !model.isEditingText, let id = model.selectedTextID { model.editText(id) }
         for end in words.indices.dropFirst() + [words.endIndex] {
@@ -29,9 +27,6 @@ struct TextEditingTests {
         model.finishEditingText()
     }
 
-    /// Opening Text puts a placeholder note on the picture at once, picked and ready to type in: the keyboard is up
-    /// and typing replaces the placeholder. The note is one undo step, and opening the tool again does not add a
-    /// second note.
     @Test func openingTextAddsAPlaceholderNote() throws {
         let model = try makeModel()
         model.open(.text)
@@ -51,7 +46,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts == [note])
     }
 
-    /// A tap on the image with Text open adds the placeholder there, in the last look.
     @Test func aTapAddsAPlaceholderAtThePoint() throws {
         let model = try makeModel()
         model.chooseTextStyle(.outline)
@@ -65,7 +59,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.count == 1, "The tap was one step")
     }
 
-    /// Editing starts on the placeholder, which the field selects, and typing replaces it as one more step.
     @Test func editingReplacesThePlaceholder() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 120))
@@ -83,7 +76,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.isEmpty)
     }
 
-    /// A note nobody edits keeps the placeholder and exports like any note.
     @Test func aNoteNeverEditedKeepsThePlaceholder() async throws {
         let model = try makeModel()
         model.open(.text)
@@ -92,7 +84,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.map(\.string) == [TextNote.placeholder])
     }
 
-    /// Clearing all the words while editing deletes the note, as one step Undo brings back.
     @Test func clearingTheWordsDeletesTheNote() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 50, y: 50))
@@ -131,7 +122,6 @@ struct TextEditingTests {
         #expect(!model.isEditingText && model.document.activeImage.texts.count == 1, "Copy keeps the typed words")
     }
 
-    /// Editing a note's words again is one more step, and emptying it removes the note as that step.
     @Test func retypingAndEmptyingANoteAreSteps() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 100))
@@ -152,7 +142,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.first?.string == "Hello")
     }
 
-    /// A move is one step, and a move while typing belongs to the typing's step.
     @Test func movingANoteIsOneUndoStep() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 100))
@@ -172,8 +161,6 @@ struct TextEditingTests {
         #expect(model.selectedText?.center == PixelPoint(x: 100, y: 100))
     }
 
-    /// The corner handle works while the words are typed on the canvas: the note stays lifted under the text view
-    /// until the typing ends, and the size belongs to the typing's undo step.
     @Test func theHandleSizesANoteWhileItIsTypedIn() async throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 200))
@@ -198,7 +185,6 @@ struct TextEditingTests {
         #expect(model.selectedText?.string == TextNote.placeholder && model.selectedText?.size == origin.size)
     }
 
-    /// The last look is the next note's look, in this editor and the next one. Reset puts it back.
     @Test func theLastChoicesAreRemembered() throws {
         let defaults = try makeDefaults()
         let first = try makeModel(defaults: defaults)
@@ -235,7 +221,6 @@ struct TextEditingTests {
         #expect(model.selectedText?.tint == .coral && model.selectedText?.style == .highlight)
     }
 
-    /// One thing is picked at a time, so one bar shows at a time.
     @Test func pickingANoteLetsGoOfTheArrowAndBack() throws {
         let model = try makeModel()
         model.addArrow()
@@ -260,7 +245,6 @@ struct TextEditingTests {
         #expect(model.selectedText == nil)
     }
 
-    /// Two notes added from the panel must not sit exactly on each other, or only one would show.
     @Test func eachAddedNoteSitsOffsetFromThePreviousOne() throws {
         let model = try makeModel()
         model.addTextInView()
@@ -281,7 +265,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.count == 1)
     }
 
-    /// A turn moves the note with the picture and keeps its words upright.
     @Test func notesTurnWithThePictureAndStayUpright() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 20, y: 300))
@@ -292,7 +275,6 @@ struct TextEditingTests {
         #expect(turned.rotation == 0)
     }
 
-    /// What Copy exports has the note on it.
     @Test func theExportHasTheNote() async throws {
         let model = try makeModel()
         model.chooseTextTint(.blue)
@@ -305,13 +287,10 @@ struct TextEditingTests {
             CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
         let note = try #require(model.selectedText)
         let box = TextNoteLayout(note, shortSide: 200).bounds
-        // Inside the pill, between its edge and the words.
         let pixel = PixelGrid(image).pixel(Int(box.minX) + 3, 200)
         #expect(abs(pixel.r - 0x3B) <= 3 && abs(pixel.g - 0x82) <= 3 && abs(pixel.b - 0xF6) <= 3)
     }
 
-    /// A drag on the corner handle sizes a note past the slider's top, with no snapping on the way, and the whole
-    /// drag is one undo step.
     @Test func theHandleSizesPastTheSliderInOneStep() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 200))
@@ -334,8 +313,6 @@ struct TextEditingTests {
         #expect(model.document.activeImage.texts.count == 1, "The drag was one step, and the add is still there")
     }
 
-    /// The only top limit is the picture: a request for a huge note stops where the note's box fills the visible
-    /// picture, and a crop makes that limit smaller.
     @Test func aNoteCanGrowUntilItFillsThePicture() throws {
         let model = try makeModel()
         model.addText(at: PixelPoint(x: 100, y: 200))

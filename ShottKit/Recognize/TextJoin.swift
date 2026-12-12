@@ -1,7 +1,6 @@
 import Foundation
 
 enum TextJoin {
-    /// Joins hard-wrapped lines of a paragraph with single spaces. Blank lines stay as paragraph breaks.
     static func joinLines(_ s: String) -> String {
         var paragraphs: [[Substring]] = [[]]
         let lines = s.replacingOccurrences(of: "\r\n", with: "\n")

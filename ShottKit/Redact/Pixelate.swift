@@ -1,7 +1,6 @@
 import Foundation
 
 extension PixelBuffer {
-    /// Replaces `rect` with block averages, in blocks too big to read text through.
     mutating func pixelate(_ rect: PixelRect, strength: Double = 1) {
         guard let r = clamped(rect) else { return }
         averageBlocks(in: r, block: Self.pixelBlock(short: min(r.width, r.height), strength: strength))

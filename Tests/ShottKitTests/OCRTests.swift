@@ -86,7 +86,6 @@ struct OCRTests {
         }
     }
 
-    /// A text box hides only the words, in every style. Blur is the default, so it must leave nothing OCR can read.
     @Test(arguments: RedactStyle.allCases)
     func hiddenWordsAreNoLongerFound(style: RedactStyle) async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
@@ -104,8 +103,6 @@ struct OCRTests {
         #expect(leftover.isEmpty)
     }
 
-    /// A box around one line is the smallest area a user hides. Blur and pixelate must leave nothing OCR can read
-    /// there, at the weakest end of the strength slider too.
     @Test(arguments: [RedactStyle.blur, .pixelate])
     func anAreaBoxAroundALineHidesItAtTheWeakestStrength(style: RedactStyle) async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
@@ -120,7 +117,6 @@ struct OCRTests {
         #expect(!text.contains("123"))
     }
 
-    /// Auto-hide boxes the private detail and nothing else on the page.
     @Test func sensitiveBoxesCoverTheEmailLineOnly() async throws {
         let image = Fixtures.text(
             ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)

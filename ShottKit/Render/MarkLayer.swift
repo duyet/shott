@@ -8,7 +8,6 @@ enum LiftedMark: Equatable, Sendable {
     case arrow(Arrow)
     case note(TextNote)
 
-    /// The point a move carries: a line's first point, an arrow's start, a note's center.
     var anchor: PixelPoint {
         switch self {
         case .stroke(let stroke): stroke.points.first ?? PixelPoint(x: 0, y: 0)
@@ -42,7 +41,6 @@ enum LiftedMark: Equatable, Sendable {
         }
     }
 
-    /// The marks to draw: this one alone.
     var marks: MarkRenderer.Marks {
         switch self {
         case .stroke(let stroke): MarkRenderer.Marks(strokes: [stroke], arrows: [], notes: [])
@@ -51,7 +49,6 @@ enum LiftedMark: Equatable, Sendable {
         }
     }
 
-    /// What the mark covers in image pixels of the turned frame, grown so its edge, halo and shadow fit.
     func extent(shortSide: Double) -> CGRect {
         switch self {
         case .stroke(let stroke):
@@ -73,10 +70,8 @@ enum LiftedMark: Equatable, Sendable {
 /// The editor shows it over a preview rendered without the mark, so a drag moves the mark with its outline and never
 /// renders the whole picture per move.
 struct MarkLayer: Sendable {
-    /// The mark as drawn here. The canvas shifts, turns and sizes the layer from it to the mark as it is now.
     let mark: LiftedMark
     let image: CGImage
-    /// Where the bitmap sits on the canvas, in canvas pixels (`Composition.size`) with a top-left origin.
     let frame: CGRect
 
     /// `mark` of the screenshot `imageID` drawn as `Renderer.render(doc, maxPixel:)` draws it: through the
@@ -110,7 +105,6 @@ struct MarkLayer: Sendable {
             .intersection(CGRect(x: 0, y: 0, width: out.width, height: out.height)).integral
         guard !box.isNull, box.width >= 1, box.height >= 1 else { return nil }
         let ctx = try Raster.makeContext(width: Int(box.width), height: Int(box.height))
-        // Points have a top-left origin, and the bitmap starts at the box's corner.
         ctx.translateBy(x: 0, y: box.height)
         ctx.scaleBy(x: 1, y: -1)
         ctx.translateBy(x: -box.minX, y: -box.minY)

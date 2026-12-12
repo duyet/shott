@@ -6,7 +6,6 @@ struct RecentEdit: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     var createdAt: Date
     var updatedAt: Date
-    /// Size of the rendered result when the edit was saved.
     var pixelSize: PixelSize
 }
 
@@ -161,7 +160,6 @@ actor RecentStore {
         return stored.edit
     }
 
-    /// Removes the oldest edits past the count limit, then past the size limit. The edit just saved always stays.
     private func trim(keeping id: UUID) {
         let manager = FileManager.default
         let listed = scan()
@@ -291,7 +289,6 @@ actor RecentStore {
         try FileManager.default.removeItem(at: folder)
     }
 
-    /// Removes every Recent edit, with the screenshot each one keeps.
     func deleteAll() async throws {
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)
@@ -307,7 +304,6 @@ actor RecentStore {
         folder.appending(path: imageID == ImageState.legacyID ? "source.png" : "source-\(imageID.uuidString).png")
     }
 
-    /// Removes the pixels of screenshots the edit no longer holds.
     private func removeSources(in folder: URL, keeping ids: Set<UUID>) {
         let kept = Set(ids.map { sourceURL($0, in: folder).lastPathComponent })
         for url in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -376,7 +372,6 @@ actor RecentStore {
         return edits.sorted { ($0.edit.updatedAt, $0.edit.id.uuidString) > ($1.edit.updatedAt, $1.edit.id.uuidString) }
     }
 
-    /// The document is written last, so a folder without one that changed a moment ago is being saved right now.
     private func isSaving(_ folder: URL) -> Bool {
         let document = folder.appending(path: "document.json")
         guard !FileManager.default.fileExists(atPath: document.path) else { return false }

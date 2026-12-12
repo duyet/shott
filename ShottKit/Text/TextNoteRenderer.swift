@@ -1,7 +1,6 @@
 import CoreGraphics
 import CoreText
 
-/// Draws text notes with CoreText. Preview and export both get them from `Renderer.render`, so they cannot drift.
 enum TextNoteRenderer {
     /// One note in the context's own space, which is picture pixels with y down. `shortSide` is the short side of
     /// the picture in that space, which sets how big the words are. A blank note draws nothing.
@@ -47,7 +46,6 @@ enum TextNoteRenderer {
         ctx.restoreGState()
     }
 
-    /// Ink words on a highlight, and white ones on a band too dark for ink.
     static func highlightInk(on rgb: UInt32) -> UInt32 {
         ArrowRenderer.luminance(of: rgb) < 0.3 ? 0xFFFFFF : 0x1C1C1E
     }
@@ -65,7 +63,6 @@ enum TextNoteRenderer {
         ctx.restoreGState()
     }
 
-    /// A contrasting edge around the letters, `width` pixels across, so the words read on light and dark shots.
     private static func edge(_ layout: TextNoteLayout, width: CGFloat, color: CGColor, in ctx: CGContext) {
         ctx.addPath(layout.glyphPath)
         ctx.setStrokeColor(color)

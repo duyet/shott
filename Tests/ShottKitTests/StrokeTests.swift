@@ -4,7 +4,6 @@ import Testing
 @testable import Shott
 
 struct StrokeModelTests {
-    /// Recent edits are stored as JSON, so a stroke must come back exactly as it was saved.
     @Test func aStrokeSurvivesTheRoundTripThroughJSON() throws {
         let stroke = Stroke(
             kind: .marker, points: [PixelPoint(x: 1.5, y: 2), PixelPoint(x: 40, y: 80.25)], width: 0.7,
@@ -16,8 +15,6 @@ struct StrokeModelTests {
         #expect(decoded.strokes.first?.id == stroke.id)
     }
 
-    /// An edit kept in Recent before drawing existed has no `strokes` key. It must still open, with none, and keep
-    /// everything else it had.
     @Test func anEditSavedBeforeDrawingOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1,"arrows":[],"texts":[]}"#
         let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
@@ -25,7 +22,6 @@ struct StrokeModelTests {
         #expect(state.quarters == 1)
     }
 
-    /// Recent keeps a document through its state, so a stroke left out there would be lost on reopen.
     @Test func aDocumentCarriesItsStrokesThroughItsState() {
         var document = RenderFixture.document()
         document.activeImage.strokes = [Stroke(points: [PixelPoint(x: 1, y: 2), PixelPoint(x: 30, y: 40)])]
@@ -60,7 +56,6 @@ struct StrokeModelTests {
 }
 
 struct StrokeGeometryTests {
-    /// A finger moving along a ruler gives hundreds of points. The saved stroke keeps only its two ends.
     @Test func aStraightLineKeepsOnlyItsEnds() {
         let points = (0...500).map {
             PixelPoint(x: Double($0), y: 2 * Double($0) + ($0.isMultiple(of: 2) ? 0.2 : -0.2))
@@ -86,7 +81,6 @@ struct StrokeGeometryTests {
         }
     }
 
-    /// The curve passes through every point, so the line drawn is the line the finger made.
     @Test func theSmoothedPathPassesThroughItsPoints() {
         let points = [CGPoint(x: 0, y: 0), CGPoint(x: 50, y: 40), CGPoint(x: 100, y: 0), CGPoint(x: 150, y: 60)]
         let path = StrokeGeometry.path(points)
@@ -135,8 +129,6 @@ struct StrokeRenderTests {
         return (document, stroke)
     }
 
-    /// The pen paints its tint on its line and nothing outside the stroke's bounds, which the bar and the hit test
-    /// use.
     @Test func aPenPaintsItsTintInsideItsBoundsOnly() throws {
         let (document, stroke) = makeDocument()
         let grid = PixelGrid(try Renderer.render(document))
@@ -152,7 +144,6 @@ struct StrokeRenderTests {
         #expect(painted > 300, "The stroke paints a line, not a dot")
     }
 
-    /// The preview is the same render at a smaller size, so the stroke lands on the same part of the picture.
     @Test func theExportMatchesThePreview() throws {
         let (document, _) = makeDocument()
         let preview = PixelGrid(try Renderer.render(document, maxPixel: 100))
@@ -160,7 +151,6 @@ struct StrokeRenderTests {
         #expect(isOrange(preview.pixel(50, 90)))
     }
 
-    /// A stroke is cut by the crop like the picture under it, and shifted with it.
     @Test func aStrokeIsShiftedAndClippedByTheCrop() throws {
         var (document, _) = makeDocument()
         document.activeImage.crop = PixelRect(x: 100, y: 0, width: 100, height: 200)
@@ -170,7 +160,6 @@ struct StrokeRenderTests {
         #expect(isBlue(grid.pixel(60, 50)), "The end at x 160 is at 60 in the crop")
     }
 
-    /// A turned picture keeps the stroke where it was drawn on it.
     @Test func aStrokeFollowsATurn() throws {
         var (document, stroke) = makeDocument()
         let size = document.activeImage.orientedSize
@@ -182,7 +171,6 @@ struct StrokeRenderTests {
         #expect(isBlue(grid.pixel(110, 100)))
     }
 
-    /// A tap leaves a dot, with either kind.
     @Test(arguments: StrokeKind.allCases)
     func aSinglePointLeavesADot(kind: StrokeKind) throws {
         var document = RenderFixture.document(width: 200, height: 200)
@@ -195,7 +183,6 @@ struct StrokeRenderTests {
     /// A marker over dark words leaves them dark, so they stay readable, and only tints the light ground. A pen of
     /// the same color covers the words.
     @Test func aMarkerLeavesTheWordsUnderItReadable() throws {
-        // Left half ink, right half white: a word and the paper around it.
         let image = Fixtures.image(width: 200, height: 100) { x, _ in x < 100 ? (20, 20, 20) : (255, 255, 255) }
         let yellow = RedactTint.custom(rgb: 0xF5CD2C)
         func render(_ kind: StrokeKind) throws -> PixelGrid {

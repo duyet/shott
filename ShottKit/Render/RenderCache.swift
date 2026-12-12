@@ -30,8 +30,6 @@ final class RenderCache: @unchecked Sendable {
         let step: Int
     }
 
-    /// A burned-in shot kept from an earlier render of the same picture, turn and crop, and the boxes it holds, as
-    /// the document had them.
     struct KeptBurn {
         let image: CGImage
         let redactions: [Redaction]
@@ -53,10 +51,8 @@ final class RenderCache: @unchecked Sendable {
     private let maxBackdropPixels: Int
     private let keptBackdrops: Int
     private let lock = NSLock()
-    /// One burned-in shot and one turned picture for each screenshot of the edit.
     private var entries: [UUID: (key: Key, image: CGImage, edge: CGColor?)] = [:]
     private var turned: [UUID: (key: TurnKey, image: CGImage)] = [:]
-    /// The blurred pictures, the one used last at the end.
     private var backdrops: [(key: BackdropKey, image: CGImage)] = []
     private var burnCount = 0
     private var partBurnCount = 0
@@ -73,19 +69,14 @@ final class RenderCache: @unchecked Sendable {
         self.keptBackdrops = keptBackdrops
     }
 
-    /// How many times the pixels were burned in, in whole or in part. Tests hold a budget against it.
     var burns: Int { lock.withLock { burnCount } }
 
-    /// How many of those burns started from a kept shot. Tests hold a budget against it.
     var partBurns: Int { lock.withLock { partBurnCount } }
 
-    /// How many times the source was turned. Tests hold a budget against it.
     var turns: Int { lock.withLock { turnCount } }
 
-    /// How many times a photo or wallpaper was blurred. Tests hold a budget against it.
     var backdropBlurs: Int { lock.withLock { blurCount } }
 
-    /// How many times the edge color of a shot was read from its pixels. Tests hold a budget against it.
     var edgeSamples: Int { lock.withLock { edgeCount } }
 
     /// The edge color of `image`, a burned-in shot: the remembered one while this cache holds that shot, else the
@@ -169,7 +160,6 @@ final class RenderCache: @unchecked Sendable {
         }
     }
 
-    /// Forgets the pictures of screenshots that are no longer in the edit.
     func keep(_ imageIDs: Set<UUID>) {
         lock.withLock {
             entries = entries.filter { imageIDs.contains($0.key) }

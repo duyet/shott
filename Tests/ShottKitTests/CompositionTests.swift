@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import Shott
 
-/// Several screenshots laid out on one backdrop.
 struct CompositionTests {
     private static let red: (UInt8, UInt8, UInt8) = (220, 30, 30)
     private static let blue: (UInt8, UInt8, UInt8) = (30, 60, 220)
@@ -76,7 +75,6 @@ struct CompositionTests {
         #expect(Double(layout.size.width) > 210, "The tilted cards need more room than flat ones")
     }
 
-    /// Later screenshots are drawn over earlier ones, so the overlap of a cascade shows the second.
     @Test func laterScreenshotsAreDrawnOnTop() throws {
         let doc = document([shot(90, 180, Self.red), shot(90, 180, Self.blue)], style: .cascade, gap: 0)
         let layout = Layout.composition(for: doc)
@@ -86,7 +84,6 @@ struct CompositionTests {
         #expect(pixel.b > 150 && pixel.r < 100)
     }
 
-    /// With no backdrop the gaps stay clear, so the copied picture shows what is under it.
     @Test func withoutABackdropTheGapsAreTransparent() throws {
         let doc = document([shot(100, 100, Self.red), shot(100, 100, Self.blue)], gap: 1)
         let layout = Layout.composition(for: doc)
@@ -175,7 +172,6 @@ struct CompositionTests {
         #expect(await store.list(maxImages: 1).map(\.id) == [one.id])
     }
 
-    /// The crop view renders one screenshot. That must not evict the others, which burn in again after the crop.
     @Test func renderingPartOfAnEditLeavesTheOtherScreenshotsCached() throws {
         let doc = document([shot(100, 200), shot(100, 200)], backdrop: Backdrop())
         let cache = RenderCache()

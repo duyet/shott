@@ -46,7 +46,6 @@ struct EraseNoGroundTests {
         for i in stride(from: 0, to: a.count, by: 4) { #expect(Array(a[i..<(i + 4)]) == gray) }
     }
 
-    /// The fill is only for a box with no ground. A box with a side that has pixels still copies them.
     @Test func eraseWithOnePixelOfGroundStillCopiesTheGround() throws {
         let image = Fixtures.solid(width: 20, height: 10, (10, 20, 30))
         let box = Redaction(rect: PixelRect(x: 0, y: 0, width: 19, height: 10), style: .erase)

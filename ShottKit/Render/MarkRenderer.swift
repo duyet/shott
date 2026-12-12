@@ -17,7 +17,6 @@ enum MarkRenderer {
         guard !marks.isEmpty else { return image }
         let ctx = try makeContext(like: image, size: size)
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
-        // Points have a top-left origin.
         ctx.translateBy(x: 0, y: CGFloat(size.height))
         ctx.scaleBy(x: 1, y: -1)
         let sx = CGFloat(size.width) / CGFloat(max(crop.width, 1))
@@ -29,7 +28,6 @@ enum MarkRenderer {
         return try Raster.finish(ctx)
     }
 
-    /// The marks of one screenshot.
     struct Marks {
         var strokes: [Stroke]
         var arrows: [Arrow]
