@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.33](https://github.com/duyet/shott/compare/v0.1.32...v0.1.33) (2026-12-12)
+
+
+### Features
+
+* **editor:** bring a mark to the front or send it to the back ([dbd6443](https://github.com/duyet/shott/commit/dbd6443e389f49e7fa202e0cec7cbf6c83678bca))
+
+
+### Bug Fixes
+
+* **appstore:** keep a submitted banner image when its placement is replaced ([d74f508](https://github.com/duyet/shott/commit/d74f5086b191d7fb1aabbb837e7407651acc0c56))
+* **editor:** add screenshots from the dock, pictures before colors, no cut scope name ([c6e7a5d](https://github.com/duyet/shott/commit/c6e7a5d34c83a565e83e4348f22a5d0dfd2b9959))
+* **editor:** size the dock's tools from the dock, and scroll only a narrow row ([d06979e](https://github.com/duyet/shott/commit/d06979ecb93cfa5b6fd3c04219d7324d5678d52b))
+
 ## [0.1.32](https://github.com/duyet/shott/compare/v0.1.31...v0.1.32) (2026-12-12)
 
 
