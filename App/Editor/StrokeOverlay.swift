@@ -1,23 +1,14 @@
 import SwiftUI
 
-/// Free lines on the image and the backdrop around it. In the Draw tool with Pen or Marker a one-finger drag anywhere
-/// on the canvas draws a line, shown live under the finger and added as one undo step when it lifts; with Eraser a drag
-/// takes away every line and arrow it touches. A tap picks a line, and a tap on an arrow opens the Arrow tool on it.
-/// With no panel open a tap on a line picks it and a drag on it moves it, and in Draw the picked line moves the same
-/// way. The render already shows the lines, so this view draws only the one in progress and the frame around the
-/// picked one.
 struct StrokeOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
-    /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
     let imageFrame: CGRect
-    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
     let zoom: CGFloat
     /// A pinch or a two-finger pan is running. A line being drawn is dropped, so neither leaves one behind.
     let hasSecondFinger: Bool
 
     @State private var phase = Phase.idle
-    /// The line being drawn, in this view's points.
     @State private var live: [CGPoint] = []
     /// A still press on a line with no panel open copies the words under it, as it does on bare image, so a
     /// highlight never hides the words it marks from a hold.
@@ -29,29 +20,22 @@ struct StrokeOverlay: View {
 
     private enum Phase: Equatable {
         case idle
-        /// A finger is down and has not moved past the tap slop.
         case pressing
         case drawing
-        /// Where the eraser last was, in this view's points.
         case erasing(CGPoint)
-        /// The line as it was when the move began.
         case moving(Stroke)
         case cancelled
     }
 
-    /// A line grabs within this many points of its edge, and the eraser reaches this far.
     private static let reach: CGFloat = 14
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
-    /// The one mapping from picture pixels to this overlay's points, shared by every overlay.
     private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
-    /// Display points per image pixel.
     private var scale: CGFloat { mapping.scale }
     private var shortSide: Double {
         let size = model.document.activeImage.orientedSize
         return Double(min(size.width, size.height))
     }
-    /// The touch reach in image pixels.
     private var reachPixels: Double { Double(Self.reach / zoom / scale) }
     private var drawsHere: Bool { model.panel == .draw }
 
@@ -157,7 +141,6 @@ struct StrokeOverlay: View {
         }
     }
 
-    /// A tap that was no double tap: it picks a line or an arrow, lets go of the pick, or leaves a dot.
     private func surfaceTapped(at location: CGPoint) {
         guard lastTouchWasTap else { return }
         lastTouchWasTap = false
@@ -194,7 +177,6 @@ struct StrokeOverlay: View {
             .accessibilityHidden(true)
     }
 
-    /// The part of the image that takes touches for a line: a band along it, at least a finger wide.
     private func band(_ stroke: Stroke) -> some View {
         Color.clear
             .contentShape(hitPath(stroke))
@@ -266,7 +248,6 @@ struct StrokeOverlay: View {
         hold = nil
     }
 
-    /// A dashed frame around the picked line, so it reads as picked.
     private func outline(_ stroke: Stroke) -> some View {
         let frame = displayBounds(of: stroke).insetBy(dx: -4 / zoom, dy: -4 / zoom)
         return RoundedRectangle(cornerRadius: 6 / zoom, style: .continuous)
@@ -279,7 +260,6 @@ struct StrokeOverlay: View {
 
     // MARK: VoiceOver
 
-    /// One element per line, so VoiceOver can pick, move and delete it without a drag.
     private var accessibleStrokes: some View {
         let strokes = model.document.activeImage.strokes
         return ForEach(Array(strokes.enumerated()), id: \.element.id) { index, stroke in

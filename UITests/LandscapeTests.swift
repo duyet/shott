@@ -1,10 +1,6 @@
 import UIKit
 import XCTest
 
-/// An iPhone on its side: Home keeps a readable column, and the editor moves its controls to columns at the sides so
-/// the image keeps the short height: Back, Undo, More and Copy at one edge, the six tools at the other with the tray
-/// beside them. A tool's options open in that tray over the picture's corner, never in a sheet or a side panel.
-/// Captures land in the ui-screenshots artifact.
 @MainActor
 final class LandscapeTests: XCTestCase {
     override func setUpWithError() throws {
@@ -39,7 +35,6 @@ final class LandscapeTests: XCTestCase {
         ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach on its side")
         }
-        // The controls sit at the sides, so the image keeps most of the short height.
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(
             canvas.frame.height, min(window.width, window.height) * 0.7, "The image keeps the height: \(canvas.frame)")
@@ -50,7 +45,6 @@ final class LandscapeTests: XCTestCase {
         attachScreenshot("Landscape Backdrop")
         XCTAssertTrue(app.closeTool("backdrop"))
 
-        // The Draw tray sits beside the tools, and one finger draws on the picture.
         XCTAssertTrue(app.openTool("draw"))
         let drawSurface = app.descendants(matching: .any)["editor.drawSurface"].firstMatch
         XCTAssertTrue(drawSurface.waitForExistence(timeout: 5))
@@ -67,8 +61,6 @@ final class LandscapeTests: XCTestCase {
         attachScreenshot("Landscape Draw-pen")
         XCTAssertTrue(app.closeTool("draw"))
 
-        // Opening Text starts the typing at once. The words are typed on the note itself, and the picture keeps it
-        // above the keyboard. Done typing sits in the tray, where the tools step aside.
         XCTAssertTrue(app.openTool("text"))
         let placeholder = app.descendants(matching: .any)["editor.note.0"].firstMatch
         XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "Opening Text puts a note on the picture")
@@ -97,8 +89,6 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 15), "Copy goes back to Home")
     }
 
-    /// One-thumb on its side: with a tool open the dock is up, the six tools stand in a column at one edge with the
-    /// tray beside them, and Copy, Back and the tools are all in reach of a thumb, with no sheet over the picture.
     func testOneThumbOnItsSide() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -116,7 +106,6 @@ final class LandscapeTests: XCTestCase {
         attachScreenshot("Landscape OneThumb")
     }
 
-    /// Several screenshots on its side: the strip is in the tray beside the tools, so the picture keeps the height.
     func testSeveralScreenshotsOnItsSide() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixtureSeveral", "-uitest"]

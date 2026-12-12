@@ -3,11 +3,8 @@ import UIKit
 /// A synthetic 1179×2556 chat screenshot for UI tests (launch argument -fixture).
 enum SampleScreenshot {
     static let launchArgument = "-fixture"
-    /// Adds a message with an email address, which the editor hides when it opens.
     static let privateDetailArgument = "-fixturePrivate"
-    /// Puts one picked photo (and only that one) in the backdrop photo store, as if the owner had picked it.
     static let photoArgument = "-fixturePhoto"
-    /// Opens three screenshots as one edit, as several picked in Photos do.
     static let severalArgument = "-fixtureSeveral"
 
     static func make(withPrivateDetail: Bool = false) -> CGImage {
@@ -22,7 +19,6 @@ enum SampleScreenshot {
         return make(title: "Messages", messages: messages)
     }
 
-    /// Three chats that read apart at a glance, for an edit of several screenshots.
     static func makeSeveral() -> [CGImage] {
         [
             make(),
@@ -82,7 +78,6 @@ enum SampleScreenshot {
         return cgImage
     }
 
-    /// A code-drawn 800×600 gradient as JPEG data, the shape of a photo picked from the library.
     static func makePhoto() -> Data {
         let size = CGSize(width: 800, height: 600)
         let format = UIGraphicsImageRendererFormat()

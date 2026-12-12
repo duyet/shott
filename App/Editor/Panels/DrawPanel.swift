@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Draw, in the dock's tray: Pen, Marker and Eraser in one row of nibs, then the colors of the current one
-/// (`StrokeStyleOptions`). More holds the width. While it is open a drag on the image draws a line, or erases. The
-/// round buttons at the edge are More, and Delete while a line is picked. Arrows have their own tool (`ArrowPanel`).
 struct DrawPanel: View {
     let model: EditorModel
 

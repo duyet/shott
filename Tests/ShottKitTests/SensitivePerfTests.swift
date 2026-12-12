@@ -4,7 +4,6 @@ import Testing
 import Vision
 @testable import Shott
 
-/// Auto-hide runs on every new screenshot, so it must stay quick.
 @Suite(.serialized)
 struct SensitivePerfTests {
     private static func milliseconds(_ duration: Duration) -> Double {

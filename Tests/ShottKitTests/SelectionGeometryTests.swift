@@ -40,7 +40,6 @@ struct SelectionGeometryTests {
     }
 
     @Test func theSamePixelsComeBackAtAnyDisplaySize() {
-        // Zooming the canvas only changes how large the image is drawn. The pixels a drag covers must not move.
         let small = SelectionGeometry.pixelRect(
             from: CGPoint(x: 10, y: 20), to: CGPoint(x: 60, y: 45), displaySize: display, crop: crop)
         let large = SelectionGeometry.pixelRect(
@@ -58,7 +57,6 @@ struct SelectionGeometryTests {
     }
 
     @Test func aPressThatBarelyMovedIsATapAtAnyZoom() {
-        // The translation is in the unscaled image space, so on screen it is that many points times the zoom.
         #expect(SelectionGeometry.isTap(CGSize(width: 3, height: 0), zoom: 1))
         #expect(!SelectionGeometry.isTap(CGSize(width: 3, height: 0), zoom: 4))
         #expect(SelectionGeometry.isTap(CGSize(width: 6, height: 7), zoom: 1))

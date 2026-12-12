@@ -8,7 +8,6 @@ import Foundation
 enum SharedContainer {
     static let groupID = "group.oneni.shott.app"
 
-    /// The group's folder, or nil without the entitlement.
     private static let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
 
     /// The group's preferences. Read the same settings from here in both targets. UserDefaults is thread-safe.
@@ -17,7 +16,6 @@ enum SharedContainer {
         return suite
     }()
 
-    /// The root for the files both targets share.
     static let directory: URL = groupURL ?? URL.applicationSupportDirectory
 
     /// True in the "Edit in Shott" share extension. An extension cannot open a link or the Settings app, so the
@@ -26,7 +24,6 @@ enum SharedContainer {
 
     static func isExtensionBundle(_ url: URL) -> Bool { url.pathExtension == "appex" }
 
-    /// Clears the shared settings, for `-uitest` launches. Without the group, the app's own defaults are the shared ones.
     static func resetDefaults() {
         if groupURL != nil {
             defaults.removePersistentDomain(forName: groupID)

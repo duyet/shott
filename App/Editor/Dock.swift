@@ -34,7 +34,6 @@ struct ReadyTray: View {
         }
     }
 
-    /// Opens Hide, where the boxes show their outlines.
     private var hiddenChip: some View {
         let count = hiddenCount
         return Button {
@@ -52,7 +51,6 @@ struct ReadyTray: View {
         if case .gradient(let presetID, _, _, _)? = model.document.backdrop?.fill { presetID } else { nil }
     }
 
-    /// None, every gradient, then the way to all backdrops. One tap sets a backdrop as one undo step.
     private var backdrops: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
@@ -113,8 +111,6 @@ struct ReadyTray: View {
     }
 }
 
-/// The tray behind the action row's More: Add a screenshot and Recent edits, then a line about the gestures nothing on
-/// screen shows. Share and Save are in the top bar, beside Copy.
 struct MoreTray: View {
     let model: EditorModel
     let onRecent: () -> Void
@@ -151,8 +147,6 @@ struct MoreTray: View {
     }
 }
 
-/// The other recent edits in the tray, newest first, the open one outlined in the accent. A tap swaps the editor to
-/// one in place.
 struct RecentTray: View {
     let edits: [RecentEdit]
     let currentID: UUID?
@@ -188,7 +182,6 @@ struct RecentTray: View {
     }
 }
 
-/// The size of the picture Copy gives, in pixels, above the picture.
 struct OutputSizeLabel: View {
     let size: PixelSize
 

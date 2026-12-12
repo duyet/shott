@@ -6,8 +6,6 @@ final class RedactFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The tray of the Hide tool sits whole above the action row: it is not cut by the screen, and it leaves the
-    /// bottom action row clear. The hint is behind the tray's More, and is either absent or entirely inside the screen.
     func testHidePanelKeepsItsLastRowWhole() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -32,7 +30,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(window.contains(copy.frame), "Copy is cut off: \(copy.frame)")
     }
 
-    /// Erased text must be gone from the exported image itself: the copy is pasted back and read with OCR.
     func testErasedLineIsMissingFromTheCopiedImage() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -99,7 +96,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(foundNothing || read != nil, "The hold on the erased bubble never finished")
         XCTAssertFalse(read?.contains("build go") ?? false, "The erased line is still readable: \(read ?? "")")
 
-        // The second bubble is still there to read, so the read-back does work on this picture.
         XCTAssertTrue(hold(app, in: pasted, at: CGVector(dx: 0.78, dy: 0.24)), "The menu offers Copy words on a word")
         var kept = ""
         let keptDeadline = Date().addingTimeInterval(40)
@@ -110,9 +106,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(kept.contains("live now"), "OCR should still read the other lines: \(kept)")
     }
 
-    /// With no tool open, a drag on the image hides that area. The picked box fills the dock's tray with everything
-    /// inline: a switch for what it hides (a tap flips Text and Area), the four styles, and only what the style takes
-    /// (colors, or the block size of Pixelate). A blur's strength is behind the tray's More. Nothing opens or closes.
     func testDragOnTheImageAddsABoxThatSwitchesMode() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -165,7 +158,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertEqual(scope.value as? String, "Area", "A tap flips the box to cover its whole area")
         attachScreenshot("3 Box blurred", app)
         scope.tap()
-        // Back to Text reads the words in the box again before the box changes.
         let backToText = expectation(for: NSPredicate(format: "value == %@", "Text"), evaluatedWith: scope)
         wait(for: [backToText], timeout: 10)
         scope.tap()
@@ -186,8 +178,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["redact.delete"].exists, "With a box picked, its tray offers Delete")
         XCTAssertTrue(app.anyElement("editor.box.0").exists, "The box is one of the picture's elements")
 
-        // A tap on the tool of the picked box lets go of it, so its tray is at rest. A second tap opens Hide, which
-        // keeps the last choices: the style and the scope the box had.
         app.buttons["tool.redact"].tap()
         XCTAssertTrue(
             app.buttons["redact.delete"].waitForNonExistence(timeout: 5), "A tap on its tool lets go of the box")
@@ -298,7 +288,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
         let image = try imageFrame(app)
         attachScreenshot("Box before", app)
-        // Starts in the upper half, above the dock, and ends low on the picture, where the dock lies over it.
         drag(app, in: image, from: CGVector(dx: 0.1, dy: 0.5), to: CGVector(dx: 0.9, dy: 0.88))
         XCTAssertTrue(app.buttons["redact.scope"].waitForExistence(timeout: 10), "The drag adds a picked box")
         let box = app.anyElement("editor.box.0")
@@ -313,7 +302,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["redact.scope"].exists, "The box stays picked while the picture moves")
     }
 
-    /// A screenshot with an email opens with the email already hidden, as one step Undo takes back.
     func testPrivateDetailsAreHiddenWhenAScreenshotOpens() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-fixturePrivate", "-uitest"]
@@ -341,8 +329,6 @@ final class RedactFlowTests: XCTestCase {
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Find private hides the email again")
     }
 
-    /// A hold on the image opens the menu at the finger, and its Copy words reads the words under the finger and puts
-    /// them on the clipboard. No tool is open.
     func testHoldingABubbleCopiesItsText() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -376,7 +362,6 @@ final class RedactFlowTests: XCTestCase {
             x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
     }
 
-    /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         func point(_ fraction: CGVector) -> XCUICoordinate {
@@ -386,8 +371,6 @@ final class RedactFlowTests: XCTestCase {
         point(start).press(forDuration: 0.2, thenDragTo: point(end))
     }
 
-    /// Holds a finger still on the image, then taps Copy words in the menu the hold opens. The point is a fraction of
-    /// the image, from its top-left corner. False when the menu had no Copy words: the hold was not on words.
     @discardableResult
     private func hold(_ app: XCUIApplication, in image: CGRect, at fraction: CGVector) -> Bool {
         let offset = CGVector(dx: image.minX + fraction.dx * image.width, dy: image.minY + fraction.dy * image.height)

@@ -4,6 +4,15 @@
 
 An arrow points at one thing in a screenshot. It is drawn over the redacted picture and exported with it.
 
+## Now
+
+Where an older section below disagrees, this section wins.
+
+- Arrow is its own tool on the dock (`ArrowPanel`), after Draw. With it open a drag on the image or the backdrop draws one. A tap picks an arrow, in Arrow, in Draw or with no tool open, and a drag moves it. Points stay on the canvas (`EditorModel.onCanvas`).
+- The picked arrow shows three handles (`ArrowOverlay`): the ends aim it and the middle bends it.
+- The tray shows the four styles, the color dots and More colors, and Delete. The Edge row (Auto, then edge colors and More colors) and the width slider are behind More. Arrow shows the same controls (`ArrowStyleOptions`).
+- One drag is one undo step. The last choices are remembered. Only one box, line, arrow or note is picked at a time (`EditorModel.Selection`).
+
 ## Where it lives
 
 - Arrow is a mode of Draw, the second tool on the bar, after Backdrop (`docs/design/draw.md`). The bar has five

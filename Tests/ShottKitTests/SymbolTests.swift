@@ -4,7 +4,6 @@ import UIKit
 
 /// A misspelled SF Symbol name draws nothing, with no error. Every symbol the editor names must exist.
 struct SymbolTests {
-    /// The arrangement and alignment symbols of the layout controls, for every arrangement.
     static let layoutSymbols: [String] = {
         let styles: [String] = Arrangement.Style.allCases.map(\.symbol)
         var aligns: [String] = []
@@ -19,7 +18,6 @@ struct SymbolTests {
             "eraser.fill", "trash", "rotate.right", "plus", "wand.and.sparkles", "slider.horizontal.3",
             "photo.badge.plus", "photo.badge.arrow.down", "plus.square.on.square", "arrow.left.and.right",
             "arrow.up.and.down.and.arrow.left.and.right", "hand.draw",
-            // The buttons (docs/design/buttons.md): outline symbols, and one symbol for one meaning.
             "chevron.backward", "chevron.up", "chevron.down", "arrow.uturn.backward", "arrow.uturn.forward",
             "ellipsis", "doc.on.doc", "checkmark", "square.and.arrow.up", "square.and.arrow.down", "square.stack",
             "gearshape", "pencil", "pencil.tip", "keyboard.chevron.compact.down", "arrow.counterclockwise",

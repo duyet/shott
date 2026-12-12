@@ -100,7 +100,6 @@ struct ImageLoaderTests {
         #expect(image.width == 30)
     }
 
-    /// One item that fails to decode must not end the search before the next item.
     @Test @MainActor func aBrokenItemDoesNotEndTheSearch() async throws {
         let broken = Self.provider(for: Data("not an image".utf8))
         let image = try await ImageLoader.load(from: [broken, Self.provider(for: Self.pngData(width: 10, height: 20))])

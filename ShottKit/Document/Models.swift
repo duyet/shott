@@ -94,7 +94,6 @@ struct Backdrop: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// How a redaction hides what it covers.
 enum RedactStyle: String, Codable, CaseIterable, Sendable {
     /// A heavy blur confined to the covered pixels. Strong enough that text inside cannot be read back.
     case blur
@@ -105,9 +104,7 @@ enum RedactStyle: String, Codable, CaseIterable, Sendable {
     case erase
 }
 
-/// What a redaction covers inside its box.
 enum RedactTarget: Codable, Equatable, Hashable, Sendable {
-    /// The whole box.
     case area
     /// Only the words OCR found in the box when it was made, so rendering never runs Vision.
     case text(boxes: [PixelRect])
@@ -230,15 +227,11 @@ struct PixelPoint: Codable, Equatable, Hashable, Sendable {
     var cgPoint: CGPoint { CGPoint(x: x, y: y) }
 }
 
-/// How an arrow is drawn.
 enum ArrowStyle: String, Codable, CaseIterable, Sendable {
-    /// A shaft that grows from a thin tail into a filled head, all in the tint.
     case bold
     /// The bold shape, hollow: an edge in the tint around a fill in the edge color, light unless one is picked.
     case outline
-    /// An even stroke with an open V head.
     case line
-    /// The line with a V head at both ends.
     case double
 }
 
@@ -276,9 +269,7 @@ struct Arrow: Identifiable, Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// What a free stroke is drawn with.
 enum StrokeKind: String, Codable, CaseIterable, Sendable {
-    /// Opaque ink with round ends.
     case pen
     /// A see-through highlighter that darkens what is under it, so the words under it stay readable.
     case marker
@@ -309,24 +300,19 @@ struct Stroke: Identifiable, Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// How a text note is drawn.
 enum TextStyle: String, Codable, CaseIterable, Sendable {
     /// A rounded pill in the tint, with the words in ink or white, whichever reads on it. Reads on any screenshot.
     case label
     /// The words in the tint, over a thin contrasting edge and a soft shadow, as arrows are.
     case plain
-    /// Tinted letters inside a heavy contrasting edge, like a sticker.
     case outline
-    /// A marker band in the tint behind each line, with the words in ink.
     case highlight
 }
 
-/// The typeface of a text note. Apple's own: SF Rounded, SF, New York and SF Mono, and Noteworthy for hand.
 enum TextFont: String, Codable, CaseIterable, Sendable {
     case rounded, sans, serif, mono, hand
 }
 
-/// How the lines of a text note line up with each other.
 enum TextAlign: String, Codable, CaseIterable, Sendable {
     case leading, center, trailing
 }
@@ -367,31 +353,24 @@ struct TextNote: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.tint = tint
     }
 
-    /// Whether the note has any words to draw. An empty note is drawn as nothing.
     var isBlank: Bool { string.allSatisfy(\.isWhitespace) }
 }
 
-/// How several screenshots sit together on one backdrop. One screenshot ignores it.
 struct Arrangement: Codable, Equatable, Hashable, Sendable {
     enum Style: String, Codable, CaseIterable, Sendable {
-        /// Side by side, left to right.
         case row
-        /// One above the other.
         case column
-        /// Rows of about the square root of the count.
         case grid
         /// Overlapping by about a third with a small alternating tilt, later screenshots on top.
         case cascade
     }
 
-    /// Where screenshots of different sizes line up across the row or column.
     enum Align: String, Codable, CaseIterable, Sendable { case start, center, end }
 
     var style: Style
     /// The space between screenshots, 0...1, a share of the median screenshot's short side.
     var gap: Double
     var align: Align
-    /// Every screenshot scaled to one height in a row, one width in a column.
     var matchSizes: Bool
 
     init(style: Style = .row, gap: Double = 0.3, align: Align = .center, matchSizes: Bool = true) {
@@ -412,7 +391,6 @@ struct ImageOffset: Codable, Equatable, Hashable, Sendable {
     static let zero = ImageOffset(x: 0, y: 0)
 }
 
-/// The saved part of one screenshot in an edit. Its pixels are stored beside it.
 struct ImageState: Codable, Equatable, Sendable {
     var id: UUID
     var crop: PixelRect
@@ -577,7 +555,6 @@ struct ShotDocument: Equatable, Sendable {
 
     private var activeIndex: Int { images.firstIndex { $0.id == activeImageID } ?? 0 }
 
-    /// The screenshot the tools act on. Setting it replaces that screenshot.
     var activeImage: ShotImage {
         get { images[activeIndex] }
         set { images[activeIndex] = newValue }
@@ -589,13 +566,10 @@ struct ShotDocument: Equatable, Sendable {
         activeImageID = id
     }
 
-    /// Whether another screenshot fits in the edit.
     var canAddImage: Bool { images.count < Self.maxImages }
 
-    /// Whether a drag moved any screenshot away from its place in the arrangement.
     var hasMovedImages: Bool { images.contains { $0.offset != .zero } }
 
-    /// Puts every screenshot back where the arrangement has it.
     mutating func resetImageOffsets() {
         for index in images.indices { images[index].offset = .zero }
     }
@@ -618,14 +592,12 @@ struct ShotDocument: Equatable, Sendable {
         if activeImageID == id { activeImageID = images[min(index, images.count - 1)].id }
     }
 
-    /// Moves a screenshot to `index` in the drawing order, where later ones are drawn on top.
     mutating func move(_ id: UUID, to index: Int) {
         guard let from = images.firstIndex(where: { $0.id == id }) else { return }
         let image = images.remove(at: from)
         images.insert(image, at: min(max(index, 0), images.count))
     }
 
-    /// Puts `image` in the place of the screenshot with this id, and makes it active.
     mutating func replace(_ id: UUID, with image: ShotImage) {
         guard let index = images.firstIndex(where: { $0.id == id }), !images.contains(where: { $0.id == image.id })
         else { return }

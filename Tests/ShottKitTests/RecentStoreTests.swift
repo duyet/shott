@@ -18,7 +18,6 @@ struct RecentStoreTests {
         }
     }
 
-    /// The file a new edit keeps its one screenshot in.
     private func sourceFile(_ doc: ShotDocument) -> String { "source-\(doc.images[0].id.uuidString).png" }
 
     private func makeStore() -> (store: RecentStore, directory: URL) {
@@ -149,7 +148,6 @@ struct RecentStoreTests {
         #expect(values.isExcludedFromBackup == true)
     }
 
-    /// Settings can clear Recent. Every edit goes, with the unhidden screenshot it kept.
     @Test func clearingRemovesEveryEditAndItsScreenshot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -196,7 +194,6 @@ struct RecentStoreTests {
             doc.activeImage.state, loaded.activeImage.state, from: doc.activeImage.source.pixelSize, to: size)
     }
 
-    /// Edits saved before the size was recorded take it from the screenshot file.
     @Test func anOldSaveWithoutASourceSizeUsesThePNGSize() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -236,7 +233,6 @@ struct RecentStoreTests {
         #expect(scaled.crop.x + scaled.crop.width <= 33 && scaled.crop.y + scaled.crop.height <= 33)
     }
 
-    /// Area on a text box hides what it remembers as drawn, so it must scale with the picture, not stay put.
     @Test func scaledGrowsWhatATextBoxRemembersAsDrawn() {
         let state = ImageState(
             id: UUID(), crop: PixelRect(x: 0, y: 0, width: 200, height: 200),
@@ -261,7 +257,6 @@ struct RecentStoreTests {
         #expect(scaled.redactions[0].drawn == nil)
     }
 
-    /// Every box, divided back, still holds the box it was.
     private static func expectBoxesFollow(
         _ before: ImageState, _ after: ImageState, from saved: PixelSize, to decoded: PixelSize
     ) {
@@ -309,7 +304,6 @@ struct RecentStoreTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
-    /// Copy burns the shot in for the export, and the thumbnail of the save needs the same burn.
     @Test func aSaveReusesTheBurnedInShot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }

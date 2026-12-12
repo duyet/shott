@@ -4,19 +4,14 @@ import Foundation
 /// Where one screenshot of an edit lands on the canvas, in canvas pixels with a top-left origin.
 struct Placement: Equatable, Sendable {
     let imageID: UUID
-    /// The screenshot's effective crop, in its turned frame.
     var crop: PixelRect
-    /// Where the crop's pixels land, before `rotation`.
     var imageRect: CGRect
-    /// The screenshot plus its inset margin, before `rotation`.
     var cardRect: CGRect
     /// Clockwise, in radians, about the card's center. Only a cascade tilts its cards.
     var rotation: Double
 
-    /// Canvas pixels per pixel of the crop.
     var scale: Double { Double(imageRect.width) / Double(max(crop.width, 1)) }
 
-    /// The card as drawn: turned by `rotation` about its center.
     var transform: CGAffineTransform {
         CGAffineTransform(translationX: cardRect.midX, y: cardRect.midY).rotated(by: rotation)
             .translatedBy(x: -cardRect.midX, y: -cardRect.midY)
@@ -30,7 +25,6 @@ struct Placement: Equatable, Sendable {
             y: (flat.y - imageRect.minY) / scale + CGFloat(crop.y))
     }
 
-    /// Where a point of the crop's turned frame is drawn on the canvas.
     func canvasPoint(of imagePoint: CGPoint) -> CGPoint {
         CGPoint(
             x: imageRect.minX + (imagePoint.x - CGFloat(crop.x)) * scale,
@@ -38,7 +32,6 @@ struct Placement: Equatable, Sendable {
         ).applying(transform)
     }
 
-    /// Whether the drawn card covers `canvasPoint`.
     func contains(_ canvasPoint: CGPoint) -> Bool {
         cardRect.contains(canvasPoint.applying(transform.inverted()))
     }
@@ -53,7 +46,6 @@ struct Composition: Equatable, Sendable {
     /// moved by itself (`ShotImage.offset`) may sit outside it.
     var group: CGRect
 
-    /// The screenshot drawn on top at `canvasPoint`, if any.
     func placement(at canvasPoint: CGPoint) -> Placement? {
         placements.last { $0.contains(canvasPoint) }
     }
@@ -65,13 +57,9 @@ struct Composition: Equatable, Sendable {
 
 enum Layout {
     static let maxPaddingFraction = 0.3
-    /// The widest gap between screenshots, as a share of the median screenshot's short side.
     static let gapFraction = 0.25
-    /// A cascade's cards overlap by this share of the card before them.
     static let cascadeOverlap = 1.0 / 3.0
-    /// A cascade tilts its cards this far, one way then the other.
     static let cascadeTilt = 3.0 * .pi / 180
-    /// The widest inset margin, as a share of the crop's short side.
     static let insetFraction = 0.12
 
     /// Output canvas in pixels, where the cropped screenshot lands on it, and the card around it (origin top-left).
@@ -185,7 +173,6 @@ enum Layout {
         return Composition(size: size, placements: placements, group: CGRect(origin: origin, size: groupSize))
     }
 
-    /// A screenshot's own move in whole canvas pixels, held so its card as drawn stays on the canvas.
     static func shift(_ offset: ImageOffset, of placement: Placement, on canvas: PixelSize) -> CGSize {
         let drawn = placement.cardRect.applying(placement.transform)
         func held(_ share: Double, span: Int, low: CGFloat, high: CGFloat) -> CGFloat {
@@ -214,7 +201,6 @@ enum Layout {
             y: Double(to.cardRect.minY - from.cardRect.minY) / Double(canvas.size.height))
     }
 
-    /// A screenshot dragged to within this share of the canvas of its own place, along an axis, goes back onto it.
     static let offsetSnap = 0.015
 
     /// How much each screenshot is scaled. Matched sizes share the median height in a row, a grid and a cascade, and
@@ -231,7 +217,6 @@ enum Layout {
         }
     }
 
-    /// The top-left of each card, before the group is moved onto the canvas, and its tilt.
     private static func arranged(_ cards: [CGSize], arrangement: Arrangement, gap: Double) -> (
         origins: [CGPoint], rotations: [Double]
     ) {
@@ -300,7 +285,6 @@ enum Layout {
 
     static let centerSnap = 0.04
 
-    /// The crop clamped to the source bounds; an empty or out-of-bounds crop falls back to the full image.
     static func effectiveCrop(_ image: ShotImage) -> PixelRect {
         let full = PixelRect(image.orientedSize)
         let clipped = image.crop.cgRect.intersection(full.cgRect)

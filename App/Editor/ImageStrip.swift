@@ -1,8 +1,6 @@
 import PhotosUI
 import SwiftUI
 
-/// Reads photos picked in the system picker, in the order they were picked. Each is decoded within `pixelBudget`. One
-/// that cannot be read is left out.
 @MainActor
 enum PickedPhotos {
     static func load(_ items: [PhotosPickerItem], pixelBudget: Int) async -> [SourceImage] {
@@ -18,15 +16,10 @@ enum PickedPhotos {
     }
 }
 
-/// The screenshots of an edit with two or more, in order, as small rounded squares with the active one ringed. A tap
-/// makes one active. A hold offers Replace, Duplicate and Delete, and a drag moves it in the order. "+" adds more
-/// from Photos. The layout button at the start opens the arrangement controls.
 struct ImageStrip: View {
     let model: EditorModel
     @Binding var showsLayout: Bool
-    /// A row in the dock's tray, or a column.
     var axis: Axis = .horizontal
-    /// A card of its own, or a plain row inside the dock's tray.
     var isCard = true
 
     @State private var replacing: UUID?
@@ -131,7 +124,6 @@ struct ImageStrip: View {
     }
 }
 
-/// "+" that opens Photos for up to the screenshots that still fit, in the order they are picked.
 struct AddImagesButton: View {
     let model: EditorModel
     let symbol: String

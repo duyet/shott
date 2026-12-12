@@ -2,18 +2,15 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the editor opens: a new image, or a Recent edit with every setting it was left with.
 @MainActor
 struct OpenedShot: Identifiable {
     enum Content {
-        /// One to `ShotDocument.maxImages` new screenshots, in order.
         case new([SourceImage])
         case recent(ShotDocument, id: UUID)
     }
 
     let id = UUID()
     let content: Content
-    /// Built once when the shot opens. A new screenshot has its private details hidden on open, a Recent does not.
     let model: EditorModel
     let hidesPrivateDetailsOnOpen: Bool
 
@@ -51,7 +48,6 @@ final class HomeModel {
         }
     }
     private(set) var recents: [RecentEdit] = []
-    /// Photos picked in order. Several open as one edit.
     var pickerItems: [PhotosPickerItem] = [] {
         didSet {
             guard !pickerItems.isEmpty else { return }
@@ -165,7 +161,6 @@ final class HomeModel {
         }
     }
 
-    /// Renders the edit at full size into a temporary PNG, in a folder of its own, and hands it to the share sheet.
     func share(_ recent: RecentEdit) {
         Task {
             guard let document = try? await store.load(recent.id, keeping: keptPhotos) else {
@@ -243,7 +238,6 @@ struct HomeView: View {
                 model.openFile(result)
             }
             .sheet(isPresented: $isSettingsPresented) {
-                // Settings can clear Recent.
                 Task { await model.reloadRecents() }
             } content: {
                 SettingsView()
@@ -281,12 +275,9 @@ struct HomeView: View {
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
                 if hasPending, let source = inbox.take() { model.open([source], from: .shortcut) }
             }
-            // One preference for the whole window. Home and the editor both follow the system.
             .preferredColorScheme(Self.requestedColorScheme)
     }
 
-    /// Home itself, with the editor laid over it while an image is open. Recent scrolls on top, and the ways in sit in
-    /// a dock at the bottom edge, where the thumb already is.
     private var screen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -308,7 +299,6 @@ struct HomeView: View {
                     }
                 }
             }
-            // One readable column, centered, so the cards keep their shape on iPad and on a phone on its side.
             .frame(maxWidth: LayoutStyle.readableWidth, alignment: .leading)
             .padding(.horizontal, Theme.Space.page)
             .frame(maxWidth: .infinity)
@@ -412,7 +402,6 @@ struct HomeView: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(model.isLoading)
-        // The same centered column as the content above.
         .frame(maxWidth: LayoutStyle.readableWidth)
         .padding(.horizontal, Theme.Space.page)
         .padding(.vertical, 8)
@@ -428,7 +417,6 @@ struct HomeView: View {
         .animation(reduceMotion ? nil : .snappy, value: hasClipboardImage)
     }
 
-    /// Shorter on a phone on its side, with smaller art.
     private var entryHeight: CGFloat { layoutStyle == .rail ? 84 : 100 }
     private var entryDoodleSize: CGFloat { layoutStyle == .rail ? 52 : 64 }
 
@@ -555,7 +543,6 @@ private struct Eyebrow: View {
     }
 }
 
-/// An entry point: the label top-left, line art peeking from the bottom left, and a chip bottom-right.
 private struct EntryTile<Chip: View>: View {
     let title: String
     var detail: String?
@@ -571,7 +558,6 @@ private struct EntryTile<Chip: View>: View {
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                // Large text: no art, and the chip under the words, so nothing overlaps and the dock stays short.
                 VStack(alignment: .leading, spacing: 10) {
                     label
                     chip

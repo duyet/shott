@@ -62,7 +62,6 @@ struct RenderPerfTests {
         #expect(cache.burns == 3, "So is a new crop")
     }
 
-    /// The cache must never change the picture, or preview and export would drift.
     @Test func aCachedRenderIsTheSamePicture() throws {
         let document = Self.redactedDocument(width: 300, height: 600)
         let cache = RenderCache()
@@ -72,7 +71,6 @@ struct RenderPerfTests {
         #expect(cache.burns == 1)
     }
 
-    /// A shot over the pixel limit is never held between renders, so a huge image cannot sit in memory twice.
     @Test func aShotOverTheLimitIsNotKeptInTheCache() throws {
         var document = Self.redactedDocument(width: 300, height: 600)
         document.activeImage.quarters = 1
@@ -94,7 +92,6 @@ struct RenderPerfTests {
         #expect(cache.burns == 1)
     }
 
-    /// The scan, every drawn box and every hold on a turned picture ask for the turned source. It is turned once.
     @Test func theTurnedSourceIsMadeOncePerSourceAndTurn() throws {
         var document = RenderFixture.document(width: 40, height: 20)
         let cache = RenderCache()

@@ -4,10 +4,8 @@ import CoreGraphics
 /// another hides it, so the user sees one where there are two. The new one steps down and to the right until it no
 /// longer covers the other, so the pile of shapes can be told apart and picked one by one.
 enum Stagger {
-    /// How far each step moves, as a share of the crop's short side.
     static let stepShare = 0.04
 
-    /// One step in pixels: 4% of the crop's short side, never under 1 px.
     static func step(in crop: CGRect) -> Double {
         max(1, stepShare * min(crop.width, crop.height))
     }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a hold on the image puts on the clipboard for a set of recognized items, and the link it can offer to open.
 struct RecognizedCopy: Equatable, Sendable {
     let text: String
     let link: URL?
@@ -29,7 +28,6 @@ struct RecognizedCopy: Equatable, Sendable {
     var lineCount: Int { text.split(whereSeparator: \.isNewline).count }
     var canJoinLines: Bool { TextJoin.joinLines(text) != text }
 
-    /// The same copy with each paragraph's hard-wrapped lines joined.
     func joiningLines() -> RecognizedCopy {
         RecognizedCopy(text: TextJoin.joinLines(text), link: link)
     }

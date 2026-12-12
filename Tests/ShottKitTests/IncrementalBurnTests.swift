@@ -2,9 +2,6 @@ import CoreGraphics
 import Testing
 @testable import Shott
 
-/// When a box changes, the kept shot is burned in again only where the change can reach
-/// (`Redactor.apply(_:to:from:)`). What it hides must not depend on that: every result here is held, byte for byte,
-/// to a whole burn of the same boxes.
 struct IncrementalBurnTests {
     private static func area(
         _ x: Int, _ y: Int, _ width: Int, _ height: Int, _ style: RedactStyle, tint: RedactTint = .gray,
@@ -14,7 +11,6 @@ struct IncrementalBurnTests {
             rect: PixelRect(x: x, y: y, width: width, height: height), style: style, tint: tint, strength: strength)
     }
 
-    /// A text box over two words on one line inside `rect`.
     private static func words(_ rect: PixelRect, _ style: RedactStyle, tint: RedactTint = .gray) -> Redaction {
         let width = max(4, rect.width / 3), height = max(4, rect.height - 4)
         return Redaction(
@@ -42,7 +38,6 @@ struct IncrementalBurnTests {
         }
     }
 
-    /// Each list is burned from the burn of the list before it, and must be the whole burn of itself.
     private static func expectChain(_ lists: [[Redaction]], on image: CGImage, _ label: String) throws {
         var kept = Redactor.Burn(image: try Redactor.apply(lists[0], to: image), redactions: lists[0])
         for (index, list) in lists.enumerated().dropFirst() {
@@ -57,7 +52,6 @@ struct IncrementalBurnTests {
         [("noise", Fixtures.noise(width: 240, height: 180)), ("page", page(width: 240, height: 180))]
     }
 
-    /// One box of each style: added, moved, recolored, softened, resized and deleted.
     @Test(arguments: RedactStyle.allCases)
     func oneBoxAddedMovedChangedAndDeleted(style: RedactStyle) throws {
         let box = Self.area(60, 50, 70, 40, style)
@@ -71,8 +65,6 @@ struct IncrementalBurnTests {
         for picture in Self.pictures { try Self.expectChain(lists, on: picture.image, "\(style) on \(picture.name)") }
     }
 
-    /// A text box of each style, beside an area box it does not touch: its style, its words and then the far box
-    /// change.
     @Test(arguments: RedactStyle.allCases)
     func aTextBoxChangesBesideAFarBox(style: RedactStyle) throws {
         let text = Self.words(PixelRect(x: 30, y: 40, width: 120, height: 24), style, tint: .blue)
@@ -89,8 +81,6 @@ struct IncrementalBurnTests {
         for picture in Self.pictures { try Self.expectChain(others, on: picture.image, "\(style) on \(picture.name)") }
     }
 
-    /// Boxes over one another are burned in order, so a change to one under or over the others must make all of
-    /// them again: the one on top blurs what the one under it left.
     @Test func boxesOverOneAnotherAreMadeAgainInOrder() throws {
         let under = Self.area(40, 40, 100, 60, .pixelate)
         let middle = Self.area(90, 60, 90, 70, .blur, tint: .coral)
@@ -110,8 +100,6 @@ struct IncrementalBurnTests {
         for picture in Self.pictures { try Self.expectChain(lists, on: picture.image, picture.name) }
     }
 
-    /// Erase reads a ring three pixels wide around its box, and a rounded band one pixel beside it. A box two
-    /// pixels from such a box changes what it reads without touching it, so it is made again too.
     @Test func aBoxBesideAnEraseOrABandMakesItAgain() throws {
         let solid = Self.area(50, 60, 40, 30, .solid, tint: .ink)
         let erase = Self.area(92, 60, 50, 30, .erase)
@@ -128,7 +116,6 @@ struct IncrementalBurnTests {
         for picture in Self.pictures { try Self.expectChain(lists, on: picture.image, picture.name) }
     }
 
-    /// Boxes on the edges of the picture and partly past them, where erase has nothing beside it.
     @Test func boxesOnTheEdgesOfThePicture() throws {
         for style in RedactStyle.allCases {
             let corner = Self.area(-10, -8, 50, 40, style)
@@ -183,8 +170,6 @@ struct IncrementalBurnTests {
         for picture in Self.pictures { try Self.expectChain(lists, on: picture.image, picture.name) }
     }
 
-    /// Through the renderer, with a crop and a turned picture: the render after a changed box is the render with no
-    /// cache, and the cache burned in part, not the whole shot.
     @Test(arguments: [0, 1])
     func aRenderAfterAChangedBoxIsTheRenderWithNoCache(quarters: Int) throws {
         var document = ShotDocument(source: SourceImage(Self.page(width: 240, height: 180)), backdrop: Backdrop())

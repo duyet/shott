@@ -1,32 +1,25 @@
 import CoreGraphics
 
-/// The shape of an arrow, in whatever space its points are in. Kept free of drawing so it can be tested directly.
 enum ArrowGeometry {
-    /// The thinnest and the thickest line, as shares of the picture's short side.
     static let widthRange: ClosedRange<Double> = 0.008...0.045
-    /// An arrow shorter than this many image pixels is a slip of the finger.
     static let minimumLength: Double = 16
 
-    /// The V of a line arrow, and the head and shaft of a bold one, as multiples of the line width.
     static let wingLength: CGFloat = 2.8
     static let wingHalfWidth: CGFloat = 1.7
     static let headLength: CGFloat = 3.4
     static let headHalfWidth: CGFloat = 1.9
     static let neckHalfWidth: CGFloat = 0.55
 
-    /// The line width in image pixels for a 0...1 width, so an arrow keeps its weight on any size of picture.
     static func lineWidth(_ width: Double, shortSide: Double) -> Double {
         let share = widthRange.lowerBound + min(max(width, 0), 1) * (widthRange.upperBound - widthRange.lowerBound)
         return max(share * shortSide, 1)
     }
 
-    /// A quadratic curve from `start` to `end` that passes through `through` at its middle.
     struct Curve: Equatable {
         var start: CGPoint
         var through: CGPoint
         var end: CGPoint
 
-        /// The Bézier control point that puts the middle of the curve on `through`.
         var bezierControl: CGPoint {
             CGPoint(x: 2 * through.x - (start.x + end.x) / 2, y: 2 * through.y - (start.y + end.y) / 2)
         }
@@ -39,13 +32,11 @@ enum ArrowGeometry {
                 y: u * u * start.y + 2 * u * t * c.y + t * t * end.y)
         }
 
-        /// The curve as a run of points, start and end included.
         func samples(_ count: Int = 48) -> [CGPoint] {
             (0...count).map { point(at: CGFloat($0) / CGFloat(count)) }
         }
     }
 
-    /// An arrowhead: the tip, the two back corners, and the middle of its back edge.
     struct Head: Equatable {
         var tip: CGPoint
         var left: CGPoint
@@ -53,8 +44,6 @@ enum ArrowGeometry {
         var base: CGPoint
     }
 
-    /// What to draw: a path, whether it is a closed shape to fill, the width to stroke it with, and the line width
-    /// it was built for (an arrow too short for its width is built thinner).
     struct Shape {
         var path: CGPath
         var isClosed: Bool
@@ -68,7 +57,6 @@ enum ArrowGeometry {
         zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) }
     }
 
-    /// `points` cut `distance` short of its end, measured along the line. The last point is where the cut falls.
     static func trimmed(_ points: [CGPoint], fromEnd distance: CGFloat) -> [CGPoint] {
         let keep = length(points) - distance
         guard keep > 0, points.count > 1 else { return Array(points.prefix(1)) }
@@ -89,8 +77,6 @@ enum ArrowGeometry {
         return result
     }
 
-    /// A head with its tip on the end of `points`. It points along the chord from where the line is `length` back,
-    /// so on a bend it follows the curve.
     static func head(endOf points: [CGPoint], length: CGFloat, halfWidth: CGFloat) -> Head {
         let tip = points.last ?? .zero
         let back = trimmed(points, fromEnd: length).last ?? tip
@@ -112,8 +98,6 @@ enum ArrowGeometry {
             base: base)
     }
 
-    /// The path of an arrow. Nil when the arrow has no length. Every size follows the line width, and the width
-    /// gives way on an arrow too short to carry it.
     static func shape(_ style: ArrowStyle, curve: Curve, lineWidth: CGFloat) -> Shape? {
         let points = curve.samples()
         let total = length(points)
@@ -140,7 +124,6 @@ enum ArrowGeometry {
         path.addLines(between: [wings.left, wings.tip, wings.right])
     }
 
-    /// The outline of a bold arrow: a shaft that widens from the tail to the neck, then a triangular head.
     private static func silhouette(_ points: [CGPoint], width: CGFloat, tailHalfWidth: CGFloat) -> CGPath {
         let cap = head(endOf: points, length: width * headLength, halfWidth: width * headHalfWidth)
         let shaft = trimmed(points, fromEnd: width * headLength)
@@ -183,7 +166,6 @@ enum ArrowGeometry {
         return CGPoint(x: a2.x + along * wx - across * wy, y: a2.y + along * wy + across * wx)
     }
 
-    /// The distance from `point` to the line through `points`.
     static func distance(from point: CGPoint, to points: [CGPoint]) -> CGFloat {
         guard let first = points.first else { return .infinity }
         var best = distance(point, first)
@@ -203,10 +185,8 @@ extension Arrow {
         ArrowGeometry.Curve(start: start.cgPoint, through: control.cgPoint, end: end.cgPoint)
     }
 
-    /// The length along the curve, in image pixels.
     var length: Double { Double(ArrowGeometry.length(curve.samples())) }
 
-    /// The box around the curve itself, without the weight of the line.
     var bounds: CGRect {
         let points = curve.samples()
         let xs = points.map(\.x)
@@ -219,7 +199,6 @@ extension Arrow {
         Double(ArrowGeometry.distance(from: point, to: curve.samples()))
     }
 
-    /// The whole arrow shifted by `delta`.
     func moved(by delta: CGSize) -> Arrow {
         func shift(_ point: PixelPoint) -> PixelPoint {
             PixelPoint(x: point.x + Double(delta.width), y: point.y + Double(delta.height))
@@ -231,7 +210,6 @@ extension Arrow {
         return result
     }
 
-    /// The arrow with its start somewhere else. The middle follows, so the bend keeps its shape.
     func moving(start point: PixelPoint) -> Arrow {
         var result = self
         result.start = point
@@ -240,7 +218,6 @@ extension Arrow {
         return result
     }
 
-    /// The arrow with its end somewhere else. The middle follows, so the bend keeps its shape.
     func moving(end point: PixelPoint) -> Arrow {
         var result = self
         result.end = point

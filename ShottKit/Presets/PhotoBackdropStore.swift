@@ -61,7 +61,6 @@ final class PhotoBackdropStore: Sendable {
         return id
     }
 
-    /// Puts a photo back under its old id, from the copy a Recent edit kept. `keeping` is as in `add`.
     func restore(id: String, contentsOf url: URL, keeping: Set<String> = []) throws {
         guard Self.isValid(id) else { throw ImageLoadError.undecodable }
         let jpeg = try Data(contentsOf: url)
@@ -69,7 +68,6 @@ final class PhotoBackdropStore: Sendable {
         try insert(id: id, jpeg: jpeg, image: image, keeping: keeping)
     }
 
-    /// Newest first. An id whose file is gone is left out.
     func list() -> [String] {
         readIndex().filter { hasPhoto($0) }
     }
@@ -150,7 +148,6 @@ final class PhotoBackdropStore: Sendable {
         }
     }
 
-    /// Writes the photo and the index while holding the folder lock, and returns the ids the index lists.
     private func writeLocked(id: String, jpeg: Data, thumbnail: Data, keeping: Set<String>) throws -> Set<String> {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)

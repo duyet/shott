@@ -20,7 +20,6 @@ struct History {
         redoStack.removeAll()
     }
 
-    /// Changes the current document without a new undo step, for a result that belongs to the step just made.
     mutating func amend(_ change: (inout ShotDocument) -> Void) {
         change(&current)
     }

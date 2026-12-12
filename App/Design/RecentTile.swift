@@ -1,11 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// A Recent edit's thumbnail on a soft card, printed with a soft shadow. It fills the width it is offered at 3:4.
-/// Home's Recent row and the editor's stack sheet both draw it.
 struct RecentTile: View {
     let recent: RecentEdit
-    /// Marks the edit that is open, in the editor's stack.
     var isCurrent = false
     @State private var thumbnail: UIImage?
 

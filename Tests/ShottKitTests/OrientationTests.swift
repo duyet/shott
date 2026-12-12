@@ -43,7 +43,6 @@ struct OrientationTests {
         #expect(Array(pixels[red..<(red + 3)]) == [255, 0, 0])
     }
 
-    /// The area a text box was drawn over turns with the box, or Area after a turn would hide the wrong place.
     @Test func theDrawnAreaTurnsWithTheBox() {
         let word = PixelRect(x: 3, y: 2, width: 5, height: 2)
         let box = Redaction(
@@ -63,7 +62,6 @@ struct OrientationTests {
         #expect(once.drawn != box.drawn)
     }
 
-    /// The word boxes of a text box turn with the frame, as the box's own rect does.
     @Test func wordBoxesTurnWithTheFrameAsARedactionDoes() {
         let boxes = [PixelRect(x: 3, y: 2, width: 5, height: 2), PixelRect(x: 0, y: 1, width: 2, height: 4)]
         let size = PixelSize(width: 12, height: 8)

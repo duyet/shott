@@ -5,7 +5,6 @@ import Testing
 @testable import Shott
 
 struct PhotoBackdropStoreTests {
-    /// What concurrent adds report back, safe to fill from any thread.
     private final class Tally: Sendable {
         private let state = Mutex((ids: [String](), failures: 0))
         func added(_ id: String) { state.withLock { $0.ids.append(id) } }
@@ -75,7 +74,6 @@ struct PhotoBackdropStoreTests {
             #expect(!FileManager.default.fileExists(atPath: store.fileURL(evicted).path))
             #expect(!FileManager.default.fileExists(atPath: store.thumbnailURL(evicted).path))
         }
-        // A photo and a thumbnail each, and the index.
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(files.count == 2 * PhotoBackdropStore.limit + 1)
     }

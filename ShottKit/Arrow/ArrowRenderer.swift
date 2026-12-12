@@ -1,6 +1,5 @@
 import CoreGraphics
 
-/// Draws arrows with CoreGraphics. Preview and export both get them from `Renderer.render`, so they cannot drift.
 enum ArrowRenderer {
     /// One arrow in the context's own space, y down. Under the tint goes an edge and a soft shadow, so the arrow
     /// reads on a light screenshot and on a dark one. The edge is `edge` when it is set, else a contrasting color.
@@ -29,8 +28,6 @@ enum ArrowRenderer {
         paint(shape, style: style, color: color(tint.rgb), in: ctx)
     }
 
-    /// The arrow alone in one color, with no edge or shadow: the outline style keeps its inside clear. The style
-    /// buttons draw their icons with it, so each shows the real shape.
     static func paint(_ shape: ArrowGeometry.Shape, style: ArrowStyle, color: CGColor, in ctx: CGContext) {
         ctx.saveGState()
         ctx.setLineCap(.round)
@@ -43,12 +40,10 @@ enum ArrowRenderer {
         ctx.restoreGState()
     }
 
-    /// White under most colors, and ink under a color too light to show on white.
     static func contrast(of rgb: UInt32) -> UInt32 {
         luminance(of: rgb) > 0.75 ? 0x1C1C1E : 0xFFFFFF
     }
 
-    /// How light a color looks, 0...1.
     static func luminance(of rgb: UInt32) -> Double {
         let r = Double((rgb >> 16) & 0xFF) / 255
         let g = Double((rgb >> 8) & 0xFF) / 255

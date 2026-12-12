@@ -5,7 +5,6 @@ import Testing
 @testable import Shott
 
 struct TextNoteModelTests {
-    /// Recent edits are stored as JSON, so a note must come back exactly as it was saved.
     @Test func aNoteSurvivesTheRoundTripThroughJSON() throws {
         let note = TextNote(
             string: "Look here\nand here", center: PixelPoint(x: 12.5, y: 40), size: 0.7, rotation: -0.3,
@@ -17,7 +16,6 @@ struct TextNoteModelTests {
         #expect(decoded.texts.first?.id == note.id)
     }
 
-    /// An edit kept in Recent before text existed has no `texts` key. It must still open, with none.
     @Test func anEditSavedBeforeTextOpensWithNone() throws {
         let old = #"{"crop":{"x":0,"y":0,"width":4,"height":2},"redactions":[],"quarters":1,"arrows":[]}"#
         let state = try JSONDecoder().decode(DocumentState.self, from: Data(old.utf8)).images[0]
@@ -39,7 +37,6 @@ struct TextNoteModelTests {
         #expect(TextNote(string: "a", center: PixelPoint(x: 0, y: 0), size: -1).size == 0)
     }
 
-    /// A size above the slider's top comes back from a save exactly as it was.
     @Test func aSizeAboveTheSliderSurvivesTheRoundTrip() throws {
         let note = TextNote(string: "Big", center: PixelPoint(x: 40, y: 40), size: 3.25)
         let image = ImageState(
@@ -79,7 +76,6 @@ struct TextNoteModelTests {
 struct TextNoteLayoutTests {
     private let shortSide = 1000.0
 
-    /// The size slider and the corner handle both go through these, so one must undo the other.
     @Test func theFontSizeIsAShareOfTheShortSideAndMapsBack() {
         #expect(abs(TextNoteLayout.fontSize(0, shortSide: 1000) - 20) < 1e-9)
         #expect(abs(TextNoteLayout.fontSize(1, shortSide: 1000) - 120) < 1e-9)
@@ -92,7 +88,6 @@ struct TextNoteLayoutTests {
         #expect(abs(TextNoteLayout.size(forFontSize: big, shortSide: 1000) - 4) < 1e-9)
     }
 
-    /// The largest size is where the turned box just fills the area, whichever side meets it first.
     @Test func theLargestSizeFillsTheArea() {
         let note = TextNote(string: "Look here", center: PixelPoint(x: 500, y: 500), rotation: 0.4)
         let area = CGSize(width: 800, height: 600)
@@ -130,7 +125,6 @@ struct TextNoteLayoutTests {
         #expect(origin(.center) < origin(.trailing))
     }
 
-    /// A quarter turn stands a wide box on its end, and the hit test turns with it.
     @Test func theBoxTurnsWithTheNote() {
         let flat = TextNote(string: "Look here", center: PixelPoint(x: 500, y: 500))
         var standing = flat
@@ -150,7 +144,6 @@ struct TextNoteLayoutTests {
         #expect(layout.box.width > 0 && layout.box.height > 0)
     }
 
-    /// Hand is Noteworthy, Apple's own, and every other font is a system design.
     @Test func eachFontIsAnAppleFont() {
         let hand = TextNoteLayout.font(.hand, size: 20)
         #expect(CTFontCopyPostScriptName(hand) as String == "Noteworthy-Bold")
@@ -174,7 +167,6 @@ struct TextNoteRenderTests {
         abs(a.r - b.r) + abs(a.g - b.g) + abs(a.b - b.b) > 24
     }
 
-    /// The pixels a note changes, as the upright rectangle around them.
     private func inkBounds(_ grid: PixelGrid, against base: PixelGrid) -> CGRect? {
         var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
         for y in 0..<grid.height {
@@ -203,7 +195,6 @@ struct TextNoteRenderTests {
         #expect(ink.width > layout.box.width * 0.6, "The words span the box")
     }
 
-    /// Plain words have no pill, so their ink is the glyphs themselves: it fits the line, not a box of its own.
     @Test func plainWordsSitOnTheirLine() throws {
         let base = PixelGrid(try Renderer.render(makeDocument()))
         let note = note(.plain)
@@ -214,7 +205,6 @@ struct TextNoteRenderTests {
         #expect(ink.height > layout.fontSize * 0.5)
     }
 
-    /// The label's words are ink or white, whichever reads on the tint.
     @Test func aLabelsWordsContrastWithItsPill() {
         #expect(ArrowRenderer.contrast(of: RedactTint.blue.rgb) == 0xFFFFFF)
         #expect(ArrowRenderer.contrast(of: RedactTint.white.rgb) == 0x1C1C1E)
@@ -222,7 +212,6 @@ struct TextNoteRenderTests {
         #expect(TextNoteRenderer.highlightInk(on: RedactTint.ink.rgb) == 0xFFFFFF)
     }
 
-    /// The crop moves the note with the picture under it, and cuts what falls outside.
     @Test func aNoteIsShiftedAndClippedByTheCrop() throws {
         let note = note(at: PixelPoint(x: 300, y: 200))
         var cropped = makeDocument([note])
@@ -242,7 +231,6 @@ struct TextNoteRenderTests {
             "A note wholly outside the crop leaves no trace")
     }
 
-    /// A smaller render draws the note smaller in the same place, so the preview matches the export.
     @Test func aPreviewDrawsTheNoteAtItsScale() throws {
         let note = note()
         let full = try #require(
@@ -257,7 +245,6 @@ struct TextNoteRenderTests {
         #expect(abs(half.midX * 2 - full.midX) < 4)
     }
 
-    /// A size above the slider's top draws, and draws bigger than the slider's top does.
     @Test func aSizeAboveTheSliderRenders() throws {
         let base = PixelGrid(try Renderer.render(makeDocument()))
         func ink(_ size: Double) throws -> CGRect {
@@ -280,7 +267,6 @@ struct TextNoteRenderTests {
         #expect(image === plain.activeImage.source.cgImage, "With nothing to draw the pixels are not copied")
     }
 
-    /// Text is drawn over arrows: where both cover a pixel, the note's pill wins.
     @Test func textIsDrawnOverArrows() throws {
         var document = makeDocument([note()])
         document.activeImage.arrows = [

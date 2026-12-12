@@ -17,7 +17,6 @@ struct AnalyticsTests {
         try #require(UserDefaults(suiteName: "AnalyticsTests.\(UUID().uuidString)"))
     }
 
-    /// An instance the user has already said yes to, unless `answered` is false.
     private func makeAnalytics(
         defaults: UserDefaults, isActive: Bool = true, answered: Bool = true, outbox: URL? = nil,
         destination: FakeDestination? = nil
@@ -123,7 +122,6 @@ struct AnalyticsTests {
         #expect(makeAnalytics(defaults: defaults, answered: false).isEnabled, "The new yes survives a relaunch")
     }
 
-    /// A no needs no new permission, so those users are not asked again.
     @Test func anOldNoStaysNo() throws {
         let defaults = try makeDefaults()
         defaults.set(false, forKey: Analytics.optOutKey)
@@ -147,7 +145,6 @@ struct AnalyticsTests {
         #expect(files(in: outbox).isEmpty)
     }
 
-    /// Removing the stored answer (a reset, or UI tests wiping the domain) asks again, even with a version left over.
     @Test func resettingTheAnswerAsksAgain() throws {
         let defaults = try makeDefaults()
         let analytics = makeAnalytics(defaults: defaults)
@@ -205,7 +202,6 @@ struct AnalyticsTests {
         #expect(files(in: outbox).isEmpty)
     }
 
-    /// The user can say no in Settings after the extension wrote its file and before the app reads it.
     @Test func handedOffEventsAreDroppedWhenTheAnswerTurnedOff() throws {
         let defaults = try makeDefaults()
         let outbox = makeOutbox()
@@ -291,8 +287,6 @@ struct AnalyticsTests {
         #expect(AnalyticsEvent.textCopied(lineCount: 300).properties == ["lines": "21+"])
     }
 
-    /// An export answers "did the core loop work": did the picture leave with a backdrop or hidden boxes, and how
-    /// long did the edit take. Only bands leave the device, never the exact count or time.
     @Test func anExportReportsWhatThePictureHadAsBandsOnly() {
         var document = RenderFixture.document(width: 40, height: 80, backdrop: Backdrop(), stripes: false)
         document.activeImage.redactions = (0..<3).map { index in
@@ -310,7 +304,6 @@ struct AnalyticsTests {
             ])
     }
 
-    /// An edit that closes with no export is the drop-off the funnel looks for.
     @Test func aClosedEditSaysWhetherItWasExported() {
         #expect(
             AnalyticsEvent.editorClosed(exports: 0, edited: true, after: .seconds(70)).properties == [

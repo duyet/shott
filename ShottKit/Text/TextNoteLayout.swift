@@ -8,7 +8,6 @@ import UIKit
 struct TextNoteLayout {
     struct Line {
         let line: CTLine
-        /// Where the line's baseline starts, in local space.
         let origin: CGPoint
         let width: CGFloat
         /// The highlight style's marker band behind this line, in local space. Empty for a blank line.
@@ -17,27 +16,21 @@ struct TextNoteLayout {
 
     let fontSize: CGFloat
     let lines: [Line]
-    /// The note's whole box, padding included, in local space.
     let box: CGRect
-    /// The label's pill corner.
     let cornerRadius: CGFloat
-    /// Local space to picture pixels: the turn, then the move to the center.
     let transform: CGAffineTransform
 
     /// The letters' share of the picture's short side that the size slider's 0...1 spans. The smallest share is also
     /// the smallest a note can be.
     static let sizeRange: ClosedRange<Double> = 0.02...0.12
 
-    /// The biggest size a note can have: letters as tall as the picture's short side. The corner handle reaches it.
     static let maxSize = (1 - sizeRange.lowerBound) / (sizeRange.upperBound - sizeRange.lowerBound)
 
-    /// The font size in picture pixels for a size, so a note keeps its weight on any size of picture.
     static func fontSize(_ size: Double, shortSide: Double) -> Double {
         let share = sizeRange.lowerBound + min(max(size, 0), maxSize) * (sizeRange.upperBound - sizeRange.lowerBound)
         return max(share * shortSide, 4)
     }
 
-    /// The size that gives `fontSize` pixels, for a handle that sizes a note by dragging.
     static func size(forFontSize fontSize: Double, shortSide: Double) -> Double {
         let share = fontSize / max(shortSide, 1)
         let size = (share - sizeRange.lowerBound) / (sizeRange.upperBound - sizeRange.lowerBound)
@@ -121,7 +114,6 @@ struct TextNoteLayout {
     /// handle sits.
     var corners: [CGPoint] { corners(margin: 0) }
 
-    /// The corners of the box grown by `margin` pixels on every side.
     func corners(margin: CGFloat) -> [CGPoint] {
         let grown = box.insetBy(dx: -margin, dy: -margin)
         return [
@@ -130,7 +122,6 @@ struct TextNoteLayout {
         ].map { $0.applying(transform) }
     }
 
-    /// The upright rectangle the turned box fits in, in picture pixels.
     var bounds: CGRect {
         let points = corners
         let xs = points.map(\.x), ys = points.map(\.y)
@@ -138,7 +129,6 @@ struct TextNoteLayout {
             x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
     }
 
-    /// Whether a point in picture pixels is inside the turned box, grown by `margin` pixels.
     func contains(_ point: CGPoint, margin: CGFloat = 0) -> Bool {
         box.insetBy(dx: -margin, dy: -margin).contains(point.applying(transform.inverted()))
     }
@@ -171,12 +161,10 @@ struct TextNoteLayout {
         return path
     }
 
-    /// The typeface at `size` pixels, bold or heavy so the words read at a glance.
     static func font(_ font: TextFont, size: CGFloat) -> CTFont {
         uiFont(font, size: size) as CTFont
     }
 
-    /// The same typeface as a `UIFont`, for the text view a note is typed in.
     static func uiFont(_ font: TextFont, size: CGFloat) -> UIFont {
         let system: UIFont
         switch font {

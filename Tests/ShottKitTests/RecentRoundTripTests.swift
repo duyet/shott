@@ -52,7 +52,6 @@ struct RecentRoundTripTests {
         #expect(Set(await store.list().map(\.id)) == [saved.id, copy.id])
     }
 
-    /// Reading text must use the preview's cropped burn, or the next render burns the whole picture in again.
     @Test func theBurnForReadingTextIsTheOneThePreviewHolds() throws {
         let doc = makeDocument()
         let cache = RenderCache()

@@ -1,13 +1,11 @@
 import XCTest
 
-/// Screens the editor flow tests do not reach. Each capture lands in the ui-screenshots CI artifact.
 @MainActor
 final class VisualTourTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    /// First run, in both appearances: the empty Home with every way to open an image within reach.
     func testEmptyHomeOffersEveryOpenActionInLightAndDark() {
         let app = XCUIApplication()
         for appearance in ["light", "dark"] {
@@ -40,7 +38,6 @@ final class VisualTourTests: XCTestCase {
         }
     }
 
-    /// A copied edit lands in Recent, reopens with its backdrop, and a long press deletes it.
     func testCopiedEditReopensFromRecentAndDeletes() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -81,7 +78,6 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { !first.exists || first.label != before }, "Delete should remove the card")
     }
 
-    /// Two copied edits, one reopened: Recent in More lists both, and a tap on the other one switches to it.
     func testStackSwitchesBetweenRecentEdits() throws {
         let app = XCUIApplication()
         for _ in 0..<2 {
@@ -103,7 +99,6 @@ final class VisualTourTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(recentTiles(app).count, 2)
         newest.tap()
 
-        // Recent is in the tray More opens, and shows once the other edits are listed.
         XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.openMore(), "More opens its tray")
         let stack = app.buttons["editor.stack"]
@@ -123,7 +118,6 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 10), "Done still goes back to Home")
     }
 
-    /// The pastel editor in dark, for the screenshot artifact.
     func testEditorFollowsDarkAppearance() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest", "-appearance", "dark"]
@@ -135,12 +129,10 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Backdrop dark", app)
         XCTAssertTrue(app.closeTool("backdrop"))
 
-        // A box and its tray, then the Hide tool, then Copy, all in dark.
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.36))
         from.press(forDuration: 0.2, thenDragTo: to)
         if app.buttons["redact.scope"].waitForExistence(timeout: 10) { attachScreenshot("Box bar dark", app) }
-        // A tap on the tool of the picked box lets go of it. A second one opens Hide.
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.closeTool("redact"))
         XCTAssertTrue(app.openTool("redact"))
@@ -152,7 +144,6 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Copied dark", app)
     }
 
-    /// Settings in dark, for the screenshot artifact.
     func testSettingsInDark() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest", "-appearance", "dark"]
@@ -165,7 +156,6 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Settings dark", app)
     }
 
-    /// Settings clears every Recent edit, and Home shows none when Settings closes.
     func testSettingsClearsRecentEdits() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -195,7 +185,6 @@ final class VisualTourTests: XCTestCase {
         XCTAssertTrue(waitUntil { self.recentTiles(app).count == 0 }, "Home shows no recent edit after the clear")
     }
 
-    /// The wallpapers are in the Backdrop tray's one row: a tap on the meadow applies it.
     func testImageFillAppliesAWallpaper() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -209,7 +198,6 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Image backdrops", app)
     }
 
-    /// Size and Inset are under the backdrops at once. The rest of the sliders wait behind the tray's More.
     func testMoreRevealsTheAdvancedBackdropSliders() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]

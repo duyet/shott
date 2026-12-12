@@ -1,15 +1,7 @@
 import SwiftUI
 
-/// The mark a drag holds off the preview (`EditorModel.Lift`), drawn where the drag has it, so it moves with its
-/// outline at the touch rate while the preview under it, rendered once without it, stays still. A line, an arrow or a
-/// note is its own small layer, shifted from where it was drawn to where it is now (a note is also turned and sized
-/// about its center); the model draws the layer again only when the mark changes by more than a move. A box burns its
-/// pixels in, so it shows a live stand-in on its frame: the picture under it blurred or pixelated, or its fill. The
-/// real render replaces both when the drag ends. It sits on the preview's fitted frame under the outlines and handles,
-/// is cut by the canvas edge as the render is, and takes no touches.
 struct LiftedMarkView: View {
     let model: EditorModel
-    /// The preview on screen, its layout, and the size it is shown at.
     let preview: CGImage
     let composition: Composition
     let fitted: CGSize
@@ -35,7 +27,6 @@ struct LiftedMarkView: View {
         .accessibilityHidden(true)
     }
 
-    /// Display points per canvas pixel.
     private var k: CGFloat { fitted.width / CGFloat(max(composition.size.width, 1)) }
 
     private func display(_ point: PixelPoint, at placement: Placement) -> CGPoint {
@@ -49,8 +40,6 @@ struct LiftedMarkView: View {
 
     // MARK: Lines, arrows and notes
 
-    /// The layer moved from the mark it was drawn for to the mark now: a shift of its anchor, and for a note the turn
-    /// and the size change about its center, the same change the outline shows.
     private func layerView(_ layer: MarkLayer, now mark: LiftedMark, placement: Placement, shortSide: Double)
         -> some View
     {
@@ -83,9 +72,6 @@ struct LiftedMarkView: View {
 
     // MARK: Boxes
 
-    /// A box's look on its frame, from the preview under it, which was rendered without the box: blurred or
-    /// pixelated as the burn-in would, or its fill. Over the whole box, also for a box that hides only words, until
-    /// the real render comes.
     private func boxStandIn(_ box: Redaction, placement: Placement) -> some View {
         let rect = box.rect.cgRect
         let corners = [
@@ -95,7 +81,6 @@ struct LiftedMarkView: View {
         var outline = Path()
         outline.addLines(corners)
         outline.closeSubpath()
-        // Preview pixels per display point, and display points per image pixel.
         let density = CGFloat(preview.width) / max(fitted.width, 1)
         let perPixel = CGFloat(placement.scale) * k
         let wanted = CGRect(
@@ -151,7 +136,6 @@ struct LiftedMarkView: View {
         .mask(alignment: .topLeading) { outline.fill() }
     }
 
-    /// `image` drawn small, each pixel the average of what it covers.
     private static func reduced(_ image: CGImage, width: Int, height: Int) -> CGImage? {
         guard let ctx = try? Raster.makeContext(width: max(width, 1), height: max(height, 1)) else { return nil }
         ctx.interpolationQuality = .medium

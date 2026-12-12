@@ -7,8 +7,6 @@ final class EditorFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// With the Backdrop tool open, dragging the screenshot moves it on the backdrop, and Recenter (behind the tray's
-    /// More) puts it back.
     func testDraggingTheScreenshotMovesItOnTheBackdrop() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -39,7 +37,6 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), "Back goes Home")
     }
 
-    /// The v0.1 core loop: open a screenshot, add a gradient backdrop with a shadow, copy, and get a padded PNG.
     func testBackdropThenCopyPutsAPaddedImageOnThePasteboard() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -75,7 +72,6 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(gradient.isSelected)
         attachScreenshot("4 Third gradient", app)
 
-        // The sliders are behind the tray's More, and the shadow is on its second row.
         app.expandOptions("backdrop.advanced")
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
@@ -149,7 +145,7 @@ final class EditorFlowTests: XCTestCase {
             XCTAssertEqual(toggle.value as? String, "1", "\(id) turns on")
         }
         attachScreenshot("Settings switches on", app)
-        app.buttons["panel.done"].tap()  // Settings keeps its Done
+        app.buttons["panel.done"].tap()
 
         let paste = app.buttons["home.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10))
@@ -166,14 +162,12 @@ final class EditorFlowTests: XCTestCase {
         attachScreenshot("Copied with the switches on", app)
     }
 
-    /// VoiceOver can find a box and the crop area, each with its own element, so the actions can reach them.
     func testAccessibilityActionsMoveABoxAndTheCrop() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.openTool("redact"))
-        // Add a box is behind the Hide tray's More.
         app.expandOptions("redact.more")
         let add = app.buttons["editor.addBox"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))

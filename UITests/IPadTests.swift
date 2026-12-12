@@ -1,10 +1,6 @@
 import UIKit
 import XCTest
 
-/// The iPad pass: Home in a centered column, the editor with each tool's tray in the dock over the picture's lower
-/// part (no sheet and no side panel), and Copy, in light and dark and on its side, then the App Store's iPad
-/// captures. CI runs only this class on a 13-inch iPad simulator.
-/// Captures land in the ui-screenshots artifact, named "iPad ...".
 @MainActor
 final class IPadTests: XCTestCase {
     override func setUpWithError() throws {
@@ -38,8 +34,6 @@ final class IPadTests: XCTestCase {
         }
     }
 
-    /// Each tool opens its tray in the dock over the picture's lower part, centered, with the six tools still in reach
-    /// to swap to another. Then Copy goes back to Home with the edit in Recent.
     func testEachToolOpensInTheDockThenCopies() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -50,8 +44,6 @@ final class IPadTests: XCTestCase {
             let button = app.buttons["tool.\(tool)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), tool)
             XCTAssertTrue(app.openTool(tool), tool)
-            // In the dock, not in a sheet and not in a column beside the picture: the tray is centered in the window
-            // and the tools stay under it, so a tap on another tool swaps it.
             let tray = app.tray
             XCTAssertTrue(tray.waitForExistence(timeout: 5), tool)
             let middle = app.windows.firstMatch.frame.midX
@@ -59,7 +51,6 @@ final class IPadTests: XCTestCase {
             // inner padding, so it only shows the tray is not in a side column. The tool row under it, which spans
             // the dock card, shows the centering.
             XCTAssertEqual(tray.frame.midX, middle, accuracy: 12, "The \(tool) tray is in the dock: \(tray.frame)")
-            // Text types in its note at once and the tools step aside until the typing ends.
             if tool != "text" {
                 XCTAssertTrue(app.buttons["tool.redact"].isHittable, "The tools stay in reach with \(tool) open")
                 let row = app.buttons["tool.backdrop"].frame.union(app.buttons["tool.crop"].frame)
@@ -91,8 +82,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Landscape Home recent")
     }
 
-    /// The Text tool: opening it adds a note and types in it at once, and its words are typed on the note itself, clear
-    /// of the keyboard.
     func testTextBesideTheImage() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -119,8 +108,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Text")
     }
 
-    /// One-thumb on an iPad: with a tool open the picture is not covered by a sheet or pushed aside by a side panel.
-    /// The canvas stays in reach, the tray sits in the dock over its lower part, and the tools and Copy stay in reach.
     func testOneThumbHasNoSheet() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -153,7 +140,6 @@ final class IPadTests: XCTestCase {
         let gradient = app.buttons["gradient.0"]
         XCTAssertTrue(gradient.waitForExistence(timeout: 5))
         XCTAssertTrue(gradient.isSelected, "The Backdrop tool applies the first gradient")
-        // The sliders are behind the tray's More, and the tray scrolls to the shadow's row.
         app.expandOptions("backdrop.advanced")
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
@@ -180,7 +166,6 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(app.buttons["home.photos"].waitForExistence(timeout: 10), "Copy goes back to Home")
     }
 
-    /// The bundled wallpapers in the Backdrop row, the first one applied.
     func testStoreBackdrop() {
         let app = launchFixture()
         XCTAssertTrue(app.openTool("backdrop"))
@@ -196,7 +181,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store backdrop")
     }
 
-    /// A box drawn over a line of text, with its options in the tray.
     func testStoreRedact() throws {
         let app = launchFixture()
         drag(app, in: try imageFrame(app), from: CGVector(dx: 0.02, dy: 0.155), to: CGVector(dx: 0.62, dy: 0.215))
@@ -206,7 +190,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store redact")
     }
 
-    /// Two arrows, one bent, with the picked one's options in the tray.
     func testStoreArrow() {
         let app = launchFixture()
         XCTAssertTrue(app.openTool("arrow"))
@@ -223,7 +206,6 @@ final class IPadTests: XCTestCase {
         app.buttons["arrow.style.bold"].tap()
         app.buttons["arrow.tint.coral"].tap()
         XCTAssertTrue(app.closeTool("arrow"))
-        // A tap on the arrow with no tool open picks it, and its options fill the tray.
         second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let delete = app.buttons["arrow.delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked arrow shows its options in the tray")
@@ -233,7 +215,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store arrow")
     }
 
-    /// A note typed with the Text tool, with its options in the tray.
     func testStoreText() {
         let app = launchFixture()
         XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing")
@@ -255,7 +236,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store text")
     }
 
-    /// A pen line and a marker highlight, with Draw's palette in the tray.
     func testStoreDraw() {
         let app = launchFixture()
         XCTAssertTrue(app.openTool("draw"))
@@ -270,7 +250,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store draw")
     }
 
-    /// Home with nothing in Recent: every way to open an image.
     func testStoreOpen() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest", "-appearance", "light"]
@@ -292,14 +271,12 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store open")
     }
 
-    /// A screenshot with an email opens with the email hidden.
     func testStoreHidden() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-fixturePrivate", "-uitest"]
         app.launch()
         let toast = app.staticTexts["Hid 1 private detail"]
         XCTAssertTrue(toast.waitForExistence(timeout: 40), "Opening should hide the email")
-        // Wait until the toast has finished sliding in.
         var frame = toast.frame
         for _ in 0..<10 {
             Thread.sleep(forTimeInterval: 0.15)
@@ -309,7 +286,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store hidden")
     }
 
-    /// The editor in dark.
     func testStoreDark() {
         let app = launchFixture(appearance: "dark")
         XCTAssertTrue(app.buttons["export.copy"].isHittable)
@@ -321,8 +297,6 @@ final class IPadTests: XCTestCase {
         attachScreenshot("iPad Store dark")
     }
 
-    /// Several screenshots on an iPad: the strip is in the tray and its layout controls sit above the dock, in light
-    /// and dark.
     func testSeveralScreenshots() {
         let app = XCUIApplication()
         for appearance in ["light", "dark"] {
@@ -344,8 +318,6 @@ final class IPadTests: XCTestCase {
         }
     }
 
-    /// Opens the fixture in the editor and waits until the scan on open is done: Find private in the Hide tray is
-    /// idle again. Then the tray at rest.
     private func launchFixture(appearance: String = "light") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest", "-appearance", appearance]
@@ -360,7 +332,6 @@ final class IPadTests: XCTestCase {
         return app
     }
 
-    /// How many pixels in the middle of the screen, where the Copied confirmation sits, are its coral check.
     private func coralPixels(in image: UIImage) -> Int {
         guard let screen = image.cgImage else { return 0 }
         let (width, height) = (screen.width / 3, screen.height / 3)
@@ -398,7 +369,6 @@ final class IPadTests: XCTestCase {
             x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
     }
 
-    /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         func point(_ fraction: CGVector) -> XCUICoordinate {

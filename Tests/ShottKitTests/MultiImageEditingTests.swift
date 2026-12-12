@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import Shott
 
-/// The editor with several screenshots: the tools act on the active one only.
 @MainActor
 struct MultiImageEditingTests {
     private func shot(_ width: Int, _ height: Int) -> ShotImage {
@@ -32,7 +31,6 @@ struct MultiImageEditingTests {
         #expect(model.document.images[1].arrows.count == 1)
     }
 
-    /// Picking another screenshot is not an edit: it lets go of the pick and adds no undo step.
     @Test func activatingLetsGoOfThePickAndAddsNoUndoStep() throws {
         let images = [shot(100, 200), shot(100, 200)]
         let model = try makeModel(images)
@@ -54,7 +52,6 @@ struct MultiImageEditingTests {
         #expect(model.document.activeImageID == images[0].id)
     }
 
-    /// A turn turns the active screenshot and leaves the others as they were.
     @Test func aTurnTurnsTheActiveScreenshotOnly() throws {
         let images = [shot(100, 200), shot(60, 120)]
         let model = try makeModel(images)
@@ -65,7 +62,6 @@ struct MultiImageEditingTests {
         #expect(model.document.images[1].orientedSize == PixelSize(width: 120, height: 60))
     }
 
-    /// A drag on the backdrop moves the whole group: the screenshots keep their places relative to each other.
     @Test func theGroupMovesAsOne() {
         var doc = ShotDocument(
             images: [shot(100, 100), shot(100, 100)], backdrop: Backdrop(padding: 1, aspect: .square),
@@ -79,7 +75,6 @@ struct MultiImageEditingTests {
         #expect(after.placements[1].cardRect.minX - after.placements[0].cardRect.minX == 100)
     }
 
-    /// A hold maps through the screenshot under the finger: a canvas point and its image point map to each other.
     @Test func pointsMapBetweenTheCanvasAndEachScreenshot() {
         var second = shot(200, 400)
         second.crop = PixelRect(x: 20, y: 40, width: 100, height: 200)
@@ -169,7 +164,6 @@ struct MultiImageEditingTests {
         #expect(model.selectedRedactionID == nil, "The pick belongs to a screenshot that is no longer active")
     }
 
-    /// Back, a Recent switch and the background all wait on settle: every queued look must be done by then.
     @Test func settleWaitsForEveryScreenshotsLook() async throws {
         let lines = ["Mail jane@example.com"]
         let images = [textShot(lines), textShot(lines), textShot(lines)]
@@ -182,7 +176,6 @@ struct MultiImageEditingTests {
         #expect(await looking.value == 3)
     }
 
-    /// A hold is resolved against the canvas when it ends, so the screenshot made active since cannot skew it.
     @Test func aHoldResolvesToTheScreenshotUnderTheCanvasPoint() {
         let doc = ShotDocument(
             images: [shot(100, 200), shot(100, 200)], backdrop: Backdrop(), arrangement: Arrangement(gap: 0.3))
@@ -199,8 +192,6 @@ struct MultiImageEditingTests {
         #expect(off?.imageID == doc.images[0].id, "Off every card, the active screenshot reads it")
     }
 
-    /// The canvas lays the ring and the overlays out from the document the shown preview was rendered from. While a
-    /// layout change renders, that is still the old layout, so they stay on the picture on screen; then it catches up.
     @Test func thePreviewKeepsTheDocumentItWasRenderedFrom() async throws {
         let model = try makeModel([shot(100, 200), shot(100, 200)])
         #expect(await previewCatchesUp(model), "The first render never finished")
@@ -222,7 +213,6 @@ struct MultiImageEditingTests {
         return false
     }
 
-    /// A screenshot taken out of a saved edit takes its pixels with it.
     @Test func aSaveRemovesThePixelsOfADeletedScreenshot() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(
             path: "shott-multi-save-\(UUID().uuidString)", directoryHint: .isDirectory)

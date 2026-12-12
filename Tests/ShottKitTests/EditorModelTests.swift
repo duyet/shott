@@ -56,8 +56,6 @@ struct EditorModelTests {
         #expect(EditorTool.allCases == [.backdrop, .draw, .arrow, .text, .redact, .crop])
     }
 
-    /// A tap on a tool in the bar opens it, and a tap on the open tool closes it. On iPad the bar stays while a panel
-    /// is open, so this is how a tool is put away there without Done.
     @Test func aTapOnTheOpenToolClosesIt() throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults())
         model.toggle(.crop)
@@ -83,7 +81,6 @@ struct EditorModelTests {
         #expect(inUse() == [.crop])
         model.undo()
 
-        // A turn alone leaves the crop covering the whole picture, and Rotate belongs to the Crop tool.
         model.rotateClockwise()
         #expect(inUse() == [.crop])
         model.undo()
@@ -116,7 +113,6 @@ struct EditorModelTests {
         #expect(inUse() == [])
     }
 
-    /// The last pick is the default: no star to press, and opening the panel alone picks nothing.
     @Test func aNewScreenshotOpensWithTheLastBackdropPicked() throws {
         let defaults = try makeDefaults()
         let first = EditorModel(source: try makeSource(), defaults: defaults)
@@ -185,7 +181,6 @@ struct EditorModelTests {
         #expect(next.document.backdrop?.shadow == 0.9)
     }
 
-    /// Remove is a choice too: new screenshots open bare until a backdrop is picked again.
     @Test func removingTheBackdropIsRememberedUntilOneIsPickedAgain() throws {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults)
@@ -239,7 +234,6 @@ struct EditorModelTests {
         #expect(noBackdrop.document.backdrop == nil, "A Recent without a backdrop does not gain the remembered one")
     }
 
-    /// The photo store keeps a dozen. The remembered photo is named to keep, so newer picks cannot push it out.
     @Test func theRememberedPhotoIsNotEvicted() throws {
         let defaults = try makeDefaults()
         let root = FileManager.default.temporaryDirectory.appending(
@@ -274,7 +268,6 @@ struct EditorModelTests {
         return try Exporter.jpegData(#require(context?.makeImage()))
     }
 
-    /// Deleting the photo the remembered backdrop names must not leave the next new screenshot on a missing image.
     @Test func deletingTheRememberedPhotoForgetsItButKeepsTheSliders() throws {
         let defaults = try makeDefaults()
         let root = FileManager.default.temporaryDirectory.appending(
@@ -292,7 +285,6 @@ struct EditorModelTests {
         }
         #expect(EditorModel.defaultPhotoIDs(in: defaults) == [doomed])
 
-        // A second edit, whose backdrop is another photo, is not changed by the delete.
         let second = EditorModel(source: try makeSource(), defaults: defaults)
         second.open(.backdrop)
         second.apply { $0.backdrop?.fill = .photo(photoID: other, blur: 0) }
@@ -369,14 +361,12 @@ struct EditorModelTests {
         #expect(model.cropAspect == .free)
     }
 
-    /// New boxes blur the words in them by default, so the rest of the screenshot stays as it was.
     @Test func newBoxesBlurTextByDefault() throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(model.redactStyle == .blur)
         #expect(model.redactScope == .text)
     }
 
-    /// A text box over a spot with no words still hides what it was drawn over, so a drag never silently does nothing.
     @Test func aTextBoxWithNoWordsCoversTheWholeBox() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.redact(PixelRect(x: 4, y: 4, width: 20, height: 20))
@@ -399,7 +389,6 @@ struct EditorModelTests {
         model.undo()
         #expect(model.document.activeImage.redactions.first?.style == .blur)
 
-        // The next editor starts with the choices made last.
         let next = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
         #expect(next.redactStyle == .erase)
         #expect(next.redactScope == .area)
@@ -422,7 +411,6 @@ struct EditorModelTests {
         #expect(next.redactTint == .coral)
     }
 
-    /// A color from the fuller set works like a preset: it recolors the picked box and the next editor starts on it.
     @Test func aCustomColorRecolorsTheBoxAndIsRemembered() async throws {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
@@ -436,7 +424,6 @@ struct EditorModelTests {
         #expect(next.redactTint == .custom(rgb: 0x902CF5))
     }
 
-    /// Add a box puts one in the middle of the image, so a box can be made without a drag.
     @Test func theBoxButtonAddsAPickedBoxInsideTheImage() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.addRedactionBox()
@@ -449,8 +436,6 @@ struct EditorModelTests {
         #expect(model.document.activeImage.redactions.isEmpty)
     }
 
-    /// A box added exactly over another hides it, so the user would see one box where there are two. Each add steps
-    /// down and to the right by the same visible amount, and stays inside the image.
     @Test func eachAddedBoxSitsOffsetFromThePreviousOne() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.area)
@@ -474,7 +459,6 @@ struct EditorModelTests {
         #expect(model.document.activeImage.redactions.count == 3)
     }
 
-    /// A text box shrinks to its words, so what matters is the area it was added over, not the outline it ended with.
     @Test func aTextBoxAddedOverAnotherTextBoxIsOffsetToo() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.text)
@@ -484,7 +468,6 @@ struct EditorModelTests {
         #expect(drawn.count == 2 && drawn[0] != drawn[1])
     }
 
-    /// A quarter turn keeps the box on the same pixels of the picture, in the new frame. Four turns is the original.
     @Test func aQuarterTurnMovesTheBoxWithThePicture() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         await model.chooseRedactScope(.area)
@@ -676,7 +659,6 @@ struct EditorModelTests {
         #expect(secondID != firstID)
         #expect(await recents.list().count == 2)
 
-        // Switching back finds the edit that was just kept.
         let back = try #require(await next.switched(to: secondID))
         #expect(back.recentID == secondID)
     }
@@ -692,8 +674,6 @@ struct EditorModelTests {
         #expect(await model.switched(to: ownID) == nil)
     }
 
-    /// Leaving the editor in any way keeps an edit with changes. An untouched screenshot leaves no Recent behind,
-    /// and keeping the same edit twice writes it once.
     @Test func leavingKeepsAnEditWithChangesAndWritesItOnce() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
@@ -733,7 +713,6 @@ struct EditorModelTests {
         #expect(try await recents.load(id).activeImage.redactions.count == 1)
     }
 
-    /// Copy and Save keep the edit even before a change: the core loop on a new screenshot is open, then Copy.
     @Test func copyingAnUntouchedScreenshotKeepsItInRecent() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
@@ -742,7 +721,6 @@ struct EditorModelTests {
         #expect(model.recentID != nil)
     }
 
-    /// Waiting for a box must not make an untouched screenshot leave a Recent behind when the work adds nothing.
     @Test func leavingAfterWorkThatAddedNothingKeepsNothing() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
@@ -756,8 +734,6 @@ struct EditorModelTests {
 
     // MARK: Settings
 
-    /// Copy is the core loop's last tap. Out of the box it only copies and goes back to Home. Saving to Photos and
-    /// staying in the editor are choices the user makes in Settings.
     @Test func copyOnlyCopiesAndGoesHomeUntilSettingsSayOtherwise() throws {
         let defaults = try makeDefaults()
         #expect(!EditorModel.copySavesToPhotos(in: defaults))
@@ -768,7 +744,6 @@ struct EditorModelTests {
         #expect(EditorModel.copyKeepsEditing(in: defaults))
     }
 
-    /// Reset is the way out of choices that pile up: the next screenshot opens like on a new install.
     @Test func resetStartsTheNextEditorLikeANewInstall() async throws {
         let defaults = try makeDefaults()
         let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
@@ -813,7 +788,6 @@ struct EditorModelTests {
         #expect(!EditorModel.autoHides(in: defaults))
     }
 
-    /// The email is hidden as one undo step with the current style, and a second pass adds nothing over it.
     @Test func privateDetailsAreHiddenAsOneUndoStepAndNotTwice() async throws {
         let image = Fixtures.text(
             ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
@@ -835,7 +809,6 @@ struct EditorModelTests {
         #expect(!model.canUndo)
     }
 
-    /// A screenshot with nothing private opens untouched, so closing it right away keeps nothing in Recent.
     @Test func nothingPrivateLeavesTheEditUntouched() async throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(await model.hidePrivateDetails() == 0)
@@ -846,7 +819,6 @@ struct EditorModelTests {
         #expect(!model.isScanning)
     }
 
-    /// A box drawn loosely around a line fits the words it hides.
     @Test func aTextBoxFitsTheWordsItHides() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
@@ -879,8 +851,6 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
-    /// The core loop is meant to take five taps or fewer. The count comes from what the editor saw, and Shott's own
-    /// steps (the backdrop a tool opens with, the look on open) are not the user's taps.
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)
@@ -903,7 +873,6 @@ struct EditorModelTests {
         #expect(analytics.queue.last?.properties["taps"] == "0")
     }
 
-    /// Opening Text puts a note on the picture itself, which is not one of the user's taps.
     @Test func theNoteTheTextToolOpensWithIsNotATap() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)
@@ -934,7 +903,6 @@ struct EditorModelTests {
         #expect(tight.notice == nil, "A box drawn on the words it found has nothing to warn about")
     }
 
-    /// The warning says to choose Area, so Area has to hide what was drawn, not the outline the box shrank to.
     @Test func areaHidesTheBoxTheUserDrewNotTheShrunkenOutline() async throws {
         let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 300, fontSize: 72)
         let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
@@ -1007,7 +975,6 @@ struct EditorModelTests {
         let png = try await model.exportPNG()
         await placing.value
         #expect(model.document.activeImage.redactions.count == 1)
-        // The export is the finished document, box and all, not the picture from before the box landed.
         let finished = try Exporter.pngData(Renderer.render(model.document))
         #expect(png == finished, "The export has the box burned in")
     }
@@ -1018,7 +985,6 @@ struct EditorModelTests {
         let image = Fixtures.text(["Mail jane@example.com"], width: 900, height: 300, fontSize: 72)
         let whole = PixelRect(x: 0, y: 0, width: 900, height: 300)
 
-        // The box with no turn, for where the words are.
         let still = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
         await still.redact(whole)
         let before = try #require(still.document.activeImage.redactions.last)
@@ -1040,7 +1006,6 @@ struct EditorModelTests {
             "The box is where the words are after the turn, not in the old frame")
     }
 
-    /// Copy reports when the edit could not be kept in Recent, so it is never dropped without a word.
     @Test func aFailedRecentSaveIsReported() async throws {
         let unusable = RecentStore(directory: URL(fileURLWithPath: "/dev/null/recents"))
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: unusable)
@@ -1066,8 +1031,6 @@ struct EditorModelTests {
         #expect(kept.activeImage.redactions.count == 1)
     }
 
-    /// Copy keeps the edit while Back, or the app going to the background, keeps it too. Two saves of an edit that
-    /// had no Recent yet each made one, with a second copy of the screenshot.
     @Test func twoSavesAtOnceKeepOneRecent() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
@@ -1092,8 +1055,6 @@ struct EditorModelTests {
         #expect(model.recognized == nil)
     }
 
-    /// Copy closes the editor a second later, and Back can be tapped in that second. Both end in the same close,
-    /// which must run once.
     @Test func anEditClosesOnce() throws {
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: makeRecents())
         #expect(model.trackClosed())

@@ -1,9 +1,6 @@
 import CoreGraphics
 
-/// Draws free strokes with CoreGraphics. Preview and export both get them from `Renderer.render`, so they cannot
-/// drift.
 enum StrokeRenderer {
-    /// How much of a marker's color covers what is under it.
     static let markerAlpha: CGFloat = 0.4
 
     /// One stroke in the context's own space, y down, through `points` already placed in that space. A pen is opaque

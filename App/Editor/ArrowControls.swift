@@ -14,10 +14,8 @@ extension ArrowStyle: Identifiable {
 }
 
 extension RedactTint {
-    /// The colors an arrow offers first: the accent, a marker yellow, blue, black and white.
     static let arrowPresets: [RedactTint] = [.coral, .custom(rgb: 0xF5CD2C), .blue, .ink, .white]
 
-    /// The arrow colors, with any other picked color as one more dot.
     var arrowSwatches: [RedactTint] {
         RedactTint.arrowPresets.contains(self) ? RedactTint.arrowPresets : RedactTint.arrowPresets + [self]
     }
@@ -26,15 +24,12 @@ extension RedactTint {
     /// Auto, a custom color and More colors, within seven 44 point targets.
     static let arrowEdgePresets: [RedactTint] = [.custom(rgb: 0xFFFFFF), .ink, .coral, .custom(rgb: 0xF5CD2C)]
 
-    /// The edge colors, with any other picked edge as one more dot.
     static func arrowEdgeSwatches(_ edge: RedactTint?) -> [RedactTint] {
         guard let edge, !arrowEdgePresets.contains(edge) else { return arrowEdgePresets }
         return arrowEdgePresets + [edge]
     }
 }
 
-/// A small arrow in one color, built by `ArrowGeometry`, so a style button shows the shape the picture gets.
-/// `progress` below 1 stops the arrow short, for the demo that draws it.
 struct ArrowGlyph: View {
     let style: ArrowStyle
     let color: Color
@@ -59,8 +54,6 @@ struct ArrowGlyph: View {
     }
 }
 
-/// The four styles as one row of small buttons, each a drawing of its arrow. The current one is filled ink. A tap
-/// applies a style to the picked arrow, and to new arrows after it.
 struct ArrowStyleRow: View {
     let model: EditorModel
     let current: ArrowStyle
@@ -86,8 +79,6 @@ struct ArrowStyleRow: View {
     }
 }
 
-/// Thin to thick, with a thin and a thick mark at its ends, so it needs no words. A drag on a picked arrow is one
-/// undo step, the same way a backdrop slider is.
 struct ArrowWidthSlider: View {
     let model: EditorModel
 
@@ -128,7 +119,6 @@ struct ArrowWidthSlider: View {
     }
 }
 
-/// A round Delete, or Remove, in the dock's tray.
 struct BarDeleteButton: View {
     let identifier: String
     var label = "Delete"
@@ -144,8 +134,6 @@ struct BarDeleteButton: View {
     }
 }
 
-/// The edge under an arrow's color: Auto, which picks white or ink to contrast with the color, then the edge colors
-/// and More colors. A tap on a color sets the picked arrow's edge, and new arrows' after it.
 struct ArrowEdgeRow: View {
     let model: EditorModel
     let current: RedactTint?
@@ -165,7 +153,6 @@ struct ArrowEdgeRow: View {
         .accessibilityLabel("Edge")
     }
 
-    /// One target wide: "Edge" over "Auto", filled ink while the edge is automatic.
     private var autoButton: some View {
         let isSelected = current == nil
         return Button {
@@ -191,14 +178,10 @@ struct ArrowEdgeRow: View {
     }
 }
 
-/// How an arrow looks, as the rows of the dock's tray: the four styles, then the colors. `showsMore` gives the rows
-/// behind the tray's More: the edge and the width. A hold on a color, or the More colors dot, swaps the rows for the
-/// fuller set of colors, for the arrow or for its edge, until one is picked or Fewer colors is tapped.
 struct ArrowStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool
     var showsMore = false
-    /// Whether the fuller set of colors picks the edge rather than the arrow's color.
     @State private var picksEdge = false
 
     var body: some View {

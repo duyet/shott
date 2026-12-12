@@ -13,8 +13,6 @@ struct RedactTintTests {
         return try JSONDecoder().decode(Redaction.self, from: JSONSerialization.data(withJSONObject: saved))
     }
 
-    /// Recents saved before custom colors hold a preset by its name. They must open with the same color, and a
-    /// preset must still be saved that way, so an older build can open a newer edit.
     @Test(arguments: [("gray", RedactTint.gray), ("ink", .ink), ("white", .white), ("coral", .coral), ("blue", .blue)])
     func aPresetIsSavedByItsName(name: String, tint: RedactTint) throws {
         #expect(try decode(tint: name).tint == tint)
@@ -38,13 +36,11 @@ struct RedactTintTests {
         for style in RedactStyle.allCases where style != .erase { #expect(style.clearTint == nil) }
     }
 
-    /// A tint that is neither a preset nor a color must not open as some other color without a word.
     @Test(arguments: ["teal", "#12345", "#GGGGGG", "#+12345", ""])
     func anUnknownTintFailsToDecode(name: String) {
         #expect(throws: DecodingError.self) { _ = try decode(tint: name) }
     }
 
-    /// The picked custom color is the color that lands in the exported pixels.
     @Test func aCustomColorIsTheColorOfTheBar() throws {
         let image = Fixtures.noise(width: 40, height: 30)
         let rect = PixelRect(x: 5, y: 5, width: 20, height: 10)
@@ -54,8 +50,6 @@ struct RedactTintTests {
         #expect(Array(out[i..<(i + 3)]) == [0x2C, 0xF5, 0xE4])
     }
 
-    /// Every color in the fuller set is its own color with its own name, so a tap picks one dot and VoiceOver can
-    /// tell them apart.
     @Test func theFullerSetOfColorsHasNoDuplicates() {
         let swatches = RedactPalette.rows.joined()
         #expect(RedactPalette.rows.count == 5)

@@ -50,7 +50,6 @@ enum TextFinder {
         try await scan(in: image).sensitive
     }
 
-    /// The private details and every word of the whole image, from one Vision pass, in pixels, origin top-left.
     static func scan(in image: CGImage) async throws -> TextScan {
         let region = try Region(image, PixelRect(x: 0, y: 0, width: image.width, height: image.height))
         return try await Task.detached(priority: .userInitiated) {
@@ -69,7 +68,6 @@ enum TextFinder {
         }.value
     }
 
-    /// QR payloads first, then the region's text as one string (blank line between distant lines).
     static func recognize(in image: CGImage, rect: PixelRect) async throws -> [RecognizedItem] {
         let region = try Region(image, rect)
         return try await Task.detached(priority: .userInitiated) {

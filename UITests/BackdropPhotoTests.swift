@@ -6,7 +6,6 @@ final class BackdropPhotoTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// A long press on a picked photo in Backdrop > Image offers Delete Photo, and choosing it removes the tile.
     func testHoldingAPickedPhotoDeletesIt() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-fixturePhoto", "-uitest"]

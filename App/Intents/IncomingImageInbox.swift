@@ -1,7 +1,6 @@
 import CoreGraphics
 import Observation
 
-/// Hands an image from an entry point such as the App Intent to whichever screen opens the editor.
 @MainActor
 @Observable
 final class IncomingImageInbox {
