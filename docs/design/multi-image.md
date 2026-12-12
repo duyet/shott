@@ -37,6 +37,41 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - Marks need nothing: the preview and the export place them through the same `Placement`.
 - VoiceOver: with Backdrop open each screenshot is an element with Move left, right, up and down.
 
+## Resizing and turning one screenshot (TestFlight feedback #52)
+
+"Should be able to resize or move if have more than one image. Add a guide or handles to resize, rotate or move it."
+
+- Storage: `ShotImage.scale` (1 is the size the arrangement gives it) and `ShotImage.rotation` (clockwise radians, over
+  the arrangement's tilt), beside `offset` in `Models.swift`. Older edits have neither and decode as 1 and 0.
+- Layout: `Layout.composition` arranges and sizes the canvas as before, then turns each card by its rotation and scales
+  it about its center (`Layout.adjusted`), then moves it by its offset. The result is the card's `Placement`, so the
+  renderer, the marks (`Renderer.canvasPoint`, `MarkLayer`), the hidden areas (burned into the card), the hit tests
+  (`Placement.contains`, `imagePoint`) and the overlays (`imageFrame` and the one `rotationEffect` in
+  `drawingOverlays`) all follow with no case of their own. A screenshot at scale 1 and no turn is skipped, so an edit
+  nobody resized renders as it did (`ImageTransformTests`, `GoldenRenderTests`).
+- The canvas keeps its size. A scale is held between a quarter (`Layout.minImageScale`) and the size at which the
+  card, as turned, still fits on the canvas (`Layout.held(_:fitting:on:)`), and a card that would run past an edge is
+  slid back onto it, so the canvas never cuts a card. In a tight canvas (no backdrop) a turned card gets smaller until
+  it is upright again; it keeps its stored scale for that. The resize stores the held scale (`Layout.heldScale`), so
+  the next one starts where the card is, and it snaps onto 1 within 3%.
+- Turning is free. Within 4 degrees of a quarter turn it snaps onto it with a light tap (`Layout.snappedRotation`).
+- Handles (`ImageHandlesOverlay`, `ImageHandleGeometry`): with two or more screenshots, no tool open or Backdrop open,
+  nothing picked and the picture not zoomed in, the active screenshot shows a size dot on each corner, a turn knob on a
+  stem off the middle of its top edge, and a move grip on the middle of its bottom edge. Each turns with the card. A
+  drag on a dot resizes it about its center, a drag on the knob turns it around its center, a drag on the grip moves
+  it. Each drag is one undo step. Only the handles take touches.
+- Why a grip and not the card: with no tool open a drag on the picture hides an area, and that stays (see "Moving one
+  screenshot"). In Backdrop a drag on the card already moves it, so there the grip is left out.
+- A touch on a handle that lies over another screenshot keeps the active one (`EditorCanvas.activateImage`).
+- Known limit: with no backdrop a card's top edge is the canvas's, so the turn knob sits in the margin above the
+  picture and can be cut by the edge of the canvas area. A backdrop's padding gives it room.
+- Reset: the strip's menu and the hold menu (`hold.resetImage`) put one screenshot back at its arranged place, size
+  and angle (`EditorModel.resetImage`), shown only when it was moved, resized or turned. Reset positions in the layout
+  controls puts every screenshot back. Each is one undo step.
+- A replacement takes the old picture's place, size and turn; the last screenshot left after a delete drops them.
+- VoiceOver: the dots are "Size" (swipe up or down for 10% more or less), the knob is "Turn" (15 degrees a swipe), and
+  the grip is "Move" with Move left, right, up and down.
+
 ## Current rules
 
 Where an older section above disagrees, this section wins.
@@ -47,7 +82,11 @@ Where an older section above disagrees, this section wins.
 - Duplicate copies the edit's files (`RecentStore.duplicate`). A screenshot not edited since it was opened at a smaller size keeps its stored geometry and `sourceSizes`, so reopening it in the app and the extension never rescales it again.
 - The layout button at the start of `ImageStrip` opens `LayoutControls` (row, column, grid, cascade, gap, align, Same size) in a card above the dock. Backdrop's More shows the same controls. The active screenshot has a coral ring on the canvas, and a touch on another makes it active.
 - With Backdrop open, a drag that starts on one screenshot of several moves that one alone, and a drag that starts on the backdrop slides them all (`BackdropMoveOverlay`). It lives in Backdrop because a drag on the picture draws a box, a line or an arrow everywhere else. Reset positions puts every screenshot back (`EditorModel.resetImagePositions`).
-- `ShotImage.offset` is applied after the arrangement. With every offset at zero the layout is what it was, and one screenshot ignores it.
+- `ShotImage.offset`, `scale` and `rotation` are applied after the arrangement: turn and scale about the card's
+  center, then the move. With every offset at zero, scale at 1 and rotation at 0 the layout is what it was, and one
+  screenshot ignores all three.
+- With two or more screenshots and no tool open (or Backdrop open), the active one shows handles to resize, turn and
+  move it (see "Resizing and turning one screenshot"). Reset in the strip's menu or the hold menu puts it back.
 
 ## v1 limits (told to the owner)
 - Arrows and text belong to one image, so an arrow cannot point from screen 1 to screen 2.

@@ -106,6 +106,9 @@ struct ImageStrip: View {
             }
             .contextMenu {
                 Button("Replace", systemImage: "photo.badge.arrow.down") { replacing = image.id }
+                if image.isAdjusted {
+                    Button("Reset", systemImage: "arrow.counterclockwise") { model.resetImage(image.id) }
+                }
                 if model.canAddImages {
                     Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateImage(image.id) }
                 }

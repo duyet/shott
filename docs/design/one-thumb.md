@@ -128,6 +128,7 @@ Hide, opens a small menu at the finger (`EditorModel.openHoldMenu`, `HoldMenuVie
 | Hide area | `hold.hideArea` | Adds a box around the spot, inside the picture, picked. |
 | Crop | `hold.crop` | Opens Crop. |
 | Copy words | `hold.copyWords` | Copies the words around the spot (`copyText(atCanvas:)`), as the hold itself did before. |
+| Reset | `hold.resetImage` | On a screenshot of several moved, resized or turned by itself: puts it back at its arranged place, size and angle (`EditorModel.resetImage`). One undo step. |
 
 - Bring to front and Send to back show only when the hold is on a line, an arrow or a note of the screenshot, and
   each only when it would change the order: a mark already on top has no Bring to front, one at the bottom no Send to

@@ -181,6 +181,24 @@ struct EditorCanvas: View {
     /// own, so the picture's modifier chain stays short enough to type-check.
     @ViewBuilder
     private func toolOverlay(fitted: CGSize) -> some View {
+        ZStack {
+            toolMarks(fitted: fitted)
+            if showsImageHandles, let active = activePlacement(fitted: fitted) {
+                ImageHandlesOverlay(
+                    model: model, placement: active.placement, k: active.scale, fitted: fitted, zoom: zoom)
+            }
+        }
+    }
+
+    /// The handles that resize, turn and move the active screenshot of several (`ImageHandlesOverlay`): with no tool
+    /// open or in Backdrop, while nothing is picked or typed in and the picture is not zoomed in.
+    private var showsImageHandles: Bool {
+        model.document.images.count > 1 && !model.isCropping && (model.panel == nil || model.panel == .backdrop)
+            && model.selection == nil && !model.isEditingText && model.holdMenu == nil && zoom <= 1
+    }
+
+    @ViewBuilder
+    private func toolMarks(fitted: CGSize) -> some View {
         if model.isCropping {
             CropOverlay(model: model, displaySize: fitted)
         } else if model.panel == .backdrop, model.document.backdrop != nil {
@@ -263,6 +281,8 @@ struct EditorCanvas: View {
     /// that lies over another one keeps the active one, so the mark can be picked and moved.
     private func activateImage(at point: CGPoint, fitted: CGSize) {
         guard model.document.images.count > 1, !model.isCropping else { return }
+        // A handle of the active screenshot can lie over another one, and its drag acts on the active one.
+        if showsImageHandles, isOnImageHandle(point, fitted: fitted) { return }
         let composition = shownComposition
         let k = CGFloat(composition.size.width) / max(fitted.width, 1)
         let canvasPoint = CGPoint(x: point.x * k, y: point.y * k)
@@ -276,6 +296,12 @@ struct EditorCanvas: View {
     }
 
     private static let markReach: CGFloat = 14
+
+    private func isOnImageHandle(_ point: CGPoint, fitted: CGSize) -> Bool {
+        guard let active = activePlacement(fitted: fitted) else { return false }
+        let geometry = ImageHandleGeometry(placement: active.placement, k: active.scale, zoom: zoom)
+        return geometry.handle(at: point, among: ImageHandlesOverlay.handles(for: model)) != nil
+    }
 
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
@@ -385,11 +411,26 @@ struct EditorCanvas: View {
         pan = clampedPan(moved, area: area)
     }
 
+    /// The box around a rect of the active screenshot's turned frame on screen, through its placement, so a resized or
+    /// turned screenshot's box is where it is drawn.
     private func boxFrame(_ rect: PixelRect, fitted: CGSize, area: CGSize) -> CGRect {
-        let image = imageFrame(in: fitted)
-        let crop = Layout.effectiveCrop(model.document.activeImage)
-        let local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: crop)
-            .offsetBy(dx: image.minX, dy: image.minY)
+        let composition = shownComposition
+        let k = fitted.width / CGFloat(max(composition.size.width, 1))
+        let local: CGRect
+        if let placement = composition.placement(of: model.document.activeImageID) {
+            let r = rect.cgRect
+            let corners = [
+                CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY),
+                CGPoint(x: r.minX, y: r.maxY),
+            ].map { placement.canvasPoint(of: $0) }
+            let xs = corners.map { $0.x * k }, ys = corners.map { $0.y * k }
+            local = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+        } else {
+            let image = imageFrame(in: fitted)
+            let crop = Layout.effectiveCrop(model.document.activeImage)
+            local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: crop)
+                .offsetBy(dx: image.minX, dy: image.minY)
+        }
         let center = CGPoint(x: area.width / 2, y: area.height / 2)
         func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
             CGPoint(

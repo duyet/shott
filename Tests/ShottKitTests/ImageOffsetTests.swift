@@ -70,11 +70,11 @@ struct ImageOffsetTests {
         doc.updateImage(doc.images[0].id) { $0.offset = ImageOffset(x: 0, y: 0.1) }
         doc.backdrop?.aspect = .story9x16
         let moved = Layout.composition(for: doc)
-        doc.resetImageOffsets()
+        doc.resetImageAdjustments()
         let still = Layout.composition(for: doc)
         let dy = moved.placements[0].cardRect.minY - still.placements[0].cardRect.minY
         #expect(Double(dy) == (0.1 * Double(moved.size.height)).rounded())
-        #expect(!doc.hasMovedImages)
+        #expect(!doc.hasAdjustedImages)
     }
 
     @Test func anOffsetIsHeldOnTheCanvas() {
@@ -136,7 +136,7 @@ struct ImageOffsetTests {
             model.setImageOffset(ImageOffset(x: 0, y: 0.1), of: image.id)
             model.endGesture()
         }
-        #expect(model.document.hasMovedImages)
+        #expect(model.document.hasAdjustedImages)
         model.resetImagePositions()
         #expect(model.document.images.map(\.offset) == [.zero, .zero])
         model.undo()
@@ -164,7 +164,7 @@ struct ImageOffsetTests {
         doc.arrangement = Arrangement(style: .cascade)
         let before = Layout.composition(for: doc)
         doc.updateImage(doc.images[0].id) { $0.offset = ImageOffset(x: 0.1, y: 0) }
-        doc.resetImageOffsets()
+        doc.resetImageAdjustments()
         #expect(Layout.composition(for: doc) == before)
     }
 }

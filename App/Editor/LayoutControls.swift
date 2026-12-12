@@ -102,7 +102,7 @@ struct LayoutControls: View {
     }
 
     private var resetPositions: some View {
-        let hasMoved = model.document.hasMovedImages
+        let hasMoved = model.document.hasAdjustedImages
         return Button {
             model.resetImagePositions()
         } label: {

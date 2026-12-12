@@ -86,6 +86,66 @@ final class MultiImageFlowTests: XCTestCase {
         }
     }
 
+    /// Issue #52: the active screenshot of several shows handles. A drag on a corner resizes it and a drag on the knob
+    /// turns it, each one undo step, and Reset in the hold menu puts it back at its place, size and angle.
+    func testResizeAndTurnTheActiveScreenshot() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixtureSeveral", "-uitest"]
+        app.launch()
+        XCTAssertTrue(element(app, "strip.image.0").waitForExistence(timeout: 15), "Three screenshots show a strip")
+        waitForTheScanOnOpen(app)
+
+        // On a backdrop, in a grid, the second screenshot sits in the top row, clear of the dock, with room to turn.
+        XCTAssertTrue(app.openTool("backdrop"))
+        app.tapSwatch("gradient.2")
+        XCTAssertTrue(app.closeTool("backdrop"))
+        app.buttons["strip.layout"].tap()
+        let grid = app.buttons["layout.style.grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        grid.tap()
+        app.buttons["strip.layout"].tap()
+        XCTAssertTrue(grid.waitForNonExistence(timeout: 5))
+        let second = element(app, "strip.image.1")
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+
+        let size = element(app, "image.resize.topTrailing")
+        XCTAssertTrue(size.waitForExistence(timeout: 5), "The active screenshot of several shows its handles")
+        XCTAssertEqual(size.value as? String, "100 percent")
+        let corner = size.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        corner.press(forDuration: 0.1, thenDragTo: corner.withOffset(CGVector(dx: -30, dy: 30)))
+        let isResized = expectation(for: NSPredicate(format: "value != %@", "100 percent"), evaluatedWith: size)
+        wait(for: [isResized], timeout: 5)
+        attachScreenshot("Multi-image resized", app)
+
+        let turn = element(app, "image.rotate")
+        XCTAssertTrue(turn.waitForExistence(timeout: 5), "A knob turns the screenshot")
+        XCTAssertEqual(turn.value as? String, "0 degrees")
+        let knob = turn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        knob.press(forDuration: 0.1, thenDragTo: knob.withOffset(CGVector(dx: 60, dy: 20)))
+        let isTurned = expectation(for: NSPredicate(format: "value != %@", "0 degrees"), evaluatedWith: turn)
+        wait(for: [isTurned], timeout: 5)
+        attachScreenshot("Multi-image rotated", app)
+
+        app.buttons["editor.undo"].tap()
+        let isUpright = expectation(for: NSPredicate(format: "value == %@", "0 degrees"), evaluatedWith: turn)
+        wait(for: [isUpright], timeout: 5)
+        XCTAssertNotEqual(size.value as? String, "100 percent", "Undo takes back the turn alone")
+
+        // A hold on the middle of the card, between its corner dots, opens the menu there.
+        let topLeading = element(app, "image.resize.topLeading").frame
+        let bottomTrailing = element(app, "image.resize.bottomTrailing").frame
+        let center = CGVector(
+            dx: (topLeading.midX + bottomTrailing.midX) / 2, dy: (topLeading.midY + bottomTrailing.midY) / 2)
+        let middle = app.coordinate(withNormalizedOffset: .zero).withOffset(center)
+        middle.press(forDuration: 1.2)
+        let reset = app.buttons["hold.resetImage"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5), "The hold menu offers Reset on a resized screenshot")
+        reset.tap()
+        let isBack = expectation(for: NSPredicate(format: "value == %@", "100 percent"), evaluatedWith: size)
+        wait(for: [isBack], timeout: 5)
+    }
+
     /// Issue #48: adding another screenshot was two steps away, behind More. Add is the dock's seventh tool. On a
     /// phone half of it shows at the row's edge, and a tap on that half opens the photo picker with no swipe.
     /// The captures also show the Hide tray's Text or Area switch at a phone's width (issue #49).

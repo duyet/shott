@@ -517,7 +517,11 @@ final class EditorModel {
     /// the new one starts bare.
     func replaceImage(_ id: UUID, with source: SourceImage) async {
         var image = ShotImage(source: source)
-        image.offset = document.images.first { $0.id == id }?.offset ?? .zero
+        if let old = document.images.first(where: { $0.id == id }) {
+            image.offset = old.offset
+            image.scale = old.scale
+            image.rotation = old.rotation
+        }
         endGesture()
         selection = nil
         apply { $0.replace(id, with: image) }
@@ -796,7 +800,7 @@ final class EditorModel {
     /// picked from it lands where the finger held.
     struct HoldMenu: Equatable, Identifiable {
         enum Item: String, Identifiable {
-            case bringToFront, sendToBack, arrow, text, pen, hideArea, crop, copyWords
+            case bringToFront, sendToBack, arrow, text, pen, hideArea, crop, copyWords, resetImage
 
             var id: String { rawValue }
 
@@ -810,6 +814,7 @@ final class EditorModel {
                 case .hideArea: "Hide area"
                 case .crop: "Crop"
                 case .copyWords: "Copy words"
+                case .resetImage: "Reset"
                 }
             }
 
@@ -823,6 +828,7 @@ final class EditorModel {
                 case .hideArea: EditorTool.redact.symbol
                 case .crop: EditorTool.crop.symbol
                 case .copyWords: "doc.on.doc"
+                case .resetImage: "arrow.counterclockwise"
                 }
             }
         }
@@ -842,7 +848,7 @@ final class EditorModel {
     /// over another screenshot. A hold over another screenshot of the edit makes that one active first. On a mark the
     /// menu offers Bring to front and Send to back, each only when it would change the order. Copy words is offered
     /// on a word the look found that no box hides, and anywhere on a screenshot no look has read yet, so the words can
-    /// always be copied.
+    /// always be copied. Reset is offered on a screenshot of several moved, resized or turned by itself.
     func openHoldMenu(atCanvas canvasPoint: CGPoint, reach: Double = 0) {
         let composition = Layout.composition(for: document)
         var mark = topMark(atCanvas: canvasPoint, reach: reach, in: composition)
@@ -861,6 +867,7 @@ final class EditorModel {
         if let mark, document.activeImage.canSendToBack(mark) { items.append(.sendToBack) }
         items += [.arrow, .text, .pen, .hideArea, .crop]
         if holdsWord(at: point) { items.append(.copyWords) }
+        if document.images.count > 1, document.activeImage.isAdjusted { items.append(.resetImage) }
         holdMenu = HoldMenu(canvasPoint: canvasPoint, point: point, mark: mark, items: items)
     }
 
@@ -897,6 +904,8 @@ final class EditorModel {
             open(.crop)
         case .copyWords:
             await copyText(atCanvas: menu.canvasPoint)
+        case .resetImage:
+            resetImage(document.activeImageID)
         }
     }
 
@@ -935,10 +944,32 @@ final class EditorModel {
         apply { $0.updateImage(id) { $0.offset = held } }
     }
 
+    /// Resizes a screenshot of several about its card's center, as the canvas lets it have it (`Layout.heldScale`).
+    func setImageScale(_ scale: Double, of id: UUID) {
+        let held = Layout.heldScale(scale, of: id, in: document)
+        apply { $0.updateImage(id) { $0.scale = held } }
+    }
+
+    /// Turns a screenshot of several about its card's center, snapped onto a quarter turn near one
+    /// (`Layout.snappedRotation`).
+    func setImageRotation(_ rotation: Double, of id: UUID) {
+        let snapped = Layout.snappedRotation(rotation)
+        apply { $0.updateImage(id) { $0.rotation = snapped } }
+    }
+
+    /// Puts every screenshot back where the arrangement puts it, at that size and angle, as one undo step.
     func resetImagePositions() {
-        guard document.hasMovedImages else { return }
+        guard document.hasAdjustedImages else { return }
         endGesture()
-        apply { $0.resetImageOffsets() }
+        apply { $0.resetImageAdjustments() }
+    }
+
+    /// Puts one screenshot back where the arrangement puts it, at that size and angle, as one undo step.
+    func resetImage(_ id: UUID) {
+        guard document.images.first(where: { $0.id == id })?.isAdjusted == true else { return }
+        endGesture()
+        holdMenu = nil
+        apply { $0.updateImage(id) { $0.resetAdjustments() } }
     }
 
     func rememberWords(_ boxes: [PixelRect], in imageID: UUID) {

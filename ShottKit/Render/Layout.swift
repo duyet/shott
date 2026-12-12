@@ -7,7 +7,8 @@ struct Placement: Equatable, Sendable {
     var crop: PixelRect
     var imageRect: CGRect
     var cardRect: CGRect
-    /// Clockwise, in radians, about the card's center. Only a cascade tilts its cards.
+    /// Clockwise, in radians, about the card's center: a cascade's tilt plus the screenshot's own turn
+    /// (`ShotImage.rotation`).
     var rotation: Double
 
     var scale: Double { Double(imageRect.width) / Double(max(crop.width, 1)) }
@@ -43,7 +44,7 @@ struct Composition: Equatable, Sendable {
     var size: PixelSize
     var placements: [Placement]
     /// The box around every card where the arrangement puts it, which a drag on the backdrop moves. A screenshot
-    /// moved by itself (`ShotImage.offset`) may sit outside it.
+    /// moved, resized or turned by itself (`ShotImage.offset`, `scale`, `rotation`) may sit outside it.
     var group: CGRect
 
     func placement(at canvasPoint: CGPoint) -> Placement? {
@@ -102,7 +103,8 @@ enum Layout {
     }
 
     /// Every screenshot of the edit laid out by its arrangement on one backdrop. One screenshot is laid out by
-    /// `canvas(for:backdrop:)`, so its pixels never change with the arrangement.
+    /// `canvas(for:backdrop:)`, so its pixels never change with the arrangement, and its own move, size and turn are
+    /// ignored.
     static func composition(for doc: ShotDocument) -> Composition {
         if doc.images.count == 1 {
             let image = doc.images[0]
@@ -163,6 +165,12 @@ enum Layout {
             placements[index].cardRect = placements[index].cardRect.offsetBy(dx: dx, dy: dy)
         }
         let size = PixelSize(width: max(width, 1), height: max(height, 1))
+        // A screenshot's own size and turn, about its card's center, before its move, so the move holds the card as it
+        // is drawn. A screenshot at scale 1 and no turn is skipped, so an edit nobody resized renders as it did.
+        for index in placements.indices where doc.images[index].scale != 1 || doc.images[index].rotation != 0 {
+            placements[index] = adjusted(
+                placements[index], scale: doc.images[index].scale, rotation: doc.images[index].rotation, on: size)
+        }
         // After the arrangement, so the canvas keeps its size and the other screenshots their places. A zero offset
         // touches nothing, so an edit nobody moved renders as it did.
         for index in placements.indices where doc.images[index].offset != .zero {
@@ -202,6 +210,75 @@ enum Layout {
     }
 
     static let offsetSnap = 0.015
+
+    /// A card turned by `rotation` over its arrangement's tilt, then scaled about its center by `scale` as the canvas
+    /// lets it have it (`held(_:fitting:on:)`), and slid back onto the canvas where it would run past an edge.
+    static func adjusted(_ placement: Placement, scale: Double, rotation: Double, on canvas: PixelSize) -> Placement {
+        var turned = placement
+        turned.rotation += rotation
+        let factor = CGFloat(held(scale, fitting: turned, on: canvas))
+        if factor != 1 {
+            let center = CGPoint(x: turned.cardRect.midX, y: turned.cardRect.midY)
+            func scaled(_ rect: CGRect) -> CGRect {
+                CGRect(
+                    x: center.x + (rect.minX - center.x) * factor, y: center.y + (rect.minY - center.y) * factor,
+                    width: rect.width * factor, height: rect.height * factor)
+            }
+            turned.imageRect = scaled(turned.imageRect)
+            turned.cardRect = scaled(turned.cardRect)
+        }
+        // A card grown or turned past an edge of the canvas is slid back onto it, so the canvas never cuts it.
+        let drawn = turned.cardRect.applying(turned.transform)
+        let dx = drawn.minX < 0 ? -drawn.minX : min(CGFloat(canvas.width) - drawn.maxX, 0)
+        let dy = drawn.minY < 0 ? -drawn.minY : min(CGFloat(canvas.height) - drawn.maxY, 0)
+        turned.imageRect = turned.imageRect.offsetBy(dx: dx, dy: dy)
+        turned.cardRect = turned.cardRect.offsetBy(dx: dx, dy: dy)
+        return turned
+    }
+
+    /// The smallest a screenshot gets against the size its arrangement gives it.
+    static let minImageScale = 0.25
+    static let scaleSnap = 0.03
+    /// How near a quarter turn a turn snaps onto it: 4 degrees.
+    static let rotationSnap = 4 * Double.pi / 180
+
+    /// `scale` as the canvas lets a card have it: no smaller than `minImageScale`, and no bigger than the card, as it
+    /// is turned, still fits on the canvas. The canvas keeps its size, so a card is never cut by its edge, and in a
+    /// tight canvas a turned card gets smaller until it is upright again.
+    static func held(_ scale: Double, fitting placement: Placement, on canvas: PixelSize) -> Double {
+        let cosine = abs(cos(placement.rotation))
+        let sine = abs(sin(placement.rotation))
+        let width = Double(placement.cardRect.width)
+        let height = Double(placement.cardRect.height)
+        let fit = min(
+            Double(canvas.width) / max(width * cosine + height * sine, 1),
+            Double(canvas.height) / max(width * sine + height * cosine, 1))
+        return min(max(scale, minImageScale), fit)
+    }
+
+    /// `scale` as the canvas lets the screenshot have it, snapped onto 1 near it, so a resize stores the size the
+    /// screenshot is drawn at and the next one starts there.
+    static func heldScale(_ scale: Double, of imageID: UUID, in doc: ShotDocument) -> Double {
+        guard doc.images.count > 1, let image = doc.images.first(where: { $0.id == imageID }) else { return 1 }
+        var arranged = doc
+        arranged.updateImage(imageID) {
+            $0.scale = 1
+            $0.rotation = 0
+        }
+        let canvas = composition(for: arranged)
+        guard var placement = canvas.placement(of: imageID) else { return 1 }
+        placement.rotation += image.rotation
+        return held(abs(scale - 1) < scaleSnap ? 1 : scale, fitting: placement, on: canvas.size)
+    }
+
+    /// A turn kept within a half turn either way, and snapped onto a quarter turn within `rotationSnap` of it.
+    static func snappedRotation(_ rotation: Double) -> Double {
+        let quarter = Double.pi / 2
+        let turned = rotation.remainder(dividingBy: 2 * .pi)
+        let nearest = (turned / quarter).rounded()
+        guard abs(turned - nearest * quarter) < rotationSnap else { return turned }
+        return nearest == 0 ? 0 : nearest * quarter
+    }
 
     /// How much each screenshot is scaled. Matched sizes share the median height in a row, a grid and a cascade, and
     /// the median width in a column. Otherwise each keeps its own pixels.

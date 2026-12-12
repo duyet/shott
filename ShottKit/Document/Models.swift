@@ -422,6 +422,9 @@ struct ImageState: Codable, Equatable, Sendable {
     var strokes: [Stroke]
     /// Edits saved before a screenshot could be moved by itself omit it.
     var offset: ImageOffset
+    /// Edits saved before a screenshot could be resized or turned by itself omit them, and decode as 1 and 0.
+    var scale: Double
+    var rotation: Double
     /// The ids of the lines, arrows and notes bottom to top, once one was brought to the front or sent to the back
     /// (`ShotImage.marks`). Edits saved before marks could be reordered omit it.
     var markOrder: [UUID]
@@ -431,7 +434,8 @@ struct ImageState: Codable, Equatable, Sendable {
 
     init(
         id: UUID, crop: PixelRect, redactions: [Redaction], quarters: Int = 0, arrows: [Arrow] = [],
-        texts: [TextNote] = [], strokes: [Stroke] = [], offset: ImageOffset = .zero, markOrder: [UUID] = []
+        texts: [TextNote] = [], strokes: [Stroke] = [], offset: ImageOffset = .zero, scale: Double = 1,
+        rotation: Double = 0, markOrder: [UUID] = []
     ) {
         self.id = id
         self.crop = crop
@@ -441,11 +445,13 @@ struct ImageState: Codable, Equatable, Sendable {
         self.texts = texts
         self.strokes = strokes
         self.offset = offset
+        self.scale = scale
+        self.rotation = rotation
         self.markOrder = markOrder
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, crop, redactions, quarters, arrows, texts, strokes, offset, markOrder
+        case id, crop, redactions, quarters, arrows, texts, strokes, offset, scale, rotation, markOrder
     }
 
     /// Also reads the top level of an edit saved before an edit could hold several, which has no id.
@@ -459,6 +465,8 @@ struct ImageState: Codable, Equatable, Sendable {
         texts = try c.decodeIfPresent([TextNote].self, forKey: .texts) ?? []
         strokes = try c.decodeIfPresent([Stroke].self, forKey: .strokes) ?? []
         offset = try c.decodeIfPresent(ImageOffset.self, forKey: .offset) ?? .zero
+        scale = try c.decodeIfPresent(Double.self, forKey: .scale) ?? 1
+        rotation = try c.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
         markOrder = try c.decodeIfPresent([UUID].self, forKey: .markOrder) ?? []
     }
 }
@@ -508,6 +516,10 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var strokes: [Stroke]
     /// Where a drag put this screenshot, away from its place in the arrangement. Zero until it is moved.
     var offset: ImageOffset
+    /// Its size against the size the arrangement gives it, about the card's center. 1 until it is resized.
+    var scale: Double
+    /// Its own turn, clockwise in radians about the card's center, over the arrangement's tilt. 0 until it is turned.
+    var rotation: Double
     /// How the marks stack once one was reordered (`marks`). Empty until then.
     var markOrder: [UUID]
 
@@ -521,6 +533,8 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.texts = []
         self.strokes = []
         self.offset = .zero
+        self.scale = 1
+        self.rotation = 0
         self.markOrder = []
     }
 
@@ -534,6 +548,8 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.texts = state.texts
         self.strokes = state.strokes
         self.offset = state.offset
+        self.scale = state.scale
+        self.rotation = state.rotation
         self.markOrder = state.markOrder
     }
 
@@ -547,7 +563,17 @@ struct ShotImage: Identifiable, Equatable, Sendable {
     var state: ImageState {
         ImageState(
             id: id, crop: crop, redactions: redactions, quarters: quarters, arrows: arrows, texts: texts,
-            strokes: strokes, offset: offset, markOrder: markOrder)
+            strokes: strokes, offset: offset, scale: scale, rotation: rotation, markOrder: markOrder)
+    }
+
+    /// Whether it was moved, resized or turned away from where its arrangement puts it.
+    var isAdjusted: Bool { offset != .zero || scale != 1 || rotation != 0 }
+
+    /// Puts it back where its arrangement puts it, at that size and angle.
+    mutating func resetAdjustments() {
+        offset = .zero
+        scale = 1
+        rotation = 0
     }
 
     /// The lines, arrows and notes bottom to top, the order `Renderer.render` draws them in. With no order of its own
@@ -651,10 +677,10 @@ struct ShotDocument: Equatable, Sendable {
 
     var canAddImage: Bool { images.count < Self.maxImages }
 
-    var hasMovedImages: Bool { images.contains { $0.offset != .zero } }
+    var hasAdjustedImages: Bool { images.contains(where: \.isAdjusted) }
 
-    mutating func resetImageOffsets() {
-        for index in images.indices { images[index].offset = .zero }
+    mutating func resetImageAdjustments() {
+        for index in images.indices { images[index].resetAdjustments() }
     }
 
     /// Adds a screenshot after the others, or at `index`, and makes it active. Nothing changes when the edit is full.
@@ -667,11 +693,11 @@ struct ShotDocument: Equatable, Sendable {
     }
 
     /// Takes a screenshot out. The last one always stays. When the active one goes, its neighbor becomes active. A
-    /// screenshot left alone sits where the backdrop puts it, so its own move is dropped.
+    /// screenshot left alone sits where the backdrop puts it, so its own move, size and turn are dropped.
     mutating func remove(_ id: UUID) {
         guard images.count > 1, let index = images.firstIndex(where: { $0.id == id }) else { return }
         images.remove(at: index)
-        if images.count == 1 { images[0].offset = .zero }
+        if images.count == 1 { images[0].resetAdjustments() }
         if activeImageID == id { activeImageID = images[min(index, images.count - 1)].id }
     }
 
