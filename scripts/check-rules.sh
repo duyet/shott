@@ -25,6 +25,24 @@ for pastel in re.findall(r'\),\s*"(\w+)"\),', slides):
 PY
 )"
 
+# App Store Connect refuses an over-long field with a 409 only when the listing is pushed (0.1.33's review notes did).
+report "Every App Store field in scripts/asc_metadata.json is within Apple's limit" \
+  "$(python3 - <<'PY'
+import json
+d = json.load(open("scripts/asc_metadata.json"))
+limits = {("appInfo", "localization", "name"): 30, ("appInfo", "localization", "subtitle"): 30,
+          ("version", "localization", "description"): 4000, ("version", "localization", "keywords"): 100,
+          ("version", "localization", "promotionalText"): 170, ("version", "localization", "whatsNew"): 4000,
+          ("version", "reviewDetail", "notes"): 4000, ("testFlight", "localization", "description"): 4000}
+for path, limit in limits.items():
+    value = d
+    for key in path:
+        value = value.get(key, {}) if isinstance(value, dict) else {}
+    if isinstance(value, str) and len(value) > limit:
+        print(f"{'.'.join(path)} is {len(value)} characters, over {limit}")
+PY
+)"
+
 report "ShottKit holds pure engine code with no SwiftUI" \
   "$(git grep -n "import SwiftUI" -- ShottKit || true)"
 
