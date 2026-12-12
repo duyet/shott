@@ -3,7 +3,6 @@ import Foundation
 /// The keys of the settings in `SharedContainer.defaults`. The values are stored on devices, so they never change.
 /// Read every setting from `SharedContainer.defaults`, never `.standard`.
 enum SettingKey {
-    /// The last backdrop picked in any editor. New screenshots open with it.
     static let lastBackdrop = "lastBackdrop"
     /// Set when the user removes the backdrop. New screenshots then open without one until a backdrop is picked.
     static let noBackdrop = "noBackdrop"
@@ -28,7 +27,6 @@ enum SettingKey {
     static let copySaves = "copySavesToPhotos"
     static let copyStays = "copyKeepsEditing"
     static let drawHint = "didShowDrawHint"
-    /// Set once the editor has said that lines, arrows and notes can go on the backdrop too.
     static let backdropMarksHint = "didShowBackdropMarksHint"
     /// The color and the 0...1 width of new lines of a kind, such as "penTint" and "markerWidth".
     static func strokeTint(_ kind: StrokeKind) -> String { "\(kind.rawValue)Tint" }

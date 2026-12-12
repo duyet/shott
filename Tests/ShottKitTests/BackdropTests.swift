@@ -52,7 +52,6 @@ struct BackdropTests {
 
     // MARK: Inset
 
-    /// A blue screenshot with a solid red band along every edge, wider than one sample of the edge color.
     private static func redEdged(width: Int, height: Int) -> CGImage {
         let ctx = try! Raster.makeContext(width: width, height: height)
         ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
@@ -66,8 +65,6 @@ struct BackdropTests {
         ShotDocument(source: SourceImage(redEdged(width: 100, height: 200)), backdrop: backdrop)
     }
 
-    /// The margin takes the screenshot's edge color, so the card reads as one piece with the screenshot, and the
-    /// backdrop only shows outside the card.
     @Test func theInsetMarginIsTheEdgeColorAndTheBackdropShowsOutsideTheCard() throws {
         let backdrop = Backdrop(
             padding: 1, shadow: 0, inset: 1, innerRadius: 0, fill: .solid(RGBA(0, 1, 0, 1)))
@@ -116,7 +113,6 @@ struct BackdropTests {
         let document = Self.redEdgedDocument(backdrop)
         let layout = RenderFixture.canvas(document)
         let grid = PixelGrid(try Renderer.render(document))
-        // The card radius is a quarter of its short side; inside, the floor keeps half of it.
         let image = layout.imageRect
         let corner = grid.pixel(Int(image.minX), Int(image.minY))
         #expect(corner.r > 200 && corner.b < 60, "The clipped corner shows the red margin, not the blue screenshot")
@@ -161,8 +157,6 @@ struct BackdropTests {
         #expect(cache.backdropBlurs == 1)
     }
 
-    /// Two blurred pictures are kept. A new blur makes a new one, going back to the one before does not, and a
-    /// third drops the one used longest ago. The canvas size is not part of it.
     @Test func aNewBlurBlursAgainAndTwoPicturesAreKept() throws {
         var fixture = try Self.photoFixture(blur: 0.6)
         defer { try? FileManager.default.removeItem(at: fixture.directory) }
@@ -274,7 +268,6 @@ struct BackdropTests {
         return try Raster.finish(ctx)
     }
 
-    /// The mean and the worst difference of the color channels, leaving out `margin` pixels along every edge.
     private static func difference(_ a: CGImage, _ b: CGImage, margin: Int) -> (mean: Double, worst: Int) {
         let left = Fixtures.pixels(a), right = Fixtures.pixels(b)
         var total = 0, worst = 0, count = 0
@@ -336,8 +329,6 @@ struct BackdropTests {
 
     // MARK: Edge color
 
-    /// The margin's color is read by drawing the whole shot down. It is read once for each burned-in shot, not on
-    /// every render, and the picture is the one a render with no cache gives.
     @Test func theEdgeColorIsReadOncePerBurnedInShot() throws {
         let backdrop = Backdrop(padding: 0.5, shadow: 0.2, inset: 1, fill: .solid(RGBA(0, 1, 0, 1)))
         var document = Self.redEdgedDocument(backdrop)

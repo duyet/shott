@@ -21,7 +21,6 @@ struct SensitiveTerminalOCRTests {
         ("api_key=3f9a2b7c1d8e4f60a5b2", true), ("password=hunter2-horse", true),
     ]
 
-    /// Light text on a dark screen, one line per entry from the top, the way the launch film draws its terminal.
     static func screen(_ lines: [String]) -> CGImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

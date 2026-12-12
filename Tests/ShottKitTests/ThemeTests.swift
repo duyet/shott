@@ -16,7 +16,6 @@ struct ThemeTests {
         }
     }
 
-    /// WCAG relative luminance.
     private func luminance(_ color: UIColor) -> Double {
         var red: CGFloat = 0
         var green: CGFloat = 0

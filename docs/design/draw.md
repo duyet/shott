@@ -4,6 +4,15 @@
 
 Goal (owner, 2026-12-07): "add feature for free drawing like iOS screenshot, next to adding text".
 
+## Now
+
+Where an older section below disagrees, this section wins.
+
+- Arrow is its own tool again (`docs/design/arrows.md`), not a mode of Draw. Draw is one tool with three modes in a row of nibs (`DrawModeRow`): Pen, Marker and Eraser.
+- A stroke (`Stroke` in `Models.swift`) has a kind, points in image pixels in the turned frame (simplified once on lift, `StrokeGeometry.simplified`), a width (0...1, a share of the picture's short side per kind) and a `RedactTint`. Points may fall outside the picture, on the backdrop. One drag is one undo step.
+- With Draw open in Pen or Marker one finger draws, on the screenshot or the backdrop (`StrokeOverlay` shows the line live and adds it on lift), two fingers pan and pinch, a tap picks a line, a tap on an arrow opens the Arrow tool on it, and a tap on bare image with nothing picked leaves a dot. Eraser takes away every line and arrow a drag touches.
+- With no tool open a tap picks a line and a drag moves it. The tray shows its color dots and Delete, with the width slider behind More. Draw shows the same controls (`StrokeStyleOptions`). The mode and each kind's color and width are remembered.
+
 ## Where it lives
 - The bar cannot take a sixth tool on a phone (measured: 5 tools + wand + icon-only Copy just fit 331 pt). So Arrow becomes Draw: one tool (symbol "pencil.tip.crop.circle" or "scribble.variable"), title "Draw", pastel .blush (Arrow's). Its palette, like the iOS Markup tool row: Pen, Marker, Arrow, Eraser. Arrow keeps every behavior it has today as a mode of Draw. Bar: Backdrop, Draw, Text, Hide, Crop, wand, Copy.
 - The palette is a row of nib drawings in our pastel style (not PKToolPicker, which is system UI), the current one raised and filled ink, then color dots and a width slider (shared controls: RedactTintSwatches, RedactColorGrid, the width slider shape).

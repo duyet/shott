@@ -45,7 +45,6 @@ enum Renderer {
         }
     }
 
-    /// One screenshot turned, cropped and redacted, at the crop's own size.
     private static func burned(_ image: ShotImage, cache: RenderCache?) throws -> CGImage {
         try burned(image, crop: Layout.effectiveCrop(image), cache: cache)
     }
@@ -112,13 +111,10 @@ enum Renderer {
     /// With a backdrop the canvas is a second bitmap beside the burned shot, so the extension makes it smaller still.
     static let extensionBackdropOutputPixels = 8_000_000
 
-    /// The most pixels a render of `doc` makes.
     static func outputBudget(for doc: ShotDocument) -> Int {
         SharedContainer.isExtension && doc.backdrop != nil ? extensionBackdropOutputPixels : maxOutputPixels
     }
 
-    /// The size a render of this canvas comes out at: scaled down so the long side fits `maxPixel`, and so the area
-    /// fits `budget`. The shape is kept.
     static func outputSize(
         canvas: PixelSize, maxPixel: Int? = nil, budget: Int = Renderer.maxOutputPixels
     ) -> PixelSize {

@@ -14,9 +14,7 @@ final class FilmCaptureTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "The film is shot on an iPhone")
     }
 
-    /// From another app: Photos shows the stat card, the share sheet lists Edit in Shott, and the extension opens it.
     func test0ShareFromPhotos() {
-        // Launch once so the system registers the extension.
         let shott = XCUIApplication()
         shott.launchArguments = ["-uitest"]
         shott.launch()
@@ -64,7 +62,6 @@ final class FilmCaptureTests: XCTestCase {
         photos.terminate()
     }
 
-    /// The hook: the receipt with its private details hidden and the toast that says so, then at rest, then bare.
     func test1Receipt() {
         clearRecents()
         let (app, exports) = launch("receipt")
@@ -77,7 +74,6 @@ final class FilmCaptureTests: XCTestCase {
         copy(app, exports, as: "film-export-receipt")
     }
 
-    /// Dark: a terminal bare, then with its secrets hidden and the toast.
     func test2Terminal() {
         let (app, exports) = launch("terminal", dark: true)
         filmHiddenDetails("film-terminal-02", app)
@@ -88,7 +84,6 @@ final class FilmCaptureTests: XCTestCase {
         copy(app, exports, as: "film-export-terminal")
     }
 
-    /// A drag over the name in the chat's header draws a box, which fits the name and gets its bar, then a new style.
     func test3Chat() {
         let (app, exports) = launch("chat")
         XCTAssertNotNil(hiddenDetailsToast(app), "Auto-hide should hide the phone number")
@@ -116,8 +111,6 @@ final class FilmCaptureTests: XCTestCase {
         copy(app, exports, as: "film-export-chat")
     }
 
-    /// The dashboard opens with nothing hidden. An arrow points at the wrong total and bends, then the crop keeps the
-    /// two cards.
     func test4Bug() {
         let (app, exports) = launch("bug")
         waitOutTheHint(app)
@@ -135,8 +128,6 @@ final class FilmCaptureTests: XCTestCase {
         settle()
         film("film-bug-arrow-02", app)
 
-        // A tap on the open tool puts it away and lets go of the arrow. A tap on the arrow picks it again, and the
-        // tray shows its options.
         XCTAssertTrue(app.closeTool("arrow"), "A tap on the open tool puts it away")
         let delete = app.buttons["arrow.delete"]
         XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "Closing the tool lets go of the arrow")
@@ -148,7 +139,6 @@ final class FilmCaptureTests: XCTestCase {
         settle()
         film("film-bug-arrow-03", app)
 
-        // The middle handle sits halfway along the straight arrow.
         image = canvas(app).frame
         let bend = dragFilming(
             from: point(app, in: image, 0.47, 0.399), to: point(app, in: image, 0.52, 0.36), velocity: 5, hold: 1)
@@ -196,7 +186,6 @@ final class FilmCaptureTests: XCTestCase {
         copy(app, exports, as: "film-export-bug")
     }
 
-    /// The stat card through four backdrops, then Copy and Home with the five film edits.
     func test5Post() {
         let (app, exports) = launch("post")
         waitOutTheHint(app)
@@ -217,7 +206,6 @@ final class FilmCaptureTests: XCTestCase {
         app.buttons["Colormix"].tap()
         tapWhenThere(app.buttons["gradient.2"])
         film("film-post-04", app)
-        // The sliders are behind the tray's More, and the tray scrolls to the shadow's row.
         app.expandOptions("backdrop.advanced")
         let shadow = app.sliders["backdrop.slider.shadow"]
         XCTAssertTrue(shadow.waitForExistence(timeout: 5))
@@ -272,7 +260,6 @@ final class FilmCaptureTests: XCTestCase {
         return (app, exports)
     }
 
-    /// The film's editor opens with the dock folded. A tap on the page around the picture brings it up.
     private func showDock(_ app: XCUIApplication) {
         let tool = app.buttons["tool.backdrop"]
         if !tool.exists { app.tapMargin() }
@@ -316,12 +303,10 @@ final class FilmCaptureTests: XCTestCase {
         let toast = hiddenDetailsToast(app)
         XCTAssertNotNil(toast, "Auto-hide should say what it hid")
         print("film \(name): \(toast ?? "no toast")")
-        // The preview renders the boxes just after the toast appears.
         Thread.sleep(forTimeInterval: 0.6)
         attach(XCUIScreen.main.screenshot().pngRepresentation, name)
     }
 
-    /// The label of auto-hide's "Hid N private details" toast, once it shows.
     private func hiddenDetailsToast(_ app: XCUIApplication) -> String? {
         let toast = labelled(app, matching: ".*Hid [0-9]+ private detail.*")
         return toast.waitForExistence(timeout: 20) ? toast.label : nil
@@ -350,7 +335,6 @@ final class FilmCaptureTests: XCTestCase {
         settle()
     }
 
-    /// Copy, back on Home, and the PNG it made attached as `name`.
     private func copy(_ app: XCUIApplication, _ exports: URL, as name: String) {
         let copy = app.buttons["export.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
@@ -367,7 +351,6 @@ final class FilmCaptureTests: XCTestCase {
         attach(png, name)
     }
 
-    /// Drags with the finger held still at the end, filming from another thread the whole time.
     private func dragFilming(
         from start: XCUICoordinate, to end: XCUICoordinate, velocity: CGFloat, hold: TimeInterval
     ) -> FilmedFrames {
@@ -390,12 +373,10 @@ final class FilmCaptureTests: XCTestCase {
 
     // MARK: Queries
 
-    /// The picture itself: the canvas's identifier is on the image, so its frame is the picture's.
     private func canvas(_ app: XCUIApplication) -> XCUIElement {
         app.anyElement("editor.canvas")
     }
 
-    /// The first element whose whole label matches the regular expression `pattern`, such as a toast's.
     private func labelled(_ app: XCUIApplication, matching pattern: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
     }
@@ -404,7 +385,6 @@ final class FilmCaptureTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recent."))
     }
 
-    /// A point on the image, from fractions of it from its top-left corner.
     private func point(_ app: XCUIApplication, in frame: CGRect, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.minX + x * frame.width, dy: frame.minY + y * frame.height))
@@ -444,7 +424,6 @@ final class FilmCaptureTests: XCTestCase {
         add(attachment)
     }
 
-    /// Every distinct frame of a burst, so a better one can be picked by eye.
     private func attachDistinct(_ frames: FilmedFrames, as name: String) {
         for (index, png) in frames.distinct.enumerated() {
             attach(png, "\(name)-\(String(format: "%02d", index + 1))")
@@ -458,15 +437,12 @@ private struct FilmedFrames {
     let baseline: Data
     let frames: [Data]
 
-    /// Each run of equal frames once, in order.
     var distinct: [Data] {
         frames.reduce(into: [Data]()) { result, frame in
             if result.last != frame { result.append(frame) }
         }
     }
 
-    /// `count` frames spread evenly over the move, the last one with the finger held at the end. Empty when no frame
-    /// shows the move.
     func picks(_ count: Int) -> [Data] {
         guard let first = frames.firstIndex(where: { $0 != baseline }) else { return [] }
         let repeated = frames.indices.dropFirst(first + 1).first { frames[$0] == frames[$0 - 1] }
@@ -501,7 +477,6 @@ private final class Burst: @unchecked Sendable {
         thread.start()
     }
 
-    /// Stops filming and gives the frames. Runs the main run loop while it waits, in case a capture needs it.
     func stop() -> [Data] {
         lock.withLock { isStopping = true }
         let deadline = Date().addingTimeInterval(10)

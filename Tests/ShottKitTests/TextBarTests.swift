@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import Shott
 
-/// Blurred text hides under one soft bar per line, and an erase fills with the ground around it.
 struct TextBarTests {
     @Test func wordsOnALineJoinIntoOneBarAndLinesStayApart() {
         let words = [
@@ -17,7 +16,6 @@ struct TextBarTests {
     }
 
     @Test func farApartWordsOnOneLineKeepTheirOwnBars() {
-        // A gap wider than a word's height is a column break, not a space: the bar must not cover what is between.
         let bars = Redactor.lineBars([
             PixelRect(x: 0, y: 0, width: 30, height: 20), PixelRect(x: 200, y: 0, width: 30, height: 20),
         ])
@@ -36,19 +34,16 @@ struct TextBarTests {
         }
         let gray = try center(.gray)
         let coral = try center(.coral)
-        // A light wash on white stays pale: the page shows through, and the picked color still shifts it.
         #expect(gray.allSatisfy { $0 > 160 && $0 < 240 })
         #expect(abs(Int(gray[0]) - Int(gray[2])) < 12, "Gray stays neutral")
         #expect(coral[0] > coral[2] + 40, "The coral wash is warm")
         #expect(coral[0] > gray[0])
-        // Outside the padded bar nothing changes.
         let out = Fixtures.pixels(
             try Redactor.apply([Redaction(rect: word, style: .blur, target: .text(boxes: [word]))], to: image))
         #expect(Array(out[(5 * 200 + 5) * 4..<((5 * 200 + 5) * 4 + 3)]) == [255, 255, 255])
     }
 
     @Test func erasingTextInABubbleFillsWithTheBubbleColor() throws {
-        // Glyphs on a flat bubble: the cleared line must be the bubble's own color, with no streaks from the words.
         let image = Fixtures.text(["Hello Shott"], width: 600, height: 160, fontSize: 72, background: (230, 230, 235))
         let line = PixelRect(x: 20, y: 30, width: 560, height: 100)
         let out = Fixtures.pixels(
@@ -73,8 +68,6 @@ struct TextBarTests {
         #expect(old.rect == saved.rect)
     }
 
-    /// Blurred text is one tidy band per line: the letters dissolve along the line, the rows blend into each other so
-    /// no streak is left, the ground keeps its color, and the wash has rounded corners.
     @Test func blurredTextIsOneSmoothBandOnItsOwnGround() throws {
         let image = Fixtures.text(["Hello Shott"], width: 600, height: 160, fontSize: 72, background: (40, 90, 220))
         let word = PixelRect(x: 36, y: 44, width: 400, height: 64)
@@ -87,7 +80,6 @@ struct TextBarTests {
         }
         func step(_ a: [Int], _ b: [Int]) -> Int { zip(a, b).map { abs($0 - $1) }.max() ?? 0 }
         let middle = bar.y + bar.height / 2
-        // Clear of the rounded ends, where the wash thins out on purpose.
         let columns = (bar.x + 40)..<(bar.x + bar.width - 40)
 
         var streak = 0

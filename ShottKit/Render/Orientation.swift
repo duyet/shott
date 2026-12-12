@@ -51,7 +51,6 @@ enum Orientation {
         return turned
     }
 
-    /// The boxes after `quarters` clockwise quarter turns of a frame that was `size` before the first one.
     static func rotateCW(_ redactions: [Redaction], in size: PixelSize, quarters: Int) -> [Redaction] {
         var redactions = redactions
         var size = size
@@ -62,7 +61,6 @@ enum Orientation {
         return redactions
     }
 
-    /// The rects after `quarters` clockwise quarter turns of a frame that was `size` before the first one.
     static func rotateCW(_ boxes: [PixelRect], in size: PixelSize, quarters: Int) -> [PixelRect] {
         var boxes = boxes
         var size = size
@@ -73,7 +71,6 @@ enum Orientation {
         return boxes
     }
 
-    /// The source turned clockwise `quarters` times. Nil only when the pixels cannot be read.
     static func image(_ image: CGImage, quarters: Int) -> CGImage? {
         let turns = normalized(quarters)
         guard turns != 0 else { return image }

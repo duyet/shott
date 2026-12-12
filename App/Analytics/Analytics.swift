@@ -5,9 +5,7 @@ import UIKit
 /// Where an editor session began. Only this label is sent, never the image.
 enum EditorSource: String, Sendable {
     case photos, files, paste, recent
-    /// An image handed over by the "Edit in Shott" shortcut or intent.
     case shortcut
-    /// An image shared into the "Edit in Shott" share sheet action.
     case share
 }
 
@@ -15,17 +13,13 @@ enum ExportMethod: String, Sendable {
     case copy, save, share
 }
 
-/// Why an export did not happen.
 enum ExportFailure: String, Sendable {
-    /// A redaction could not be burned in, so nothing left the app.
     case redaction
-    /// The picture could not be made for another reason, such as a failed PNG encode.
     case render
     case photosDenied = "photos_denied"
     case saveFailed = "save_failed"
 }
 
-/// What started a look for private details: opening a new screenshot, or the wand.
 enum ScanTrigger: String, Sendable {
     case open, wand
 }
@@ -34,7 +28,6 @@ enum ScanOutcome: String, Sendable {
     case hidden, none, failed
 }
 
-/// What a new mark is: a pen or marker line, an arrow or a text note.
 enum MarkKind: String, Sendable {
     case pen, marker, arrow, note
 
@@ -46,7 +39,6 @@ enum MarkKind: String, Sendable {
     }
 }
 
-/// Where a new mark starts: on the screenshot, or on the backdrop around it.
 enum MarkPlace: String, Sendable {
     case image, backdrop
 }
@@ -54,7 +46,6 @@ enum MarkPlace: String, Sendable {
 /// One anonymous event. Every property is a short label chosen in code. Nothing typed, recognized or read from an
 /// image goes in here.
 struct AnalyticsEvent: Equatable, Sendable, Codable {
-    /// Every event the app sends, as PostHog and GA4 name it.
     enum Name: String, CaseIterable, Codable, Sendable {
         case appOpened = "app_opened"
         case editorOpened = "editor_opened"
@@ -88,7 +79,6 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
     static func redactionAdded(style: RedactStyle, scope: RedactScope) -> Self {
         Self(.redactionAdded, ["style": style.rawValue, "scope": scope.rawValue])
     }
-    /// A line, an arrow or a note was added, and whether it starts on the screenshot or on the backdrop.
     static func markAdded(_ kind: MarkKind, place: MarkPlace) -> Self {
         Self(.markAdded, ["kind": kind.rawValue, "place": place.rawValue])
     }
@@ -102,7 +92,6 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
                 "duration": scanBucket(took),
             ])
     }
-    /// `kind` is solid, gradient or wallpaper.
     static func backdropChosen(kind: String) -> Self { Self(.backdropChosen, ["kind": kind]) }
     /// The end of the core loop. It says whether the picture left with a backdrop, a bucket for its hidden boxes and
     /// a band for the time since the editor opened (none for a share from Home, where no editor was open). Nothing
@@ -149,7 +138,6 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
         }
     }
 
-    /// Steps in a loop, one by one up to the core loop's five, then a bucket.
     static func tapBucket(_ taps: Int) -> String {
         switch taps {
         case ..<1: "0"
@@ -162,7 +150,6 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
         count <= 0 ? "0" : lineBucket(count)
     }
 
-    /// How long an edit took, as a band.
     static func secondsBucket(_ elapsed: Duration) -> String {
         switch elapsed.components.seconds {
         case ..<5: "<5s"
@@ -174,7 +161,6 @@ struct AnalyticsEvent: Equatable, Sendable, Codable {
         }
     }
 
-    /// How long a look for private details took, as a band.
     static func scanBucket(_ elapsed: Duration) -> String {
         switch elapsed.components.seconds {
         case ..<1: "<1s"

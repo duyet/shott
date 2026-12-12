@@ -7,16 +7,12 @@ enum FilmFixture: String, CaseIterable {
     case receipt, terminal, chat, bug, post
 
     static let launchArgument = "-filmFixture"
-    /// A folder each Copy also writes its PNG to, as `export-1.png`, `export-2.png` and so on, so the UI test can attach
-    /// what Copy produced.
     static let exportArgument = "-filmExportDir"
 
-    /// The fixture the launch arguments ask for, if any.
     static var requested: FilmFixture? {
         value(after: launchArgument).flatMap(FilmFixture.init(rawValue:))
     }
 
-    /// Writes a copied PNG to the folder the launch arguments name. Does nothing without one.
     static func keepExport(_ png: Data) {
         guard let path = value(after: exportArgument) else { return }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
@@ -95,7 +91,6 @@ private struct FixtureCanvas {
         (string as NSString).size(withAttributes: [.font: font]).width
     }
 
-    /// One line of text with its capital letters centered on `centerY`. Returns its width.
     @discardableResult
     func text(
         _ string: String, _ font: UIFont, _ color: UIColor, x: CGFloat, centerY: CGFloat, align: Align = .left
@@ -113,14 +108,12 @@ private struct FixtureCanvas {
         return width
     }
 
-    /// The largest size up to `size` at which `string` fits in `maxWidth`.
     func fitted(_ string: String, size: CGFloat, maxWidth: CGFloat, make: (CGFloat) -> UIFont) -> UIFont {
         var font = make(size)
         while width(string, font) > maxWidth, font.pointSize > 12 { font = make(font.pointSize - 1) }
         return font
     }
 
-    /// The phone's status bar: 9:41, signal, Wi-Fi and a full battery.
     func statusBar(_ ink: UIColor) {
         text("9:41", .systemFont(ofSize: 50, weight: .semibold), ink, x: 168, centerY: 68, align: .center)
         for bar in 0..<4 {
@@ -144,7 +137,6 @@ private struct FixtureCanvas {
             radius: 2)
     }
 
-    /// A left chevron, as a navigation bar draws it.
     func chevron(x: CGFloat, centerY: CGFloat, height: CGFloat, _ color: UIColor) {
         let path = UIBezierPath()
         path.move(to: CGPoint(x: x + height / 2, y: centerY - height / 2))
@@ -342,7 +334,6 @@ private struct FixtureCanvas {
         text("This week", .systemFont(ofSize: 72, weight: .bold), ink, x: x(0.06), centerY: y(0.06))
         text("Dec 1–7", .systemFont(ofSize: 40, weight: .medium), gray, x: x(0.94), centerY: y(0.06), align: .right)
 
-        // Card A: orders per day.
         let chart = CGRect(x: x(0.04), y: y(0.12), width: x(0.92), height: y(0.24))
         fill(chart, .white, radius: 40)
         text("Orders per day", .systemFont(ofSize: 40, weight: .semibold), gray, x: x(0.08), centerY: y(0.145))
@@ -399,7 +390,6 @@ private struct FixtureCanvas {
             }
         }
 
-        // A tab bar with three plain glyphs: the chart (picked), the list and settings.
         fill(CGRect(x: 0, y: y(0.935), width: size.width, height: y(0.065)), .white)
         fill(CGRect(x: 0, y: y(0.935), width: size.width, height: 2), rgb(0xE5E7EB))
         let tabY = y(0.962)

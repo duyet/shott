@@ -3,15 +3,12 @@ import Foundation
 import Testing
 @testable import Shott
 
-/// The one-thumb editor (docs/design/one-thumb.md): a tap on a word hides it, a tap on bare picture shows the dock or
-/// folds it away, a two-finger tap undoes, and a hold opens the menu at the finger.
 @MainActor
 struct OneThumbTests {
     private let first = PixelRect(x: 20, y: 40, width: 60, height: 20)
     private let second = PixelRect(x: 100, y: 40, width: 60, height: 20)
     private let bare = CGPoint(x: 100, y: 300)
 
-    /// `words` nil is a screenshot no look has read yet.
     private func makeModel(words: [PixelRect]? = []) throws -> EditorModel {
         let root = FileManager.default.temporaryDirectory.appending(
             path: "shott-onethumb-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -27,8 +24,6 @@ struct OneThumbTests {
 
     private func center(_ rect: PixelRect) -> CGPoint { CGPoint(x: rect.cgRect.midX, y: rect.cgRect.midY) }
 
-    /// The quickest way to hide a found word: one tap adds one text box over that word alone, as one undo step, and
-    /// picks it so the tray shows its options.
     @Test func aTapOnAWordHidesItAsOneUndoStep() throws {
         let model = try makeModel(words: [first, second])
         #expect(model.tappableWords() == [first, second])
@@ -46,7 +41,6 @@ struct OneThumbTests {
         #expect(!model.canUndo, "The tap was one step")
     }
 
-    /// A hidden word is not offered again, or a second tap would stack a second box on it. Undo offers it again.
     @Test func aHiddenWordIsNoLongerTappable() throws {
         let model = try makeModel(words: [first, second])
         model.tapPicture(at: center(first))
@@ -58,7 +52,6 @@ struct OneThumbTests {
         #expect(model.tappableWords() == [first, second])
     }
 
-    /// An area box over a word hides it too, and a word cut away by the crop cannot be tapped.
     @Test func wordsUnderABoxOrOutsideTheCropAreLeftOut() throws {
         let model = try makeModel(words: [first, second])
         model.apply {
@@ -71,7 +64,6 @@ struct OneThumbTests {
         #expect(!model.hasTappableWords)
     }
 
-    /// With a tool other than Hide open a tap belongs to that tool, so it hides no word.
     @Test func aWordIsHiddenOnlyWithNoToolOpenOrInHide() throws {
         let model = try makeModel(words: [first])
         model.open(.crop)
@@ -82,7 +74,6 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.count == 1)
     }
 
-    /// At rest only the action row shows. A tap on bare picture brings the dock up and the next one folds it away.
     @Test func aTapOnBarePictureTogglesTheDock() throws {
         let model = try makeModel(words: [first])
         #expect(!model.dockIsShown, "The picture has the room on open")
@@ -95,7 +86,6 @@ struct OneThumbTests {
         #expect(model.dockIsShown, "The page around the picture is bare too")
     }
 
-    /// A tap away from a picked box lets go of it first. The dock, which was up only for the box, folds with it.
     @Test func aTapAwayLetsGoOfThePickedBox() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))
@@ -105,7 +95,6 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.count == 1, "The box stays")
     }
 
-    /// An open tool keeps the dock up: a tap on bare picture does not fold it, and a tap on the tool puts it away.
     @Test func anOpenToolKeepsTheDockUp() throws {
         let model = try makeModel()
         model.toggleInDock(.redact)
@@ -117,7 +106,6 @@ struct OneThumbTests {
         #expect(model.dockIsShown, "The tray is at rest, with the tools still up")
     }
 
-    /// A tap on the tool of what is picked lets go of it, since nothing has a Done.
     @Test func aTapOnThePickedMarksToolPutsItsOptionsAway() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))
@@ -125,8 +113,6 @@ struct OneThumbTests {
         #expect(model.selection == nil && model.panel == nil && model.trayTool == nil)
     }
 
-    /// A two-finger tap undoes one step. Its first finger lands as a tap of its own, which must not count: the dock
-    /// stays as it was, and the tap its last finger makes is ignored.
     @Test func aTwoFingerTapUndoesOneStep() throws {
         let model = try makeModel(words: [first, second])
         model.hide(first)
@@ -144,8 +130,6 @@ struct OneThumbTests {
         #expect(model.canUndo && model.canRedo)
     }
 
-    /// When the first finger of a two-finger tap lands on a word, that word's box is taken back and then one real
-    /// step is undone.
     @Test func aTwoFingerTapOnAWordDoesNotHideIt() throws {
         let model = try makeModel(words: [first, second])
         model.hide(first)
@@ -156,7 +140,6 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.isEmpty)
     }
 
-    /// A double tap zooms. The word its first tap hid shows again.
     @Test func aDoubleTapTakesBackTheWordItsFirstTapHid() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))
@@ -166,7 +149,6 @@ struct OneThumbTests {
         #expect(!model.canUndo, "Nothing more is taken back")
     }
 
-    /// One tap on a gradient in the tray at rest sets the backdrop as one undo step.
     @Test func aQuickBackdropIsOneUndoStep() throws {
         let model = try makeModel()
         let preset = try #require(BackdropPresets.gradients.last)
@@ -193,8 +175,6 @@ struct OneThumbTests {
 
     // MARK: The hold menu
 
-    /// A hold opens the menu at the finger with the five tools. Copy words joins them only on a word, or while the
-    /// screenshot's words are not read yet, so the words can always be copied. Opening it is no edit.
     @Test func aHoldOpensTheMenuWithCopyWordsOnAWord() throws {
         let model = try makeModel(words: [first])
         model.openHoldMenu(atCanvas: bare)
@@ -214,7 +194,6 @@ struct OneThumbTests {
         #expect(unread.holdMenu?.items.last == .copyWords, "No look has read this screenshot yet")
     }
 
-    /// A word a box hides has nothing left to copy.
     @Test func aHiddenWordOffersNoCopy() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))
@@ -222,7 +201,6 @@ struct OneThumbTests {
         #expect(model.holdMenu?.items == [.arrow, .text, .pen, .hideArea, .crop])
     }
 
-    /// Arrow lands where the finger held: its head is on that spot, it is picked, and it is one undo step.
     @Test func anArrowFromTheMenuPointsAtTheHeldSpot() async throws {
         let model = try makeModel()
         model.openHoldMenu(atCanvas: bare)
@@ -236,7 +214,6 @@ struct OneThumbTests {
         #expect(model.document.activeImage.arrows.isEmpty && !model.canUndo)
     }
 
-    /// Near the canvas's edge the tail turns the other way, so the whole arrow stays on the canvas.
     @Test func anArrowFromTheMenuStaysOnTheCanvas() async throws {
         let model = try makeModel()
         model.openHoldMenu(atCanvas: CGPoint(x: 5, y: 395))
@@ -246,7 +223,6 @@ struct OneThumbTests {
         #expect(arrow.start == PixelPoint(x: 49, y: 351))
     }
 
-    /// Text lands where the finger held: a note centered there, with its words being typed.
     @Test func aNoteFromTheMenuIsTypedAtTheHeldSpot() async throws {
         let model = try makeModel()
         model.openHoldMenu(atCanvas: bare)
@@ -257,7 +233,6 @@ struct OneThumbTests {
         #expect(model.panel == .text && model.editingTextID == note.id && model.isEditingPlaceholder)
     }
 
-    /// Pen opens Draw with the pen, whatever mode was used last, and Crop opens Crop.
     @Test func penAndCropFromTheMenuOpenTheirTools() async throws {
         let model = try makeModel()
         model.chooseDrawMode(.eraser)
@@ -272,7 +247,6 @@ struct OneThumbTests {
         #expect(!model.canUndo, "Opening a tool is no edit")
     }
 
-    /// Hide area adds one picked box around the held spot, inside the picture.
     @Test func hideAreaFromTheMenuAddsABoxAtTheHeldSpot() async throws {
         let model = try makeModel()
         model.openHoldMenu(atCanvas: CGPoint(x: 195, y: 300))
@@ -285,7 +259,6 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.isEmpty && !model.canUndo)
     }
 
-    /// The menu belongs to the moment of the hold: an undo, or a tool opened from the dock, puts it away.
     @Test func theMenuLeavesWithAnUndoOrATool() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))
@@ -297,7 +270,6 @@ struct OneThumbTests {
         #expect(model.holdMenu == nil)
     }
 
-    /// A tap on a word tells the canvas which box to fade the word into.
     @Test func aTapOnAWordNamesTheBoxToFadeInto() throws {
         let model = try makeModel(words: [first])
         #expect(model.wordFade == nil)
@@ -306,12 +278,8 @@ struct OneThumbTests {
         #expect(model.wordFade == EditorModel.WordFade(id: box.id, rect: box.rect))
     }
 
-    /// A point left of the screenshot: on the backdrop once the edit has one.
     private let outside = CGPoint(x: -10, y: 200)
 
-    /// The backdrop is the quickest way to its own tool: with no tool open and nothing picked, a tap on it brings the
-    /// dock up with Backdrop open. An edit with no backdrop has nothing to open, and a tap on the screenshot keeps
-    /// its meaning.
     @Test func aTapOnTheBackdropOpensBackdrop() throws {
         let model = try makeModel()
         model.tapPicture(at: outside)
@@ -330,8 +298,6 @@ struct OneThumbTests {
         #expect(model.panel == .backdrop && model.trayTool == .backdrop && model.dockIsShown)
     }
 
-    /// The tap must not fight what is already going on: with a box picked the first tap only lets go of it, and an
-    /// open tool keeps the tap for itself.
     @Test func aTapOnTheBackdropLetsGoFirstAndLeavesAnOpenToolAlone() throws {
         let model = try makeModel(words: [first])
         model.toggleInDock(.backdrop)
@@ -346,7 +312,6 @@ struct OneThumbTests {
         #expect(model.panel == .redact, "Hide keeps the tap")
     }
 
-    /// A double tap zooms, so the Backdrop its first tap opened closes again and the dock is as it was.
     @Test func aDoubleTapTakesTheBackdropTapBack() throws {
         let model = try makeModel()
         model.toggleInDock(.backdrop)
@@ -357,8 +322,6 @@ struct OneThumbTests {
         #expect(model.panel == nil && !model.dockIsShown)
     }
 
-    /// The action row's Tools button folds the dock whatever is open, so there is always one visible way back to the
-    /// bare picture.
     @Test func foldingTheDockPutsTheOpenToolAway() throws {
         let model = try makeModel()
         model.toggleInDock(.redact)
@@ -366,8 +329,6 @@ struct OneThumbTests {
         #expect(model.panel == nil && model.selection == nil && !model.dockIsShown)
     }
 
-    /// Crop is a mode with Cancel and Done. Cancel puts the picture back as it was when Crop opened, however many
-    /// turns and trims were made, and closes Crop.
     @Test func cancelInCropPutsThePictureBack() throws {
         let model = try makeModel()
         let before = model.document

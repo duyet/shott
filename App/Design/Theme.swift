@@ -15,15 +15,12 @@ enum Theme {
     static let accent = Color(hex: 0xFF6B4A)
     /// Words and symbols on the accent, on Copy and Paste: the light ink, fixed, since coral is the same in dark.
     static let onAccent = Color(hex: 0x141416)
-    /// A switch that is on.
     static let switchOn = accent
     /// Delete and other destructive text. System red is about 2.6:1 on the soft pill ground; this reads above 4.5:1.
     static let danger = Color(light: 0xB3261E, dark: 0xFF8A80)
     /// Secondary text is the ink at this opacity: above 4.5:1 on the page and on the pastel cards.
     static let mutedOpacity: Double = 0.7
-    /// The soft ground of small capsule and round buttons.
     static let softFill = ink.opacity(0.07)
-    /// The smallest touch target, in points.
     static let target: CGFloat = 44
 
     /// Card grounds. Each has a light value and a deep, saturated one for dark mode, so the cards still read as
@@ -42,7 +39,6 @@ enum Theme {
         }
     }
 
-    /// Actions are capsules. Cards are 32, swatches 13, and nothing else has its own radius.
     enum Radius {
         static let card: CGFloat = 32
         static let swatch: CGFloat = 13
@@ -53,14 +49,12 @@ enum Theme {
         static let gap: CGFloat = 8
     }
 
-    /// A heading that mixes a light weight with one bold phrase, as "Make your **screenshots** shine".
     static func headline(_ light: String, bold: String) -> Text {
         let lead = Text(verbatim: light).fontWeight(.light)
         let strong = Text(verbatim: bold).fontWeight(.heavy)
         return Text("\(lead)\(strong)")
     }
 
-    /// SF Pro Rounded, for titles only. Body text stays in the system face.
     static func title(_ style: Font.TextStyle, weight: Font.Weight = .heavy) -> Font {
         .system(style, design: .rounded, weight: weight)
     }

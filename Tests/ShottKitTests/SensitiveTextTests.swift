@@ -1,8 +1,6 @@
 import Testing
 @testable import Shott
 
-/// Auto-hide must catch what leaks a person's identity or access, and leave a chat's ordinary words, times and
-/// prices alone, or every screenshot would open covered in boxes.
 struct SensitiveTextTests {
     private func found(_ line: String) -> [String] {
         SensitiveText.ranges(in: line).map { String(line[$0]) }
@@ -100,7 +98,6 @@ struct SensitiveTextTests {
         #expect(found("Authorization: Bearer abc.def-ghi_jkl012345") == ["abc.def-ghi_jkl012345"])
     }
 
-    /// A password word with no value, and ordinary words that start like a header, must not open boxes.
     @Test(arguments: [
         "Forgot password?", "Password reset", "Pin to top", "Bearer of good news", "Bearer authentication-based-scheme",
     ])
@@ -113,13 +110,11 @@ struct SensitiveTextTests {
         #expect(found("Session 3F2B8C1E-9D4A-4B7E-8A61-5C0D2E7F9A14").count == 1)
     }
 
-    /// Dates, versions and file names have dashes too, and must not look like a UUID.
     @Test(arguments: ["Build 2026-12-03-beta", "Release 1.4.0-beta-2026", "Id 3f2b8c1e-9d4a-9b7e-8a61-5c0d2e7f9a14"])
     func leavesDashedNumbersAloneNextToAUUIDRule(line: String) {
         #expect(found(line).isEmpty, "\(line) should not be hidden")
     }
 
-    /// Accented and apostrophe names are ordinary in addresses; hiding only the ASCII part would leave a name showing.
     @Test(arguments: [
         ("Mail jürgen.müller@firma.de today", "jürgen.müller@firma.de"), ("josé@example.com", "josé@example.com"),
         ("info@münchen.de", "info@münchen.de"), ("o'brien@example.com", "o'brien@example.com"),
@@ -128,7 +123,6 @@ struct SensitiveTextTests {
         #expect(found(line) == [address])
     }
 
-    /// JSON and config files quote the name, so the closing quote comes before the colon.
     @Test(arguments: [
         (#""password": "Hunter2Xyz""#, "Hunter2Xyz"), (#"{"pin":"7x9q"}"#, "7x9q"),
         (#""api_key": "abcd1234efgh5678""#, "abcd1234efgh5678"),
@@ -189,7 +183,6 @@ struct SensitiveTextTests {
         #expect(found(line) == [number])
     }
 
-    /// Without a phone word, a run of seven or eight digits is an order, an id or a year pair.
     @Test(arguments: [
         "Call 911", "Phone 4 pro 2026 1203", "Order 1234 5678 shipped", "Hotel 5550132", "Invoice 5550132",
     ])

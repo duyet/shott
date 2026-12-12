@@ -39,8 +39,6 @@ struct RedactRegionTests {
         return Fixtures.pixels(try #require(buffer.makeImage()))
     }
 
-    /// Editing a part of the image must give the same pixels as editing the whole of it, also where a box touches an
-    /// edge of the image, which erase treats as having nothing beside it.
     @Test func editingOnlyTheRegionGivesWhatEditingTheWholeImageGives() throws {
         let image = Fixtures.noise(width: 120, height: 90)
         let rects = [

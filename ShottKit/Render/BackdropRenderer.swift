@@ -1,8 +1,6 @@
 import CoreGraphics
 import UIKit
 
-/// Draws the backdrop, the card (the screenshot and its inset margin), its shadow and the screenshot onto a transparent
-/// canvas.
 /// Core Graphics does the composition; Core Image only blurs. All geometry is derived from the canvas size,
 /// so a preview at any maxPixel looks like the export.
 enum BackdropRenderer {
@@ -24,8 +22,6 @@ enum BackdropRenderer {
     /// picture blurred this much holds nothing the smaller copy cannot, and the blur has fewer pixels to make.
     static let blurWorkingSigma = 4.0
 
-    /// One screenshot to draw: its marked pixels, where they land and the card around them, in canvas pixels with a
-    /// top-left origin, and the card's clockwise tilt about its center.
     struct Card {
         var image: CGImage
         var imageRect: CGRect
@@ -115,7 +111,6 @@ enum BackdropRenderer {
         }
     }
 
-    /// What a wallpaper or photo that cannot be found draws instead: the first gradient, the default backdrop's fill.
     private static func drawDefaultFill(in ctx: CGContext, bounds: CGRect) {
         drawLinear(BackdropPresets.gradients[0].colors, angle: 0, in: ctx, bounds: bounds)
     }
@@ -163,7 +158,6 @@ enum BackdropRenderer {
         ctx.draw(picture, in: rect)
     }
 
-    /// Where `picture` lands when it fills `bounds`, centered and cut on its longer axis.
     static func fillRect(of picture: CGImage, in bounds: CGRect) -> CGRect {
         let fill = max(bounds.width / Double(picture.width), bounds.height / Double(picture.height))
         let size = CGSize(width: Double(picture.width) * fill, height: Double(picture.height) * fill)
@@ -171,7 +165,6 @@ enum BackdropRenderer {
             x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
     }
 
-    /// The step of a blur whose sigma is `share` of the picture's short side: the nearest power of `blurStepRatio`.
     static func blurStep(share: Double) -> Int {
         Int((log(share) / log(blurStepRatio)).rounded())
     }

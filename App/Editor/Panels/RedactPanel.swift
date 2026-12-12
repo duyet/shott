@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Hide, in the dock's tray: Text or Area with the four styles, then the colors (`RedactStyleOptions`). More holds a
-/// blur's strength, Add a box and Find private. The round buttons at the edge are More, and Delete while a box is
-/// picked, or Find private while none is.
 struct RedactPanel: View {
     let model: EditorModel
 
@@ -53,6 +50,5 @@ struct RedactPanel: View {
     /// Only the styles with no strength to set have a free row behind More for the hint.
     static func showsHint(for style: RedactStyle) -> Bool { !style.takesStrength }
 
-    /// One sentence at full ink: the scope and style already show on the controls.
     static let hint = "Tap a word or drag over an area to hide it, or tap a box to change it."
 }

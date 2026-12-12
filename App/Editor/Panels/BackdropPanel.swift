@@ -2,11 +2,6 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Backdrop, in the dock's tray. The two rows in view are the ones used most: every backdrop in one row that scrolls
-/// sideways (None, Your photo, the remembered photos, the gradients, the wallpapers and the colors), then Size and
-/// Inset. More holds the rest: a gradient's style or the image blur, Shadow and the corners, the layout of several
-/// screenshots, Recenter and the aspect. Every row is 44 points, or a whole number of them, so the tray never cuts
-/// one. The round buttons at the edge are More and Remove.
 struct BackdropPanel: View {
     let model: EditorModel
     let onToast: (String, String) -> Void
@@ -85,10 +80,8 @@ struct BackdropPanel: View {
     private static let gap: CGFloat = 8
     /// The swatch rows have the tray's own edge, so they bleed through no padding.
     private static let inset: CGFloat = 0
-    /// How many photos one pick can add.
     private static let pickLimit = 6
 
-    /// Sets the backdrop's fill as one undo step, and counts a change of kind.
     private func choose(_ fill: Fill) {
         let kind = FillKind(fill)
         if FillKind(backdrop.fill) != kind { Analytics.shared.track(.backdropChosen(kind: kind.analyticsLabel)) }
@@ -97,7 +90,6 @@ struct BackdropPanel: View {
 
     // MARK: Every backdrop, in one row
 
-    /// The picked backdrop's place in the row, so the row opens with it in view.
     private var selectedID: String? {
         // Prefixed: a gradient and a wallpaper can share a name ("sorbet"), and a scroll target must be unique.
         if let id = currentPhotoID { return "photo.\(id)" }
@@ -107,8 +99,6 @@ struct BackdropPanel: View {
         return "solid.\(index)"
     }
 
-    /// None, Your photo, the photos Shott remembers, the gradients, the bundled wallpapers, then the colors and a
-    /// custom one. One tap sets the backdrop.
     private var choices: some View {
         swatchRow(selected: selectedID) {
             Button {
@@ -216,7 +206,6 @@ struct BackdropPanel: View {
         model.apply { $0.backdrop?.fill = fill }
     }
 
-    /// With its ring a swatch is 44 points, one row of the tray.
     private static let swatchSide: CGFloat = 38
     private static let swatchRing: CGFloat = 3
 
@@ -243,7 +232,6 @@ struct BackdropPanel: View {
         .padding(.horizontal, -Self.inset)
     }
 
-    /// Linear or Mesh, Swap and Rotate, behind More.
     private var gradientOptions: some View {
         HStack(spacing: Self.gap) {
             PastelSegmented(
@@ -331,7 +319,6 @@ struct BackdropPanel: View {
         if case .photo(let id, _) = backdrop.fill { id } else { nil }
     }
 
-    /// One blur for every image backdrop, behind More.
     private var imageBlur: some View {
         SliderCell(
             title: "Image Blur", identifier: "backdrop.slider.blur",
@@ -378,7 +365,6 @@ struct BackdropPanel: View {
         }
     }
 
-    /// The square every image choice sits in, with the selection ring and mark.
     private func imageTile<Content: View>(isSelected: Bool, @ViewBuilder content: () -> Content) -> some View {
         Color.clear
             .frame(width: Self.swatchSide, height: Self.swatchSide)
@@ -456,7 +442,6 @@ struct BackdropPanel: View {
             set: { value in model.apply { $0.backdrop?[keyPath: keyPath] = value } })
     }
 
-    /// Size and Inset, the two sliders used most, side by side in one row under the backdrops.
     private var keySliders: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -472,8 +457,6 @@ struct BackdropPanel: View {
         }
     }
 
-    /// The screenshot moves by dragging it on the canvas. This row says so and puts it back in the middle. With
-    /// several, a drag on one moves that one, and Reset positions in the layout rows puts each back.
     private var recenter: some View {
         let isSeveral = model.document.images.count > 1
         return HStack(spacing: 8) {
@@ -498,7 +481,6 @@ struct BackdropPanel: View {
         .frame(minHeight: Theme.target)
     }
 
-    /// The aspect of the whole picture, in one row.
     private var aspect: some View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -519,7 +501,6 @@ struct BackdropPanel: View {
     }
 }
 
-/// Stands in for an image tile whose picture is missing or still loading.
 private struct TilePlaceholder: View {
     var body: some View {
         LinearGradient(colors: [Theme.hairline, Theme.surface], startPoint: .top, endPoint: .bottom)
@@ -557,14 +538,11 @@ private struct SelectionMark: View {
     }
 }
 
-/// A labelled 0–1 slider in one 44 point row: its name, the slider, and the value. A drag is one undo step, with a
-/// tick at each quarter. At the accessibility text sizes the name sits above the slider.
 private struct SliderCell: View {
     let title: String
     let identifier: String
     @Binding var value: Double
     let model: EditorModel
-    /// The percent at the end. Two sliders that share a row leave it out.
     var showsValue = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 

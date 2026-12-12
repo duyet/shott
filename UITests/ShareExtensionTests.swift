@@ -1,6 +1,5 @@
 import XCTest
 
-/// "Edit in Shott" from the Photos share sheet opens the same editor as the app, and Copy keeps the edit in Recent.
 @MainActor
 final class ShareExtensionTests: XCTestCase {
     override func setUp() {
@@ -8,7 +7,6 @@ final class ShareExtensionTests: XCTestCase {
     }
 
     func testEditInShottFromPhotosOpensTheFullEditor() throws {
-        // Launch once so the system registers the extension, and reset the shared settings.
         let shott = XCUIApplication()
         shott.launchArguments = ["-uitest"]
         shott.launch()
@@ -18,13 +16,11 @@ final class ShareExtensionTests: XCTestCase {
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         photos.terminate()
         photos.launch()
-        // First launch shows What's New, and sometimes a prompt after it.
         let continueButton = photos.buttons["Continue"]
         if continueButton.waitForExistence(timeout: 10) { continueButton.tap() }
         for label in ["Not Now", "OK", "Continue"] where photos.buttons[label].waitForExistence(timeout: 3) {
             photos.buttons[label].tap()
         }
-        // Photos asks to send notifications; the alert belongs to SpringBoard.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let dontAllow = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
         if dontAllow.waitForExistence(timeout: 5) { dontAllow.tap() }

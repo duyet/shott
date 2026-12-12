@@ -43,7 +43,6 @@ struct CanvasMarksTests {
         #expect(isGreen(grid.pixel(Int(rect.minX) - 12, Int(rect.minY) + 20)), "Only the line, not the backdrop")
     }
 
-    /// An arrow above the screenshot and a note below it are drawn on the backdrop too.
     @Test func anArrowAndANoteAreDrawnOnTheBackdrop() throws {
         var doc = document()
         doc.activeImage.arrows = [
@@ -59,7 +58,6 @@ struct CanvasMarksTests {
         #expect(abs(pill.r - 0x3B) <= 3 && abs(pill.g - 0x82) <= 3 && abs(pill.b - 0xF6) <= 3, "The pill is below it")
     }
 
-    /// With no backdrop the canvas is the shot, so a line past its edge is cut by the canvas edge.
     @Test func withNoBackdropTheCanvasEdgeCutsAMark() throws {
         var doc = document(backdrop: nil)
         doc.activeImage.strokes = [line(x: -20...(-5), y: 50)]
@@ -140,7 +138,6 @@ struct CanvasMarksTests {
         #expect(isBlue(grid.pixel(Int(rect.minX) - 12, Int(rect.minY) + 50)))
     }
 
-    /// A point outside the picture is saved as it is, negative or past the size.
     @Test func pointsOutsideThePictureRoundTrip() throws {
         let state = ImageState(
             id: UUID(), crop: PixelRect(x: 0, y: 0, width: 100, height: 100), redactions: [],
@@ -181,7 +178,6 @@ struct CanvasMarksEditingTests {
         analytics.queue.filter { $0.name == .markAdded }.map(\.properties)
     }
 
-    /// The canvas runs past the picture by the padding, and a point is held on it, not on the picture.
     @Test func marksAreHeldOnTheCanvasNotThePicture() throws {
         let (model, _) = try makeModel()
         #expect(model.canvasBounds == CGRect(x: -60, y: -60, width: 320, height: 520))
@@ -192,7 +188,6 @@ struct CanvasMarksEditingTests {
         #expect(bare.canvasBounds == CGRect(x: 0, y: 0, width: 200, height: 400), "With no backdrop it is the picture")
     }
 
-    /// A note may grow until it fills the canvas, which a backdrop makes bigger than the picture.
     @Test func aNoteCanGrowToTheCanvas() throws {
         let (model, _) = try makeModel()
         let (bare, _) = try makeModel(backdrop: nil)
@@ -233,7 +228,6 @@ struct CanvasMarksEditingTests {
             ])
     }
 
-    /// The note the Text tool opens with is Shott's own, so it is not reported as one the user added.
     @Test func theNoteTextOpensWithIsNotReported() throws {
         let (model, analytics) = try makeModel()
         model.open(.text)
@@ -241,7 +235,6 @@ struct CanvasMarksEditingTests {
         #expect(marks(analytics).isEmpty)
     }
 
-    /// An arrow too short to keep is dropped, and so is its report.
     @Test func aDroppedArrowIsNotReported() throws {
         let (model, analytics) = try makeModel()
         model.open(.arrow)

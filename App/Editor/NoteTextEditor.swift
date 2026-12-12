@@ -10,14 +10,10 @@ import UIKit
 /// picture's.
 struct NoteTextEditor: UIViewRepresentable {
     let note: TextNote
-    /// The picture's short side in pixels, which sets how big the words are.
     let shortSide: Double
-    /// Display points per image pixel, before the canvas zoom.
     let scale: CGFloat
     /// The canvas zoom. The caret is drawn thinner by it, so it keeps its width on screen.
     let zoom: CGFloat
-    /// The note still holds the placeholder: all of it is selected, so the first letter replaces it. Otherwise the
-    /// caret goes after the last word.
     let selectsAll: Bool
     let onChange: (String) -> Void
     let onEnd: () -> Void
@@ -87,7 +83,6 @@ struct NoteTextEditor: UIViewRepresentable {
 
     // MARK: Metrics
 
-    /// What sets where the words fall, so a change of any of it lays them out again.
     struct Look: Equatable {
         let font: TextFont
         let fontSize: CGFloat
@@ -165,7 +160,6 @@ struct NoteTextEditor: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var onChange: (String) -> Void = { _ in }
         var onEnd: () -> Void = {}
-        /// The look the view's words were last laid out with.
         var look: Look?
 
         /// Takes the focus a beat after the view appears, so a sheet stepping aside does not take it back, then
@@ -191,14 +185,12 @@ struct NoteTextEditor: UIViewRepresentable {
             onChange(textView.text ?? "")
         }
 
-        /// The keyboard went away: the typing ends, as Done ends it.
         func textViewDidEndEditing(_ textView: UITextView) {
             onEnd()
         }
     }
 }
 
-/// A text view whose caret keeps its width on screen at any canvas zoom.
 final class NoteTextView: UITextView {
     var caretScale: CGFloat = 1
 

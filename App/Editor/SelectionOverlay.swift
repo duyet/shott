@@ -1,15 +1,9 @@
 import SwiftUI
 
-/// Sits on the image with no panel open, and in Hide. A drag draws a box that hides that area. A hold opens the
-/// menu at the finger (`EditorModel.openHoldMenu`). A tap picks a box, hides the word under it, or shows and folds the dock
-/// (`EditorModel.tapPicture`). The picked box moves with a drag from inside and resizes from its
-/// corners.
 struct SelectionOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
-    /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
     let imageFrame: CGRect
-    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
     let zoom: CGFloat
     /// A pinch or a two-finger pan is running. A box being drawn is dropped, so neither leaves one behind.
     let hasSecondFinger: Bool
@@ -30,16 +24,13 @@ struct SelectionOverlay: View {
 
     private enum Action: Equatable {
         case draw(start: CGPoint, end: CGPoint)
-        /// `began` once the finger has moved past the tap slop. A tap on the picked box changes nothing.
         case reshape(handle: CropHandle, start: CGRect, began: Bool)
         case cancelled
     }
 
-    /// Corners grab within this many points, so a small box still has a usable handle.
     private static let cornerReach: CGFloat = 22
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
-    /// With no panel open, only the picked box shows an outline. The render already shows what each box hides.
     private var showsAllOutlines: Bool { model.panel == .redact }
 
     var body: some View {
@@ -97,8 +88,6 @@ struct SelectionOverlay: View {
 
     // MARK: VoiceOver
 
-    /// One element per box, so VoiceOver can pick, move, resize and delete it without a drag. A swipe up or down
-    /// grows or shrinks the box, and the actions move it.
     private var accessibleBoxes: some View {
         let redactions = model.document.activeImage.redactions
         return ForEach(Array(redactions.enumerated()), id: \.element.id) { index, redaction in
@@ -148,8 +137,6 @@ struct SelectionOverlay: View {
         return model.selectedRedactionID == redaction.id
     }
 
-    /// Moves a box one step (1/20 of the picture's long side), or with a corner handle grows or shrinks it. One call
-    /// is one undo step.
     private func nudge(
         _ redaction: Redaction, handle: CropHandle, dx: CGFloat = 0, dy: CGFloat = 0, sign: CGFloat = 0
     ) {
@@ -173,7 +160,6 @@ struct SelectionOverlay: View {
         let model = model
         let point = model.canvasPoint(
             ofActiveImagePoint: SelectionGeometry.pixelPoint(local(start), displaySize: imageFrame.size, crop: crop))
-        // A press on a handle resizes, so no hold opens the menu here.
         if case .reshape? = action { return }
         let hold = hold
         hold.task = Task { @MainActor in
@@ -245,7 +231,6 @@ struct SelectionOverlay: View {
 
     // MARK: Gesture
 
-    /// A press on the picked box moves it, a press on one of its corners resizes it, and anything else draws.
     private func begin(at point: CGPoint) -> Action {
         if let selected = model.selectedRedaction {
             let frame = displayFrame(of: selected.rect)

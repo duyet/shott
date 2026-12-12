@@ -11,15 +11,12 @@ extension RedactTint {
         }
     }
 
-    /// A kind's colors, with any other picked color as one more dot.
     func strokeSwatches(_ kind: StrokeKind) -> [RedactTint] {
         let presets = RedactTint.strokePresets(kind)
         return presets.contains(self) ? presets : presets + [self]
     }
 }
 
-/// One drawing tool as a small upright drawing, like the tools in a pencil case: a body with its nib on top. The
-/// current one is raised and filled ink. The pen and the marker show their color at the nib.
 struct DrawNib: View {
     let mode: DrawMode
     let isSelected: Bool
@@ -49,7 +46,6 @@ struct DrawNib: View {
         }
     }
 
-    /// The nib: a fine cone for the pen, a slanted chisel for the marker and a soft rounded block for the eraser.
     private func tipPath(above body: CGRect) -> Path {
         var path = Path()
         let top = body.minY
@@ -75,11 +71,8 @@ struct DrawNib: View {
     }
 }
 
-/// The three drawing tools as a row of nibs, like the tool row of iOS Markup, with the current one raised. A tap
-/// switches what a drag on the image does.
 struct DrawModeRow: View {
     let model: EditorModel
-    /// A row of the dock's tray is 44 points.
     var height: CGFloat = 52
 
     var body: some View {
@@ -100,7 +93,6 @@ struct DrawModeRow: View {
             }
         }
         .frame(height: height)
-        // The nibs rise out of the bottom edge, as tools out of a tray.
         .clipped()
         .overlay(alignment: .bottom) {
             Capsule().fill(Theme.hairline).frame(height: 1.5)
@@ -116,8 +108,6 @@ struct DrawModeRow: View {
     }
 }
 
-/// Thin to thick, with a thin and a thick mark at its ends, so it needs no words. A drag on a picked line is one undo
-/// step.
 struct StrokeWidthSlider: View {
     let model: EditorModel
 
@@ -154,9 +144,6 @@ struct StrokeWidthSlider: View {
     }
 }
 
-/// How a line looks, as rows of the dock's tray: the colors. `showsMore` gives the row behind the tray's More: the
-/// width. A hold on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked
-/// or Fewer colors is tapped.
 struct StrokeStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool

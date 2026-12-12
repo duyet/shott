@@ -54,7 +54,6 @@ extension PixelBuffer {
         }
     }
 
-    /// What an erase leaves when it has no surroundings to copy: the neutral gray of `RedactTint.gray`, opaque.
     static let groundless: SIMD4<Float> = {
         let rgb = RedactTint.gray.rgb
         return SIMD4(Float((rgb >> 16) & 0xFF), Float((rgb >> 8) & 0xFF), Float(rgb & 0xFF), 255)

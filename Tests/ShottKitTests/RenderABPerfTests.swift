@@ -67,8 +67,6 @@ struct RenderABPerfTests {
         #expect(step.new < step.old * 0.8, "a padding step draws the kept blur: \(step.new) ms against \(step.old) ms")
     }
 
-    /// The first render over a blurred photo, with nothing kept: the old layer blur against the blur of the whole
-    /// photo from a smaller copy. Printed, not held: it is one blur either way.
     @Test func theFirstBlurOfAPhoto() throws {
         let picture = RenderFixture.image(width: 2048, height: 2048, stripes: true)
         let canvas = CGSize(width: 588, height: 1200)
@@ -83,8 +81,6 @@ struct RenderABPerfTests {
         }
     }
 
-    /// One of five boxes on a full-size iPhone screenshot moves. The old way burned all five in again over nearly
-    /// the whole picture. The new way burns in the one that moved, from the kept shot, and the pixels are the same.
     @Test func aMovedBoxAmongFive() throws {
         let image = RenderFixture.image(width: 1179, height: 2556, stripes: true)
         var boxes = [
@@ -116,8 +112,6 @@ struct RenderABPerfTests {
         #expect(move.new < move.old * 0.8, "a moved box burns in part: \(move.new) ms against \(move.old) ms")
     }
 
-    /// The same move through the cache, as the editor makes it: the burned shot for a render, with and without the
-    /// kept one.
     @Test func aMovedBoxThroughTheCache() throws {
         var document = RenderFixture.document(width: 1179, height: 2556, backdrop: Backdrop(), stripes: true)
         document.activeImage.redactions = [

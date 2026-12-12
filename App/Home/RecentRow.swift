@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Recent edits, newest first, as a grid of thumbnails above the dock, each with how long ago it was edited.
-/// A tap reopens the edit with every setting. A long press duplicates, shares or deletes it.
 struct RecentRow: View {
     let model: HomeModel
 
@@ -42,7 +40,6 @@ struct RecentRow: View {
 }
 
 private extension RecentRow {
-    /// Dims the tile being opened and shows a small spinner on it.
     @ViewBuilder func loadingVeil(for recent: RecentEdit) -> some View {
         if model.openingRecentID == recent.id {
             ZStack {

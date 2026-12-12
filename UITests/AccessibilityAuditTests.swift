@@ -17,7 +17,6 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Runs Xcode's accessibility audit on each screen. A finding of a type not in `ignored` fails the run.
     func testAuditReportsEachScreen() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest"]
@@ -43,7 +42,6 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
-    /// The main screens at the first accessibility text size.
     func testScreensAtALargeTextSize() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         let app = XCUIApplication()
@@ -82,7 +80,6 @@ final class AccessibilityAuditTests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ screen: String) {
         do {
             try app.performAccessibilityAudit { issue in
-                // The element names what to fix: its type, label, identifier and frame.
                 let element = issue.element
                 let named =
                     element.map {

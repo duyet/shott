@@ -25,7 +25,6 @@ enum Redactor {
         return output
     }
 
-    /// A burn kept from an earlier render: `image` is `apply(redactions, to:)` of one picture.
     struct Burn {
         let image: CGImage
         let redactions: [Redaction]
@@ -85,8 +84,6 @@ enum Redactor {
         return output
     }
 
-    /// The part of an image of `bounds` that `redaction` can write: its area, or its padded word boxes together.
-    /// Nil when it reaches no pixel.
     static func reach(of redaction: Redaction, in bounds: PixelRect) -> PixelRect? {
         switch redaction.target {
         case .area:
@@ -168,7 +165,6 @@ enum Redactor {
                     buffer.wash(bar, rgb: redaction.tint.rgb, opacity: barWash, cornerRadius: corner)
                 }
             case .text(let boxes) where redaction.style == .solid:
-                // One flat bar per line, the height of the line.
                 for bar in lineBars(boxes.map(padded)) {
                     buffer.wash(bar, rgb: redaction.tint.rgb, opacity: 1)
                 }
@@ -209,7 +205,6 @@ enum Redactor {
     /// a box drawn around one line of text left the line readable in the exported image.
     static func amount(_ strength: Double) -> Double { (2 + Layout.clamp(strength, 0, 1)) / 3 }
 
-    /// The radius of an area blur: half the box's short side at full strength, a third at the soft end.
     static func areaBlurRadius(short: Int, strength: Double) -> Int {
         Int((Double(max(6, short / 2)) * amount(strength)).rounded())
     }

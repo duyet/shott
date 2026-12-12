@@ -12,7 +12,6 @@ import Testing
         #expect(hint.count <= 70)
     }
 
-    /// A style with a strength slider leaves no room for the hint in the tray's two rows, so it stays out.
     @Test func theHintIsLeftOutWhereTheSliderShows() {
         #expect(!RedactPanel.showsHint(for: .blur))
         #expect(!RedactPanel.showsHint(for: .pixelate))

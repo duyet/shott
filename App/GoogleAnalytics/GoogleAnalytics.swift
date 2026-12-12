@@ -8,8 +8,6 @@ import Foundation
 @MainActor final class GoogleAnalytics: AnalyticsDestination {
     private var isCollecting: Bool?
 
-    /// Configures Firebase when the build carries `GoogleService-Info.plist` (CI writes it from a secret). A build
-    /// without it, UI tests and unit tests configure nothing.
     static func configure() -> GoogleAnalytics? {
         guard !Shott.Analytics.isDisabledByEnvironment,
             Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil

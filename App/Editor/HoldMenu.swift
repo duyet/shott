@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The small menu a hold on the picture opens at the finger (`EditorModel.holdMenu`): Arrow, Text, Pen, Hide area and
-/// Crop, and Copy words on a word. A solid card, three to a row, so every item is within a thumb's reach of where the
-/// finger held. What is picked lands on that spot. VoiceOver reaches the same tools in the dock.
 struct HoldMenuView: View {
     let model: EditorModel
     let menu: EditorModel.HoldMenu
@@ -12,7 +9,6 @@ struct HoldMenuView: View {
     private static let spacing: CGFloat = 2
     private static let padding: CGFloat = 6
 
-    /// The card's size before it is measured: three cells wide and as many rows as its items take.
     static func estimatedSize(items: Int) -> CGSize {
         let rows = CGFloat((items + columns - 1) / columns)
         return CGSize(
@@ -20,9 +16,6 @@ struct HoldMenuView: View {
             height: rows * cell.height + (rows - 1) * spacing + 2 * padding)
     }
 
-    /// Where the card goes for a finger at `finger`, in a view of `area` whose lowest `cover` points are under the
-    /// dock: above the finger, so the hand does not hide it, or below where there is no room above, and always whole
-    /// on screen.
     static func frame(size: CGSize, finger: CGPoint, area: CGSize, cover: CGFloat) -> CGRect {
         let edge: CGFloat = 8
         let gap: CGFloat = 18

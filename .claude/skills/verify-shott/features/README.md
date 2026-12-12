@@ -35,6 +35,13 @@ Each file: an H1 and one paragraph, then exactly `Sub-features`, `How to get to 
 - [Hide](./hide.md): blur, pixelate, solid and erase boxes; text or area; auto-hide of private details.
 - [Arrow](./arrow.md): draw, restyle, bend, delete; the dock's in-use dot.
 - [Text](./text.md): add a note, type on the canvas, style and size it.
+- [Draw](./draw.md): pen, marker, eraser; pick, restyle and delete a line; lines on the backdrop (`DrawFlowTests`).
+- [Crop and turn](./crop.md): crop mode with Cancel and Done, rotate, aspect shapes (no class of its own).
+- [Several screenshots](./several-screenshots.md): the strip, layouts, moving one screenshot (`MultiImageFlowTests`, `-fixtureSeveral`).
+- [Share extension](./share-extension.md): "Edit in Shott" from Photos, then Copy and Recent (`ShareExtensionTests`).
+- [Landscape](./landscape.md): Home and the editor's rail layout on a phone on its side (`LandscapeTests`).
+- [iPad](./ipad.md): the dock layout on a 13-inch iPad and the iPad store captures (`IPadTests`).
 
-Not yet mapped: Draw (`DrawFlowTests`), Crop and turn, several screenshots (`MultiImageFlowTests`), the share
-extension (`ShareExtensionTests`), landscape (`LandscapeTests`), iPad (`IPadTests`), accessibility audit.
+Not yet mapped: the accessibility audit (`AccessibilityAuditTests`, which runs Xcode's audit on Home, Settings and each
+tool panel and prints findings; no feature file says how to read it), the one-thumb dock rules (`OneThumbTests`), the
+visual tour (`VisualTourTests`) and the launch film (`FilmCaptureTests`, `-f film=true`).

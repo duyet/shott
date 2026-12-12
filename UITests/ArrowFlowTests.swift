@@ -6,10 +6,6 @@ final class ArrowFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The Arrow tool draws an arrow with one drag. Its tray restyles it. A tap on the tool puts it away and lets go
-    /// of the arrow, and a tap on the arrow picks it again, with its options in the tray, where it can be bent,
-    /// restyled and deleted. The dock marks Arrow as in use while the edit has an arrow (issue #27). Captured in
-    /// light and in dark.
     func testDrawingAnArrowPickingAStyleAndBendingIt() throws {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -35,7 +31,6 @@ final class ArrowFlowTests: XCTestCase {
             attachScreenshot("1 Arrow panel\(suffix)", app)
             if suffix.isEmpty {
                 attachScreenshot("gif-arrow-02", app)
-                // The Arrow panel of the redesign (docs/design/editor-redesign.md), with the arrow it drew.
                 attachScreenshot("Arrow-panel-new", app)
             }
 
@@ -47,7 +42,6 @@ final class ArrowFlowTests: XCTestCase {
             attachScreenshot("Arrow outline\(suffix)", app)
             if suffix.isEmpty { attachScreenshot("gif-arrow-03", app) }
 
-            // The picked arrow becomes two-headed, and so does the next one drawn: the last choice is remembered.
             app.buttons["arrow.style.double"].tap()
             drag(app, in: surface.frame, from: CGVector(dx: 0.85, dy: 0.55), to: CGVector(dx: 0.35, dy: 0.5))
             let second = app.descendants(matching: .any)["editor.arrow.1"].firstMatch
@@ -62,7 +56,6 @@ final class ArrowFlowTests: XCTestCase {
             XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5))
             XCTAssertEqual(tool.value as? String, "In use", "The dock marks the tool the edit uses")
             XCTAssertFalse(app.buttons["tool.draw"].readsAsInUse, "An arrow is not a Draw line")
-            // The dock with the in-use dot under Arrow.
             if suffix.isEmpty { attachScreenshot("Toolbar-in-use", app) }
 
             // With no tool open a tap on an arrow picks it, and its options fill the tray. The middle handle sits on
@@ -93,8 +86,6 @@ final class ArrowFlowTests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
         XCTAssertTrue(app.descendants(matching: .any)["editor.arrow.0"].firstMatch.waitForExistence(timeout: 10))
-        // The new arrow is picked, so the tray shows its Delete where Add was. A tap on bare picture lets go of it
-        // and Add comes back.
         XCTAssertTrue(app.buttons["arrow.delete"].waitForExistence(timeout: 5), "The added arrow is picked")
         let surface = app.descendants(matching: .any)["editor.arrowSurface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
@@ -108,8 +99,6 @@ final class ArrowFlowTests: XCTestCase {
         app.terminate()
     }
 
-    /// Draw has no arrow controls. A tap on an arrow while Draw is open opens the Arrow tool on it, in the same tray,
-    /// with the arrow picked.
     func testATapOnAnArrowInDrawOpensTheArrowTool() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -175,7 +164,6 @@ final class ArrowFlowTests: XCTestCase {
         attachScreenshot("Hide tool over the backdrop", app)
     }
 
-    /// Width over height of what the canvas shows. The size label is the output's, backdrop included.
     private func outputShape(_ app: XCUIApplication) throws -> CGFloat {
         let size = app.staticTexts["editor.size"]
         XCTAssertTrue(size.waitForExistence(timeout: 5))
@@ -202,7 +190,6 @@ final class ArrowFlowTests: XCTestCase {
         element.frame.width / element.frame.height
     }
 
-    /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         func point(_ fraction: CGVector) -> XCUICoordinate {

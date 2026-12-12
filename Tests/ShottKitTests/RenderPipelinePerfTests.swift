@@ -12,7 +12,6 @@ import UIKit
 /// everyday budgets.
 @Suite(.perfRun)
 struct RenderPipelinePerfTests {
-    /// The editor's preview size before the canvas reports the screen's.
     static let previewPixel = 1600
 
     private static func milliseconds(_ duration: Duration) -> Double {
@@ -37,8 +36,6 @@ struct RenderPipelinePerfTests {
         RenderFixture.image(width: 1179, height: 2556, stripes: true)
     }
 
-    /// A preview and an export of `document` through one cache, as the editor renders: the first render fills the
-    /// cache and is not timed, so the numbers are a step that leaves the screenshots and the canvas alone.
     @discardableResult
     private static func measure(
         _ name: String, _ document: ShotDocument, photos: PhotoBackdropStore = .shared, runs: Int = 5
@@ -57,7 +54,6 @@ struct RenderPipelinePerfTests {
         return (preview, export)
     }
 
-    /// One iPhone screenshot under each kind of backdrop. "bare" has none, so its render is the screenshot itself.
     @Test func aRenderOfOneScreenshotByBackdrop() throws {
         _ = try #require(Wallpaper.image(named: "aurora")?.cgImage, "The wallpaper cases need the bundled wallpaper")
         let gradient = Fill.gradient(presetID: "ocean", style: .linear, swapped: false, angle: 0)
@@ -116,7 +112,6 @@ struct RenderPipelinePerfTests {
         try Self.measure("redacted", document)
     }
 
-    /// Six screenshots in a grid: six full-size pictures drawn down into one canvas on every render.
     @Test func aRenderOfSixScreenshots() throws {
         let source = SourceImage(Self.screenshot())
         let images = (0..<6).map { _ in ShotImage(source: source) }
@@ -124,7 +119,6 @@ struct RenderPipelinePerfTests {
         try Self.measure("six", document, runs: 3)
     }
 
-    /// Opening a screenshot: decode the file, then the first preview, with nothing remembered yet.
     @Test func theFirstPreviewAfterOpen() throws {
         let png = try Exporter.pngData(Self.screenshot())
         let decode = try Self.sample { _ = try ImageLoader.decode(png) }

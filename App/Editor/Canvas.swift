@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Shows through the transparent parts of the image only. The screen around the image stays plain.
 struct Checkerboard: View {
     var tile: CGFloat = 9
 
@@ -26,12 +25,8 @@ struct Checkerboard: View {
     private static let square = Color(light: 0xEFE8E4, dark: 0x443D39)
 }
 
-/// The rendered preview, fitted to the free space, with pinch (`ZoomRange`), pan and double-tap zoom. Where one finger
-/// draws boxes or arrows, two fingers pan, and a two-finger tap undoes. The canvas keeps its frame: the dock comes up over
-/// its lower part (`cover`), and the picture moves up under it only as far as what is picked needs.
 struct EditorCanvas: View {
     let model: EditorModel
-    /// How much of the canvas the dock covers from the bottom, in points. Zero while the dock is folded away.
     var cover: CGFloat = 0
 
     @Environment(\.displayScale) private var displayScale
@@ -40,17 +35,13 @@ struct EditorCanvas: View {
     @State private var pan: CGSize = .zero
     @State private var panAtGestureStart: CGSize?
     @State private var isTwoFingerPanning = false
-    /// The zoom chip shows during a pinch and for a moment after it.
     @State private var showsZoomChip = false
     @State private var zoomChipTask: Task<Void, Never>?
-    /// The pan before a note's words were typed, put back when the typing ends.
     @State private var panBeforeTyping: CGSize?
-    /// The hold menu's size as laid out, so it is placed whole on screen.
     @State private var holdMenuSize: CGSize?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Generous, like the system screenshot editor: the image never touches the bars or the screen edge.
     private static let margin: CGFloat = 24
     /// Past this zoom the preview is rendered at full resolution so real pixels show. During a drag it is held to
     /// `gestureDetail` times the screen's pixels and comes back to full size when the drag ends.
@@ -62,7 +53,6 @@ struct EditorCanvas: View {
             let area = geometry.size
             let lift = dockLift(area: area)
             ZStack {
-                // The page around the picture. A tap on it shows the dock or folds it away, as one on bare picture.
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { model.tapMargin() }
@@ -91,7 +81,6 @@ struct EditorCanvas: View {
                         .accessibilityIdentifier("editor.canvas")
                         .background { Checkerboard() }
                         .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
-                        // The mark a drag holds off the preview, under the ring, the outlines and the handles.
                         .overlay {
                             LiftedMarkView(
                                 model: model, preview: preview, composition: shownComposition, fitted: fitted)
@@ -120,7 +109,6 @@ struct EditorCanvas: View {
                 holdMenuLayer(area: area, lift: lift)
             }
             .frame(width: area.width, height: area.height)
-            // The zoomed picture stays inside the canvas, off the status bar and the action row.
             .clipped()
             .contentShape(Rectangle())
             .overlay(alignment: .top) { zoomChip(area: area) }
@@ -143,12 +131,10 @@ struct EditorCanvas: View {
             .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
             .onAppear { updatePreviewResolution(area) }
             .onChange(of: cover) {
-                // The dock folding away takes back the room a pan had under it.
                 withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
             }
             .onChange(of: area) {
                 updatePreviewResolution(area)
-                // The keyboard coming up makes the canvas shorter.
                 keepTypedNoteInView(area: area)
             }
             .onChange(of: model.editingTextID) { _, id in
@@ -184,8 +170,6 @@ struct EditorCanvas: View {
         return Layout.composition(for: shown) == Layout.composition(for: model.document)
     }
 
-    /// Where the screenshot the tools act on sits in the displayed render, and its tilt. Nil while cropping, when the
-    /// render is that screenshot alone, and while a screenshot just added is not in the render yet.
     private func activePlacement(fitted: CGSize) -> (placement: Placement, scale: CGFloat)? {
         guard !model.isCropping else { return nil }
         let composition = shownComposition
@@ -210,8 +194,6 @@ struct EditorCanvas: View {
         }
     }
 
-    /// The menu a hold opened, over the picture and under the dock, with the rest of the canvas taking the tap that
-    /// puts it away. It grows from the finger with a short spring; with Reduce Motion it fades.
     @ViewBuilder
     private func holdMenuLayer(area: CGSize, lift: CGFloat) -> some View {
         ZStack {
@@ -249,11 +231,9 @@ struct EditorCanvas: View {
         }
         .frame(width: area.width, height: area.height)
         .motion(.spring(duration: 0.28, bounce: 0.3), value: model.holdMenu?.id)
-        // The menu opening answers with a light tap.
         .sensoryFeedback(.impact(weight: .light), trigger: model.holdMenu?.id) { _, opened in opened != nil }
     }
 
-    /// Where a canvas pixel is drawn in this view, through the fit, the zoom and the pan, before the dock's lift.
     private func screenPoint(ofCanvas point: CGPoint, fitted: CGSize, area: CGSize) -> CGPoint {
         let k = fitted.width / CGFloat(max(shownComposition.size.width, 1))
         return CGPoint(
@@ -261,7 +241,6 @@ struct EditorCanvas: View {
             y: area.height / 2 + (point.y * k - fitted.height / 2) * zoom + pan.height)
     }
 
-    /// With two or more screenshots on screen, a coral ring marks the one the tools act on.
     @ViewBuilder
     private func activeRing(fitted: CGSize) -> some View {
         if shownComposition.placements.count > 1, let active = activePlacement(fitted: fitted) {
@@ -296,13 +275,8 @@ struct EditorCanvas: View {
         model.activateImage(under.imageID)
     }
 
-    /// How far, in screen points, a touch on a mark of the active screenshot still counts as on it.
     private static let markReach: CGFloat = 14
 
-    /// Boxes, lines, arrows and text on the image. Hide draws and picks boxes, the Draw tool draws lines or arrows and
-    /// erases, the Text tool adds and picks notes, and with no panel open a drag draws a box while a touch on a line,
-    /// an arrow or a note picks or moves it. Each overlay covers the whole render, so lines, arrows and notes can be
-    /// drawn and picked on the backdrop too; a box stays on the screenshot.
     @ViewBuilder
     private func drawingOverlays(fitted: CGSize) -> some View {
         let frame = imageFrame(in: fitted)
@@ -332,14 +306,11 @@ struct EditorCanvas: View {
                     hasSecondFinger: hasSecondFinger)
             }
         }
-        // A tilted card's marks tilt with it, and touches on it map through the same tilt.
         .rotationEffect(
             .radians(rotation),
             anchor: UnitPoint(x: frame.midX / max(fitted.width, 1), y: frame.midY / max(fitted.height, 1)))
     }
 
-    /// What VoiceOver reads for the picture: the size it will export at, how many areas are hidden, and how many
-    /// arrows and notes it has.
     private var canvasLabel: String {
         let size = model.outputSize
         let hidden = model.document.activeImage.redactions.count
@@ -353,13 +324,11 @@ struct EditorCanvas: View {
         return "Edited screenshot, \(size.width) by \(size.height) pixels, \(areas)\(lines)\(arrows)\(notes)"
     }
 
-    /// Zoom without a pinch, for VoiceOver.
     private func step(zoomBy factor: CGFloat, area: CGSize) {
         zoom = zoomRange(area: area).clamped(zoom * factor)
         pan = clampedPan(pan, area: area)
     }
 
-    /// What VoiceOver reads for the zoom. Nothing at the fitted size.
     private var zoomValue: String {
         if zoom > 1 { return "Zoomed \(Int(zoom.rounded())) times" }
         if zoom < 1 { return "Zoomed out to \(Int((zoom * 100).rounded())) percent" }
@@ -373,7 +342,6 @@ struct EditorCanvas: View {
         return ZoomRange(pointsPerPixel: fitted.width / CGFloat(max(full.width, 1)))
     }
 
-    /// The zoom as a percent, during a pinch and for a moment after. A tap on it fits the picture again.
     @ViewBuilder
     private func zoomChip(area: CGSize) -> some View {
         if showsZoomChip {
@@ -396,7 +364,6 @@ struct EditorCanvas: View {
         }
     }
 
-    /// Keeps the chip up for a moment after the pinch, then fades it out.
     private func hideZoomChipSoon() {
         zoomChipTask?.cancel()
         zoomChipTask = Task {
@@ -406,7 +373,6 @@ struct EditorCanvas: View {
         }
     }
 
-    /// Pan without a drag, for VoiceOver: a quarter of the view per step, and only while zoomed in.
     private func panStep(_ direction: CGSize, area: CGSize) {
         let moved = CGSize(
             width: pan.width + direction.width * area.width / 4,
@@ -414,7 +380,6 @@ struct EditorCanvas: View {
         pan = clampedPan(moved, area: area)
     }
 
-    /// A box's frame in the canvas, through the backdrop layout, the zoom and the pan.
     private func boxFrame(_ rect: PixelRect, fitted: CGSize, area: CGSize) -> CGRect {
         let image = imageFrame(in: fitted)
         let crop = Layout.effectiveCrop(model.document.activeImage)
@@ -430,7 +395,6 @@ struct EditorCanvas: View {
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
     }
 
-    /// What is picked, as a frame in the canvas: the box, the line, the arrow or the note. Nil when nothing is.
     private func pickedFrame(fitted: CGSize, area: CGSize) -> CGRect? {
         guard layoutIsShown else { return nil }
         if let selected = model.selectedRedaction {
@@ -483,8 +447,6 @@ struct EditorCanvas: View {
         }
     }
 
-    /// How far the span `low...high` moves to lie inside `0...length`, off the margin: nothing when it already does,
-    /// and to the middle when it is bigger than the room.
     private static func shift(_ low: CGFloat, _ high: CGFloat, within length: CGFloat) -> CGFloat {
         if high - low > length - 2 * margin { return length / 2 - (low + high) / 2 }
         if low < margin { return margin - low }
@@ -492,7 +454,6 @@ struct EditorCanvas: View {
         return 0
     }
 
-    /// The whole pixels a rectangle in image pixels covers.
     private func pixelRect(_ bounds: CGRect) -> PixelRect {
         let x = Int(bounds.minX.rounded(.down))
         let y = Int(bounds.minY.rounded(.down))
@@ -501,8 +462,6 @@ struct EditorCanvas: View {
             height: max(Int(bounds.maxY.rounded(.up)) - y, 1))
     }
 
-    /// Where the active screenshot sits in the displayed render, before its tilt. The render carries the backdrop
-    /// and the other screenshots except while cropping.
     private func imageFrame(in displaySize: CGSize) -> CGRect {
         guard !model.isCropping else { return CGRect(origin: .zero, size: displaySize) }
         let composition = shownComposition
@@ -520,8 +479,6 @@ struct EditorCanvas: View {
         return preview.width >= full.width && preview.height >= full.height
     }
 
-    /// The crop view is fitted above the dock, so its four corners are in reach. Everything else keeps its size
-    /// whether the dock is up or not.
     private func fittedSize(of image: CGImage, in area: CGSize) -> CGSize {
         let height = model.isCropping ? area.height - cover : area.height
         let available = CGSize(
@@ -535,7 +492,6 @@ struct EditorCanvas: View {
         let fitted = fittedSize(of: preview, in: area)
         let limitX = zoom > 1 ? max(0, (fitted.width * zoom - area.width) / 2 + Self.margin) : 0
         let limitY = zoom > 1 ? max(0, (fitted.height * zoom - area.height) / 2 + Self.margin) : 0
-        // While the dock is over the lower part of the picture, two fingers can bring that part up into view.
         let up = model.isCropping ? 0 : cover
         guard zoom > 1 || up > 0 else { return .zero }
         return CGSize(
@@ -554,7 +510,6 @@ struct EditorCanvas: View {
             .onChanged { value in
                 let start = zoomAtGestureStart ?? zoom
                 zoomAtGestureStart = start
-                // Past either end the pinch is held back, and it settles on the end when the fingers lift.
                 zoom = zoomRange(area: area).rubberBanded(start * value.magnification)
                 pan = clampedPan(pan, area: area)
                 zoomChipTask?.cancel()
@@ -592,7 +547,6 @@ struct EditorCanvas: View {
                         zoom = 1
                         pan = .zero
                     } else {
-                        // Twice the size, with the tapped spot kept under the finger as far as the edges allow.
                         zoom = 2
                         pan = clampedPan(
                             CGSize(
@@ -613,7 +567,6 @@ struct EditorCanvas: View {
 }
 
 extension View {
-    /// The four VoiceOver actions "<verb> left", "right", "up" and "down". `step` gets a unit vector, y down.
     func accessibilityDirectionActions(_ verb: String = "Move", step: @escaping (CGSize) -> Void) -> some View {
         accessibilityAction(named: "\(verb) left") { step(CGSize(width: -1, height: 0)) }
             .accessibilityAction(named: "\(verb) right") { step(CGSize(width: 1, height: 0)) }
@@ -628,7 +581,6 @@ private struct TwoFingerPan: UIGestureRecognizerRepresentable {
     let onEnd: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// The pinch runs at the same time.
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
@@ -664,7 +616,6 @@ private struct TwoFingerTap: UIGestureRecognizerRepresentable {
     let action: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// The pinch and the two-finger pan start with the same two touches.
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
@@ -687,15 +638,10 @@ private struct TwoFingerTap: UIGestureRecognizerRepresentable {
     }
 }
 
-/// With Backdrop open, a drag on the screenshot slides it across the backdrop. With two or more screenshots a drag
-/// that starts on one moves that one alone (`ShotImage.offset`), and a drag that starts on the backdrop slides them
-/// all together. It lives in Backdrop because a drag on the picture means something else everywhere else: it draws a
-/// box, a line or an arrow. One drag is one undo step.
 struct BackdropMoveOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
 
-    /// What the drag moves, and where that was when the drag began.
     private enum Moving {
         case group(x: Double, y: Double)
         case image(UUID, from: ImageOffset)
@@ -710,7 +656,6 @@ struct BackdropMoveOverlay: View {
         let k = displaySize.width / CGFloat(max(layout.size.width, 1))
         let card = layout.group
         let isSeveral = layout.placements.count > 1
-        // One screenshot is moved by a drag on it. Several are moved from anywhere on the canvas.
         let frame =
             isSeveral
             ? CGRect(origin: .zero, size: displaySize)
@@ -733,7 +678,6 @@ struct BackdropMoveOverlay: View {
         .frame(width: displaySize.width, height: displaySize.height)
         .coordinateSpace(.named(Self.space))
         .sensoryFeedback(.selection, trigger: isCentered) { _, centered in centered && moving != nil }
-        // A screenshot dragged back onto its own place snaps there, with a tick.
         .sensoryFeedback(.selection, trigger: inPlace) { before, now in now > before && moving != nil }
     }
 
@@ -769,7 +713,6 @@ struct BackdropMoveOverlay: View {
             }
     }
 
-    /// A drag that starts on one screenshot of several moves it. Any other drag slides the group.
     private func begin(at point: CGPoint, layout: Composition, k: CGFloat, backdrop: Backdrop) -> Moving {
         let canvasPoint = CGPoint(x: point.x / k, y: point.y / k)
         if layout.placements.count > 1, let under = layout.placement(at: canvasPoint),
@@ -780,7 +723,6 @@ struct BackdropMoveOverlay: View {
         return .group(x: backdrop.offsetX, y: backdrop.offsetY)
     }
 
-    /// One element a screenshot, so VoiceOver can move each by itself without a drag.
     private func accessibleImages(layout: Composition, k: CGFloat) -> some View {
         let images = model.document.images
         return ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
@@ -813,14 +755,12 @@ struct BackdropMoveOverlay: View {
         }
     }
 
-    /// Moves one screenshot a twentieth of the canvas, for VoiceOver. One call is one undo step.
     private func nudge(_ image: ShotImage, dx: Double, dy: Double) {
         model.beginGesture()
         model.setImageOffset(ImageOffset(x: image.offset.x + dx / 20, y: image.offset.y + dy / 20), of: image.id)
         model.endGesture()
     }
 
-    /// Slides the screenshot a tenth of the free space on the backdrop, for VoiceOver. One call is one undo step.
     private func slide(dx: Double, dy: Double) {
         let layout = Layout.composition(for: model.document)
         let card = layout.group
@@ -838,7 +778,6 @@ struct BackdropMoveOverlay: View {
     }
 }
 
-/// Dims outside the crop, draws a rule-of-thirds grid, and lets the four corners and the inside be dragged.
 struct CropOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
@@ -897,7 +836,6 @@ struct CropOverlay: View {
         .sensoryFeedback(.impact(weight: .light), trigger: dragStart == nil)
     }
 
-    /// Moves or resizes the crop by a twentieth of the picture's long side, for VoiceOver. One call is one undo step.
     private func nudgeCrop(_ handle: CropHandle, dx: CGFloat, dy: CGFloat) {
         let size = pixelSize
         let step = CGFloat(max(size.width, size.height)) / 20

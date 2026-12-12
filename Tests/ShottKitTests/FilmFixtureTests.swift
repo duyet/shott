@@ -21,7 +21,6 @@ struct FilmFixtureTests {
         #expect(CGFloat(image.width) == fixture.size.width)
         #expect(CGFloat(image.height) == fixture.size.height)
         let found = try await TextFinder.sensitiveBoxes(in: image).count
-        // The film never states a count, so it is reported here rather than pinned.
         print("film \(fixture.rawValue) hides=\(found)")
         // A second Vision pass, only to log what it reads, so only in a film run.
         if Self.folder != nil {
@@ -36,7 +35,6 @@ struct FilmFixtureTests {
         try write(Exporter.pngData(image), as: "fixture-\(fixture.rawValue).png")
     }
 
-    /// The stat card at each backdrop the film's post edit picks, rendered as Copy exports it.
     @Test func thePostEditGrowsAFrameWithEachBackdrop() throws {
         let sorbet = Fill.gradient(presetID: "sorbet", style: .linear, swapped: false, angle: 0)
         let backdrops: [Backdrop?] = [

@@ -6,10 +6,6 @@ final class DrawFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The Draw tool opens on the pen. A drag draws a line and a tap on Marker switches to the highlighter; each line
-    /// is one step for Undo. The eraser takes away the line it crosses and leaves the rest. With the panel closed a
-    /// tap on a line picks it, and the tray offers Delete for it, and Copy exports the drawing. Captured in light and
-    /// in dark. Every drag starts and ends in the upper part of the picture, clear of the dock.
     func testDrawingWithThePenAndTheMarkerThenErasing() throws {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -28,7 +24,6 @@ final class DrawFlowTests: XCTestCase {
             }
             XCTAssertFalse(app.buttons["draw.mode.arrow"].exists, "Arrows have their own tool")
             XCTAssertTrue(app.buttons["draw.mode.pen"].isSelected, "Draw opens on the pen")
-            // The width is behind the tray's More, which swaps the nibs for it.
             app.expandOptions("draw.more")
             XCTAssertTrue(app.sliders["stroke.width"].waitForExistence(timeout: 5), "The pen has a width")
             app.collapseOptions("draw.more")
@@ -37,7 +32,6 @@ final class DrawFlowTests: XCTestCase {
             // gif-* frames become the website's animations (scripts/appstore_screens.py). Light only.
             if suffix.isEmpty { attachScreenshot("gif-draw-01", app) }
 
-            // An underline, then a check mark in two strokes.
             drag(app, in: surface.frame, from: CGVector(dx: 0.1, dy: 0.42), to: CGVector(dx: 0.6, dy: 0.42))
             XCTAssertTrue(stroke(app, 0).waitForExistence(timeout: 10), "A drag draws a line")
             XCTAssertTrue(app.buttons["editor.undo"].isEnabled, "The line is a step Undo can take back")
@@ -56,7 +50,6 @@ final class DrawFlowTests: XCTestCase {
             attachScreenshot("Draw-marker\(suffix)", app)
             if suffix.isEmpty { attachScreenshot("gif-draw-03", app) }
 
-            // The eraser crosses the underline only.
             app.buttons["draw.mode.eraser"].tap()
             drag(app, in: surface.frame, from: CGVector(dx: 0.3, dy: 0.34), to: CGVector(dx: 0.3, dy: 0.5))
             XCTAssertTrue(stroke(app, 3).waitForNonExistence(timeout: 10), "The eraser takes away the line it crosses")
@@ -66,8 +59,6 @@ final class DrawFlowTests: XCTestCase {
 
             XCTAssertTrue(app.closeTool("draw"), "A tap on the open tool puts it away")
             XCTAssertEqual(tool.value as? String, "In use", "The dock marks the tool the edit uses")
-            // The first line left is the short stroke of the check mark. A tap on it picks it, and its options fill
-            // the tray.
             stroke(app, 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let delete = app.buttons["stroke.delete"]
             XCTAssertTrue(delete.waitForExistence(timeout: 5), "The picked line shows Delete in the tray")
@@ -151,7 +142,6 @@ final class DrawFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "editor.stroke."))
     }
 
-    /// Drags across the image. Both points are fractions of the image, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         func point(_ fraction: CGVector) -> XCUICoordinate {

@@ -1,10 +1,5 @@
 import XCTest
 
-/// The one-thumb editor with the dock folded, as it is for everyone (`-dockAtRest`): the picture and the action row, a
-/// tap on the page around the picture to bring the dock up, a tap on a word to hide it, and each tool's tray. The dock
-/// lies over the picture and never moves it. Captured in light and in dark as "OneThumb-rest", "OneThumb-ready",
-/// "OneThumb-word-tapped", "OneThumb-hold-menu", "OneThumb-hide", "OneThumb-arrow", "OneThumb-text-typing" and
-/// "OneThumb-backdrop" (the dark ones end in " dark"). The iPad and landscape captures are in IPadTests and LandscapeTests.
 @MainActor
 final class OneThumbTests: XCTestCase {
     override func setUpWithError() throws {
@@ -16,7 +11,6 @@ final class OneThumbTests: XCTestCase {
     /// pixels (App/Home/SampleScreenshot.swift), alone in the upper part of the picture and well above the dock.
     private static let titleWord = CGVector(dx: 0.22, dy: 0.11)
 
-    /// `-fixturePrivate` adds an email line, which opens already hidden: one box is there before any tap.
     private func launch(_ appearance: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-fixturePrivate", "-uitest", "-dockAtRest", "-appearance", appearance]
@@ -24,9 +18,6 @@ final class OneThumbTests: XCTestCase {
         return app
     }
 
-    /// The dock is folded on open: the picture and the action row, and none of the six tools. A tap on the page
-    /// around the picture shows it, and another folds it. The canvas keeps its frame folded, shown and with a tool
-    /// open, since the dock lies over it. (Hide is the tool here: Backdrop and Crop change the picture itself.)
     func testTheDockStartsFoldedAndNeverMovesTheCanvas() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
@@ -41,7 +32,6 @@ final class OneThumbTests: XCTestCase {
             let folded = settledFrame(of: canvas)
             attachScreenshot("OneThumb-rest\(suffix)", app)
 
-            // The ways out are one group at the top right, and Tools under the picture shows the dock.
             XCTAssertTrue(app.anyElement("export.share").waitUntilHittable(), "Share is beside Copy")
             XCTAssertTrue(app.buttons["export.save"].waitUntilHittable(), "Save is beside Copy")
             attachScreenshot("OneThumb-export-group\(suffix)", app)
@@ -105,8 +95,6 @@ final class OneThumbTests: XCTestCase {
         }
     }
 
-    /// A hold on the picture opens the small menu at the finger. Arrow in it adds an arrow that points at the held
-    /// spot, as one undo step, and a tap outside the menu puts it away and changes nothing.
     func testAHoldOpensTheMenuAtTheFinger() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
@@ -140,8 +128,6 @@ final class OneThumbTests: XCTestCase {
         }
     }
 
-    /// The captures of each tool's tray: Hide with a box picked, Arrow with one arrow, Backdrop, and Text with the
-    /// keyboard up, where Copy is still in reach.
     func testEachToolsTrayOnTheDock() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
@@ -151,14 +137,12 @@ final class OneThumbTests: XCTestCase {
             XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5), "A tap on the page shows the dock")
             waitForWords(app)
 
-            // Hide, with a word hidden by a tap and picked.
             XCTAssertTrue(app.openTool("redact"))
             tapTitleWord(app)
             XCTAssertTrue(app.buttons["redact.delete"].waitForExistence(timeout: 5), "The tapped word is a picked box")
             attachScreenshot("OneThumb-hide\(suffix)", app)
             XCTAssertTrue(app.closeTool("redact"))
 
-            // Arrow, with one arrow drawn in the upper half.
             XCTAssertTrue(app.openTool("arrow"))
             let surface = app.anyElement("editor.arrowSurface")
             XCTAssertTrue(surface.waitForExistence(timeout: 5), "The Arrow tool offers the picture to draw on")
@@ -167,7 +151,6 @@ final class OneThumbTests: XCTestCase {
             attachScreenshot("OneThumb-arrow\(suffix)", app)
             XCTAssertTrue(app.closeTool("arrow"))
 
-            // Backdrop.
             XCTAssertTrue(app.openTool("backdrop"))
             XCTAssertTrue(app.buttons["gradient.0"].waitForExistence(timeout: 5), "The tray shows the swatches")
             XCTAssertTrue(app.anyElement("backdrop.choices").exists, "Every backdrop is in one row")
@@ -176,13 +159,11 @@ final class OneThumbTests: XCTestCase {
             attachScreenshot("OneThumb-backdrop\(suffix)", app)
             XCTAssertTrue(app.closeTool("backdrop"))
 
-            // A tap on the backdrop, the strip above the screenshot, opens Backdrop.
             app.anyElement("editor.canvas").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.012)).tap()
             XCTAssertTrue(
                 app.buttons["tool.backdrop"].waitUntilSelected(timeout: 5), "A tap on the backdrop opens Backdrop")
             XCTAssertTrue(app.closeTool("backdrop"))
 
-            // Crop is a mode: Cancel and Done take the top bar. Cancel puts the turn back, Done goes back to the dock.
             let size = app.staticTexts["editor.size"].label
             XCTAssertTrue(app.openTool("crop"))
             let done = app.buttons["mode.done"]
@@ -201,7 +182,6 @@ final class OneThumbTests: XCTestCase {
             XCTAssertTrue(app.buttons["tool.redact"].isHittable, "Done goes back to the dock")
             XCTAssertTrue(app.buttons["export.copy"].waitForExistence(timeout: 5), "Copy is back after Done")
 
-            // Text starts typing in a note at once, with the keyboard up and Copy still on screen.
             XCTAssertTrue(app.openTool("text"), "Opening Text starts the typing")
             XCTAssertTrue(app.anyElement("note.field").exists)
             _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
@@ -212,7 +192,6 @@ final class OneThumbTests: XCTestCase {
         }
     }
 
-    /// A pinch zooms out below the fitted size, the chip says how far, and a double tap fits the picture again.
     func testAPinchZoomsOutBelowFit() {
         let app = launch("light")
         let canvas = app.anyElement("editor.canvas")
@@ -230,8 +209,6 @@ final class OneThumbTests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Waits for the look at the words, which runs after the editor opens: the tray at rest says "Tap a word to hide
-    /// it" once it has found some. Needs the dock up with nothing open or picked.
     private func waitForWords(_ app: XCUIApplication) {
         let hint = app.anyElement("ready.hint")
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "The tray at rest has its line")
@@ -242,7 +219,6 @@ final class OneThumbTests: XCTestCase {
             "The look found no words to tap. The tray says: \(hint.label)")
     }
 
-    /// One tap on the fixture's title. Fails when the tap did not hide the word (it may have folded the dock).
     private func tapTitleWord(_ app: XCUIApplication) {
         app.anyElement("editor.canvas").coordinate(withNormalizedOffset: Self.titleWord).tap()
         if !app.buttons["redact.delete"].waitForExistence(timeout: 5) {
@@ -256,7 +232,6 @@ final class OneThumbTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "editor.box.")).count
     }
 
-    /// The box count once it reaches `expected`, or what it is after 5 seconds.
     private func boxCountReaching(_ expected: Int, in app: XCUIApplication) -> Int {
         let deadline = Date().addingTimeInterval(5)
         while boxCount(app) != expected, Date() < deadline { usleep(100_000) }
@@ -283,7 +258,6 @@ final class OneThumbTests: XCTestCase {
         XCTAssertEqual(frame.height, expected.height, accuracy: 0.5, note)
     }
 
-    /// Drags across the picture. Both points are fractions of it, from its top-left corner.
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         func point(_ fraction: CGVector) -> XCUICoordinate {

@@ -106,7 +106,6 @@ private struct BurnRandom {
         return z ^ (z >> 31)
     }
 
-    /// low...high, or low when the range is empty.
     mutating func int(_ low: Int, _ high: Int) -> Int {
         guard high > low else { return low }
         return low + Int(next() % UInt64(high - low + 1))
@@ -193,7 +192,6 @@ private struct BurnCase {
     var maxPixel: Int?
     var malformed: Bool
 
-    /// The same edit with every box taken away.
     var plain: ShotDocument {
         var images = doc.images
         for index in images.indices { images[index].redactions = [] }
@@ -298,8 +296,6 @@ private enum Generator {
         return BurnCase(seed: seed, sources: sources, doc: doc, maxPixel: maxPixel, malformed: malformed)
     }
 
-    /// A crop in the turned frame: the whole picture, a part of it, or (malformed) empty, outside, larger or
-    /// overhanging.
     static func makeCrop(_ rng: inout BurnRandom, width: Int, height: Int, malformed: Bool) -> PixelRect {
         if malformed, rng.chance(0.5) {
             switch rng.int(0, 3) {
@@ -344,8 +340,6 @@ private enum Generator {
             strength: strength)
     }
 
-    /// Where a box of `length` starts along a side of `span`: anywhere (partly outside too), on either edge of the
-    /// picture, across either edge of the crop (`low`..<`high`), or inside the crop.
     static func place(_ rng: inout BurnRandom, length: Int, span: Int, low: Int, high: Int) -> Int {
         switch rng.int(0, 6) {
         case 0: return rng.int(-length / 2, span - length / 2)
@@ -357,9 +351,6 @@ private enum Generator {
         }
     }
 
-    /// One or two lines of one to three words, as OCR would find them: inside the picture, one height per line. Lines
-    /// sit at least a pixel apart once padded, and words on a line either join into one bar or sit a bar's height
-    /// apart.
     static func makeWords(_ rng: inout BurnRandom, width: Int, height: Int, crop: IntBox) -> [PixelRect] {
         let lines = rng.int(1, 2)
         let wordHeight = rng.int(4, 16)
@@ -386,7 +377,6 @@ private enum Generator {
         }
     }
 
-    /// A Text box's rect as the editor makes it: its padded words together, inside the picture.
     static func textRect(_ words: [PixelRect], width: Int, height: Int) -> PixelRect? {
         guard let first = words.first else { return nil }
         let joined = words.dropFirst().reduce(Oracle.padded(first)) { $0.union(Oracle.padded($1)) }
@@ -411,7 +401,6 @@ private enum Anchors {
         ]
     }
 
-    /// One turned, cropped screenshot with no backdrop: the crop's offset decides where every box lands.
     static func turnedCrop() -> BurnCase {
         make(
             0xA1,
@@ -436,7 +425,6 @@ private enum Anchors {
             ], backdrop: nil)
     }
 
-    /// Three turned and cropped screenshots, tilted and overlapping, on a backdrop with an inset.
     static func cascade() -> BurnCase {
         let first = [PixelRect(x: 20, y: 40, width: 30, height: 10), PixelRect(x: 55, y: 40, width: 25, height: 10)]
         let third = [PixelRect(x: 30, y: 20, width: 40, height: 12), PixelRect(x: 30, y: 50, width: 50, height: 12)]
@@ -461,7 +449,6 @@ private enum Anchors {
             arrangement: Arrangement(style: .cascade))
     }
 
-    /// Two screenshots of different sizes matched in a row on a square backdrop, exported at a smaller size.
     static func scaledRow() -> BurnCase {
         let words = [PixelRect(x: 40, y: 30, width: 50, height: 14), PixelRect(x: 100, y: 30, width: 30, height: 14)]
         return make(
@@ -561,7 +548,6 @@ private struct IntBox: Equatable {
     }
 }
 
-/// A box in continuous pixels of the turned picture.
 private struct Span {
     var x0: Double
     var y0: Double
@@ -581,7 +567,6 @@ private enum Oracle {
         normalized(quarters) % 2 == 0 ? (width, height) : (height, width)
     }
 
-    /// The crop that shows: the crop clamped to the turned picture, or the whole picture when nothing is left.
     static func crop(_ image: ShotImage) -> IntBox {
         let source = image.source.pixelSize
         let size = turnedSize(width: source.width, height: source.height, quarters: image.quarters)
@@ -596,7 +581,6 @@ private enum Oracle {
             x0: word.x - pad, y0: word.y - pad, x1: word.x + word.width + pad, y1: word.y + word.height + pad)
     }
 
-    /// What a box must hide: its area, or each padded word.
     static func hidden(_ redaction: Redaction) -> [IntBox] {
         switch redaction.target {
         case .area: return [IntBox(redaction.rect)]
@@ -604,7 +588,6 @@ private enum Oracle {
         }
     }
 
-    /// The secret itself: the area, or the words as OCR found them.
     static func secret(_ redaction: Redaction) -> [IntBox] {
         switch redaction.target {
         case .area: return [IntBox(redaction.rect)]
@@ -612,7 +595,6 @@ private enum Oracle {
         }
     }
 
-    /// Every pixel a box can write.
     static func reach(_ redaction: Redaction) -> IntBox? {
         let boxes = hidden(redaction).filter { !$0.isEmpty }
         guard let first = boxes.first else { return nil }
@@ -651,23 +633,18 @@ private enum Oracle {
     }
 }
 
-/// Where one screenshot's turned picture lands in the output, from its card's place and the oracle's crop.
 private struct CardMap {
     let crop: IntBox
     let imageRect: CGRect
     let cardRect: CGRect
-    /// Clockwise on screen, about the card's center.
     let rotation: Double
-    /// Output pixels per canvas pixel.
     let sx: Double
     let sy: Double
 
     var scaleX: Double { Double(imageRect.width) / Double(crop.width) }
     var scaleY: Double { Double(imageRect.height) / Double(crop.height) }
-    /// Output pixels per pixel of the turned picture, along the tighter axis.
     var outputScale: Double { min(scaleX * sx, scaleY * sy) }
 
-    /// A canvas point turned by `angle` (clockwise on screen, where y runs down) about the card's center.
     private func turn(_ x: Double, _ y: Double, by angle: Double) -> (x: Double, y: Double) {
         guard angle != 0 else { return (x, y) }
         let cx = Double(cardRect.midX)
@@ -677,7 +654,6 @@ private struct CardMap {
         return (cx + dx * cos(angle) - dy * sin(angle), cy + dx * sin(angle) + dy * cos(angle))
     }
 
-    /// The point of the turned picture that the center of output pixel (ox, oy) shows.
     func picturePoint(ox: Int, oy: Int) -> (x: Double, y: Double) {
         let flat = turn((Double(ox) + 0.5) / sx, (Double(oy) + 0.5) / sy, by: -rotation)
         return (
@@ -686,7 +662,6 @@ private struct CardMap {
         )
     }
 
-    /// Where a point of the turned picture lands in the output.
     func outputPoint(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
         let canvas = turn(
             Double(imageRect.minX) + (x - Double(crop.x0)) * scaleX,
@@ -694,7 +669,6 @@ private struct CardMap {
         return (canvas.x * sx, canvas.y * sy)
     }
 
-    /// Whether this card as drawn covers output pixel (ox, oy), or comes within `margin` canvas pixels of it.
     func covers(ox: Int, oy: Int, margin: Double) -> Bool {
         let flat = turn((Double(ox) + 0.5) / sx, (Double(oy) + 0.5) / sy, by: -rotation)
         return flat.x >= Double(cardRect.minX) - margin && flat.x < Double(cardRect.maxX) + margin

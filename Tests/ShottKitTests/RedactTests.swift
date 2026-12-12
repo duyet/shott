@@ -179,14 +179,11 @@ struct RedactTests {
         let rect = PixelRect(x: 0, y: 0, width: 600, height: 160)
         let blurred = try Redactor.apply([Redaction(rect: rect, style: .blur)], to: image)
         let pixels = Fixtures.pixels(blurred)
-        // Dark text on white: after the blur no pixel is near black, so no glyph edge is left to read.
         var darkest = 255
         for i in stride(from: 0, to: pixels.count, by: 4) { darkest = min(darkest, Int(pixels[i])) }
         #expect(darkest > 150)
     }
 
-    /// The finest setting still hides a line of text: under four rows of blocks across a box that hugs the line. A
-    /// large box keeps blocks a sixth of its short side, and a lower strength makes them finer.
     @Test func pixelateStaysTooCoarseToReadAtEveryStrength() {
         let line = 72
         #expect(PixelBuffer.pixelBlock(short: line, strength: 1) * 2 >= line)
@@ -236,12 +233,9 @@ struct RedactTests {
         for y in line.y..<(line.y + line.height) {
             for x in line.x..<(line.x + line.width) { darkest = min(darkest, Int(pixels[(y * 600 + x) * 4])) }
         }
-        // Black text on white: with no pixel near black, no stroke is left to read.
         #expect(darkest > 150, "The darkest pixel is \(darkest)")
     }
 
-    /// Auto-hide skips a detail that a box already hides. A text box hides only its words, so a detail that merely
-    /// sits inside its outline is still visible and must get its own box.
     @Test func aTextBoxHidesItsWordsAndNothingElseInItsOutline() {
         let word = PixelRect(x: 10, y: 10, width: 80, height: 20)
         let other = PixelRect(x: 200, y: 10, width: 120, height: 20)
@@ -252,7 +246,6 @@ struct RedactTests {
         #expect(Redaction(rect: outline, style: .blur).hides(other), "An area box hides all it covers")
     }
 
-    /// Redact is a flat bar in the picked color: nothing of the covered pixels is left, and nothing outside changes.
     @Test func solidFillsTheBoxWithTheTintAndTouchesNothingOutside() throws {
         let image = Fixtures.noise(width: 100, height: 80)
         let rect = PixelRect(x: 10, y: 20, width: 50, height: 30)
@@ -271,7 +264,6 @@ struct RedactTests {
         }
     }
 
-    /// A text box's outline is its padded words together, so the box drawn on screen fits what it hides.
     @Test func outlineJoinsThePaddedWordsInsideTheImage() {
         let words = [PixelRect(x: 10, y: 10, width: 40, height: 20), PixelRect(x: 60, y: 12, width: 30, height: 16)]
         let outline = Redactor.outline(of: words, in: PixelSize(width: 200, height: 100))
@@ -285,7 +277,6 @@ struct RedactTests {
         #expect(corner == PixelRect(x: 0, y: 0, width: 8, height: 8), "The outline stays inside the image")
     }
 
-    /// Saved edits keep their style: the new Redact style round-trips, and edits saved before it still open.
     @Test func everyStyleRoundTripsThroughASavedEdit() throws {
         for style in RedactStyle.allCases {
             let redaction = Redaction(rect: PixelRect(x: 1, y: 2, width: 3, height: 4), style: style, strength: 0.4)
@@ -299,7 +290,6 @@ struct RedactTests {
         #expect(decoded.strength == 1, "An edit saved before strengths existed opens at full strength")
     }
 
-    /// Redact on a text box hides only the lines, as a flat bar per line, so OCR finds nothing there.
     @Test func solidTextBarsAreFlat() throws {
         let image = Fixtures.noise(width: 200, height: 60)
         let word = PixelRect(x: 20, y: 20, width: 60, height: 16)

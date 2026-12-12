@@ -19,7 +19,6 @@ struct DrawEditingTests {
         try #require(UserDefaults(suiteName: "DrawEditingTests.\(UUID().uuidString)"))
     }
 
-    /// A finger's path: many points along a line from `start` to `end`.
     private func path(from start: PixelPoint, to end: PixelPoint, count: Int = 60) -> [PixelPoint] {
         (0...count).map { index in
             let t = Double(index) / Double(count)
@@ -59,7 +58,6 @@ struct DrawEditingTests {
         #expect(stroke.tint == RedactTint.strokePresets(.marker)[0], "A marker starts in highlighter yellow")
     }
 
-    /// The eraser takes away the lines and arrows it touches, and nothing else, as one undo step per drag.
     @Test func theEraserTakesAwayOnlyWhatItTouches() throws {
         let model = try makeModel()
         model.open(.draw)
@@ -96,8 +94,6 @@ struct DrawEditingTests {
         #expect(!model.canUndo)
     }
 
-    /// A tap on a line picks it, and Draw switches to that line's kind so its controls are the line's. A tap on the
-    /// bare image lets go, and a tap with nothing picked leaves a dot.
     @Test func aTapPicksALineLetsGoOrLeavesADot() throws {
         let model = try makeModel()
         model.open(.draw)
@@ -119,8 +115,6 @@ struct DrawEditingTests {
         #expect(model.document.activeImage.strokes.last?.points == [PixelPoint(x: 90, y: 250)])
     }
 
-    /// Draw has no arrow controls, so a tap on an arrow in Draw opens the Arrow tool on it, with the arrow picked,
-    /// even when a line was picked before.
     @Test func aTapOnAnArrowInDrawOpensTheArrowToolOnIt() throws {
         let model = try makeModel()
         model.open(.draw)
@@ -168,7 +162,6 @@ struct DrawEditingTests {
         #expect(model.document.activeImage.strokes.isEmpty && model.selectedStroke == nil)
     }
 
-    /// Switching the mode lets go of a pick, since the new mode's controls are not for it.
     @Test func switchingTheModeLetsGoOfThePick() throws {
         let model = try makeModel()
         model.open(.draw)
@@ -178,8 +171,6 @@ struct DrawEditingTests {
         #expect(model.selectedArrow == nil)
     }
 
-    /// The mode and each kind's color and width are remembered for the next editor, and Reset editor choices puts
-    /// them back.
     @Test func drawChoicesAreRememberedAndReset() throws {
         let defaults = try makeDefaults()
         let model = try makeModel(defaults: defaults)
@@ -204,13 +195,11 @@ struct DrawEditingTests {
         #expect(reset.strokeWidths[.marker] == Stroke.defaultWidth)
     }
 
-    /// The usage event names the tool by what the bar calls it, so Draw counts as "draw" and Arrow as "arrow".
     @Test func openingDrawIsReportedAsDraw() {
         #expect(AnalyticsEvent.toolOpened(.draw).properties == ["tool": "draw"])
         #expect(AnalyticsEvent.toolOpened(.arrow).properties == ["tool": "arrow"])
     }
 
-    /// A quarter turn carries the lines with the picture.
     @Test func aTurnCarriesTheLines() throws {
         let model = try makeModel()
         model.open(.draw)

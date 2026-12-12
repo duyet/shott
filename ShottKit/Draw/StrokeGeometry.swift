@@ -1,9 +1,6 @@
 import CoreGraphics
 
-/// The shape of a free stroke, in whatever space its points are in. The renderer, the live line under the finger and
-/// the hit test all build on it, so they agree.
 enum StrokeGeometry {
-    /// The thinnest and the thickest line of each kind, as shares of the picture's short side.
     static func widthRange(_ kind: StrokeKind) -> ClosedRange<Double> {
         switch kind {
         case .pen: 0.003...0.03
@@ -11,14 +8,12 @@ enum StrokeGeometry {
         }
     }
 
-    /// The line width in image pixels for a 0...1 width, so a stroke keeps its weight on any size of picture.
     static func lineWidth(_ kind: StrokeKind, width: Double, shortSide: Double) -> Double {
         let range = widthRange(kind)
         let share = range.lowerBound + min(max(width, 0), 1) * (range.upperBound - range.lowerBound)
         return max(share * shortSide, 1)
     }
 
-    /// How far, in image pixels, a kept point may sit from the line that replaces the dropped ones.
     static let tolerance = 0.75
 
     /// The points with every one dropped that lies within `tolerance` of the line through its kept neighbours
@@ -85,13 +80,11 @@ enum StrokeGeometry {
         return path(stroke.points.map(\.cgPoint)).boundingBoxOfPath.insetBy(dx: -grow, dy: -grow)
     }
 
-    /// Whether `point` is on the stroke, or within `reach` image pixels of its edge.
     static func touches(_ stroke: Stroke, at point: PixelPoint, reach: Double, shortSide: Double) -> Bool {
         let half = lineWidth(stroke.kind, width: stroke.width, shortSide: shortSide) / 2
         return Double(distance(from: point.cgPoint, to: stroke.points.map(\.cgPoint))) <= half + reach
     }
 
-    /// How far `point` is from the line through `points`.
     static func distance(from point: CGPoint, to points: [CGPoint]) -> CGFloat {
         guard let first = points.first else { return .infinity }
         guard points.count > 1 else { return hypot(point.x - first.x, point.y - first.y) }
@@ -108,7 +101,6 @@ enum StrokeGeometry {
 }
 
 extension Stroke {
-    /// The stroke shifted by `delta` image pixels.
     func moved(by delta: CGSize) -> Stroke {
         var moved = self
         moved.points = points.map { PixelPoint(x: $0.x + Double(delta.width), y: $0.y + Double(delta.height)) }

@@ -5,7 +5,6 @@ import Testing
 struct PostHogAnalyticsTests {
     private let context = AnalyticsContext(appVersion: "1.2.3", build: "45", osVersion: "26.0", device: "iPhone")
 
-    /// The SDK sends what the hand-written sender sent: the event's labels and the context, nothing else.
     @Test func anEventCarriesOnlyItsLabelsAndTheContext() {
         let event = AnalyticsEvent.redactionAdded(style: .erase, scope: .area)
         let properties = PostHogAnalytics.properties(for: event, context: context)

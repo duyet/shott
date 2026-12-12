@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import Shott
 
-/// The whole export path in one go: what leaves `Renderer.render` must not hold what a box hides.
 @Suite(.serialized)
 struct RenderExportTests {
     private func words(_ image: CGImage) async throws -> String {
@@ -13,8 +12,6 @@ struct RenderExportTests {
             .joined(separator: " ").lowercased()
     }
 
-    /// A turned, cropped shot under a backdrop is the hardest case for box placement. The first word is hidden and
-    /// the rest of the line is still there to read, so a box in the wrong place or a missing burn shows.
     @Test func aTurnedCroppedShotUnderABackdropHidesTheWordAndKeepsTheRest() async throws {
         let upright = Fixtures.text(["Hello Shott 123"], width: 900, height: 200, fontSize: 72)
         let boxes = try await TextFinder.wordBoxes(in: upright, rect: PixelRect(x: 0, y: 0, width: 900, height: 200))

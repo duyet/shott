@@ -47,7 +47,6 @@ struct DoodleCheck: Shape {
     }
 }
 
-/// A four-point sparkle outline, for the places an image cannot go.
 struct DoodleSparkle: Shape {
     func path(in rect: CGRect) -> Path {
         let center = CGPoint(x: rect.midX, y: rect.midY)
