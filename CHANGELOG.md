@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.33](https://github.com/duyet/shott/compare/v0.1.32...v0.1.33) (2026-12-12)
+
+
+### Bug Fixes
+
+* **appstore:** keep a submitted banner image when its placement is replaced ([d74f508](https://github.com/duyet/shott/commit/d74f5086b191d7fb1aabbb837e7407651acc0c56))
+
 ## [0.1.32](https://github.com/duyet/shott/compare/v0.1.31...v0.1.32) (2026-12-12)
 
 
