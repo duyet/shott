@@ -236,4 +236,72 @@ struct MarkOrderTests {
         model.finishTextGesture()
         await model.renderIdle()
     }
+
+    // MARK: Taps and drags
+
+    /// TestFlight report #50: a touch where an arrow and a note overlap lands on the one drawn on top, whichever touch
+    /// area took it, so an arrow brought to the front over a note is picked there, and the note again once the arrow
+    /// is sent to the back.
+    @Test func aTapOnTheOverlapPicksTheMarkDrawnOnTop() throws {
+        let model = try makeModel(arrowUnderNote())
+        let overlap = PixelPoint(x: 200, y: 200)
+        let arrowOnly = PixelPoint(x: 40, y: 200)
+        func picked(at point: PixelPoint, touched: UUID) -> UUID? {
+            model.markTouched(at: point, pixelsPerPoint: 1, touched: touched)?.id
+        }
+        #expect(picked(at: overlap, touched: arrow.id) == note.id, "Notes are drawn over arrows until one is moved")
+
+        model.bringToFront(arrow.id)
+        #expect(picked(at: overlap, touched: note.id) == arrow.id, "The arrow is on top, though the note is under it")
+        #expect(picked(at: overlap, touched: arrow.id) == arrow.id)
+        model.tapMark(arrow.id)
+        #expect(model.selection == .arrow(arrow.id))
+
+        model.sendToBack(arrow.id)
+        #expect(picked(at: overlap, touched: arrow.id) == note.id, "Sent to the back, the note over it takes the tap")
+        #expect(picked(at: overlap, touched: note.id) == note.id)
+        #expect(picked(at: arrowOnly, touched: arrow.id) == arrow.id, "Away from the note the arrow is still picked")
+        model.tapMark(note.id)
+        #expect(model.selection == .text(note.id))
+        model.tapMark(note.id)
+        #expect(model.editingTextID == note.id, "A tap on the picked note types in it")
+    }
+
+    @Test func aDragOnTheOverlapMovesTheMarkDrawnOnTop() throws {
+        let model = try makeModel(arrowUnderNote())
+        model.bringToFront(arrow.id)
+        let picked = try #require(
+            model.markTouched(at: PixelPoint(x: 200, y: 200), pixelsPerPoint: 1, touched: note.id))
+        let origin = try #require(model.beginMarkMove(picked.id))
+        model.moveMark(origin, by: CGSize(width: 0, height: 20))
+        model.moveMark(origin, by: CGSize(width: 0, height: 40))
+        model.finishMarkMove(origin)
+
+        let image = model.document.activeImage
+        #expect(image.arrows.first?.start == PixelPoint(x: 20, y: 240), "The arrow on top moved")
+        #expect(image.arrows.first?.end == PixelPoint(x: 380, y: 240))
+        #expect(image.texts.first?.center == note.center, "The note under it stayed")
+        #expect(image.marks.map(\.id) == [note.id, arrow.id], "A move keeps the order")
+        model.undo()
+        #expect(model.document.activeImage.arrows.first == arrow, "The move is one undo step")
+    }
+
+    /// Draw picks lines and arrows in the same order: where a line crosses an arrow, the one drawn on top.
+    @Test func inDrawATapPicksTheLineOrArrowDrawnOnTop() throws {
+        var image = arrowUnderNote()
+        image.texts = []
+        let line = Stroke(kind: .pen, points: [PixelPoint(x: 200, y: 100), PixelPoint(x: 200, y: 300)])
+        image.strokes = [line]
+        let model = try makeModel(image)
+        model.open(.draw)
+        model.tapInDraw(at: PixelPoint(x: 200, y: 200), reach: 4)
+        #expect(model.selection == .arrow(arrow.id), "Arrows are drawn over lines until one is moved")
+        #expect(model.panel == .arrow)
+
+        model.bringToFront(line.id)
+        model.open(.draw)
+        model.tapInDraw(at: PixelPoint(x: 200, y: 200), reach: 4)
+        #expect(model.selection == .stroke(line.id), "The line brought to the front is picked")
+        #expect(model.panel == .draw)
+    }
 }

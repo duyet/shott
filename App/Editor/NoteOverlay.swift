@@ -13,9 +13,6 @@ struct NoteOverlay: View {
     /// The last touch on a note or its handle lifted inside the tap slop. Its tap comes after the double-tap window,
     /// once the drag has ended, so a press that moved the note never also counts as a tap.
     @State private var lastTouchWasTap = false
-    /// A still press on a note with no panel open opens the hold menu there, as it does on bare picture.
-    @State private var hold: Task<Void, Never>?
-    @State private var didHold = false
 
     private enum Phase: Equatable {
         case idle
@@ -25,7 +22,6 @@ struct NoteOverlay: View {
         case cancelled
     }
 
-    private static let reach: CGFloat = 10
     private static let handleReach: CGFloat = 22
     private static let snapAngle = 4 * Double.pi / 180
 
@@ -49,8 +45,11 @@ struct NoteOverlay: View {
             } else if model.panel == .text {
                 addingSurface
             }
-            ForEach(model.document.activeImage.texts) { note in
-                touchArea(note)
+            // With no tool open `MarkTouchOverlay` takes the touches on every mark, unless a note is typed in.
+            if model.panel == .text || model.isEditingText {
+                ForEach(notesBottomToTop) { note in
+                    touchArea(note)
+                }
             }
             if let edited = editedNote { editor(edited) }
             accessibleNotes
@@ -67,7 +66,6 @@ struct NoteOverlay: View {
                 if phase == .cancelled { phase = .idle }
                 return
             }
-            cancelHold()
             switch phase {
             case .moving, .turning:
                 model.finishTextGesture()
@@ -81,6 +79,14 @@ struct NoteOverlay: View {
     }
 
     // MARK: Pieces
+
+    /// In `ShotImage.marks` order, so where two overlap the one drawn on top takes the touch.
+    private var notesBottomToTop: [TextNote] {
+        model.document.activeImage.marks.compactMap { mark in
+            guard case .note(let note) = mark else { return nil }
+            return note
+        }
+    }
 
     private var editedNote: TextNote? {
         guard let id = model.editingTextID else { return nil }
@@ -121,17 +127,13 @@ struct NoteOverlay: View {
 
     private func touchArea(_ note: TextNote) -> some View {
         Color.clear
-            .contentShape(polygon(noteLayout(of: note).corners(margin: Self.reach / zoom / max(scale, 0.0001))))
+            .contentShape(MarkTouchShape(mapping: mapping, zoom: zoom, shortSide: shortSide).path(.note(note)))
             .gesture(
                 drag(
-                    holds: true,
                     begin: { model.beginTextReshape(note.id).map { Phase.moving($0) } },
                     shape: { phase, moved in
                         guard case .moving(let from) = phase else { return nil }
-                        var next = from
-                        next.center = PixelPoint(
-                            clamped(CGPoint(x: from.center.x + moved.width, y: from.center.y + moved.height)))
-                        return next
+                        return model.movedOnCanvas(from, by: moved)
                     })
             )
             .simultaneousGesture(EditorCanvas.singleTap { _ in tapped(note) })
@@ -299,13 +301,9 @@ struct NoteOverlay: View {
 
     // MARK: Gesture
 
-    /// `holds`: a still press with no panel open opens the hold menu (`armHold`).
-    private func drag(
-        holds: Bool = false, begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?
-    ) -> some Gesture {
+    private func drag(begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                guard !didHold else { return }
                 switch phase {
                 case .cancelled:
                     return
@@ -315,13 +313,9 @@ struct NoteOverlay: View {
                     guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
                         let started = begin()
                     else {
-                        if holds, phase == .idle, model.panel == nil, !model.isEditingText {
-                            armHold(at: value.startLocation)
-                        }
                         phase = .pressing
                         return
                     }
-                    cancelHold()
                     phase = started
                 }
                 let k = scale
@@ -332,12 +326,6 @@ struct NoteOverlay: View {
                 let finished = phase
                 phase = .idle
                 isUpright = false
-                cancelHold()
-                if didHold {
-                    didHold = false
-                    lastTouchWasTap = false
-                    return
-                }
                 lastTouchWasTap = finished == .idle || finished == .pressing
                 switch finished {
                 case .moving, .turning:
@@ -346,24 +334,5 @@ struct NoteOverlay: View {
                     break
                 }
             }
-    }
-
-    /// After half a second of a still finger on a note, opens the hold menu there, as a hold on bare picture does.
-    private func armHold(at start: CGPoint) {
-        guard hold == nil, !hasSecondFinger else { return }
-        let model = model
-        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
-        let reach = Double(Self.reach / zoom / max(scale, 0.0001))
-        hold = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            didHold = true
-            model.openHoldMenu(atCanvas: point, reach: reach)
-        }
-    }
-
-    private func cancelHold() {
-        hold?.cancel()
-        hold = nil
     }
 }

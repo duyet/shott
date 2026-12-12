@@ -288,7 +288,13 @@ struct EditorCanvas: View {
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
-            // Lines are drawn under arrows, so a touch on an arrow reaches it first.
+            // With no tool open one layer takes the touches on every line, arrow and note, so the one drawn on top
+            // wins whatever its kind. The overlays over it keep the picked mark's handles and the note being typed in.
+            if model.panel == nil {
+                MarkTouchOverlay(
+                    model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
+                    hasSecondFinger: hasSecondFinger)
+            }
             if model.panel == nil || model.panel == .draw {
                 StrokeOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
@@ -299,7 +305,6 @@ struct EditorCanvas: View {
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,
                     hasSecondFinger: hasSecondFinger)
             }
-            // Text is drawn over arrows, so a touch on a note reaches it first.
             if model.panel == nil || model.panel == .text {
                 NoteOverlay(
                     model: model, displaySize: fitted, imageFrame: frame, zoom: zoom,

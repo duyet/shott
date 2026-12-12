@@ -1785,29 +1785,25 @@ final class EditorModel {
             endGesture()
             return
         }
-        if let stroke = topStroke(at: point, reach: reach) {
+        // Notes take no touch in Draw, so a line or an arrow under one is still picked.
+        let linesAndArrows = document.activeImage.marks.filter {
+            if case .note = $0 { return false }
+            return true
+        }
+        switch topMark(of: linesAndArrows, at: point, reach: { _ in reach }) {
+        case .stroke(let stroke)?:
             selectStroke(stroke.id)
-        } else if let arrow = document.activeImage.arrows.last(where: { touches($0, at: point, reach: reach) }) {
+        case .arrow(let arrow)?:
             // The panel first: it lets go of a pick that is not its tool's.
             panel = .arrow
             selection = .arrow(arrow.id)
-        } else if selection != nil {
-            selection = nil
-        } else {
-            addStroke([point])
-        }
-    }
-
-    /// The line drawn on top at `point`: pens are drawn over markers, and later lines over earlier ones.
-    private func topStroke(at point: PixelPoint, reach: Double) -> Stroke? {
-        for kind in [StrokeKind.pen, .marker] {
-            if let stroke = document.activeImage.strokes.last(where: {
-                $0.kind == kind && StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide)
-            }) {
-                return stroke
+        case .note?, nil:
+            if selection != nil {
+                selection = nil
+            } else {
+                addStroke([point])
             }
         }
-        return nil
     }
 
     private func touches(_ arrow: Arrow, at point: PixelPoint, reach: Double) -> Bool {
@@ -2130,6 +2126,106 @@ final class EditorModel {
         case .note(let note):
             TextNoteLayout(note, shortSide: shortSide).contains(point.cgPoint, margin: CGFloat(reach))
         }
+    }
+
+    /// The mark of `marks`, bottom to top as `ShotImage.marks`, drawn on top at `point`. Each reaches `reach(mark)`
+    /// image pixels past its edge.
+    private func topMark(
+        of marks: some BidirectionalCollection<Mark>, at point: PixelPoint, reach: (Mark) -> Double
+    ) -> Mark? {
+        marks.last { touches($0, at: point, reach: reach($0)) }
+    }
+
+    // MARK: Touches on the marks
+
+    /// How far past a line or an arrow a finger still touches it, in points on screen. Their touch areas reach as far.
+    nonisolated static let lineReach: CGFloat = 14
+    /// How far past a note's box a finger still touches it, in points on screen.
+    nonisolated static let noteReach: CGFloat = 10
+
+    /// The line, arrow or note of the active screenshot a touch at `point` of its turned frame lands on: the one drawn
+    /// on top there (`ShotImage.marks`), whatever its kind, so an arrow brought to the front over a note takes the
+    /// touch. `touched` is the mark whose touch area took it: a mark drawn over it that reaches the point takes the
+    /// touch from it, and with none it keeps it, since its area can reach a little past the test here (an arrow's
+    /// head). `pixelsPerPoint` turns `lineReach` and `noteReach` into image pixels.
+    func markTouched(at point: PixelPoint, pixelsPerPoint: Double, touched: UUID) -> Mark? {
+        let fromTouched = document.activeImage.marks.drop { $0.id != touched }
+        guard let own = fromTouched.first else { return nil }
+        let top = topMark(of: fromTouched, at: point) { mark in
+            if case .note = mark { return Double(Self.noteReach) * pixelsPerPoint }
+            return Double(Self.lineReach) * pixelsPerPoint
+        }
+        return top ?? own
+    }
+
+    /// A tap on a line, an arrow or a note picks it. A tap on the picked note starts typing in it.
+    func tapMark(_ id: UUID) {
+        switch document.activeImage.marks.first(where: { $0.id == id }) {
+        case .stroke?:
+            selectStroke(id)
+        case .arrow?:
+            selectArrow(id)
+        case .note?:
+            if editingTextID == id { return }
+            if selectedTextID == id {
+                editText(id)
+            } else {
+                selectText(id)
+            }
+        case nil:
+            break
+        }
+    }
+
+    /// Starts moving a line, an arrow or a note of the active screenshot, as a drag on it does. Nil when it is not
+    /// there.
+    func beginMarkMove(_ id: UUID) -> Mark? {
+        switch document.activeImage.marks.first(where: { $0.id == id }) {
+        case .stroke?: beginStrokeMove(id).map(Mark.stroke)
+        case .arrow?: beginArrowReshape(id).map(Mark.arrow)
+        case .note?: beginTextReshape(id).map(Mark.note)
+        case nil: nil
+        }
+    }
+
+    /// Moves the mark a drag started with by `moved` image pixels from where it was then.
+    func moveMark(_ origin: Mark, by moved: CGSize) {
+        switch origin {
+        case .stroke(let stroke): setStroke(stroke.moved(by: moved))
+        case .arrow(let arrow): setArrow(movedOnCanvas(arrow, by: moved))
+        case .note(let note): setText(movedOnCanvas(note, by: moved))
+        }
+    }
+
+    /// Ends a move of a mark as one undo step.
+    func finishMarkMove(_ mark: Mark) {
+        switch mark {
+        case .stroke: endGesture()
+        case .arrow: finishArrowGesture()
+        case .note: finishTextGesture()
+        }
+    }
+
+    /// The arrow moved by `moved` image pixels, as far as keeps both its ends on the canvas. An arrow the canvas
+    /// already cuts moves freely.
+    func movedOnCanvas(_ arrow: Arrow, by moved: CGSize) -> Arrow {
+        let bounds = canvasBounds
+        func fit(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+            low > high ? value : min(max(value, low), high)
+        }
+        let xs = [CGFloat(arrow.start.x), CGFloat(arrow.end.x)]
+        let ys = [CGFloat(arrow.start.y), CGFloat(arrow.end.y)]
+        let limited = CGSize(
+            width: fit(moved.width, bounds.minX - min(xs[0], xs[1]), bounds.maxX - max(xs[0], xs[1])),
+            height: fit(moved.height, bounds.minY - min(ys[0], ys[1]), bounds.maxY - max(ys[0], ys[1])))
+        return arrow.moved(by: limited)
+    }
+
+    /// The note moved by `moved` image pixels, its center kept on the canvas.
+    func movedOnCanvas(_ note: TextNote, by moved: CGSize) -> TextNote {
+        var next = note
+        next.center = PixelPoint(onCanvas(CGPoint(x: note.center.x + moved.width, y: note.center.y + moved.height)))
+        return next
     }
 
     /// Where a point of the active screenshot's turned frame lands on the canvas. A press takes this when it starts,

@@ -9,9 +9,6 @@ struct ArrowOverlay: View {
     let hasSecondFinger: Bool
 
     @State private var phase = Phase.idle
-    /// A still press on an arrow with no panel open opens the hold menu there, as it does on bare picture.
-    @State private var hold: Task<Void, Never>?
-    @State private var didHold = false
 
     private enum Phase: Equatable {
         case idle
@@ -28,7 +25,6 @@ struct ArrowOverlay: View {
     }
 
     private static let handleReach: CGFloat = 22
-    private static let shaftReach: CGFloat = 14
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
@@ -36,9 +32,12 @@ struct ArrowOverlay: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if model.panel == .arrow { drawingSurface }
-            ForEach(model.document.activeImage.arrows) { arrow in
-                shaft(arrow)
+            // With no tool open `MarkTouchOverlay` takes the touches on every mark.
+            if model.panel == .arrow {
+                drawingSurface
+                ForEach(arrowsBottomToTop) { arrow in
+                    shaft(arrow)
+                }
             }
             accessibleArrows
             if let selected = model.selectedArrow {
@@ -59,7 +58,6 @@ struct ArrowOverlay: View {
             if phase == .cancelled { phase = .idle }
             return
         }
-        cancelHold()
         switch phase {
         case .drawing:
             model.cancelArrowDrawing()
@@ -74,6 +72,14 @@ struct ArrowOverlay: View {
     }
 
     // MARK: Pieces
+
+    /// In `ShotImage.marks` order, so where two overlap the one drawn on top takes the touch.
+    private var arrowsBottomToTop: [Arrow] {
+        model.document.activeImage.marks.compactMap { mark in
+            guard case .arrow(let arrow) = mark else { return nil }
+            return arrow
+        }
+    }
 
     private var drawingSurface: some View {
         Color.clear
@@ -92,13 +98,12 @@ struct ArrowOverlay: View {
 
     private func shaft(_ arrow: Arrow) -> some View {
         Color.clear
-            .contentShape(hitPath(arrow))
+            .contentShape(touchShape.path(.arrow(arrow)))
             .gesture(
                 drag(
                     draws: false,
-                    holds: true,
                     begin: { _ in model.beginArrowReshape(arrow.id) },
-                    shape: { from, moved in from.moved(by: limited(moved, for: from)) },
+                    shape: { from, moved in model.movedOnCanvas(from, by: moved) },
                     tap: { model.selectArrow(arrow.id) })
             )
             .accessibilityHidden(true)
@@ -171,7 +176,7 @@ struct ArrowOverlay: View {
     private func nudge(_ arrow: Arrow, dx: CGFloat = 0, dy: CGFloat = 0, bend: CGFloat = 0) {
         model.selectArrow(arrow.id)
         let step = max(CGFloat(max(crop.width, crop.height)) / 20, 4)
-        var next = arrow.moved(by: limited(CGSize(width: dx * step, height: dy * step), for: arrow))
+        var next = model.movedOnCanvas(arrow, by: CGSize(width: dx * step, height: dy * step))
         if bend != 0 {
             let along = CGSize(width: arrow.end.x - arrow.start.x, height: arrow.end.y - arrow.start.y)
             let length = max(hypot(along.width, along.height), 1)
@@ -187,25 +192,14 @@ struct ArrowOverlay: View {
 
     private func display(_ point: PixelPoint) -> CGPoint { mapping.display(point.cgPoint) }
 
-    private func displayCurve(of arrow: Arrow) -> ArrowGeometry.Curve {
-        ArrowGeometry.Curve(start: display(arrow.start), through: display(arrow.control), end: display(arrow.end))
-    }
-
     private func displayBounds(of arrow: Arrow) -> CGRect {
         let a = display(PixelPoint(arrow.bounds.origin))
         return CGRect(x: a.x, y: a.y, width: arrow.bounds.width * scale, height: arrow.bounds.height * scale)
     }
 
-    private func hitPath(_ arrow: Arrow) -> Path {
-        var line = Path()
-        line.addLines(displayCurve(of: arrow).samples(24))
-        let shortSide = Double(
-            min(model.document.activeImage.orientedSize.width, model.document.activeImage.orientedSize.height))
-        let head =
-            CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide)) * scale
-            * 2 * ArrowGeometry.headHalfWidth
-        let band = max(head, 2 * Self.shaftReach / zoom)
-        return line.strokedPath(StrokeStyle(lineWidth: band, lineCap: .round, lineJoin: .round))
+    private var touchShape: MarkTouchShape {
+        let size = model.document.activeImage.orientedSize
+        return MarkTouchShape(mapping: mapping, zoom: zoom, shortSide: Double(min(size.width, size.height)))
     }
 
     private func point(_ part: Part, of arrow: Arrow) -> PixelPoint {
@@ -237,29 +231,14 @@ struct ArrowOverlay: View {
         }
     }
 
-    /// A move that keeps both ends of the arrow on the canvas. An arrow the canvas already cuts moves freely.
-    private func limited(_ moved: CGSize, for arrow: Arrow) -> CGSize {
-        let bounds = model.canvasBounds
-        func fit(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
-            low > high ? value : min(max(value, low), high)
-        }
-        let xs = [CGFloat(arrow.start.x), CGFloat(arrow.end.x)]
-        let ys = [CGFloat(arrow.start.y), CGFloat(arrow.end.y)]
-        return CGSize(
-            width: fit(moved.width, bounds.minX - min(xs[0], xs[1]), bounds.maxX - max(xs[0], xs[1])),
-            height: fit(moved.height, bounds.minY - min(ys[0], ys[1]), bounds.maxY - max(ys[0], ys[1])))
-    }
-
     // MARK: Gesture
 
-    /// `holds`: a still press with no panel open opens the hold menu (`armHold`).
     private func drag(
-        draws: Bool, holds: Bool = false, begin: @escaping (CGPoint) -> Arrow?,
-        shape: @escaping (Arrow, CGSize) -> Arrow, tap: @escaping () -> Void
+        draws: Bool, begin: @escaping (CGPoint) -> Arrow?, shape: @escaping (Arrow, CGSize) -> Arrow,
+        tap: @escaping () -> Void
     ) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                guard !didHold else { return }
                 let origin: Arrow
                 switch phase {
                 case .cancelled:
@@ -270,11 +249,9 @@ struct ArrowOverlay: View {
                     guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger,
                         let arrow = begin(value.startLocation)
                     else {
-                        if holds, phase == .idle, model.panel == nil { armHold(at: value.startLocation) }
                         phase = .pressing
                         return
                     }
-                    cancelHold()
                     origin = arrow
                     phase = draws ? .drawing(arrow) : .reshaping(arrow)
                 }
@@ -285,11 +262,6 @@ struct ArrowOverlay: View {
             .onEnded { _ in
                 let finished = phase
                 phase = .idle
-                cancelHold()
-                if didHold {
-                    didHold = false
-                    return
-                }
                 switch finished {
                 case .drawing, .reshaping:
                     model.finishArrowGesture()
@@ -299,24 +271,5 @@ struct ArrowOverlay: View {
                     break
                 }
             }
-    }
-
-    /// After half a second of a still finger on an arrow, opens the hold menu there, as a hold on bare picture does.
-    private func armHold(at start: CGPoint) {
-        guard hold == nil, !hasSecondFinger else { return }
-        let model = model
-        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
-        let reach = Double(Self.shaftReach / zoom / scale)
-        hold = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            didHold = true
-            model.openHoldMenu(atCanvas: point, reach: reach)
-        }
-    }
-
-    private func cancelHold() {
-        hold?.cancel()
-        hold = nil
     }
 }

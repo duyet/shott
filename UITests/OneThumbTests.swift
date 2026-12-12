@@ -182,6 +182,55 @@ final class OneThumbTests: XCTestCase {
         app.terminate()
     }
 
+    /// TestFlight report #50: once an arrow is brought to the front over a note, a drag where they overlap moves the
+    /// arrow drawn on top, not the note under it.
+    func testADragOnTheOverlapMovesTheMarkBroughtToTheFront() {
+        let app = launch("light")
+        let canvas = app.anyElement("editor.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        let front = app.buttons["hold.bringToFront"]
+        // The arrow Arrow adds runs from down and to the left of its head up to it; the note goes on its middle.
+        let arrowHead = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.15))
+        let overlap = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.19, dy: 0.2))
+
+        arrowHead.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["hold.arrow"].waitForExistence(timeout: 5), "A hold opens the menu")
+        app.buttons["hold.arrow"].tap()
+        let arrow = app.anyElement("editor.arrow.0")
+        XCTAssertTrue(arrow.waitForExistence(timeout: 10), "Arrow adds an arrow")
+        app.tapMargin()
+
+        overlap.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["hold.text"].waitForExistence(timeout: 5), "A hold on the arrow opens the menu")
+        app.buttons["hold.text"].tap()
+        app.finishTyping()
+        XCTAssertTrue(app.closeTool("text"), "Text puts away")
+        let note = app.anyElement("editor.note.0")
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "Text adds a note on the arrow")
+
+        arrowHead.press(forDuration: 1.0)
+        XCTAssertTrue(front.waitForExistence(timeout: 5), "The arrow is under the note, so it can come to the front")
+        front.tap()
+        XCTAssertTrue(front.waitForNonExistence(timeout: 5), "A pick puts the menu away")
+
+        // On the picture, since picking a mark can lift the picture over the dock.
+        func onPicture(_ element: XCUIElement) -> CGRect {
+            let frame = settledFrame(of: element)
+            let picture = settledFrame(of: canvas)
+            return frame.offsetBy(dx: -picture.minX, dy: -picture.minY)
+        }
+        let arrowBefore = onPicture(arrow)
+        let noteBefore = onPicture(note)
+        overlap.press(forDuration: 0.2, thenDragTo: overlap.withOffset(CGVector(dx: 0, dy: 60)))
+        let arrowAfter = onPicture(arrow)
+        let noteAfter = onPicture(note)
+        attachScreenshot("OneThumb-drag-front-mark", app)
+        XCTAssertGreaterThan(
+            arrowAfter.midY - arrowBefore.midY, 30, "The arrow on top moved: \(arrowBefore) to \(arrowAfter)")
+        assertSame(noteAfter, noteBefore, "The note under the arrow moved", "light")
+        app.terminate()
+    }
+
     func testEachToolsTrayOnTheDock() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)

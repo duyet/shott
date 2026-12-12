@@ -10,10 +10,6 @@ struct StrokeOverlay: View {
 
     @State private var phase = Phase.idle
     @State private var live: [CGPoint] = []
-    /// A still press on a line with no panel open copies the words under it, as it does on bare image, so a
-    /// highlight never hides the words it marks from a hold.
-    @State private var hold: Task<Void, Never>?
-    @State private var didHold = false
     /// The last touch on the drawing surface lifted inside the tap slop. Its tap comes after the double-tap window,
     /// once the drag has ended, so a line drawn never also counts as a tap.
     @State private var lastTouchWasTap = false
@@ -27,7 +23,7 @@ struct StrokeOverlay: View {
         case cancelled
     }
 
-    private static let reach: CGFloat = 14
+    private static let reach = EditorModel.lineReach
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
     private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
@@ -55,10 +51,9 @@ struct StrokeOverlay: View {
         }
     }
 
-    /// With no panel open every line takes a drag to move it. In Draw only the picked one does, so a drag across
-    /// other lines draws over them.
+    /// In Draw only the picked line takes a drag to move it, so a drag across other lines draws over them. With no
+    /// panel open `MarkTouchOverlay` takes the touches on every mark.
     private var movableStrokes: [Stroke] {
-        if model.panel == nil { return model.document.activeImage.strokes }
         guard model.panel == .draw, model.drawMode != .eraser, let selected = model.selectedStroke else { return [] }
         return [selected]
     }
@@ -68,7 +63,6 @@ struct StrokeOverlay: View {
             if phase == .cancelled { phase = .idle }
             return
         }
-        cancelHold()
         switch phase {
         case .drawing:
             live = []
@@ -179,11 +173,10 @@ struct StrokeOverlay: View {
 
     private func band(_ stroke: Stroke) -> some View {
         Color.clear
-            .contentShape(hitPath(stroke))
+            .contentShape(MarkTouchShape(mapping: mapping, zoom: zoom, shortSide: shortSide).path(.stroke(stroke)))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        guard !didHold else { return }
                         let origin: Stroke
                         switch phase {
                         case .cancelled, .drawing, .erasing:
@@ -192,11 +185,9 @@ struct StrokeOverlay: View {
                             origin = stroke
                         case .idle, .pressing:
                             guard !SelectionGeometry.isTap(value.translation, zoom: zoom), !hasSecondFinger else {
-                                if phase == .idle, model.panel == nil { armHold(at: value.startLocation) }
                                 phase = .pressing
                                 return
                             }
-                            cancelHold()
                             guard let stroke = model.beginStrokeMove(stroke.id) else {
                                 phase = .pressing
                                 return
@@ -211,11 +202,6 @@ struct StrokeOverlay: View {
                     .onEnded { _ in
                         let finished = phase
                         phase = .idle
-                        cancelHold()
-                        if didHold {
-                            didHold = false
-                            return
-                        }
                         switch finished {
                         case .moving:
                             model.endGesture()
@@ -227,26 +213,6 @@ struct StrokeOverlay: View {
                     }
             )
             .accessibilityHidden(true)
-    }
-
-    /// After half a second of a still finger, opens the hold menu there, as a hold on bare image does. A highlight sits
-    /// on words, and the menu's Copy words still copies them.
-    private func armHold(at start: CGPoint) {
-        guard hold == nil, !hasSecondFinger else { return }
-        let model = model
-        let point = model.canvasPoint(ofActiveImagePoint: pixel(start))
-        let reach = reachPixels
-        hold = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            didHold = true
-            model.openHoldMenu(atCanvas: point, reach: reach)
-        }
-    }
-
-    private func cancelHold() {
-        hold?.cancel()
-        hold = nil
     }
 
     private func outline(_ stroke: Stroke) -> some View {
@@ -306,12 +272,5 @@ struct StrokeOverlay: View {
         guard !bounds.isNull else { return .zero }
         let origin = display(bounds.origin)
         return CGRect(x: origin.x, y: origin.y, width: bounds.width * scale, height: bounds.height * scale)
-    }
-
-    private func hitPath(_ stroke: Stroke) -> Path {
-        let line = Path(StrokeGeometry.path(stroke.points.map { display($0.cgPoint) }))
-        let width = CGFloat(StrokeGeometry.lineWidth(stroke.kind, width: stroke.width, shortSide: shortSide)) * scale
-        let band = max(width, 2 * Self.reach / zoom)
-        return line.strokedPath(StrokeStyle(lineWidth: band, lineCap: .round, lineJoin: .round))
     }
 }

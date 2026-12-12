@@ -46,6 +46,14 @@ could never lie over a note.
 - The order is per screenshot, as marks are. Every mark of a later screenshot is still drawn over an earlier one's.
 - Redactions are not in it: they burn into the screenshot's pixels, under every mark.
 - An undo snapshot holds one more array of ids per screenshot.
+- Touches follow the same order. With no tool open one layer, `MarkTouchOverlay`, takes the touches on every line,
+  arrow and note, each touch area stacked bottom to top as they are drawn. A touch lands on the mark drawn on top
+  where the finger is, whatever its kind (`EditorModel.markTouched`): a tap picks it (`tapMark`), a drag moves it
+  (`beginMarkMove`, `moveMark`, `finishMarkMove`) and a still press opens the hold menu on it. So once an arrow is
+  brought to the front over a note, a drag on the overlap moves the arrow. A line or an arrow is touched from 14
+  points away and a note from 10 (`EditorModel.lineReach`, `noteReach`), as their touch areas (`MarkTouchShape`).
+  The picked mark's handles and the note being typed in lie over the layer, so they keep their touches. In Draw a tap
+  picks the line or arrow drawn on top (`tapInDraw`), and Arrow and Text stack their own marks in the same order.
 
 ## Pixel differences
 
@@ -133,5 +141,6 @@ the mark (`EditorModel.Lift`):
 - `MarkOrderTests`: the order by default, after a reorder, after a delete and in a duplicate; an old saved edit opens
   with no order; no order renders byte for byte as the order by kind; an arrow brought to the front is drawn over a
   note, with and without a backdrop; the hold menu's items and one undo step; a lifted mark stays under the marks over
-  it.
-- UI: `OneThumbTests.testAHoldOnAMarkBringsItToTheFrontOrSendsItBack`, capture "OneThumb-hold-mark-order".
+  it; a tap and a drag on an overlap reach the mark drawn on top, and in Draw a tap picks the line or arrow on top.
+- UI: `OneThumbTests.testAHoldOnAMarkBringsItToTheFrontOrSendsItBack`, capture "OneThumb-hold-mark-order", and
+  `OneThumbTests.testADragOnTheOverlapMovesTheMarkBroughtToTheFront`, capture "OneThumb-drag-front-mark".

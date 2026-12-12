@@ -132,8 +132,8 @@ Hide, opens a small menu at the finger (`EditorModel.openHoldMenu`, `HoldMenuVie
 - Bring to front and Send to back show only when the hold is on a line, an arrow or a note of the screenshot, and
   each only when it would change the order: a mark already on top has no Bring to front, one at the bottom no Send to
   back, and a lone mark neither (TestFlight report #50). They come first, since the hold is about the mark. The mark is
-  the one drawn on top at the finger (`HoldMenu.mark`), whichever overlay took the touch, so it follows the order
-  after a change. VoiceOver has both as actions on each line, arrow and note (`markOrderActions`). The order:
+  the one drawn on top at the finger (`HoldMenu.mark`), so it follows the order after a change. A tap or a drag lands
+  on that mark too (`docs/design/canvas-marks.md`, "Order"). VoiceOver has both as actions on each line, arrow and note (`markOrderActions`). The order:
   `docs/design/canvas-marks.md`, "Order".
 - Copy words shows only when the hold is on a word the look found that no box hides, counted from a little way off
   since a finger is wider than a word is tall. A screenshot no look has read yet (a Recent just opened, or the share
@@ -182,9 +182,6 @@ and the tray's edge has the button that puts the keyboard away.
 - In Draw the first finger of a two-finger tap can leave a dot, which the undo then takes away.
 - Copy words reads a QR code only when the hold is on words next to it, or before the screenshot's words are read.
 - The hold menu opens with no tool open and in Hide. In Draw, Arrow and Text a still finger belongs to the tool.
-- Taps and drags still reach marks by kind, notes over arrows over lines, whatever their order. Where an arrow brought
-  to the front covers a note, a drag on the overlap moves the note; a hold there names the arrow, which is drawn on
-  top.
 
 ## 8. Interaction v2
 

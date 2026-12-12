@@ -29,7 +29,8 @@ Where an older section below disagrees, this section wins.
 - Draw open in Arrow mode: one finger drags from the tail to the head. The arrow is drawn live by the renderer, so what the
   finger draws is what Copy exports. A drag shorter than 16 image pixels leaves nothing.
 - A tap on an arrow picks it, in Draw or with no panel open. In Pen or Marker the tap switches Draw to Arrow, so
-  the arrow's handles and controls show. A drag on an arrow moves it. The eraser takes away an arrow it touches.
+  the arrow's handles and controls show. A drag on an arrow moves it. Where marks overlap, the one drawn on top takes
+  the tap or the drag (`docs/design/canvas-marks.md`, "Order"). The eraser takes away an arrow it touches.
 - The picked arrow shows three round handles (white with a coral ring, like a box's corners): start, middle, end.
   The ends aim it. The middle bends it: the curve is a quadratic that passes through the handle, so the handle
   always sits on the arrow. Moving an end carries the bend with it, and a straight arrow stays straight.
