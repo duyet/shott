@@ -274,3 +274,27 @@ All through `.motion` and `.motionTransition`, so Reduce Motion gets a fade or n
 - Cancel and Done for typing a note. Typing still ends with the button on the tray's edge.
 - A matched move between a tool's button and its tray, and a first-run hint on how to close a tool.
 - A soft bound for a pan past the picture's edges, and a drag on the backdrop below the fitted size.
+
+## 9. Current rules
+
+Where an older section above disagrees, this section and section 8 win.
+
+### The dock
+
+- The six tools run in this order: Backdrop, Draw, Arrow, Text, Hide, Crop, each an ink symbol over its name. The names go where the dock is too narrow (the rail, and the accessibility text sizes). A hold on a tool shows its name.
+- A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot under it (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
+- The action row's More swaps the tray for Add a screenshot (while the edit has one, not in the share extension) and Recent, which lists the other Recent edits in the tray and swaps the editor to one in place. The current edit is kept first.
+- `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the action row is a column at the trailing edge with Copy at the bottom right, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
+
+### Hide
+
+- The tray shows the picked box's options: the Text or Area switch (one tap anywhere on it flips it), the four styles as small icon buttons with the current one filled ink, then the row of color dots (pixelate takes no color, so it shows the strength slider). Blur's strength is behind More and Delete is at the tray's edge.
+- With erase the first dot is a clear, slashed dot named None (`RedactStyle.clearTint`) instead of Gray: that tint adds no wash, so the box is only the ground around it.
+- A tap on the blur or pixelate button that is already picked steps its strength (soft, middle, strong, then soft again; `EditorModel.nextStrength`), as one undo step.
+- Every row of color dots (hide, draw, arrow, text) ends with a More colors dot (`MoreColorsDot`, a ring of hues). It opens the fuller set of colors (`RedactPalette`, a fixed grid, never the system color picker), and so does a hold on a color. A tint is a preset or a custom RGB (`RedactTint.custom`).
+- A box moves with a drag and resizes from its corners. One finger draws, moves and resizes at any zoom; two fingers pan. The last choices are remembered.
+- Copy words (`EditorModel.copyText(atCanvas:)`) copies the words around the spot, and a bar at the top offers Join lines and Open link.
+
+### Backdrop
+
+- The one row of backdrops has "Your photo" after None (`PhotosPicker`, which needs no Photos permission). It takes up to 6 photos at once, and the first one picked becomes the backdrop. Then come the remembered photos (a hold on one deletes it), the bundled wallpapers and the colors. All of the photos and wallpapers share the Image Blur slider.

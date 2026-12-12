@@ -37,6 +37,15 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - Marks need nothing: the preview and the export place them through the same `Placement`.
 - VoiceOver: with Backdrop open each screenshot is an element with Move left, right, up and down.
 
+## Current rules
+
+- The active screenshot (`activeImageID`) is picked in `ImageStrip` or by a touch on it. Picking is no undo step.
+- An old `document.json` with top-level fields still opens (`DocumentState`).
+- Duplicate copies the edit's files (`RecentStore.duplicate`). A screenshot not edited since it was opened at a smaller size keeps its stored geometry and `sourceSizes`, so reopening it in the app and the extension never rescales it again.
+- The layout button at the start of `ImageStrip` opens `LayoutControls` (row, column, grid, cascade, gap, align, Same size) in a card above the dock. Backdrop's More shows the same controls. The active screenshot has a coral ring on the canvas, and a touch on another makes it active.
+- With Backdrop open, a drag that starts on one screenshot of several moves that one alone, and a drag that starts on the backdrop slides them all (`BackdropMoveOverlay`). It lives in Backdrop because a drag on the picture draws a box, a line or an arrow everywhere else. Reset positions puts every screenshot back (`EditorModel.resetImagePositions`).
+- `ShotImage.offset` is applied after the arrangement. With every offset at zero the layout is what it was, and one screenshot ignores it.
+
 ## v1 limits (told to the owner)
 - Arrows and text belong to one image, so an arrow cannot point from screen 1 to screen 2.
 - The share extension edits one image, and its Recent stack hides edits of several so it never decodes them.
