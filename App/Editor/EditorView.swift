@@ -552,7 +552,7 @@ struct EditorView: View {
         Task { await model.reloadRecentEdits() }
     }
 
-    /// Copy is the fastest way out and the one coral control, at the top right: it renders at full resolution, so it
+    /// Copy is the fastest way out and the one peach control, at the top right: it renders at full resolution, so it
     /// shows progress and ignores repeat taps. On a phone on its side it is a round button with the symbol alone.
     private var copyButton: some View {
         let isRound = layout == .rail

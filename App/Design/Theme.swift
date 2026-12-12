@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Shott's one look: pastel cards on a warm page, near-black ink, and a single coral accent.
+/// Shott's one look: pastel cards on a warm page, near-black ink, and a single coral accent, with a soft peach of it
+/// under Copy and Paste.
 /// Every screen, the editor included, follows the system appearance. In dark the page is the same paper in low light,
 /// a warm cocoa, never near-black.
 enum Theme {
@@ -13,8 +14,16 @@ enum Theme {
     static let hairline = Color(light: 0xE6DDD8, dark: 0x4D4541)
     /// The one accent: the coral of the AccentColor asset, fixed here so it never follows a tint.
     static let accent = Color(hex: 0xFF6B4A)
-    /// Words and symbols on the accent, on Copy and Paste: the light ink, fixed, since coral is the same in dark.
+    /// The ground of Copy and Paste: the coral softened to a pastel. The coral itself is for thin marks (the Copied
+    /// check, a selection ring, a switch).
+    static let accentSoft = Color(light: 0xF6AE96, dark: 0xEFA188)
+    /// Words and symbols on `accentSoft`: the light ink, fixed, since the peach is light in dark too.
     static let onAccent = Color(hex: 0x141416)
+    /// The shadow under Copy and Paste: neutral, a little deeper on the cocoa page.
+    static let accentShadow = Color(
+        uiColor: UIColor { traits in
+            .black.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.22 : 0.12)
+        })
     static let switchOn = accent
     /// Delete and other destructive text. System red is about 2.6:1 on the soft pill ground; this reads above 4.5:1.
     static let danger = Color(light: 0xB3261E, dark: 0xFF8A80)

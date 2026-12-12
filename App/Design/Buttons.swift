@@ -117,7 +117,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     private var shadow: Color {
         switch kind {
         case .card: .black.opacity(0.14)
-        case .accent: Theme.accent.opacity(0.35)
+        case .accent: Theme.accentShadow
         case .ink, .soft: .clear
         }
     }
@@ -125,7 +125,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     private func fill(isPressed: Bool) -> Color {
         switch kind {
         case .ink: Theme.ink.opacity(isPressed ? 0.85 : 1)
-        case .accent: Theme.accent
+        case .accent: Theme.accentSoft
         case .soft: isOn ? Theme.ink : isPressed ? Theme.pressedFill : Theme.softFill
         case .card: isOn ? Theme.ink : Theme.surface
         }

@@ -24,7 +24,7 @@ Always on screen, under the picture: Back, Undo and Redo, More, Copy.
 | Back | `editor.done` | Keeps the edit in Recent and goes Home. |
 | Undo, Redo | `editor.undo`, `editor.redo` | One capsule. A two-finger tap on the picture undoes too. |
 | More | `editor.more` | Swaps the tray for Recent. |
-| Copy | `export.copy` | The one coral control (`AccentColor`, words in `Theme.onAccent`), 56 points tall. |
+| Copy | `export.copy` | The one peach control (`Theme.accentSoft`, words in `Theme.onAccent`), 56 points tall. |
 
 On a phone on its side the row is a column at the trailing edge, with a round Copy at the bottom. On iPad it is
 440 points wide and centered. The row rides above the keyboard, so Copy stays in reach while a note is typed.

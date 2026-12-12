@@ -27,9 +27,11 @@ sets these itself. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 - `kind: .soft` (the default) is every ordinary action on a card. `.card` is one on the page or over the picture
   (Tools, Cancel, the zoom chip): a solid card with the shadow of `floatingCard`. `.ink` is the one main action of a
-  card, a sheet or a mode (Done, Share on the consent card). `.accent` is Copy alone: coral, words in
-  `Theme.onAccent`. Home's Paste is the system paste button with the same coral, since only it reads the clipboard
-  without asking.
+  card, a sheet or a mode (Done, Share on the consent card). `.accent` is Copy alone, the primary action: the soft
+  peach `Theme.accentSoft` (the coral softened to a pastel, `#F6AE96`, `#EFA188` in dark), words in
+  `Theme.onAccent`, the dark ink in both appearances, and a neutral shadow (`Theme.accentShadow`), not a coral glow.
+  The coral `Theme.accent` is kept for thin marks: the Copied check, a selection ring, a switch. Home's Paste is the
+  system paste control with the same peach and ink, since only it reads the clipboard without asking.
 - `isOn` fills a soft capsule ink, for a chip that is picked (an aspect, Same size).
 - `width`: `.hug` (the default), `.fill` for the whole row, `.round` for a symbol alone (Copy on a phone on its side).
 - `PanelPillButton` and `PanelDoneButton` are this style with a title.
@@ -57,7 +59,7 @@ styles, text looks) passes the ink to its drawing itself.
 | Pressed | A shrink to 0.96 (`pressFeedback`), and the soft ground one step darker (`Theme.pressedFill`). |
 | Disabled | `Theme.disabledOpacity` (0.4). Copy does not dim: it shows progress. |
 | A group | Buttons that belong together share one card: `.clear` icon buttons in a `floatingCard` capsule (Undo and Redo, Share and Save). |
-| Colors | Ink on `Theme.softFill` or `Theme.surface`; `Theme.page` on ink; `Theme.onAccent` on coral. |
+| Colors | Ink on `Theme.softFill` or `Theme.surface`; `Theme.page` on ink; `Theme.onAccent` on the peach (`Theme.accentSoft`). |
 
 ## 3. Symbols
 
@@ -72,6 +74,7 @@ styles, text looks) passes the ink to its drawing itself.
 ## 4. What is not in the set
 
 - Settings rows and context menus are the system's list rows and menus, tinted ink.
-- Home's Paste is the system `PasteButton`.
+- Home's Paste is the system `UIPasteControl` (`PasteCapsule` in `HomeView.swift`). SwiftUI's `PasteButton` keeps a
+  white label, which does not read on the peach.
 - Sliders, switches and `PastelSegmented` are controls, not buttons. A segment takes `PressScaleButtonStyle`.
 - No Liquid Glass, no `.bordered`, no `.plain`, and no system toolbar buttons.

@@ -14,7 +14,7 @@ and goes back to Home, in five taps or fewer.
 ## How to get to it (user POV)
 
 - Launch: Home shows Photos and Files side by side, Paste above them when there is an image to paste, Recent below.
-- Editor: Copy (coral) in the action row; Back returns Home and keeps the edit.
+- Editor: Copy (peach) in the action row; Back returns Home and keeps the edit.
 
 ## Driving it with XCUITest on CI
 

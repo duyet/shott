@@ -62,6 +62,7 @@ final class HomeTests: XCTestCase {
         XCTAssertGreaterThan(file.frame.minY, window.midY, "Files sits in the lower half")
         XCTAssertGreaterThan(paste.frame.minY, photos.frame.maxY, "Paste sits under Photos and Files")
         XCTAssertGreaterThan(paste.frame.midX, window.midX, "Paste sits bottom right, where Copy is in the editor")
+        assertPasteReads(paste, in: app, "light")
         attach(app, "Home with an image to paste")
         attach(app, "OneThumb-home")
         app.terminate()
@@ -69,7 +70,42 @@ final class HomeTests: XCTestCase {
         app.launchArguments = ["-uitest", "-appearance", "dark"]
         app.launch()
         XCTAssertTrue(paste.waitForExistence(timeout: 10), "Paste shows in dark too")
+        assertPasteReads(paste, in: app, "dark")
         attach(app, "OneThumb-home dark")
+    }
+
+    /// Paste is a peach capsule with dark words in both appearances. The system's own paste button keeps a white
+    /// label, which does not read on the peach.
+    private func assertPasteReads(_ paste: XCUIElement, in app: XCUIApplication, _ appearance: String) {
+        let screen = app.screenshot().image
+        guard let image = screen.cgImage else { return XCTFail("No screenshot") }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        let frame = paste.frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        guard let capsule = image.cropping(to: frame) else { return XCTFail("Paste is off the screen") }
+        let (width, height) = (capsule.width, capsule.height)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(capsule, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        var (ink, white, peach) = (0, 0, 0)
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let (red, green, blue) = (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
+            if max(red, green, blue) < 70 { ink += 1 }
+            if min(red, green, blue) > 240 { white += 1 }
+            // Theme.accentSoft, #F6AE96 and #EFA188 in dark.
+            if red > 220, abs(green - 0xA8) < 24, abs(blue - 0x8F) < 24 { peach += 1 }
+        }
+        let total = width * height
+        XCTAssertGreaterThan(peach, total / 3, "Paste is a peach capsule in \(appearance)")
+        XCTAssertGreaterThan(ink, total / 100, "Paste's words are the dark ink in \(appearance)")
+        XCTAssertEqual(white, 0, "Paste has no white words in \(appearance)")
+        let attachment = XCTAttachment(image: UIImage(cgImage: capsule, scale: screen.scale, orientation: .up))
+        attachment.name = "Paste capsule \(appearance)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
