@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// Crop, in the dock's tray: the shapes to trim to, then a line of help. The round buttons at the edge are Rotate and
-/// Reset.
 struct CropPanel: View {
     let model: EditorModel
 
-    /// Nothing to put back: the crop is whole and free.
     private var isUntouched: Bool { !model.isCropped && model.cropAspect == .free }
 
     var body: some View {

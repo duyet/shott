@@ -3,8 +3,6 @@ import XCTest
 
 @MainActor
 final class HomeTests: XCTestCase {
-    /// A first-time user can open an image without granting any permission: both pickers sit on the first screen, in
-    /// the dock at the bottom, where the thumb is.
     func testHomeOffersPhotosAndFileOnLaunch() {
         let app = XCUIApplication()
         app.launchArguments += ["-uitest"]

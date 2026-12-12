@@ -25,7 +25,6 @@ enum RedactPalette {
         ("Dark", [0x941616, 0x945116, 0x947B16, 0x169436, 0x169489, 0x164B94, 0x551694, 0x941655]),
     ]
 
-    /// Top to bottom: the grays, then each shade of the eight hues.
     static let rows: [[Swatch]] =
         [grays]
         + shades.map { shade in
@@ -37,8 +36,6 @@ enum RedactPalette {
     }
 }
 
-/// The fuller set of colors as a grid of dots, for a box, a line, an arrow or a note. One tap hands the color to
-/// `pick`. `current` is nil when none of them is the picked one. `prefix` starts each dot's identifier.
 struct RedactColorGrid: View {
     let current: RedactTint?
     var prefix = "redact"

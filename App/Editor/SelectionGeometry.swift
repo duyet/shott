@@ -5,10 +5,8 @@ import CoreGraphics
 /// the crop origin. Zoom never enters the mapping: the drag is measured in the image's own space, before any scale.
 /// Only the touch slop and the reach of a handle are screen distances, so they take the zoom.
 enum SelectionGeometry {
-    /// Drags smaller than this many source pixels on a side count as a tap.
     static let minimumSide = 6
 
-    /// A press that moved less than this many screen points is a tap, at any zoom and any image size.
     static let tapSlop: CGFloat = 10
 
     /// `translation` is in the overlay's own unscaled space, so it is multiplied by the zoom to get screen points.
@@ -23,7 +21,6 @@ enum SelectionGeometry {
             y: CGFloat(crop.y) + point.y / displaySize.height * CGFloat(crop.height))
     }
 
-    /// The pixel rect spanned by two display points, clamped to the crop. Nil when it is too small to be a drag.
     static func pixelRect(from start: CGPoint, to end: CGPoint, displaySize: CGSize, crop: PixelRect) -> PixelRect? {
         let a = pixelPoint(start, displaySize: displaySize, crop: crop)
         let b = pixelPoint(end, displaySize: displaySize, crop: crop)
@@ -38,8 +35,6 @@ enum SelectionGeometry {
         return PixelRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
 
-    /// Where the cropped screenshot sits inside a displayed render of `displaySize` points. With a backdrop, the
-    /// render is the whole canvas and the screenshot is `layout.imageRect` of it. Without one, it fills the render.
     static func imageFrame(canvas: PixelSize, imageRect: CGRect, displaySize: CGSize) -> CGRect {
         guard canvas.width > 0, canvas.height > 0 else { return CGRect(origin: .zero, size: displaySize) }
         let kx = displaySize.width / CGFloat(canvas.width)
@@ -49,7 +44,6 @@ enum SelectionGeometry {
             height: imageRect.height * ky)
     }
 
-    /// The corner of `frame` within `reach` points of `point`, if any.
     static func corner(near point: CGPoint, of frame: CGRect, reach: CGFloat) -> CropHandle? {
         let corners = CropHandle.corners.map { ($0, $0.point(in: frame)) }
         let near = corners.filter { abs($0.1.x - point.x) <= reach && abs($0.1.y - point.y) <= reach }
@@ -59,7 +53,6 @@ enum SelectionGeometry {
         return near.min { distance($0.1) < distance($1.1) }?.0
     }
 
-    /// Where a source rect sits on the displayed image.
     static func displayRect(_ rect: PixelRect, displaySize: CGSize, crop: PixelRect) -> CGRect {
         guard crop.width > 0, crop.height > 0 else { return .zero }
         let kx = displaySize.width / CGFloat(crop.width)

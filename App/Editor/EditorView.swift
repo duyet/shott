@@ -2,12 +2,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The editor sits on the same warm page as Home (docs/design/one-thumb.md, "Interaction v2"). The picture has the
-/// room. Above it is the top bar: Back on the left, and Share, Save and the coral Copy on the right; while Crop is
-/// open it is Cancel and Done. Under it is the action row: Undo, Redo, Tools and More. Tools, or a tap on bare
-/// picture, brings up the dock, a solid card over the lower part of the picture with a two-row tray above the six
-/// tools, and folds it away again. A tap on a word hides it, a drag hides an area, a tap on the backdrop opens
-/// Backdrop, and a hold opens a menu. Nothing opens as a sheet.
 struct EditorView: View {
     @State private var model: EditorModel
     @State private var toast: Toast?
@@ -15,9 +9,7 @@ struct EditorView: View {
     @State private var isCopying = false
     @State private var isSaving = false
     @State private var didCopy = false
-    /// The tray shows More's actions, or the recent edits, in place of a tool's options.
     @State private var extra: ExtraTray?
-    /// Whether the dock was up before More opened, so closing More leaves it as it was.
     @State private var dockWasShown = false
     @State private var isSwitching = false
     @State private var successCount = 0
@@ -30,22 +22,17 @@ struct EditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The text size as a multiplier. The tray is a little taller with larger text.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     @AppStorage(SettingKey.drawHint, store: SharedContainer.defaults) private var didShowDrawHint = false
     @AppStorage(SettingKey.backdropMarksHint, store: SharedContainer.defaults) private var didShowBackdropMarksHint =
         false
-    /// The dock's width, which decides whether the tools show their names.
     @State private var barWidth: CGFloat = 0
-    /// How much of the canvas the dock covers from the bottom while it is up.
     @State private var dockCover: CGFloat = TrayMetrics.height + 70
     /// The height the action column has on a phone on its side. The keyboard can make it shorter than the column.
     @State private var railHeight: CGFloat = 0
     @Environment(\.layoutStyle) private var layout
     private let onClose: () -> Void
-    /// Gets each copied PNG. Home passes `FilmFixture.keepExport`, which writes it out only for the film's UI test.
     private let onCopy: (Data) -> Void
-    /// A new screenshot has its private details hidden when it opens. A Recent edit opens exactly as it was left.
     private let hidesPrivateDetailsOnOpen: Bool
 
     /// The model is built once by whoever opens the shot (`OpenedShot`, the share extension). Building it here would
@@ -84,16 +71,12 @@ struct EditorView: View {
                 if let panel { showBackdropMarksHintOnce(for: panel) }
             }
             .onChange(of: model.trayTool) { _, tool in
-                // A tool's options, or those of what was just picked, take the tray from More.
                 if tool != nil { extra = nil }
             }
             .onChange(of: model.showsDock) { _, shows in
-                // A tap on bare picture folds the dock away, More's tray with it.
                 if !shows { extra = nil }
             }
             .onAppear {
-                // UI tests drive the tools, so they open with the dock up. `-dockAtRest` keeps it folded, as it is
-                // for everyone else.
                 let arguments = ProcessInfo.processInfo.arguments
                 if arguments.contains("-uitest"), !arguments.contains("-dockAtRest") { model.showsDock = true }
             }
@@ -106,7 +89,6 @@ struct EditorView: View {
             }
             .onDisappear {
                 model.trackClosed()
-                // Another image can take the editor's place, for instance one sent by a shortcut.
                 Task { [model] in await model.keepEdits() }
             }
             .onChange(of: scenePhase) { _, phase in
@@ -140,7 +122,6 @@ struct EditorView: View {
             .tint(Theme.ink)
             .sensoryFeedback(.success, trigger: successCount)
             .sensoryFeedback(.error, trigger: failureCount)
-            // A tap that hides a word answers with a light tap.
             .sensoryFeedback(.impact(weight: .light), trigger: model.wordsHiddenByTap)
             .alert("Allow Photos Access", isPresented: $isPhotosAccessDenied) {
                 if SharedContainer.isExtension {
@@ -183,35 +164,24 @@ struct EditorView: View {
         }
     }
 
-    /// The top bar: a 44 point row and its padding.
     private static let topBarHeight: CGFloat = 54
 
-    /// Notices sit at the top of the picture, under the output size.
     private var noticeInset: CGFloat { layout == .rail ? 28 : 28 + Self.topBarHeight }
 
     // MARK: Dock
 
-    /// The tray More opens from the action row.
     private enum ExtraTray: Equatable {
         case more, recent
     }
 
-    /// The dock is up when it was asked for with a tap on bare picture, while a tool is open, while a box, a line,
-    /// an arrow or a note is picked, and while More is open.
     private var dockIsShown: Bool { model.dockIsShown || extra != nil }
 
-    /// The tray is two rows at the standard text sizes and a little taller with larger text, where it shows about one
-    /// row and scrolls to the rest.
     private var trayHeight: CGFloat { TrayMetrics.height * min(max(textScale, 1), 1.3) }
 
-    /// The layout card opens from the strip in the tray, above the dock.
     private var showsLayoutCard: Bool {
         showsLayout && model.trayTool == nil && extra == nil && model.document.images.count > 1
     }
 
-    /// The tray and the six tools: one card under the picture, 440 points wide at most. On a phone on its side the
-    /// tools run down the trailing edge with the tray beside them. While a note's words are typed the tools step
-    /// aside, so the picture keeps more of the room above the keyboard.
     @ViewBuilder private var dock: some View {
         if dockIsShown {
             Group {
@@ -231,7 +201,6 @@ struct EditorView: View {
         }
     }
 
-    /// The part of the dock that lies over the bottom of the picture, measured for the canvas.
     private func coveringColumn(@ViewBuilder card: () -> some View) -> some View {
         VStack(spacing: 8) {
             if showsLayoutCard {
@@ -257,8 +226,6 @@ struct EditorView: View {
             .accessibilityIdentifier("editor.tray")
     }
 
-    /// What the tray holds: More's actions or the recent edits, else the options of the open tool or of what is
-    /// picked, else the tray at rest.
     @ViewBuilder private var trayContent: some View {
         switch extra {
         case .more?:
@@ -305,7 +272,6 @@ struct EditorView: View {
         }
     }
 
-    /// The tray alone in a card, beside the tools on a phone on its side.
     private var trayCard: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return
@@ -315,7 +281,6 @@ struct EditorView: View {
             .floatingCard(shape)
     }
 
-    /// The tools in a column, where the height is short. The symbols stand alone, and a hold names them.
     private var toolRail: some View {
         EditorTools(model: model, coach: $coach, axis: .vertical, showsLabels: false, isEnabled: toolsEnabled)
             .padding(.vertical, 6)
@@ -323,7 +288,6 @@ struct EditorView: View {
             .floatingCard(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    /// A tool's options, as the rows of the tray.
     @ViewBuilder private func panel(for tool: EditorTool) -> some View {
         switch tool {
         case .backdrop:
@@ -345,8 +309,6 @@ struct EditorView: View {
 
     // MARK: Top bar
 
-    /// Always on screen, above the picture: Back on the left and the ways out on the right, Share and Save beside the
-    /// coral Copy. While Crop is open it is Cancel and Done instead, so there is never doubt how to leave the mode.
     private var topBar: some View {
         HStack(spacing: 8) {
             if model.isCropping {
@@ -369,12 +331,10 @@ struct EditorView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// On a phone on its side Back, or Cancel in Crop, sits on the picture's top left corner.
     @ViewBuilder private var railLeading: some View {
         if model.isCropping { cancelButton } else { backButton }
     }
 
-    /// Share and Save to Photos in one card, beside Copy: every way out of the editor in one place.
     private func exportPair(_ axis: Axis) -> some View {
         let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return stack {
@@ -392,7 +352,6 @@ struct EditorView: View {
         .accessibilityIdentifier("export.group")
     }
 
-    /// Cancel in Crop puts the crop and the turn back as they were when Crop opened.
     @ViewBuilder private var cancelButton: some View {
         if layout == .rail {
             Button {
@@ -414,7 +373,6 @@ struct EditorView: View {
         }
     }
 
-    /// Done in Crop keeps the crop and goes back to the dock at rest, with a light tap.
     @ViewBuilder private var doneButton: some View {
         if layout == .rail {
             Button(action: finishCrop) {
@@ -439,8 +397,6 @@ struct EditorView: View {
 
     // MARK: Action row
 
-    /// Always on screen, under the picture and in reach of the thumb: Undo and Redo, Tools, which shows the dock and
-    /// folds it away, and More. It rides above the keyboard.
     private var actionRow: some View {
         HStack(spacing: 8) {
             history(.horizontal)
@@ -477,7 +433,6 @@ struct EditorView: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 8)
-            // The ways out sit at the top and the rest at the bottom whenever the column fits.
             .frame(minHeight: railHeight)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -523,12 +478,9 @@ struct EditorView: View {
         .accessibilityLabel(label)
     }
 
-    /// Shows the dock, or folds it away with the tool that is open: one button under the dock, so there is always a
-    /// visible way to the tools. A tap on bare picture does the same.
     @ViewBuilder private var dockToggle: some View {
         let isUp = dockIsShown
         let symbol = isUp ? "chevron.down" : "chevron.up"
-        // Crop ends with Cancel or Done, and typing with its own button on the tray.
         let isOff = !toolsEnabled || model.isCropping || model.isEditingText
         Group {
             if layout == .rail {
@@ -570,8 +522,6 @@ struct EditorView: View {
         }
     }
 
-    /// More swaps the tray for Add a screenshot and Recent edits. A second tap puts the tray back, and the dock as
-    /// it was.
     private var moreButton: some View {
         let isOn = extra != nil
         return Button(action: toggleMore) {
@@ -596,7 +546,6 @@ struct EditorView: View {
         model.showsDock = true
         toast = nil
         extra = .more
-        // The Recent button shows only when there is another edit to jump to.
         Task { await model.reloadRecentEdits() }
     }
 
@@ -662,7 +611,6 @@ struct EditorView: View {
         }
     }
 
-    /// Every way out of the editor ends here, so each edit reports how it ended.
     private func finish() {
         // Copy leaves by itself a second later. A Back tap in that second must not close the editor twice: in the
         // share extension that completes the request twice.
@@ -670,8 +618,6 @@ struct EditorView: View {
         onClose()
     }
 
-    /// Keeps this edit in Recent when it has changes, then opens the chosen one in place. Loading runs in the store, off
-    /// the main thread, as Home's does. The dock stays as it was asked for.
     private func switchTo(_ edit: RecentEdit) {
         extra = nil
         guard edit.id != model.recentID, !isSwitching else { return }
@@ -699,7 +645,6 @@ struct EditorView: View {
         }
     }
 
-    /// What a hold on the image read. The text is already on the clipboard. The bar offers what to do with it next.
     @ViewBuilder private var textResultBar: some View {
         if let copy = model.recognized {
             HStack(spacing: 10) {
@@ -755,7 +700,6 @@ struct EditorView: View {
         }
     }
 
-    /// The first time the editor opens, it says what a tap and a drag on the image do.
     private func showDrawHintOnce() {
         // With a tool open a drag does something else, so the hint waits for the next edit.
         guard !didShowDrawHint, model.panel == nil else { return }
@@ -763,7 +707,6 @@ struct EditorView: View {
         show(Toast(message: EditorModel.gestureHint, symbol: "hand.draw"), for: .seconds(3))
     }
 
-    /// The first time Draw, Arrow or Text opens over a backdrop, the editor says that marks can go on it too.
     private func showBackdropMarksHintOnce(for tool: EditorTool) {
         guard !didShowBackdropMarksHint, [.draw, .arrow, .text].contains(tool), model.document.backdrop != nil
         else { return }
@@ -863,7 +806,6 @@ struct EditorView: View {
         }
     }
 
-    /// Whether the save to Photos worked. When it did not, it reports why: the Photos access alert, or a notice.
     private func didSave(_ result: SaveResult, failureMessage: String) -> Bool {
         switch result {
         case .saved:
@@ -889,7 +831,6 @@ struct EditorView: View {
     }
 }
 
-/// The Copied confirmation: a hand-drawn check that draws itself, with two sparkles.
 private struct CopiedHUD: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: CGFloat = 0

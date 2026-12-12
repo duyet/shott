@@ -1,22 +1,14 @@
 import SwiftUI
 
-/// Text notes on the image and the backdrop around it, with no panel open and in the Text tool. With the tool open a
-/// tap anywhere on the canvas off a note adds a note there. A tap on a note picks it, a tap on the picked note types
-/// in it, right there on the canvas (`NoteTextEditor`), and a drag moves it. The picked note shows its box and one
-/// corner handle that sizes and turns it at once, also while it is typed in. The render, or the note's own layer
-/// while it is typed in or moved, already shows the words, so this view draws only the box, the handle and the caret.
 struct NoteOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
-    /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
     let imageFrame: CGRect
-    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
     let zoom: CGFloat
     /// A pinch or a two-finger pan is running. A move or a turn in progress ends where it is.
     let hasSecondFinger: Bool
 
     @State private var phase = Phase.idle
-    /// The turn sits on upright, which the handle snaps to.
     @State private var isUpright = false
     /// The last touch on a note or its handle lifted inside the tap slop. Its tap comes after the double-tap window,
     /// once the drag has ended, so a press that moved the note never also counts as a tap.
@@ -24,25 +16,18 @@ struct NoteOverlay: View {
 
     private enum Phase: Equatable {
         case idle
-        /// A finger is down and has not moved past the tap slop.
         case pressing
-        /// The note as it was when the drag began.
         case moving(TextNote)
-        /// The note as it was when the drag began, and where its handle was, in image pixels.
         case turning(TextNote, handle: CGPoint)
         case cancelled
     }
 
-    /// A note grabs this many points outside its box, so a small one is still easy to touch.
     private static let reach: CGFloat = 10
     private static let handleReach: CGFloat = 22
-    /// A turn this close to upright snaps to it.
     private static let snapAngle = 4 * Double.pi / 180
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
-    /// The one mapping from picture pixels to this overlay's points, shared by every overlay.
     private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
-    /// Display points per image pixel.
     private var scale: CGFloat { mapping.scale }
     private var shortSide: Double {
         let size = model.document.activeImage.orientedSize
@@ -52,11 +37,9 @@ struct NoteOverlay: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if model.isEditingText {
-                // A tap away from the note ends the typing, as Done does.
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        // The note stays picked, with its options in the tray.
                         model.finishEditingText()
                     }
                     .accessibilityHidden(true)
@@ -95,7 +78,6 @@ struct NoteOverlay: View {
 
     // MARK: Pieces
 
-    /// The note whose words are being typed.
     private var editedNote: TextNote? {
         guard let id = model.editingTextID else { return nil }
         return model.document.activeImage.texts.first { $0.id == id }
@@ -133,7 +115,6 @@ struct NoteOverlay: View {
             .accessibilityIdentifier("editor.textSurface")
     }
 
-    /// The part of the image that takes touches for a note: its turned box, a little larger.
     private func touchArea(_ note: TextNote) -> some View {
         Color.clear
             .contentShape(polygon(noteLayout(of: note).corners(margin: Self.reach / zoom / max(scale, 0.0001))))
@@ -214,7 +195,6 @@ struct NoteOverlay: View {
 
     // MARK: VoiceOver
 
-    /// One element per note, so VoiceOver can pick, type in, move, size and delete it without a drag.
     private var accessibleNotes: some View {
         let notes = model.document.activeImage.texts
         return ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
@@ -259,7 +239,6 @@ struct NoteOverlay: View {
             .allowsHitTesting(false)
     }
 
-    /// Moves a note one step (1/20 of the picture's long side). One call is one undo step.
     private func nudge(_ note: TextNote, dx: CGFloat, dy: CGFloat) {
         model.selectText(note.id)
         let step = max(CGFloat(max(crop.width, crop.height)) / 20, 4)
@@ -290,13 +269,10 @@ struct NoteOverlay: View {
         return path
     }
 
-    /// Keeps a center on the canvas, so the note stays in reach. It may sit on the backdrop.
     private func clamped(_ point: CGPoint) -> CGPoint {
         model.onCanvas(point)
     }
 
-    /// The note with its handle moved by `moved` image pixels: the handle's distance from the center sets the size,
-    /// and its angle the turn. Near upright it snaps upright.
     private func turned(_ note: TextNote, handle: CGPoint, by moved: CGSize) -> TextNote {
         let center = note.center.cgPoint
         let start = CGVector(dx: handle.x - center.x, dy: handle.y - center.y)
@@ -317,10 +293,6 @@ struct NoteOverlay: View {
 
     // MARK: Gesture
 
-    /// The one drag the notes and the handle use. A press that stays inside the tap slop is a tap, which `tapped`
-    /// takes once the double-tap window has passed. Past it, `begin` starts the change and gives the phase it runs in,
-    /// and `shape` gives the note for how far the finger has moved since, in image pixels. The whole drag is one undo
-    /// step.
     private func drag(begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in

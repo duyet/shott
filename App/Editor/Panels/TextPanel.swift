@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// Text, in the dock's tray: opening it adds a note and starts typing in it at once, on the picture, and a tap on the
-/// image adds another. The rows are the four styles and the colors (`NoteStyleOptions`); More holds the fonts, the
-/// alignment, the size, Add text and a line of help. The round buttons at the edge are More, then the keyboard's own
-/// button while the words are typed, or Delete while a note is picked.
 struct TextPanel: View {
     let model: EditorModel
 
@@ -47,7 +43,6 @@ struct TextPanel: View {
         return { model.editText(id) }
     }
 
-    /// With a backdrop the hint says that notes can go on it too. It is the last row behind More.
     static func hint(hasBackdrop: Bool) -> String {
         hasBackdrop
             ? "Tap anywhere to add a note, on the backdrop too. Tap it again to edit, drag to move, drag its corner to size and turn."

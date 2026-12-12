@@ -1,8 +1,6 @@
 import SwiftUI
 
 extension EditorTool {
-    /// Each tool keeps one pastel, the way each Home tile does. It shows while a finger is on the tool. Draw and Arrow
-    /// are one family.
     var pastel: Theme.Pastel {
         switch self {
         case .backdrop: .lavender
@@ -14,15 +12,10 @@ extension EditorTool {
     }
 }
 
-/// The six tools on the dock, each an ink symbol over its name. A small ink dot under a tool says the edit uses it, the
-/// tool whose options the tray shows sits on an ink ground, and a pressed one on its own pastel. A tap opens a tool,
-/// or puts away the one the tray shows (`EditorModel.toggleInDock`). A hold shows its name and a short demo.
 struct EditorTools: View {
     let model: EditorModel
     @Binding var coach: EditorTool?
-    /// A row in the bar, or a column in the rail of a phone on its side.
     var axis: Axis = .horizontal
-    /// The names under the symbols. The bar hides them where it is too narrow.
     var showsLabels = true
     /// Off while Copy finishes or another edit opens, so a tap cannot open a panel over the way out.
     var isEnabled = true
@@ -100,7 +93,6 @@ private struct ToolCell: View {
             minHeight: axis == .horizontal ? (isLarge ? 56 : 46) : Theme.target,
             maxHeight: axis == .horizontal ? nil : Theme.target
         )
-        // Without a name the dot sits near the cell's bottom edge.
         .overlay(alignment: .bottom) {
             if !showsLabel { dotSlot.padding(.bottom, 3) }
         }
@@ -120,7 +112,6 @@ private struct ToolCell: View {
     }
 }
 
-/// The dock's tray keeps one size: two 44 point rows, the gap between them and the padding around them.
 enum TrayMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 10
@@ -171,8 +162,6 @@ extension ToolTray where Actions == EmptyView {
     }
 }
 
-/// A round button in the column at the trailing edge of the dock's tray: More, add one, find private details, turn,
-/// reset. `isOn` fills it ink, as More is while its rows show.
 struct TrayActionButton: View {
     let symbol: String
     let label: String
@@ -191,7 +180,6 @@ struct TrayActionButton: View {
     }
 }
 
-/// The tray's More: the options that do not fit its two rows wait behind it. A second tap brings the first rows back.
 struct TrayMoreButton: View {
     @Binding var isOn: Bool
     let identifier: String
@@ -204,7 +192,6 @@ struct TrayMoreButton: View {
     }
 }
 
-/// One line of help in a row of the dock's tray.
 struct TrayHint: View {
     let text: String
     let identifier: String

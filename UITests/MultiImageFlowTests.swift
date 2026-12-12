@@ -1,8 +1,5 @@
 import XCTest
 
-/// Several screenshots in one edit: three open together on one backdrop, the strip picks the active one, the layout
-/// controls turn the row into a grid, a drag in Backdrop moves one screenshot by itself, and Copy keeps the edit.
-/// Captured in light and dark as "Multi-backdrop", "Multi-row", "Multi-strip", "Multi-grid" and "Multi-moved".
 @MainActor
 final class MultiImageFlowTests: XCTestCase {
     override func setUpWithError() throws {
@@ -26,7 +23,6 @@ final class MultiImageFlowTests: XCTestCase {
             waitForTheScanOnOpen(app)
             XCTAssertTrue(first.isSelected, "The first screenshot starts active")
 
-            // One backdrop for all three. The Backdrop tray also holds the layout controls, behind its More.
             XCTAssertTrue(app.openTool("backdrop"))
             let gradient = app.buttons["gradient.2"]
             XCTAssertTrue(gradient.waitForExistence(timeout: 5))
@@ -74,7 +70,6 @@ final class MultiImageFlowTests: XCTestCase {
             XCTAssertTrue(app.closeTool("backdrop"))
             attachScreenshot("Multi-moved\(suffix)", app)
 
-            // Reset positions, with the arrangements, puts it back.
             app.buttons["strip.layout"].tap()
             let reset = app.buttons["layout.resetPositions"]
             XCTAssertTrue(reset.waitForExistence(timeout: 5), "The layout controls offer Reset positions")
@@ -93,7 +88,6 @@ final class MultiImageFlowTests: XCTestCase {
         }
     }
 
-    /// One screenshot has no strip, and Add screenshot in More adds more.
     func testOneScreenshotOffersAdd() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
@@ -108,8 +102,6 @@ final class MultiImageFlowTests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// Each new screenshot is read for private details on open. Find private in the Hide tray is idle again when all
-    /// are done. Then the tray at rest, with the strip.
     private func waitForTheScanOnOpen(_ app: XCUIApplication) {
         XCTAssertTrue(app.openTool("redact"))
         let find = app.buttons["redact.auto"]
@@ -117,7 +109,6 @@ final class MultiImageFlowTests: XCTestCase {
         let idle = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: find)
         wait(for: [idle], timeout: 60)
         XCTAssertTrue(app.closeTool("redact"))
-        // The strip comes back in the tray at rest, in one piece.
         XCTAssertTrue(element(app, "strip.image.0").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
     }

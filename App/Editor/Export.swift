@@ -23,11 +23,8 @@ enum PhotoLibrary {
     }
 }
 
-/// Renders only when the share sheet asks for the data, at full resolution.
 struct ShotPNG: Transferable {
-    /// The edit once every look for private details and box placement is done, as `EditorModel.exportPNG` waits.
     let settledDocument: @MainActor @Sendable () async -> ShotDocument
-    /// Renders the settled edit to PNG data. The editor's own render, so Share uses its cache like Copy does.
     let render: @Sendable (ShotDocument) async throws -> Data
     let onExport: @MainActor @Sendable () -> Void
 

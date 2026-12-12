@@ -43,7 +43,6 @@ enum EditorTool: String, CaseIterable, Identifiable {
 
 }
 
-/// What a new box hides: the words in it, or all of it. A text box keeps its OCR word boxes in `RedactTarget`.
 enum RedactScope: String, CaseIterable, Identifiable {
     case text, area
 
@@ -78,8 +77,6 @@ enum RedactScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// What a drag does in the Draw tool: Pen and Marker draw lines, and Eraser takes away every line and arrow it
-/// touches. Arrows have their own tool.
 enum DrawMode: String, CaseIterable, Identifiable {
     case pen, marker, eraser
 
@@ -100,7 +97,6 @@ enum DrawMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The kind of line this mode draws. Nil for Eraser.
     var strokeKind: StrokeKind? {
         switch self {
         case .pen: .pen
@@ -109,7 +105,6 @@ enum DrawMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// With a backdrop the hint says that lines can go on it too.
     func hint(hasBackdrop: Bool) -> String {
         switch self {
         case .pen, .marker:
@@ -152,15 +147,12 @@ struct EditorNotice: Equatable {
 enum ExportError: Error, Equatable {
     /// A redaction could not be burned in. Nothing is exported, so hidden pixels never leave the app.
     case redactionFailed
-    /// The picture could not be made for any other reason, such as a failed PNG encode.
     case imageFailed
 
-    /// The cause of a render or encode failure. Only a `RedactorError` blames the redaction.
     init(_ error: Error) {
         self = error is RedactorError ? .redactionFailed : .imageFailed
     }
 
-    /// The one line to show the user.
     var message: String {
         switch self {
         case .redactionFailed: "Couldn't hide the redacted areas, so nothing was exported."
@@ -179,7 +171,6 @@ final class EditorModel {
             if SharedContainer.isExtension, history.current != oldValue.current { scheduleAutosave() }
         }
     }
-    /// Edits in flight during a drag. They render live and become one undo step when the drag ends.
     private var draft: ShotDocument? {
         didSet {
             scheduleRender()
@@ -199,14 +190,9 @@ final class EditorModel {
         }
     }
     var cropAspect: CropAspect = .free
-    /// The dock (the tray and the six tools) was asked for with a tap on bare picture. At rest it is folded away and
-    /// the picture has the room. An open tool or a picked mark shows it too (`dockIsShown`).
     var showsDock = false
-    /// Counts the words a tap hid, so the editor can answer each with a light tap of its own.
     private(set) var wordsHiddenByTap = 0
-    /// The box the last tap on a word made, so the canvas can fade the word into it.
     private(set) var wordFade: WordFade?
-    /// The menu a hold on the picture opened, at the finger. Nil while there is none.
     private(set) var holdMenu: HoldMenu?
     private(set) var preview: CGImage?
     /// The document `preview` was rendered from (while cropping, the active screenshot alone and whole). The canvas
@@ -238,9 +224,7 @@ final class EditorModel {
     }
 
     private(set) var lift: Lift?
-    /// The lifted line, arrow or note alone, at the preview's scale. Nil for a box, and until the first one is drawn.
     private(set) var liftLayer: MarkLayer?
-    /// The lift whose mark the preview on screen was rendered without.
     private(set) var previewLiftToken: Int?
     /// The lift the canvas draws: only while the preview on screen lacks its mark. At the start of a drag it waits for
     /// the first render without the mark, so the mark never shows twice.
@@ -248,15 +232,10 @@ final class EditorModel {
         guard let lift, lift.token == previewLiftToken else { return nil }
         return lift
     }
-    /// The Recent entry this edit is kept in, once it has been saved or when it was reopened from Home.
     private(set) var recentID: UUID?
-    /// How new boxes hide, and what they cover. New boxes blur the words in them, so the rest of the screenshot stays
-    /// as it was. The last choice is remembered.
     private(set) var redactStyle: RedactStyle
     private(set) var redactScope: RedactScope
-    /// The wash color. Gray until the user picks another, then remembered.
     private(set) var redactTint: RedactTint
-    /// How far a new blur spreads, 0...1. Remembered with the other redact choices.
     private(set) var redactStrength: Double
     /// What is picked on the image. One thing at a time, so one bar shows: picking a box lets go of an arrow, and
     /// picking an arrow lets go of a box.
@@ -266,7 +245,6 @@ final class EditorModel {
         case text(UUID)
         case stroke(UUID)
 
-        /// The tool whose panel keeps this pick while it is open, and when it closes.
         var tool: EditorTool {
             switch self {
             case .redaction: .redact
@@ -277,7 +255,6 @@ final class EditorModel {
         }
     }
 
-    /// Picking anything else ends the typing in a note, as Done does.
     private(set) var selection: Selection? {
         didSet {
             if let editing = editingTextID, selection != .text(editing) { endGesture() }
@@ -304,36 +281,26 @@ final class EditorModel {
         return id
     }
 
-    /// How new notes look. The last choices are remembered.
     private(set) var textStyle: TextStyle
     private(set) var textFont: TextFont
     private(set) var textAlign: TextAlign
     private(set) var textTint: RedactTint
     private(set) var textSize: Double
-    /// The note whose words are being typed. The typing is one undo step, and a note left empty when it ends is
-    /// removed.
     private(set) var editingTextID: UUID?
     var isEditingText: Bool { editingTextID != nil }
-    /// How new arrows look. The last choices are remembered.
     private(set) var arrowStyle: ArrowStyle
     private(set) var arrowTint: RedactTint
     private(set) var arrowWidth: Double
-    /// Nil is the automatic edge.
     private(set) var arrowEdge: RedactTint?
-    /// What a drag does in the Draw tool, and how new lines of each kind look. The last choices are remembered.
     private(set) var drawMode: DrawMode
     private(set) var strokeTints: [StrokeKind: RedactTint]
     private(set) var strokeWidths: [StrokeKind: Double]
-    /// The area Vision is reading right now. The canvas shows a spinner there.
     private(set) var pendingSelection: PixelRect?
     private(set) var recognized: RecognizedCopy?
-    /// How long the "Copied" bar stays after a hold on the image.
     @ObservationIgnored var recognizedLifetime: Duration = .seconds(6)
     @ObservationIgnored private var recognizedExpiry: Task<Void, Never>?
     private(set) var notice: EditorNotice?
-    /// Vision is looking for private details in the whole picture.
     private(set) var isScanning = false
-    /// A box is being placed: Vision is reading the words it covers.
     var isPlacing: Bool { placements > 0 }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -373,7 +340,6 @@ final class EditorModel {
     private var placements = 0
     /// Counts Undo and Redo. A placement that started before one of them drops its result.
     @ObservationIgnored private var placementEpoch = 0
-    /// For the usage events: when this edit opened, how often it was exported, and what was already reported.
     @ObservationIgnored private let openedAt = ContinuousClock.now
     @ObservationIgnored private var exportCount = 0
     @ObservationIgnored private var didTrackClose = false
@@ -382,7 +348,6 @@ final class EditorModel {
     @ObservationIgnored private var keptDocument: ShotDocument?
     /// The save to Recent in flight. The next one waits for it.
     @ObservationIgnored private var saving: Task<Bool, Never>?
-    /// The share extension's pending save: it keeps the edit in Recent a moment after each undo step.
     @ObservationIgnored private var autosave: Task<Void, Never>?
 
     private init(
@@ -433,7 +398,6 @@ final class EditorModel {
             analytics: analytics)
     }
 
-    /// A new edit of one or more screenshots, in order, on the remembered backdrop.
     convenience init(
         sources: [SourceImage], defaults: UserDefaults = SharedContainer.defaults, previewMaxPixel: Int? = 1600,
         recents: RecentStore = .shared, analytics: Analytics = .shared
@@ -462,9 +426,7 @@ final class EditorModel {
             canvas: Layout.composition(for: document).size, budget: Renderer.outputBudget(for: document))
     }
     var isCropping: Bool { panel == .crop }
-    /// The Hide, Draw, Arrow and Text tools take touches on the image.
     var isSelecting: Bool { panel == .redact || panel == .draw || panel == .arrow || panel == .text }
-    /// A drag on the image draws a box. With no panel open it hides an area, as the Redact tool does.
     var drawsOnImage: Bool { panel == nil || isSelecting }
     /// A box or an arrow is being moved or reshaped. Its bar hides until the drag ends. The bar's own slider also
     /// edits in a draft, so an open draft is not enough to tell: a slider that hid its bar could not be dragged.
@@ -473,7 +435,6 @@ final class EditorModel {
     private var drawingArrowID: UUID?
     var isCropped: Bool { document.activeImage.crop != PixelRect(document.activeImage.orientedSize) }
 
-    /// Whether the edit already has this tool's work, which the bar marks.
     func isInUse(_ tool: EditorTool) -> Bool {
         switch tool {
         case .backdrop: document.backdrop != nil
@@ -528,11 +489,8 @@ final class EditorModel {
     /// Whether another screenshot can join this edit. The share extension edits one screenshot.
     var canAddImages: Bool { !SharedContainer.isExtension && document.canAddImage }
 
-    /// How many more screenshots fit in the edit.
     var imageRoom: Int { ShotDocument.maxImages - document.images.count }
 
-    /// Adds screenshots after the others, in order, as one undo step, and makes the last one active. Each has its
-    /// private details hidden as its own undo step, as a new screenshot has on open.
     func addImages(_ sources: [SourceImage]) async {
         let added = sources.prefix(imageRoom).map { ShotImage(source: $0) }
         guard !added.isEmpty else { return }
@@ -549,7 +507,6 @@ final class EditorModel {
     /// the new one starts bare.
     func replaceImage(_ id: UUID, with source: SourceImage) async {
         var image = ShotImage(source: source)
-        // The new picture takes the place the old one was moved to.
         image.offset = document.images.first { $0.id == id }?.offset ?? .zero
         endGesture()
         selection = nil
@@ -557,7 +514,6 @@ final class EditorModel {
         if Self.shouldAutoHide(in: defaults) { await hidePrivateDetails(in: image.id) }
     }
 
-    /// A copy of a screenshot with everything on it, right after it.
     func duplicateImage(_ id: UUID) {
         guard document.canAddImage, let index = document.images.firstIndex(where: { $0.id == id }) else { return }
         endGesture()
@@ -573,13 +529,11 @@ final class EditorModel {
         apply { $0.remove(id) }
     }
 
-    /// Moves a screenshot to `index` in the order, which is the order they are laid out and drawn in.
     func moveImage(_ id: UUID, to index: Int) {
         endGesture()
         apply { $0.move(id, to: index) }
     }
 
-    /// The first-run line about the gestures on the picture.
     static let gestureHint = "Tap a word to hide it, or drag over an area"
 
     /// Makes another screenshot the one the tools act on. What was picked belongs to the screenshot before, so it is
@@ -640,7 +594,6 @@ final class EditorModel {
         analytics.track(.toolOpened(tool))
     }
 
-    /// A tap on a tool in the bar: it opens the tool, or closes it when it is the open one.
     func toggle(_ tool: EditorTool) {
         if panel == tool {
             panel = nil
@@ -651,15 +604,10 @@ final class EditorModel {
 
     // MARK: Dock
 
-    /// The tool whose options the dock's tray shows: the open tool, or the tool of what is picked on the image. Nil
-    /// is the tray at rest.
     var trayTool: EditorTool? { panel ?? selection?.tool }
 
-    /// The tray and the tools show when they were asked for, while a tool is open and while something is picked.
     var dockIsShown: Bool { showsDock || trayTool != nil }
 
-    /// A tap on a tool in the dock. Nothing has a Done: a tap on the tool the tray shows puts it away and lets go of
-    /// what is picked, so the tray is at rest again. A tap on another tool opens that one.
     func toggleInDock(_ tool: EditorTool) {
         showsDock = true
         guard trayTool == tool else { return open(tool) }
@@ -668,15 +616,12 @@ final class EditorModel {
         selection = nil
     }
 
-    /// Puts the open tool away and lets go of what is picked. The dock stays as it was asked for.
     func closeTray() {
         endGesture()
         panel = nil
         selection = nil
     }
 
-    /// The action row's Tools button while the dock is up: the open tool is put away, what is picked is let go of,
-    /// and the dock folds, so the picture has the room again.
     func foldDock() {
         closeTray()
         holdMenu = nil
@@ -686,11 +631,8 @@ final class EditorModel {
 
     // MARK: Crop is a mode
 
-    /// The edit as it was when Crop opened, for Cancel.
     @ObservationIgnored private var cropStart: ShotDocument?
 
-    /// Cancel in Crop: the crop and the turn go back to what they were when Crop opened, as one undo step, and Crop
-    /// closes.
     func cancelCrop() {
         endGesture()
         if let start = cropStart, start != document { apply { $0 = start } }
@@ -702,8 +644,6 @@ final class EditorModel {
 
     // MARK: A tap on the backdrop
 
-    /// Whether `point`, in the active screenshot's pixels, lies on the backdrop: the edit has one, and no screenshot's
-    /// card covers the point.
     func isOnBackdrop(_ point: CGPoint) -> Bool {
         guard document.backdrop != nil else { return false }
         let composition = Layout.composition(for: document)
@@ -713,20 +653,14 @@ final class EditorModel {
 
     // MARK: Taps on the picture
 
-    /// What a tap on bare picture did, so a double tap or a two-finger tap can take it back.
     private enum TapEffect: Equatable {
         case dock
         case word(UUID)
-        /// Backdrop opened, and whether the dock was up before.
         case backdrop(wasShown: Bool)
     }
 
-    /// How long after a tap a double tap or a two-finger tap still takes it back.
     private static let tapWindow: Duration = .milliseconds(450)
 
-    /// A tap on the active screenshot at `point`, in its pixels, with no tool open or in Hide. On a box it picks the
-    /// box. On a word the look found it hides the word at once. With something picked it lets go of it. With no tool
-    /// open, a tap on the backdrop opens Backdrop, and one on bare picture shows the dock, or folds it away.
     func tapPicture(at point: CGPoint) {
         if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
         if let box = document.activeImage.redactions.last(where: { $0.rect.cgRect.contains(point) }) {
@@ -756,8 +690,6 @@ final class EditorModel {
         toggleDockByTap()
     }
 
-    /// A tap on the page around the picture, with no tool open: it lets go of what is picked, or shows the dock, or
-    /// folds it away.
     func tapMargin() {
         if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
         guard panel == nil, !isEditingText else { return }
@@ -807,8 +739,6 @@ final class EditorModel {
         undo()
     }
 
-    /// The words the look found in a screenshot, in the frame it has now, without the ones a box already hides.
-    /// Empty until a look has read the screenshot.
     func tappableWords(in imageID: UUID? = nil) -> [PixelRect] {
         let id = imageID ?? document.activeImageID
         guard let found = foundWords[id], let image = document.images.first(where: { $0.id == id }) else { return [] }
@@ -819,10 +749,8 @@ final class EditorModel {
             }
     }
 
-    /// Whether a tap on a word of the active screenshot would hide it, for the line of help in the tray.
     var hasTappableWords: Bool { !tappableWords().isEmpty }
 
-    /// The word of the active screenshot under `point`, in its pixels: the smallest one, when two overlap.
     private func word(at point: CGPoint) -> PixelRect? {
         guard panel == nil || panel == .redact else { return nil }
         guard Layout.effectiveCrop(document.activeImage).cgRect.contains(point) else { return nil }
@@ -831,8 +759,6 @@ final class EditorModel {
             .min { $0.width * $0.height < $1.width * $1.height }
     }
 
-    /// Hides one word as a text box with the current style, as one undo step, and picks it, so the tray shows its
-    /// options. Returns the box's id.
     @discardableResult
     func hide(_ word: PixelRect) -> UUID {
         endGesture()
@@ -851,7 +777,6 @@ final class EditorModel {
 
     // MARK: The hold menu
 
-    /// What the last tap on a word hid: the box's id and its outline, in the active screenshot's pixels.
     struct WordFade: Equatable {
         let id: UUID
         let rect: PixelRect
@@ -889,7 +814,6 @@ final class EditorModel {
         }
 
         let id = UUID()
-        /// Where the finger held, in canvas pixels. The menu is drawn there.
         let canvasPoint: CGPoint
         /// The same spot in the turned frame of the screenshot that was active when the menu opened.
         let point: CGPoint
@@ -910,14 +834,10 @@ final class EditorModel {
         holdMenu = HoldMenu(canvasPoint: canvasPoint, point: target.point, items: items)
     }
 
-    /// A tap outside the menu puts it away and changes nothing.
     func closeHoldMenu() {
         holdMenu = nil
     }
 
-    /// One tap in the menu. An arrow points at the spot the finger held, a note is centered there with the keyboard
-    /// up, and a box hides the area around it. Pen opens Draw with the pen, and Crop opens Crop. Copy words reads the
-    /// words around the spot, as the hold itself did before the menu.
     func chooseFromHoldMenu(_ item: HoldMenu.Item) async {
         guard let menu = holdMenu else { return }
         holdMenu = nil
@@ -952,21 +872,17 @@ final class EditorModel {
 
     // MARK: Moving one screenshot
 
-    /// Puts one screenshot of several `offset` away from its place in the arrangement, held on the canvas. Inside a
-    /// drag (`beginGesture`, then `endGesture`) the whole drag is one undo step.
     func setImageOffset(_ offset: ImageOffset, of id: UUID) {
         let held = Layout.heldOffset(offset, of: id, in: document)
         apply { $0.updateImage(id) { $0.offset = held } }
     }
 
-    /// Puts every screenshot back where the arrangement has it, as one undo step.
     func resetImagePositions() {
         guard document.hasMovedImages else { return }
         endGesture()
         apply { $0.resetImageOffsets() }
     }
 
-    /// Keeps the words a look found in a screenshot, for taps. Tests give the words directly.
     func rememberWords(_ boxes: [PixelRect], in imageID: UUID) {
         guard let image = document.images.first(where: { $0.id == imageID }) else { return }
         foundWords[imageID] = (boxes, image.orientedSize, image.quarters)
@@ -983,8 +899,6 @@ final class EditorModel {
         }
     }
 
-    /// One tap on a gradient in the tray at rest: the backdrop takes it as one undo step. An edit with no backdrop
-    /// gets the remembered one's size, shadow and corners.
     func chooseBackdropGradient(_ presetID: String) {
         endGesture()
         apply { document in
@@ -995,7 +909,6 @@ final class EditorModel {
         analytics.track(.backdropChosen(kind: "gradient"))
     }
 
-    /// Removes the backdrop and remembers that choice, so the next new screenshot opens without one.
     func removeBackdrop() {
         endGesture()
         apply { $0.backdrop = nil }
@@ -1015,7 +928,6 @@ final class EditorModel {
         defaults.removeObject(forKey: SettingKey.noBackdrop)
     }
 
-    /// Saves a picked photo in the store and leaves the backdrop as it is. Throws when the data is not an image.
     @discardableResult
     func addBackdropPhoto(_ data: Data) async throws -> String {
         let keeping = Self.defaultPhotoIDs(in: defaults)
@@ -1044,7 +956,6 @@ final class EditorModel {
         Self.forgetBackdropPhoto(id, in: defaults)
     }
 
-    /// Swaps the remembered backdrop's fill for the default one when it named photo `id`, and keeps its sliders.
     static func forgetBackdropPhoto(_ id: String, in defaults: UserDefaults) {
         guard var backdrop = lastBackdrop(in: defaults), case .photo(let photoID, _) = backdrop.fill, photoID == id
         else { return }
@@ -1071,7 +982,6 @@ final class EditorModel {
 
     private static func unitRange(_ value: Double) -> Double { min(max(value, 0), 1) }
 
-    /// Whether a newly opened screenshot gets its private details hidden. On until turned off in Settings.
     static func autoHides(in defaults: UserDefaults) -> Bool {
         defaults.object(forKey: SettingKey.autoHide) as? Bool ?? true
     }
@@ -1087,30 +997,23 @@ final class EditorModel {
         return available > 0 && available < lowMemoryBytes
     }
 
-    /// Whether the look for private details runs on a new screenshot: the setting is on and there is memory for it.
     static func shouldAutoHide(in defaults: UserDefaults) -> Bool {
         autoHides(in: defaults) && !isMemoryLow
     }
 
-    /// Tells the user the look for private details was left out for lack of memory, and where to run it.
     func reportAutoHideSkipped() {
         notice = EditorNotice(
             message: "Low on memory, so private details were not hidden. Open Hide and tap Find private to hide them.")
     }
 
-    /// Whether Copy also saves the image to Photos. Off until turned on in Settings.
     static func copySavesToPhotos(in defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: SettingKey.copySaves)
     }
 
-    /// Whether Copy leaves the editor open, for another copy with a different look. Off: Copy goes back to Home.
     static func copyKeepsEditing(in defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: SettingKey.copyStays)
     }
 
-    /// Puts the editor's choices back to how a new install has them: no remembered backdrop or Remove, new boxes
-    /// blur text under a gray bar at full strength, auto-hide on, Copy only copies and goes back to Home, and the
-    /// first-run hint shows again. Recent edits and the usage choice are not touched.
     static func resetChoices(in defaults: UserDefaults) {
         let keys =
             [
@@ -1126,7 +1029,6 @@ final class EditorModel {
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
-    /// The backdrop a new screenshot opens with: none after the user removed it, else the last one picked.
     static func newShotBackdrop(in defaults: UserDefaults) -> Backdrop? {
         defaults.bool(forKey: SettingKey.noBackdrop) ? nil : lastBackdrop(in: defaults)
     }
@@ -1150,7 +1052,6 @@ final class EditorModel {
         apply { $0.activeImage.crop = PixelRect($0.activeImage.orientedSize) }
     }
 
-    /// One clockwise quarter turn. The source stays put; the frame and every box move into the new orientation.
     func rotateClockwise() {
         apply { doc in
             let size = doc.activeImage.orientedSize
@@ -1163,7 +1064,6 @@ final class EditorModel {
         }
     }
 
-    /// Reports one export, with what the picture had and a band for how long the edit took.
     func trackExport(_ method: ExportMethod) {
         exportCount += 1
         analytics.track(
@@ -1225,7 +1125,6 @@ final class EditorModel {
         return document.activeImage.redactions.first { $0.id == id }
     }
 
-    /// What the picked box does, or what the next box will do when none is picked.
     var activeRedact: (style: RedactStyle, scope: RedactScope, tint: RedactTint, strength: Double) {
         guard let box = selectedRedaction else { return (redactStyle, redactScope, redactTint, redactStrength) }
         return (box.style, RedactScope(box.target), box.tint, box.strength)
@@ -1249,7 +1148,6 @@ final class EditorModel {
         await task.value
     }
 
-    /// A look for private details is running or queued. Share waits for it.
     var hasPendingScans: Bool { scansPending > 0 }
 
     /// The document with every look and box placement finished and no drag open, for an export that renders it later.
@@ -1274,18 +1172,15 @@ final class EditorModel {
     /// Vision missed could still show inside it, so the user is told.
     static let sparseCoverage = 0.2
 
-    /// Whether `found`, the outline a text box shrank to, covers far less than the box that was drawn.
     static func isSparse(_ found: PixelRect, in drawn: PixelRect) -> Bool {
         Double(found.width) * Double(found.height) < sparseCoverage * Double(drawn.width) * Double(drawn.height)
     }
 
-    /// Tells the user when a text box found far less than they drew, and how to hide it all.
     private func warnIfSparse(_ found: PixelRect, in drawn: PixelRect) {
         guard Self.isSparse(found, in: drawn) else { return }
         notice = EditorNotice(message: "Hid only the words Shott found. Choose Area to hide the whole box.")
     }
 
-    /// Adds a redaction over `rect`, in source pixels, with the current style and scope, and selects it.
     func redact(_ rect: PixelRect) async {
         // The box belongs to the screenshot it was drawn on, whichever one is active when Vision answers.
         let imageID = document.activeImageID
@@ -1303,8 +1198,6 @@ final class EditorModel {
         }
     }
 
-    /// For people who don't know a drag draws a box: adds one across the middle of the image, then selects it so it
-    /// can be moved and resized. It hides with the current style and scope, like a drawn box.
     func addRedactionBox() async {
         let crop = Layout.effectiveCrop(document.activeImage)
         let width = max(crop.width * 3 / 5, 2 * SelectionGeometry.minimumSide)
@@ -1315,8 +1208,6 @@ final class EditorModel {
         await redact(offsetFromBoxes(rect, in: crop))
     }
 
-    /// Hide area in the hold menu: a box around `center`, in the active screenshot's pixels, kept inside the crop and
-    /// picked, so it can be moved and resized. It hides with the current style and scope, like a drawn box.
     func addRedactionBox(at center: CGPoint) async {
         let crop = Layout.effectiveCrop(document.activeImage)
         let width = min(max(crop.width * 2 / 5, 2 * SelectionGeometry.minimumSide), crop.width)
@@ -1339,9 +1230,6 @@ final class EditorModel {
             x: rect.x + Int(shift.width), y: rect.y + Int(shift.height), width: rect.width, height: rect.height)
     }
 
-    /// Sets the style for new boxes. When a box is selected, it switches that box too, as one undo step. A tap on
-    /// the style already picked steps its strength instead (blur and pixelate), so the level changes without the
-    /// slider.
     func chooseRedactStyle(_ style: RedactStyle) {
         let active = activeRedact
         redactStyle = style
@@ -1354,15 +1242,12 @@ final class EditorModel {
         update(selected.id) { $0.style = style }
     }
 
-    /// The levels a tap on the picked style steps through: the slider's two ends and its middle.
     static let strengthSteps: [Double] = [0, 0.5, 1]
 
-    /// The next level up from `strength`, and the lowest one after the highest.
     static func nextStrength(after strength: Double) -> Double {
         strengthSteps.first { $0 > strength + 0.01 } ?? strengthSteps[0]
     }
 
-    /// Sets how far new blurs spread. When a box is selected, it changes that box too, as one undo step.
     func chooseRedactStrength(_ strength: Double) {
         let clamped = Self.unitRange(strength)
         redactStrength = clamped
@@ -1371,7 +1256,6 @@ final class EditorModel {
         update(selected.id) { $0.strength = clamped }
     }
 
-    /// Sets the wash color. When a box is selected, it recolors that box too, as one undo step.
     func chooseRedactTint(_ tint: RedactTint) {
         redactTint = tint
         defaults.set(tint.storage, forKey: SettingKey.redactTint)
@@ -1379,7 +1263,6 @@ final class EditorModel {
         update(selected.id) { $0.tint = tint }
     }
 
-    /// Sets what new boxes cover. When a box is selected, it switches that box too. Text finds the words in it.
     func chooseRedactScope(_ scope: RedactScope) async {
         redactScope = scope
         defaults.set(scope.rawValue, forKey: SettingKey.redactScope)
@@ -1401,14 +1284,12 @@ final class EditorModel {
         }
     }
 
-    /// Starts a move or resize of the selected box. `reshapeSelectedRedaction` follows, then `finishReshape`.
     func beginReshape() {
         beginGesture()
         isReshaping = selectedRedactionID != nil
         if let id = selectedRedactionID { liftMark(.redaction(id)) }
     }
 
-    /// Moves or resizes the selected box during a drag, between `beginReshape` and `finishReshape`.
     func reshapeSelectedRedaction(_ rect: PixelRect) {
         guard let id = selectedRedactionID else { return }
         apply { document in
@@ -1459,7 +1340,6 @@ final class EditorModel {
         }
     }
 
-    /// Selects the topmost redaction under a source-pixel point, or clears the selection.
     func selectRedaction(at point: CGPoint) {
         selection = document.activeImage.redactions.last { $0.rect.cgRect.contains(point) }.map { .redaction($0.id) }
     }
@@ -1475,14 +1355,11 @@ final class EditorModel {
         return .text(boxes: boxes)
     }
 
-    /// What a box remembers as drawn: the area for a text box, so Area can hide all of it, and nothing for an area box.
     private static func drawnArea(_ area: PixelRect, for target: RedactTarget) -> PixelRect? {
         guard case .text = target else { return nil }
         return area
     }
 
-    /// A text box's outline hugs the words it found, so a box drawn loosely around a line fits that line. An area box
-    /// keeps the rect it was drawn with.
     private func fitted(_ rect: PixelRect, to target: RedactTarget, in imageID: UUID) -> PixelRect {
         guard case .text(let boxes) = target,
             let size = document.images.first(where: { $0.id == imageID })?.orientedSize,
@@ -1514,8 +1391,6 @@ final class EditorModel {
         return hidden
     }
 
-    /// Queues a look at one screenshot behind the looks already queued, and returns at once. A screenshot already
-    /// waiting for a look shares it.
     private func queueScan(reportsNone: Bool, in id: UUID) -> Task<Int, Never> {
         if let queued = scans.last(where: { $0.imageID == id }) { return queued.task }
         let earlier = scanTail
@@ -1555,7 +1430,6 @@ final class EditorModel {
             guard let image = turned else { throw ImageLoadError.undecodable }
             let scan = try await TextFinder.scan(in: image)
             boxes = scan.sensitive
-            // The same pass gives every word, kept for a tap on one of them.
             foundWords[shot.id] = (scan.words, scanned, quarters)
         } catch {
             notice = EditorNotice(
@@ -1610,12 +1484,10 @@ final class EditorModel {
         return Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
     }
 
-    /// The box with this id on the screenshot with this id.
     private func redaction(_ id: UUID, in imageID: UUID) -> Redaction? {
         document.images.first(where: { $0.id == imageID })?.redactions.first { $0.id == id }
     }
 
-    /// Changes a box on the active screenshot, or on the one named by `imageID`.
     private func update(_ id: UUID, in imageID: UUID? = nil, _ change: (inout Redaction) -> Void) {
         apply { document in
             document.updateImage(imageID ?? document.activeImageID) { image in
@@ -1638,19 +1510,16 @@ final class EditorModel {
         return document.activeImage.arrows.first { $0.id == id }
     }
 
-    /// How the picked arrow looks, or how the next arrow will look when none is picked.
     var activeArrow: (style: ArrowStyle, tint: RedactTint, width: Double) {
         guard let arrow = selectedArrow else { return (arrowStyle, arrowTint, arrowWidth) }
         return (arrow.style, arrow.tint, arrow.width)
     }
 
-    /// The picked arrow's edge, or the next arrow's when none is picked. Nil is the automatic edge.
     var activeArrowEdge: RedactTint? {
         guard let arrow = selectedArrow else { return arrowEdge }
         return arrow.edge
     }
 
-    /// Picks an arrow, or lets go of the picked one.
     func selectArrow(_ id: UUID?) {
         if let id {
             selection = .arrow(id)
@@ -1659,8 +1528,6 @@ final class EditorModel {
         }
     }
 
-    /// Starts drawing an arrow at `point`, in image pixels, with the current look. `setArrow` follows as the finger
-    /// moves, then `finishArrowGesture`. The whole drag is one undo step.
     @discardableResult
     func beginArrow(at point: PixelPoint) -> Arrow {
         beginGesture()
@@ -1674,7 +1541,6 @@ final class EditorModel {
         return arrow
     }
 
-    /// Picks an arrow and starts moving or bending it. Returns it as it is now, or nil when it is gone.
     @discardableResult
     func beginArrowReshape(_ id: UUID) -> Arrow? {
         guard let arrow = document.activeImage.arrows.first(where: { $0.id == id }) else { return nil }
@@ -1685,13 +1551,10 @@ final class EditorModel {
         return arrow
     }
 
-    /// Puts `arrow` in place of the one with its id. Inside a drag it is part of that drag's undo step, and outside
-    /// one it is a step of its own.
     func setArrow(_ arrow: Arrow) {
         updateArrow(arrow.id) { $0 = arrow }
     }
 
-    /// Ends a draw, a move or a bend as one undo step. An arrow left too short to see is removed.
     func finishArrowGesture() {
         if let arrow = selectedArrow, arrow.length < ArrowGeometry.minimumLength {
             apply { $0.activeImage.arrows.removeAll { $0.id == arrow.id } }
@@ -1703,7 +1566,6 @@ final class EditorModel {
         endGesture()
     }
 
-    /// Drops the arrow being drawn, when a second finger turns the drag into a pinch or a pan.
     func cancelArrowDrawing() {
         drawingArrowID = nil
         if let id = selectedArrowID {
@@ -1736,9 +1598,6 @@ final class EditorModel {
         analytics.track(.markAdded(.arrow, place: place(of: arrow.start)))
     }
 
-    /// Arrow in the hold menu: an arrow whose head is on `point`, in the active screenshot's turned frame, picked so
-    /// it can be aimed and bent. Its tail runs down and to the left, or the other way where the canvas ends. One undo
-    /// step.
     func addArrow(pointingAt point: CGPoint) {
         endGesture()
         let crop = Layout.effectiveCrop(document.activeImage).cgRect
@@ -1756,7 +1615,6 @@ final class EditorModel {
         analytics.track(.markAdded(.arrow, place: place(of: arrow.end)))
     }
 
-    /// Sets the style for new arrows. When an arrow is picked, it switches that arrow too, as one undo step.
     func chooseArrowStyle(_ style: ArrowStyle) {
         arrowStyle = style
         defaults.set(style.rawValue, forKey: SettingKey.arrowStyle)
@@ -1764,7 +1622,6 @@ final class EditorModel {
         updateArrow(selected.id) { $0.style = style }
     }
 
-    /// Sets the color for new arrows. When an arrow is picked, it recolors that arrow too, as one undo step.
     func chooseArrowTint(_ tint: RedactTint) {
         arrowTint = tint
         defaults.set(tint.storage, forKey: SettingKey.arrowTint)
@@ -1772,8 +1629,6 @@ final class EditorModel {
         updateArrow(selected.id) { $0.tint = tint }
     }
 
-    /// Sets the edge color for new arrows, nil for the automatic edge. When an arrow is picked, it changes that
-    /// arrow's edge too, as one undo step.
     func chooseArrowEdge(_ edge: RedactTint?) {
         arrowEdge = edge
         if let edge {
@@ -1785,7 +1640,6 @@ final class EditorModel {
         updateArrow(selected.id) { $0.edge = edge }
     }
 
-    /// Sets how thick new arrows are, 0...1. When an arrow is picked, it changes that arrow too.
     func chooseArrowWidth(_ width: Double) {
         let clamped = Self.unitRange(width)
         arrowWidth = clamped
@@ -1814,20 +1668,17 @@ final class EditorModel {
         return document.activeImage.strokes.first { $0.id == id }
     }
 
-    /// How the picked line looks, or how the next line of the current mode's kind will look when none is picked.
     var activeStroke: (kind: StrokeKind, tint: RedactTint, width: Double) {
         if let stroke = selectedStroke { return (stroke.kind, stroke.tint, stroke.width) }
         let kind = drawMode.strokeKind ?? .pen
         return (kind, strokeTints[kind] ?? .coral, strokeWidths[kind] ?? Stroke.defaultWidth)
     }
 
-    /// The short side of the whole turned picture, which sets how thick lines are.
     private var shortSide: Double {
         let size = document.activeImage.orientedSize
         return Double(min(size.width, size.height))
     }
 
-    /// Switches what a drag does in the Draw tool. A pick lets go, since the new mode's controls are not for it.
     func chooseDrawMode(_ mode: DrawMode) {
         selection = nil
         rememberDrawMode(mode)
@@ -1838,8 +1689,6 @@ final class EditorModel {
         defaults.set(mode.rawValue, forKey: SettingKey.drawMode)
     }
 
-    /// Adds a line the finger drew through `points`, in image pixels, with the current mode's look, as one undo step.
-    /// The points are simplified first, so a saved edit stays small.
     func addStroke(_ points: [PixelPoint]) {
         guard let kind = drawMode.strokeKind, !points.isEmpty else { return }
         let stroke = Stroke(
@@ -1850,8 +1699,6 @@ final class EditorModel {
         analytics.track(.markAdded(MarkKind(kind), place: place(of: points[0])))
     }
 
-    /// Picks a line, or lets go of the picked one. The Draw tool switches to the line's kind, so its controls are the
-    /// line's.
     func selectStroke(_ id: UUID?) {
         guard let id else {
             if selectedStrokeID != nil { selection = nil }
@@ -1862,9 +1709,6 @@ final class EditorModel {
         rememberDrawMode(DrawMode(stroke.kind))
     }
 
-    /// A tap on the image in the Draw tool, at `point` in image pixels, `reach` pixels around it. On a line it picks
-    /// the line, and on an arrow it opens the Arrow tool on it. Elsewhere it lets go of what is picked, or with nothing picked the pen and the
-    /// marker leave a dot. The eraser takes away what it touches.
     func tapInDraw(at point: PixelPoint, reach: Double) {
         if drawMode == .eraser {
             beginErasing()
@@ -1902,13 +1746,11 @@ final class EditorModel {
         return Double(StrokeGeometry.distance(from: point.cgPoint, to: arrow.curve.samples(24))) <= half + reach
     }
 
-    /// Starts an eraser drag. What `erase(at:reach:)` takes away until `endGesture` is one undo step.
     func beginErasing() {
         beginGesture()
         selection = nil
     }
 
-    /// Takes away every line and arrow within `reach` image pixels of `point`.
     func erase(at point: PixelPoint, reach: Double) {
         let strokes = Set(
             document.activeImage.strokes.filter {
@@ -1923,8 +1765,6 @@ final class EditorModel {
         }
     }
 
-    /// Picks a line and starts moving it. Returns it as it is now, or nil when it is gone. `setStroke` follows as
-    /// the finger moves, then `endGesture`: the whole drag is one undo step.
     @discardableResult
     func beginStrokeMove(_ id: UUID) -> Stroke? {
         guard let stroke = document.activeImage.strokes.first(where: { $0.id == id }) else { return nil }
@@ -1935,13 +1775,10 @@ final class EditorModel {
         return stroke
     }
 
-    /// Puts `stroke` in place of the one with its id.
     func setStroke(_ stroke: Stroke) {
         updateStroke(stroke.id) { $0 = stroke }
     }
 
-    /// Sets the color for new lines of the current kind. When a line is picked, it recolors that line too, as one
-    /// undo step.
     func chooseStrokeTint(_ tint: RedactTint) {
         let kind = activeStroke.kind
         strokeTints[kind] = tint
@@ -1950,7 +1787,6 @@ final class EditorModel {
         updateStroke(selected.id) { $0.tint = tint }
     }
 
-    /// Sets how thick new lines of the current kind are, 0...1. When a line is picked, it changes that line too.
     func chooseStrokeWidth(_ width: Double) {
         let kind = activeStroke.kind
         let clamped = Self.unitRange(width)
@@ -1980,13 +1816,11 @@ final class EditorModel {
         return document.activeImage.texts.first { $0.id == id }
     }
 
-    /// How the picked note looks, or how the next note will look when none is picked.
     var activeText: (style: TextStyle, font: TextFont, align: TextAlign, tint: RedactTint, size: Double) {
         guard let note = selectedText else { return (textStyle, textFont, textAlign, textTint, textSize) }
         return (note.style, note.font, note.align, note.tint, note.size)
     }
 
-    /// Picks a note, or lets go of the picked one.
     func selectText(_ id: UUID?) {
         if let id {
             selection = .text(id)
@@ -1995,8 +1829,6 @@ final class EditorModel {
         }
     }
 
-    /// Adds a note holding the placeholder at `point`, in image pixels, with the current look, and picks it. Nothing is
-    /// typed yet and no keyboard opens: the words are edited later (`editText`). One undo step.
     @discardableResult
     func addText(at point: PixelPoint) -> TextNote {
         endGesture()
@@ -2010,8 +1842,6 @@ final class EditorModel {
         return note
     }
 
-    /// Whether the note being typed in still holds the placeholder, so the text view on the canvas selects it and
-    /// typing replaces it.
     var isEditingPlaceholder: Bool {
         guard let id = editingTextID else { return false }
         return document.activeImage.texts.first { $0.id == id }?.string == TextNote.placeholder
@@ -2043,19 +1873,16 @@ final class EditorModel {
         liftMark(.text(id))
     }
 
-    /// Replaces the words of the note being typed in. The note's lifted layer follows as each letter is typed.
     func setTextString(_ string: String) {
         guard let id = editingTextID else { return }
         updateText(id) { $0.string = string }
     }
 
-    /// Ends the typing as one undo step. A note left empty is removed.
     func finishEditingText() {
         guard isEditingText else { return }
         endGesture()
     }
 
-    /// Picks a note and starts moving, sizing or turning it. Returns it as it is now, or nil when it is gone.
     @discardableResult
     func beginTextReshape(_ id: UUID) -> TextNote? {
         guard let note = document.activeImage.texts.first(where: { $0.id == id }) else { return nil }
@@ -2067,8 +1894,6 @@ final class EditorModel {
         return note
     }
 
-    /// Puts `note` in place of the one with its id. Inside a drag it is part of that drag's undo step, and outside
-    /// one it is a step of its own.
     func setText(_ note: TextNote) {
         updateText(note.id) { $0 = note }
     }
@@ -2083,7 +1908,6 @@ final class EditorModel {
         }
     }
 
-    /// Sets the style for new notes. When a note is picked, it switches that note too, as one undo step.
     func chooseTextStyle(_ style: TextStyle) {
         textStyle = style
         defaults.set(style.rawValue, forKey: SettingKey.textStyle)
@@ -2112,8 +1936,6 @@ final class EditorModel {
         updateText(selected.id) { $0.tint = tint }
     }
 
-    /// Sets how big new notes are, 0...1. When a note is picked, it changes that note too, up to the size where it
-    /// still fits the picture.
     func chooseTextSize(_ size: Double) {
         let remembered = Self.unitRange(size)
         textSize = remembered
@@ -2134,7 +1956,6 @@ final class EditorModel {
         return min(max(size, 0), max(largest, note.size))
     }
 
-    /// Removes the picked note as one undo step. Typing in it ends first.
     func deleteSelectedText() {
         guard let id = selectedTextID else { return }
         finishEditingText()
@@ -2211,14 +2032,12 @@ final class EditorModel {
         return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
     }
 
-    /// `point`, in the active screenshot's turned frame, held on the canvas.
     func onCanvas(_ point: CGPoint) -> CGPoint {
         let bounds = canvasBounds
         return CGPoint(
             x: min(max(point.x, bounds.minX), bounds.maxX), y: min(max(point.y, bounds.minY), bounds.maxY))
     }
 
-    /// Whether a mark that starts at `point` starts on the active screenshot or on the backdrop around it.
     private func place(of point: PixelPoint) -> MarkPlace {
         Layout.effectiveCrop(document.activeImage).cgRect.contains(point.cgPoint) ? .image : .backdrop
     }
@@ -2255,8 +2074,6 @@ final class EditorModel {
         return (placement.imageID, placement.imagePoint(of: canvasPoint))
     }
 
-    /// Reads a small patch around a canvas point. Copy words in the hold menu uses this. A point over another
-    /// screenshot of the edit makes that one active and reads it.
     func copyText(atCanvas canvasPoint: CGPoint) async {
         guard
             let target = Self.holdTarget(
@@ -2346,7 +2163,6 @@ final class EditorModel {
         ProcessInfo.processInfo.performExpiringActivity(withReason: "Keep the edit in Recent", using: wait)
     }
 
-    /// Recent edits other than this one, newest first, for the stack button. Empty until `reloadRecentEdits` runs.
     private(set) var recentEdits: [RecentEdit] = []
 
     func reloadRecentEdits() async {
@@ -2356,8 +2172,6 @@ final class EditorModel {
 
     var hasOtherRecentEdits: Bool { recentEdits.contains { $0.id != recentID } }
 
-    /// A new editor for another Recent edit. This edit is kept in Recent first when it has changes. Returns nil when the
-    /// chosen edit can no longer be loaded, so the caller stays where it is.
     func switched(to id: UUID) async -> EditorModel? {
         if canUndo || isPlacing { await keepEdits() }
         let keeping = Self.defaultPhotoIDs(in: defaults)
@@ -2438,7 +2252,6 @@ final class EditorModel {
         renderTask = nil
     }
 
-    /// Records, in the turn a preview shows, which lift's mark it lacks, and lets go of a landed lift whose mark it has.
     private func showPreview(lifting heldToken: Int?, landed landedToken: Int?) {
         if previewLiftToken != heldToken { previewLiftToken = heldToken }
         guard let landedToken, let landed = lift, landed.token == landedToken, !landed.isHeld else { return }
@@ -2448,7 +2261,6 @@ final class EditorModel {
 
     // MARK: Lifted marks
 
-    /// Holds `mark` off the preview for the drag that just began.
     private func liftMark(_ mark: Selection) {
         liftCount += 1
         lift = Lift(token: liftCount, mark: mark, imageID: document.activeImageID)
@@ -2471,7 +2283,6 @@ final class EditorModel {
         scheduleRender()
     }
 
-    /// Keeps the lift of box `id` held past the end of its drag, until its words are found again. Returns its token.
     private func holdLiftForPlacement(of id: UUID) -> Int? {
         guard var held = lift, held.isHeld, held.mark == .redaction(id) else { return nil }
         held.landsAfterPlacement = true
@@ -2479,7 +2290,6 @@ final class EditorModel {
         return held.token
     }
 
-    /// The lifted line, arrow or note as the document has it now. Nil for a box, and for a mark that is gone.
     func liftedMark(_ lift: Lift) -> LiftedMark? {
         guard let image = document.images.first(where: { $0.id == lift.imageID }) else { return nil }
         switch lift.mark {
@@ -2515,18 +2325,15 @@ final class EditorModel {
         layerTask = nil
     }
 
-    /// Waits until no preview or layer render runs or waits to run. For tests.
     func renderIdle() async {
         while let task = renderTask ?? layerTask { await task.value }
     }
 
-    /// `previewMaxPixel`, held to `previewGestureMaxPixel` while a draft is open. Nil is no limit.
     private var renderMaxPixel: Int? {
         guard draft != nil, let cap = previewGestureMaxPixel else { return previewMaxPixel }
         return previewMaxPixel.map { min($0, cap) } ?? cap
     }
 
-    /// Whether a render at `rendered` has at least the detail of one at `wanted`. Nil is full size.
     private static func covers(_ rendered: Int?, _ wanted: Int?) -> Bool {
         guard let rendered else { return true }
         guard let wanted else { return false }

@@ -150,7 +150,6 @@ struct SettingsView: View {
     }
 }
 
-/// A link row with the arrow that says it leaves the app.
 private struct SettingsLink: View {
     let title: String
     let destination: URL

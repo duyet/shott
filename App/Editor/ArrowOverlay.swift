@@ -1,15 +1,9 @@
 import SwiftUI
 
-/// Arrows on the image and the backdrop around it, with no panel open and in the Arrow tool. In that tool a drag
-/// draws an arrow, from anywhere on the canvas. A tap on an arrow picks it, and a drag on it moves it. The picked
-/// arrow has three handles: its ends aim it and its middle bends it. Its points stay on the canvas, so no handle
-/// leaves the screen. The render already shows the arrows, so this view draws only the handles.
 struct ArrowOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
-    /// Where the cropped screenshot sits in the render. It is inset when a backdrop shows around it.
     let imageFrame: CGRect
-    /// The canvas zoom. This view is scaled by it, so touch distances divide by it to stay the same on screen.
     let zoom: CGFloat
     /// A pinch or a two-finger pan is running. An arrow being drawn is dropped, so neither leaves one behind.
     let hasSecondFinger: Bool
@@ -18,9 +12,7 @@ struct ArrowOverlay: View {
 
     private enum Phase: Equatable {
         case idle
-        /// A finger is down and has not moved past the tap slop.
         case pressing
-        /// The arrow as it was when the drag began.
         case drawing(Arrow)
         case reshaping(Arrow)
         case cancelled
@@ -32,14 +24,11 @@ struct ArrowOverlay: View {
         var id: String { rawValue }
     }
 
-    /// A handle grabs within this many points, and an arrow within `shaftReach` of its line.
     private static let handleReach: CGFloat = 22
     private static let shaftReach: CGFloat = 14
 
     private var crop: PixelRect { Layout.effectiveCrop(model.document.activeImage) }
-    /// The one mapping from picture pixels to this overlay's points, shared by every overlay.
     private var mapping: ImageMapping { ImageMapping(imageFrame: imageFrame, crop: crop) }
-    /// Display points per image pixel.
     private var scale: CGFloat { mapping.scale }
 
     var body: some View {
@@ -97,7 +86,6 @@ struct ArrowOverlay: View {
             )
     }
 
-    /// The part of the image that takes touches for an arrow: a band along its line, as wide as its head.
     private func shaft(_ arrow: Arrow) -> some View {
         Color.clear
             .contentShape(hitPath(arrow))
@@ -134,7 +122,6 @@ struct ArrowOverlay: View {
 
     // MARK: VoiceOver
 
-    /// One element per arrow, so VoiceOver can pick, move, bend and delete it without a drag.
     private var accessibleArrows: some View {
         let arrows = model.document.activeImage.arrows
         return ForEach(Array(arrows.enumerated()), id: \.element.id) { index, arrow in
@@ -175,7 +162,6 @@ struct ArrowOverlay: View {
             .allowsHitTesting(false)
     }
 
-    /// Moves an arrow one step (1/20 of the picture's long side), or bends it by one. One call is one undo step.
     private func nudge(_ arrow: Arrow, dx: CGFloat = 0, dy: CGFloat = 0, bend: CGFloat = 0) {
         model.selectArrow(arrow.id)
         let step = max(CGFloat(max(crop.width, crop.height)) / 20, 4)
@@ -228,7 +214,6 @@ struct ArrowOverlay: View {
         model.onCanvas(point)
     }
 
-    /// `point` moved by `delta` image pixels, kept on the canvas so its handle stays in reach.
     private func shifted(_ point: PixelPoint, by delta: CGSize) -> PixelPoint {
         PixelPoint(clamped(CGPoint(x: point.x + Double(delta.width), y: point.y + Double(delta.height))))
     }
@@ -261,9 +246,6 @@ struct ArrowOverlay: View {
 
     // MARK: Gesture
 
-    /// The one drag every piece here uses. A press that stays inside the tap slop is a tap. Past it, `begin` starts
-    /// the change from where the finger went down and gives the arrow as it is, and `shape` gives the arrow for how
-    /// far the finger has moved since, in image pixels. The whole drag is one undo step.
     private func drag(
         draws: Bool, begin: @escaping (CGPoint) -> Arrow?, shape: @escaping (Arrow, CGSize) -> Arrow,
         tap: @escaping () -> Void

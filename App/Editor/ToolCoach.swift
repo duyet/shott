@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A hold on a tool: its name, one line on how to use it, and a looping demo. A card on the page, not a system popover.
 struct ToolCoach: View {
     let tool: EditorTool
     let dismiss: () -> Void
@@ -44,13 +43,11 @@ struct ToolCoach: View {
         }
     }
 
-    /// Where the demo's loop is, 0...1. With Reduce Motion it holds one frame that shows the gesture's result.
     static func demoPhase(at date: Date, isStill: Bool) -> Double {
         isStill ? 0.8 : date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.8) / 2.8
     }
 }
 
-/// A hand-drawn loop for the Draw demo, built by `StrokeGeometry` as a drawn line is.
 private struct CoachScribble: Shape {
     func path(in rect: CGRect) -> Path {
         let marks: [(CGFloat, CGFloat)] = [
@@ -61,7 +58,6 @@ private struct CoachScribble: Shape {
     }
 }
 
-/// A 2.8 second loop of the gesture the tool expects.
 private struct CoachDemo: View {
     let tool: EditorTool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -102,20 +98,17 @@ private struct CoachDemo: View {
                 .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 .frame(width: 120 * CGFloat(min(phase / 0.4, 1)), height: 36)
         case .draw:
-            // A pen writes a loop, as a finger would.
             CoachScribble()
                 .trim(from: 0, to: CGFloat(ease(phase / 0.6)))
                 .stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 .frame(width: 140, height: 64)
         case .arrow:
-            // An arrow grows out from its tail.
             Image(systemName: "arrow.up.right")
                 .font(.system(size: 56, weight: .heavy))
                 .foregroundStyle(Theme.accent)
                 .scaleEffect(CGFloat(0.3 + 0.7 * ease(phase / 0.6)), anchor: .bottomLeading)
                 .opacity(ease(phase / 0.2))
         case .text:
-            // The words type themselves into a label.
             let words = "Look here"
             let shown = Int((ease(phase / 0.6) * Double(words.count)).rounded(.down))
             Text(verbatim: String(words.prefix(shown)))

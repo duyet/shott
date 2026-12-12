@@ -1,14 +1,8 @@
 import SwiftUI
 
-/// How several screenshots sit together: a row, a column, a grid or a cascade, the gap between them, how they line up
-/// and whether they share one size. Above the dock, and behind Backdrop's More, so a backdrop and its layout tune
-/// together. Each change is one undo step; a slider drag is one too. Reset positions takes back the moves a drag on
-/// single screenshots made.
 struct LayoutControls: View {
     let model: EditorModel
-    /// A card of its own above the dock, or plain rows inside the tray.
     var isCard = true
-    /// Rows, or a narrow column beside the tools on a phone on its side.
     var axis: Axis = .horizontal
 
     private var arrangement: Arrangement { model.document.arrangement }
@@ -107,7 +101,6 @@ struct LayoutControls: View {
         .accessibilityIdentifier("layout.matchSizes")
     }
 
-    /// Puts every screenshot a drag moved (in Backdrop) back where the arrangement has it. One undo step.
     private var resetPositions: some View {
         let hasMoved = model.document.hasMovedImages
         return Button {
@@ -143,7 +136,6 @@ extension Arrangement.Align {
         }
     }
 
-    /// A row lines its screenshots up top, middle or bottom; a column left, center or right.
     func symbol(for style: Arrangement.Style) -> String {
         switch (style, self) {
         case (.column, .start): "align.horizontal.left"

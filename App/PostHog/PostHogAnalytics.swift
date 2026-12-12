@@ -20,7 +20,6 @@ import PostHog
         self.context = context
     }
 
-    /// Nil in UI tests and unit tests, which send nothing.
     static func make() -> PostHogAnalytics? {
         Shott.Analytics.isDisabledByEnvironment ? nil : PostHogAnalytics(context: .current())
     }
@@ -69,7 +68,6 @@ import PostHog
         PostHogSDK.shared.setup(config)
     }
 
-    /// What the event carries, as the hand-written sender sent it.
     nonisolated static func properties(for event: AnalyticsEvent, context: AnalyticsContext) -> [String: Any] {
         var properties: [String: Any] = event.properties
         properties["product"] = Shott.Analytics.product

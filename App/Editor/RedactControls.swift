@@ -1,16 +1,13 @@
 import SwiftUI
 
 extension RedactStyle {
-    /// Blur, redact and erase take a color. Pixelate keeps the colors it averages.
     var takesTint: Bool { self != .pixelate }
-    /// Blur has a strength and pixelate a block size. Redact and erase leave nothing to tune.
     var takesStrength: Bool { self == .blur || self == .pixelate }
     /// The tint that lays no wash under this style. An erase with Gray is the ground around the box and nothing
     /// more, so its dot is drawn clear and named None. The other styles keep the Gray dot.
     var clearTint: RedactTint? { self == .erase ? .gray : nil }
 }
 
-/// A tiny sample of what each style does to a word, so the choice reads at a glance.
 struct RedactStyleGlyph: View {
     let style: RedactStyle
     let color: Color
@@ -45,8 +42,6 @@ struct RedactStyleGlyph: View {
     }
 }
 
-/// Text or Area: what the box hides, in the Hide tray. It shows both names in full, with the current one filled, and
-/// a tap anywhere on it flips to the other. It is 44 points tall, one row of the tray.
 struct RedactScopeToggle: View {
     let model: EditorModel
     let current: RedactScope
@@ -94,8 +89,6 @@ struct RedactScopeToggle: View {
     }
 }
 
-/// The four styles as one row of small buttons, each a sample of what it does to a word. The current one is filled
-/// ink. The names are for VoiceOver. A tap applies a style to the picked box, and to new boxes after it.
 struct RedactStyleRow: View {
     let model: EditorModel
     let current: RedactStyle
@@ -141,8 +134,6 @@ extension RedactTint {
     }
 }
 
-/// One color as a dot, with a ring when it is the picked one. The dot sits in a 44 point target. A clear dot stands
-/// for no color: a thin ink ring with a slash and no fill.
 struct RedactColorDot: View {
     let color: Color
     let isSelected: Bool
@@ -162,7 +153,6 @@ struct RedactColorDot: View {
     }
 }
 
-/// The slash of a clear dot: one line from the lower left of the circle to its upper right.
 private struct ClearSlash: Shape {
     func path(in rect: CGRect) -> Path {
         let reach = min(rect.width, rect.height) / 2 * 0.7071
@@ -173,8 +163,6 @@ private struct ClearSlash: Shape {
     }
 }
 
-/// The last dot of a row of colors: a ring of every hue around a plus, the size of the color dots, in the same 44
-/// point target. A tap opens the fuller set of colors.
 struct MoreColorsDot: View {
     var size: CGFloat = 32
 
@@ -197,11 +185,6 @@ struct MoreColorsDot: View {
     }
 }
 
-/// The colors as one row of dots, for a box, a line, an arrow or a note. A tap picks a color through `pick`. A custom
-/// color shows as one more dot while it is the picked one. With `onMore` the row ends with a More colors dot that
-/// opens the fuller set of colors, and a hold on any dot opens it too. `current` is nil when no dot is the picked
-/// one. `prefix` starts each dot's identifier. `clear` is the tint that means no color here: its dot is drawn clear
-/// and named None, under the identifier it always had.
 struct RedactTintSwatches: View {
     let swatches: [RedactTint]
     let current: RedactTint?
@@ -209,7 +192,6 @@ struct RedactTintSwatches: View {
     let pick: (RedactTint) -> Void
     var onMore: (() -> Void)?
     var clear: RedactTint?
-    /// The More colors dot. Without it a hold on a color still opens the fuller set.
     var showsMore = true
 
     var body: some View {
@@ -244,12 +226,6 @@ struct RedactTintSwatches: View {
     }
 }
 
-/// How a box hides, as the rows of the dock's tray: Text or Area with the four styles, then the colors, or the
-/// strength for pixelate, which takes no color. The switch always shows both names in full: it takes the width they
-/// need and the styles share the rest, and at the accessibility text sizes it takes a row of its own, with the styles
-/// on the next. `showsMore` gives the rows behind the tray's More: a blur's strength.
-/// A hold on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked or Fewer
-/// colors is tapped.
 struct RedactStyleOptions: View {
     let model: EditorModel
     let style: RedactStyle
@@ -300,8 +276,6 @@ struct RedactStyleOptions: View {
     }
 }
 
-/// Soft to strong for a blur, fine to coarse for pixelate. A drag on a selected box is one undo step, the same way a
-/// backdrop slider is.
 struct RedactStrengthSlider: View {
     let model: EditorModel
     let style: RedactStyle

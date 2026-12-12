@@ -55,7 +55,6 @@ extension TextAlign {
         }
     }
 
-    /// The next alignment the button steps to.
     var next: TextAlign {
         switch self {
         case .leading: .center
@@ -65,8 +64,6 @@ extension TextAlign {
     }
 }
 
-/// A small "Aa" drawn the way a style draws words, so its button shows the look a note gets. `ink` is the color
-/// of the drawing and `ground` the color behind it.
 struct NoteStyleGlyph: View {
     let style: TextStyle
     let ink: Color
@@ -117,7 +114,6 @@ struct NoteStyleGlyph: View {
     ]
 }
 
-/// A row of choices as small buttons, the current one filled ink, for the styles and the fonts.
 private struct NoteChoiceRow<Choice: Identifiable & Equatable, Glyph: View>: View {
     let choices: [Choice]
     let current: Choice
@@ -147,7 +143,6 @@ private struct NoteChoiceRow<Choice: Identifiable & Equatable, Glyph: View>: Vie
     }
 }
 
-/// Steps through left, center and right. Its symbol shows the current alignment.
 struct NoteAlignButton: View {
     let model: EditorModel
 
@@ -167,8 +162,6 @@ struct NoteAlignButton: View {
     }
 }
 
-/// Small to large, with a small and a large letter at its ends, so it needs no words. A drag on a picked note is
-/// one undo step, the same way the arrow's width slider is.
 struct NoteSizeSlider: View {
     let model: EditorModel
 
@@ -207,10 +200,6 @@ struct NoteSizeSlider: View {
     }
 }
 
-/// How a note looks, as the rows of the dock's tray: the four styles, with Edit while a note is picked, then the
-/// colors. `showsMore` gives the rows behind the tray's More: the five fonts with the alignment, and the size. A hold
-/// on a color, or the More colors dot, swaps the rows for the fuller set of colors until one is picked or Fewer
-/// colors is tapped.
 struct NoteStyleOptions: View {
     let model: EditorModel
     @Binding var showsColors: Bool

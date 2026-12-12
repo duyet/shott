@@ -17,7 +17,6 @@ enum CropAspect: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Width over height, or nil when the crop is unconstrained.
     func ratio(for size: PixelSize) -> CGFloat? {
         switch self {
         case .free: nil
@@ -48,7 +47,6 @@ enum CropHandle: Identifiable {
     }
 }
 
-/// Crop math in source pixels, kept free of views so it can be tested directly.
 enum CropGeometry {
     static let minSide: CGFloat = 64
 
@@ -64,8 +62,6 @@ enum CropGeometry {
                 width: fitted.width, height: fitted.height))
     }
 
-    /// The crop after dragging a handle by a translation. A corner drag keeps the opposite corner fixed,
-    /// never leaves bounds, and keeps the ratio when one is set.
     static func adjust(
         _ start: CGRect, handle: CropHandle, by translation: CGSize, ratio: CGFloat?, bounds: CGRect,
         minSide: CGFloat = CropGeometry.minSide
