@@ -63,8 +63,12 @@ Goal (owner, 2026-12-07): "adding more than one images to edit, with supported b
 - Why a grip and not the card: with no tool open a drag on the picture hides an area, and that stays (see "Moving one
   screenshot"). In Backdrop a drag on the card already moves it, so there the grip is left out.
 - A touch on a handle that lies over another screenshot keeps the active one (`EditorCanvas.activateImage`).
-- Known limit: with no backdrop a card's top edge is the canvas's, so the turn knob sits in the margin above the
-  picture and can be cut by the edge of the canvas area. A backdrop's padding gives it room.
+- The handles stay where a finger reaches them. With the dock up the picture moves up until the dots and the grip
+  are clear of it, as it does for a picked box (`EditorCanvas.dockLift`). The knob sits on its stem above the card
+  while its whole touch area shows, below the output size, inside the canvas and above the dock; otherwise, as on a
+  card flush with the top of a picture with no backdrop, its stem points into the card (`ImageHandleGeometry.knobInside`).
+  The lift and the knob's side hold still from touch down to the end of a drag (`EditorCanvas.HandleFit`), so a
+  handle never slides out from under the finger.
 - Reset: the strip's menu and the hold menu (`hold.resetImage`) put one screenshot back at its arranged place, size
   and angle (`EditorModel.resetImage`), shown only when it was moved, resized or turned. Reset positions in the layout
   controls puts every screenshot back. Each is one undo step.

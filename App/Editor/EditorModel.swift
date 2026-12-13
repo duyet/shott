@@ -177,6 +177,8 @@ final class EditorModel {
             if lift != nil { scheduleLayerRender() }
         }
     }
+    /// Whether a drag is under way, between `beginGesture` and `endGesture`.
+    var isGesturing: Bool { draft != nil }
     var panel: EditorTool? {
         didSet {
             guard panel != oldValue else { return }

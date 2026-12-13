@@ -146,6 +146,55 @@ final class MultiImageFlowTests: XCTestCase {
         wait(for: [isBack], timeout: 5)
     }
 
+    /// With no backdrop a grid of three runs from the top of the canvas to under the dock. The top screenshot's knob
+    /// turns into the card instead of under the top bar, and the bottom one's grip comes up clear of the dock; a drag
+    /// on each still turns and moves its screenshot.
+    func testHandlesStayClearOfTheTopBarAndTheDock() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixtureSeveral", "-uitest"]
+        app.launch()
+        XCTAssertTrue(element(app, "strip.image.0").waitForExistence(timeout: 15), "Three screenshots show a strip")
+        waitForTheScanOnOpen(app)
+        app.buttons["strip.layout"].tap()
+        let grid = app.buttons["layout.style.grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        grid.tap()
+        app.buttons["strip.layout"].tap()
+        XCTAssertTrue(grid.waitForNonExistence(timeout: 5))
+
+        let topBar = app.buttons["export.copy"].frame
+        let tray = element(app, "editor.tray")
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "The dock is up under -uitest")
+
+        let turn = element(app, "image.rotate")
+        XCTAssertTrue(turn.waitForExistence(timeout: 5), "The first screenshot shows its handles")
+        XCTAssertGreaterThanOrEqual(turn.frame.minY, topBar.maxY, "The knob is clear of the top bar")
+        XCTAssertLessThanOrEqual(turn.frame.maxY, tray.frame.minY, "The knob is clear of the dock")
+        attachScreenshot("Multi-handles knob inside", app)
+        let knob = turn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        knob.press(forDuration: 0.1, thenDragTo: knob.withOffset(CGVector(dx: 60, dy: 20)))
+        let isTurned = expectation(for: NSPredicate(format: "value != %@", "0 degrees"), evaluatedWith: turn)
+        wait(for: [isTurned], timeout: 5)
+        app.buttons["editor.undo"].tap()
+
+        let third = element(app, "strip.image.2")
+        third.tap()
+        XCTAssertTrue(third.isSelected)
+        let grip = element(app, "image.move")
+        XCTAssertTrue(grip.waitForExistence(timeout: 5), "The third screenshot shows its grip")
+        let dockTop = tray.frame.minY
+        let isClear = expectation(for: NSPredicate { _, _ in grip.frame.maxY <= dockTop }, evaluatedWith: grip)
+        wait(for: [isClear], timeout: 5)
+        XCTAssertGreaterThanOrEqual(
+            element(app, "image.resize.topLeading").frame.minY, topBar.maxY, "Moving up keeps its top dots in view")
+        attachScreenshot("Multi-handles above the dock", app)
+        XCTAssertEqual(grip.value as? String, "In its place")
+        let from = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 40, dy: -40)))
+        let isMoved = expectation(for: NSPredicate(format: "value == %@", "Moved"), evaluatedWith: grip)
+        wait(for: [isMoved], timeout: 5)
+    }
+
     /// Issue #48: adding another screenshot was two steps away, behind More. Add is the dock's seventh tool. On a
     /// phone half of it shows at the row's edge, and a tap on that half opens the photo picker with no swipe.
     /// The captures also show the Hide tray's Text or Area switch at a phone's width (issue #49).

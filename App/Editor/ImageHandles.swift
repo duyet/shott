@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Where the handles of the active screenshot of several sit on the fitted picture, in points: a size dot on each
 /// corner of its card, a turn knob on a stem off the middle of its top edge, and a move grip on the middle of its
-/// bottom edge. Each goes through the card's `Placement.transform`, so it turns with the card.
+/// bottom edge. Each goes through the card's `Placement.transform`, so it turns with the card. When the knob would
+/// leave the part of the canvas that shows, its stem points into the card instead (`knobInside`).
 struct ImageHandleGeometry {
     enum Handle: Hashable, CaseIterable {
         case topLeading, topTrailing, bottomTrailing, bottomLeading, rotate, move
@@ -14,6 +15,7 @@ struct ImageHandleGeometry {
     /// Points per canvas pixel.
     let k: CGFloat
     let zoom: CGFloat
+    var knobInside = false
 
     /// How far the turn knob sits off the top edge, and how far from a handle's center a touch still takes it, in
     /// points on screen.
@@ -32,7 +34,9 @@ struct ImageHandleGeometry {
         case .topTrailing: return display(CGPoint(x: card.maxX, y: card.minY))
         case .bottomTrailing: return display(CGPoint(x: card.maxX, y: card.maxY))
         case .bottomLeading: return display(CGPoint(x: card.minX, y: card.maxY))
-        case .rotate: return display(CGPoint(x: card.midX, y: card.minY - Self.stem / zoom / max(k, 0.0001)))
+        case .rotate:
+            let stem = Self.stem / zoom / max(k, 0.0001)
+            return display(CGPoint(x: card.midX, y: knobInside ? card.minY + stem : card.minY - stem))
         case .move: return display(CGPoint(x: card.midX, y: card.maxY))
         }
     }
@@ -67,6 +71,7 @@ struct ImageHandlesOverlay: View {
     let k: CGFloat
     let fitted: CGSize
     let zoom: CGFloat
+    let knobInside: Bool
 
     private enum Adjusting: Equatable {
         case resize(from: Double, start: CGPoint, center: CGPoint)
@@ -100,7 +105,7 @@ struct ImageHandlesOverlay: View {
     }
 
     var body: some View {
-        let geometry = ImageHandleGeometry(placement: placement, k: k, zoom: zoom)
+        let geometry = ImageHandleGeometry(placement: placement, k: k, zoom: zoom, knobInside: knobInside)
         let handles = Self.handles(for: model)
         ZStack(alignment: .topLeading) {
             Path { path in

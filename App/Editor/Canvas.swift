@@ -39,6 +39,8 @@ struct EditorCanvas: View {
     @State private var zoomChipTask: Task<Void, Never>?
     @State private var panBeforeTyping: CGSize?
     @State private var holdMenuSize: CGSize?
+    @State private var heldFit = HandleFit()
+    @GestureState private var isTouching = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,7 +53,9 @@ struct EditorCanvas: View {
     var body: some View {
         GeometryReader { geometry in
             let area = geometry.size
-            let lift = dockLift(area: area)
+            let live = handleFit(area: area)
+            let fit = isHoldingFit ? heldFit : live
+            let lift = fit.lift
             ZStack {
                 Color.clear
                     .contentShape(Rectangle())
@@ -86,13 +90,14 @@ struct EditorCanvas: View {
                                 model: model, preview: preview, composition: shownComposition, fitted: fitted)
                         }
                         .overlay { activeRing(fitted: fitted) }
-                        .overlay { toolOverlay(fitted: fitted) }
+                        .overlay { toolOverlay(fitted: fitted, knobInside: fit.knobInside) }
                         // At touch down, so a drag that starts on another screenshot already draws on it.
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 0)
+                                .updating($isTouching) { _, touching, _ in touching = true }
                                 .onChanged { value in
                                     guard value.translation == .zero else { return }
-                                    activateImage(at: value.startLocation, fitted: fitted)
+                                    activateImage(at: value.startLocation, fitted: fitted, knobInside: fit.knobInside)
                                 },
                             including: touchActivates ? .all : .subviews
                         )
@@ -102,6 +107,7 @@ struct EditorCanvas: View {
                         .offset(y: lift)
                         .motion(.snappy, value: cover)
                         .motion(.snappy, value: model.selection)
+                        .motion(.snappy, value: fit)
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -129,7 +135,16 @@ struct EditorCanvas: View {
             // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
             // pinch and the two-finger pan.
             .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
-            .onAppear { updatePreviewResolution(area) }
+            .onAppear {
+                updatePreviewResolution(area)
+                heldFit = live
+            }
+            .onChange(of: live) { _, new in
+                if !isHoldingFit { heldFit = new }
+            }
+            .onChange(of: isHoldingFit) { _, holding in
+                if !holding { heldFit = live }
+            }
             .onChange(of: cover) {
                 withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
             }
@@ -180,12 +195,13 @@ struct EditorCanvas: View {
     /// The crop handles, the backdrop's move handle or the marks of the open tool, over the picture. A function of its
     /// own, so the picture's modifier chain stays short enough to type-check.
     @ViewBuilder
-    private func toolOverlay(fitted: CGSize) -> some View {
+    private func toolOverlay(fitted: CGSize, knobInside: Bool) -> some View {
         ZStack {
             toolMarks(fitted: fitted)
             if showsImageHandles, let active = activePlacement(fitted: fitted) {
                 ImageHandlesOverlay(
-                    model: model, placement: active.placement, k: active.scale, fitted: fitted, zoom: zoom)
+                    model: model, placement: active.placement, k: active.scale, fitted: fitted, zoom: zoom,
+                    knobInside: knobInside)
             }
         }
     }
@@ -254,9 +270,7 @@ struct EditorCanvas: View {
 
     private func screenPoint(ofCanvas point: CGPoint, fitted: CGSize, area: CGSize) -> CGPoint {
         let k = fitted.width / CGFloat(max(shownComposition.size.width, 1))
-        return CGPoint(
-            x: area.width / 2 + (point.x * k - fitted.width / 2) * zoom + pan.width,
-            y: area.height / 2 + (point.y * k - fitted.height / 2) * zoom + pan.height)
+        return onScreen(CGPoint(x: point.x * k, y: point.y * k), fitted: fitted, area: area)
     }
 
     @ViewBuilder
@@ -279,10 +293,10 @@ struct EditorCanvas: View {
 
     /// A touch on another screenshot makes it the one the tools act on. A touch on a mark of the active screenshot
     /// that lies over another one keeps the active one, so the mark can be picked and moved.
-    private func activateImage(at point: CGPoint, fitted: CGSize) {
+    private func activateImage(at point: CGPoint, fitted: CGSize, knobInside: Bool) {
         guard model.document.images.count > 1, !model.isCropping else { return }
         // A handle of the active screenshot can lie over another one, and its drag acts on the active one.
-        if showsImageHandles, isOnImageHandle(point, fitted: fitted) { return }
+        if showsImageHandles, isOnImageHandle(point, fitted: fitted, knobInside: knobInside) { return }
         let composition = shownComposition
         let k = CGFloat(composition.size.width) / max(fitted.width, 1)
         let canvasPoint = CGPoint(x: point.x * k, y: point.y * k)
@@ -297,9 +311,10 @@ struct EditorCanvas: View {
 
     private static let markReach: CGFloat = 14
 
-    private func isOnImageHandle(_ point: CGPoint, fitted: CGSize) -> Bool {
+    private func isOnImageHandle(_ point: CGPoint, fitted: CGSize, knobInside: Bool) -> Bool {
         guard let active = activePlacement(fitted: fitted) else { return false }
-        let geometry = ImageHandleGeometry(placement: active.placement, k: active.scale, zoom: zoom)
+        let geometry = ImageHandleGeometry(
+            placement: active.placement, k: active.scale, zoom: zoom, knobInside: knobInside)
         return geometry.handle(at: point, among: ImageHandlesOverlay.handles(for: model)) != nil
     }
 
@@ -431,14 +446,16 @@ struct EditorCanvas: View {
             local = SelectionGeometry.displayRect(rect, displaySize: image.size, crop: crop)
                 .offsetBy(dx: image.minX, dy: image.minY)
         }
-        let center = CGPoint(x: area.width / 2, y: area.height / 2)
-        func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(
-                x: center.x + (x - fitted.width / 2) * zoom + pan.width,
-                y: center.y + (y - fitted.height / 2) * zoom + pan.height)
-        }
-        let a = place(local.minX, local.minY), b = place(local.maxX, local.maxY)
+        let a = onScreen(CGPoint(x: local.minX, y: local.minY), fitted: fitted, area: area)
+        let b = onScreen(CGPoint(x: local.maxX, y: local.maxY), fitted: fitted, area: area)
         return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+    }
+
+    /// A point on the fitted picture, where it shows in the canvas before the dock's lift.
+    private func onScreen(_ local: CGPoint, fitted: CGSize, area: CGSize) -> CGPoint {
+        CGPoint(
+            x: area.width / 2 + (local.x - fitted.width / 2) * zoom + pan.width,
+            y: area.height / 2 + (local.y - fitted.height / 2) * zoom + pan.height)
     }
 
     private func pickedFrame(fitted: CGSize, area: CGSize) -> CGRect? {
@@ -458,12 +475,46 @@ struct EditorCanvas: View {
         if let note = model.selectedText {
             return boxFrame(pixelRect(TextNoteLayout(note, shortSide: shortSide).bounds), fitted: fitted, area: area)
         }
+        if showsImageHandles, let active = activePlacement(fitted: fitted) {
+            // The knob is left out: it takes whichever side of the top edge shows once the picture has moved.
+            let geometry = ImageHandleGeometry(placement: active.placement, k: active.scale, zoom: zoom)
+            let spots = ImageHandlesOverlay.handles(for: model).filter { $0 != .rotate }
+                .map { onScreen(geometry.point(of: $0), fitted: fitted, area: area) }
+            guard let first = spots.first else { return nil }
+            return spots.reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+        }
         return nil
     }
 
-    /// How far the picture moves up while the dock is over its lower part. What is picked stays in view: when it
-    /// would sit under the dock the picture moves up just enough, and no further than the dock is tall. While
-    /// cropping the picture is fitted above the dock instead, so it moves up by half the dock to sit in that room.
+    /// Where the picture sits and which way the active screenshot's turn knob points. Both hold still from a touch
+    /// down to the end of its drag (`heldFit`), so a handle never slides out from under the finger.
+    private struct HandleFit: Equatable {
+        var lift: CGFloat = 0
+        var knobInside = false
+    }
+
+    private var isHoldingFit: Bool { isTouching || model.isGesturing }
+
+    /// The knob sits on its stem above the card while its whole touch area shows: below the output size, beside the
+    /// canvas's edges and above the dock. Otherwise its stem points into the card.
+    private func handleFit(area: CGSize) -> HandleFit {
+        let lift = dockLift(area: area)
+        guard showsImageHandles, let preview = model.preview else { return HandleFit(lift: lift) }
+        let fitted = fittedSize(of: preview, in: area)
+        guard let active = activePlacement(fitted: fitted) else { return HandleFit(lift: lift) }
+        let geometry = ImageHandleGeometry(placement: active.placement, k: active.scale, zoom: zoom)
+        let knob = onScreen(geometry.point(of: .rotate), fitted: fitted, area: area)
+        let reach = ImageHandleGeometry.reach
+        let shows = CGRect(
+            x: reach, y: Self.margin + reach, width: area.width - 2 * reach,
+            height: area.height - cover - Self.margin - 2 * reach)
+        return HandleFit(lift: lift, knobInside: !shows.contains(CGPoint(x: knob.x, y: knob.y + lift)))
+    }
+
+    /// How far the picture moves up while the dock is over its lower part. What is picked, or the handles of the
+    /// active screenshot of several, stays in view: when it would sit under the dock the picture moves up just enough,
+    /// and no further than the dock is tall. While cropping the picture is fitted above the dock instead, so it moves
+    /// up by half the dock to sit in that room.
     private func dockLift(area: CGSize) -> CGFloat {
         guard cover > 0, let preview = model.preview else { return 0 }
         if model.isCropping { return -cover / 2 }
