@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.35](https://github.com/duyet/shott/compare/v0.1.34...v0.1.35) (2026-12-14)
+
+
+### Bug Fixes
+
+* **editor:** keep image handles clear of the dock and the top bar ([acbe4a2](https://github.com/duyet/shott/commit/acbe4a260b1208c17ffb09fdb910c92ea2c81e9e))
+* **site:** say Shott is free in Everything included ([5746f44](https://github.com/duyet/shott/commit/5746f440a2f249dae0e1fc5c8e2a230b17c08d7e))
+
 ## [0.1.34](https://github.com/duyet/shott/compare/v0.1.33...v0.1.34) (2026-12-12)
 
 
