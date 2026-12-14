@@ -97,7 +97,7 @@ const features: Feature[] = [
   },
   {
     light: "Everything ", bold: "included", doodle: "sparkle", ground: "bg-coral-card",
-    text: "Every backdrop and tool is yours from the first launch. One paid download, no in-app purchase, no watermark.",
+    text: "Every backdrop and tool is yours from the first launch. Shott is free, with no in-app purchase and no watermark.",
   },
 ];
 
