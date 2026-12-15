@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The dock's tray at rest (docs/design/one-thumb.md): how many details are hidden, with a line about the gestures on
-/// the picture, then the backdrops one tap away. With two or more screenshots the second row is their strip.
+/// The dock's tray at rest (docs/design/one-thumb.md): how many details are hidden, the way back to the other
+/// recent edits, then the backdrops one tap away. With two or more screenshots the second row is their strip.
 struct ReadyTray: View {
     let model: EditorModel
     @Binding var showsLayout: Bool
+    let onRecent: () -> Void
 
     private var hiddenCount: Int { model.document.images.reduce(0) { $0 + $1.redactions.count } }
 
@@ -12,24 +13,18 @@ struct ReadyTray: View {
         ToolTray {
             HStack(spacing: 8) {
                 hiddenChip
-                Text(
-                    model.hasTappableWords
-                        ? "Tap a word to hide it. Drag to hide an area." : "Drag on the picture to hide an area."
-                )
-                .font(.footnote)
-                .opacity(Theme.mutedOpacity)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("ready.hint")
+                if model.hasOtherRecentEdits {
+                    recentChip
+                }
+                if model.document.images.count == 1 {
+                    backdrops
+                }
             }
             .frame(minHeight: Theme.target)
 
             if model.document.images.count > 1 {
                 ImageStrip(model: model, showsLayout: $showsLayout, isCard: false)
                     .frame(minHeight: Theme.target)
-            } else {
-                backdrops
             }
         }
     }
@@ -43,8 +38,21 @@ struct ReadyTray: View {
         }
         .buttonStyle(CapsuleButtonStyle())
         .accessibilityLabel(count == 0 ? "Nothing hidden" : count == 1 ? "1 detail hidden" : "\(count) details hidden")
+        // The line that used to sit beside the chip, kept where VoiceOver reads it and a UI test can wait on it.
+        .accessibilityValue(
+            model.hasTappableWords ? "Tap a word to hide it. Drag to hide an area." : "Drag to hide an area."
+        )
         .accessibilityHint("Opens Hide")
         .accessibilityIdentifier("ready.hidden")
+    }
+
+    private var recentChip: some View {
+        Button(action: onRecent) {
+            Label("Recent", systemImage: "square.stack")
+        }
+        .buttonStyle(CapsuleButtonStyle())
+        .accessibilityLabel("Recent edits")
+        .accessibilityIdentifier("ready.recent")
     }
 
     private var currentGradientID: String? {
@@ -126,42 +134,21 @@ struct ReadyTray: View {
     }
 }
 
-struct MoreTray: View {
-    let model: EditorModel
-    let onRecent: () -> Void
-
-    var body: some View {
-        ToolTray {
-            if model.hasOtherRecentEdits {
-                Button(action: onRecent) {
-                    Label("Recent", systemImage: "square.stack")
-                }
-                .buttonStyle(CapsuleButtonStyle())
-                .accessibilityLabel("Recent edits")
-                .accessibilityIdentifier("editor.stack")
-            }
-            HStack(spacing: 8) {
-                Text("Two-finger tap the picture to undo. Hold it for a menu at your finger.")
-                    .font(.footnote)
-                    .opacity(Theme.mutedOpacity)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("more.hint")
-            }
-            .frame(minHeight: Theme.target)
-        }
-    }
-}
-
 struct RecentTray: View {
     let edits: [RecentEdit]
     let currentID: UUID?
     let onPick: (RecentEdit) -> Void
+    let onClose: () -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Theme.Space.gap) {
+                Button(action: onClose) {
+                    Label("Recent", systemImage: "square.stack")
+                }
+                .buttonStyle(CapsuleButtonStyle(isOn: true))
+                .accessibilityLabel("Close recent edits")
+                .accessibilityIdentifier("ready.recent")
                 ForEach(Array(edits.enumerated()), id: \.element.id) { index, edit in
                     Button {
                         onPick(edit)

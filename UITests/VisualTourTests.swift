@@ -99,20 +99,17 @@ final class VisualTourTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(recentTiles(app).count, 2)
         newest.tap()
 
-        XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.openMore(), "More opens its tray")
-        let stack = app.buttons["editor.stack"]
-        XCTAssertTrue(stack.waitForExistence(timeout: 10), "With another recent edit, More offers Recent")
-        stack.tap()
+        let recent = app.buttons["ready.recent"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.openRecent(), "Recent opens its tray")
         let other = app.buttons["stack.1"]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
         attachScreenshot("Recent stack dark", app)
         other.tap()
 
         XCTAssertTrue(app.staticTexts["editor.size"].waitForExistence(timeout: 10), "The other edit opens in place")
-        XCTAssertTrue(app.openMore(), "More opens again on the other edit")
-        XCTAssertTrue(stack.waitForExistence(timeout: 5), "The other edit still offers Recent")
-        app.buttons["editor.more"].tap()
+        XCTAssertTrue(app.openRecent(), "Recent opens again on the other edit")
+        app.buttons["ready.recent"].tap()
         XCTAssertFalse(app.buttons["recent.0"].exists, "Switching stays in the editor and does not go back to Home")
         app.buttons["editor.done"].tap()
         XCTAssertTrue(app.buttons["recent.0"].waitForExistence(timeout: 10), "Done still goes back to Home")
@@ -129,8 +126,10 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Backdrop dark", app)
         XCTAssertTrue(app.closeTool("backdrop"))
 
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.36))
+        // On the picture itself: the dock takes room, so the window's fractions are not the picture's.
+        let canvas = app.anyElement("editor.canvas")
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
         from.press(forDuration: 0.2, thenDragTo: to)
         if app.buttons["redact.scope"].waitForExistence(timeout: 10) { attachScreenshot("Box bar dark", app) }
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))

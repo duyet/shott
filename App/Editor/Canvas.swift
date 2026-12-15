@@ -40,6 +40,8 @@ struct EditorCanvas: View {
     @State private var panBeforeTyping: CGSize?
     @State private var holdMenuSize: CGSize?
     @State private var heldFit = HandleFit()
+    /// The canvas area a touch began in, kept until it ends.
+    @State private var heldArea: CGSize?
     @GestureState private var isTouching = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,7 +54,10 @@ struct EditorCanvas: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let area = geometry.size
+            // While a finger is down the area it started in is kept, so a dock that grows under the gesture
+            // (a mark picked opens its tray) cannot move the picture out from under it.
+            let screen = geometry.size
+            let area = isHoldingFit ? (heldArea ?? screen) : screen
             let live = handleFit(area: area)
             let fit = isHoldingFit ? heldFit : live
             let lift = fit.lift
@@ -143,6 +148,7 @@ struct EditorCanvas: View {
                 if !isHoldingFit { heldFit = new }
             }
             .onChange(of: isHoldingFit) { _, holding in
+                heldArea = holding ? screen : nil
                 if !holding { heldFit = live }
             }
             .onChange(of: cover) {

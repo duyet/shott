@@ -86,6 +86,32 @@ struct OneThumbTests {
         #expect(model.dockIsShown, "The page around the picture is bare too")
     }
 
+    /// A double tap zooms. Its first tap may toggle the dock, which moves the picture, so the second tap can land
+    /// on a box it put under the finger: the toggle is taken back and no box is picked.
+    @Test func aQuickSecondTapOnABoxTakesBackTheDockToggle() throws {
+        let model = try makeModel(words: [first])
+        model.tapPicture(at: center(first))
+        model.toggleInDock(.redact)
+        model.tapPicture(at: bare)
+        let wasShown = model.showsDock
+        model.tapPicture(at: center(first))
+        #expect(model.showsDock == !wasShown, "The dock toggles back, as a double tap's two taps do")
+        #expect(model.selection == nil, "The box is not picked")
+        #expect(model.document.activeImage.redactions.count == 1, "The box stays")
+    }
+
+    /// A double tap on a box zooms: its second tap lets go of the box instead of picking it again.
+    @Test func aSecondQuickTapOnABoxLetsGoOfIt() throws {
+        let model = try makeModel(words: [first])
+        model.tapPicture(at: center(first))
+        model.tapPicture(at: bare)
+        model.tapPicture(at: center(first))
+        #expect(model.selectedRedaction != nil, "The first tap picks the box")
+        model.tapPicture(at: center(first))
+        #expect(model.selection == nil, "The second tap of a double tap lets go")
+        #expect(model.document.activeImage.redactions.count == 1, "The box stays")
+    }
+
     @Test func aTapAwayLetsGoOfThePickedBox() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))

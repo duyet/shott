@@ -671,6 +671,7 @@ final class EditorModel {
 
     private enum TapEffect: Equatable {
         case dock
+        case box(UUID)
         case word(UUID)
         case backdrop(wasShown: Bool)
     }
@@ -680,13 +681,38 @@ final class EditorModel {
     func tapPicture(at point: CGPoint) {
         if let until = ignoresTapsUntil, ContinuousClock.now < until { return }
         if let box = document.activeImage.redactions.last(where: { $0.rect.cgRect.contains(point) }) {
+            if let lastTap, ContinuousClock.now - lastTap.at < Self.tapWindow {
+                switch lastTap.effect {
+                case .dock:
+                    // The dock's toggle moved the picture, so this second tap of a double tap can land
+                    // on a box it put under the finger: toggle back instead of picking it.
+                    self.lastTap = nil
+                    showsDock.toggle()
+                    return
+                case .box:
+                    // A double tap on a box zooms and lets go of it.
+                    self.lastTap = nil
+                    selection = nil
+                    return
+                default:
+                    break
+                }
+            }
             // The second tap of a double tap lands on the box its first tap made, and the double tap still takes
             // that box back.
             if lastTap?.effect != .word(box.id) { lastTap = nil }
             selection = .redaction(box.id)
+            lastTap = (.box(box.id), .now)
             return
         }
         if let word = word(at: point) {
+            // A double tap zooms: after its first tap toggled the dock, the picture moved, so this
+            // second tap can land on a word it put under the finger. Toggle back, hide nothing.
+            if let lastTap, lastTap.effect == .dock, ContinuousClock.now - lastTap.at < Self.tapWindow {
+                self.lastTap = nil
+                showsDock.toggle()
+                return
+            }
             let id = hide(word)
             lastTap = (.word(id), .now)
             return
@@ -723,11 +749,13 @@ final class EditorModel {
     }
 
     /// A double tap zooms, and its first tap may have hidden a word or opened Backdrop. The word shows again, and
-    /// Backdrop closes with the dock as it was.
+    /// Backdrop closes with the dock as it was. The tap that came with the double tap adds nothing, whichever
+    /// order the two handlers run in.
     func takeBackWordTap() {
+        ignoresTapsUntil = .now + .milliseconds(150)
         guard let tap = lastTap else { return }
         switch tap.effect {
-        case .dock:
+        case .dock, .box:
             return
         case .backdrop(let wasShown):
             lastTap = nil

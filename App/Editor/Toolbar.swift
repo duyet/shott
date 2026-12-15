@@ -115,8 +115,8 @@ struct EditorTools: View {
     }
 }
 
-/// One tool: its symbol, its name when there is room, and the slot of the in-use dot, which is always there so the
-/// cell never changes height.
+/// One tool: its symbol, its name when there is room, and the in-use dot on the symbol's corner, so no cell keeps a
+/// slot for a dot it may never draw.
 private struct ToolCell: View {
     let symbol: String
     let title: String
@@ -127,39 +127,30 @@ private struct ToolCell: View {
     let isLarge: Bool
 
     var body: some View {
-        VStack(spacing: 1) {
-            ToolLabel(symbol: symbol, title: showsLabel ? title : nil, isLarge: isLarge)
-            if showsLabel { dotSlot }
-        }
-        .padding(.vertical, 4)
-        .frame(
-            minWidth: axis == .horizontal ? 36 : Theme.target, maxWidth: axis == .horizontal ? .infinity : Theme.target,
-            minHeight: axis == .horizontal ? (isLarge ? 56 : 46) : Theme.target,
-            maxHeight: axis == .horizontal ? nil : Theme.target
-        )
-        .overlay(alignment: .bottom) {
-            if !showsLabel { dotSlot.padding(.bottom, 3) }
-        }
-        .motion(value: isInUse)
-    }
-
-    private var dotSlot: some View {
-        ZStack {
-            if isInUse {
-                Circle()
-                    .fill(isOpen ? Theme.page : Theme.ink)
-                    .frame(width: 5, height: 5)
-                    .motionTransition(.scale.combined(with: .opacity))
+        ToolLabel(symbol: symbol, title: showsLabel ? title : nil, isLarge: isLarge)
+            .overlay(alignment: .topTrailing) {
+                if isInUse {
+                    Circle()
+                        .fill(isOpen ? Theme.page : Theme.ink)
+                        .frame(width: 5, height: 5)
+                        .offset(x: 3, y: -1)
+                        .motionTransition(.scale.combined(with: .opacity))
+                }
             }
-        }
-        .frame(height: 5)
+            .padding(.vertical, 4)
+            .frame(
+                minWidth: axis == .horizontal ? 36 : Theme.target,
+                maxWidth: axis == .horizontal ? .infinity : Theme.target,
+                minHeight: axis == .horizontal ? (isLarge ? 56 : Theme.target) : Theme.target,
+                maxHeight: axis == .horizontal ? nil : Theme.target
+            )
+            .motion(value: isInUse)
     }
 }
 
 enum TrayMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 10
-    static let height: CGFloat = 2 * Theme.target + gap + 2 * padding
 }
 
 /// A tool's options in the dock's tray: rows that scroll inside the tray's fixed height, two in view at the standard

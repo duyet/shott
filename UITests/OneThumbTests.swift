@@ -18,7 +18,7 @@ final class OneThumbTests: XCTestCase {
         return app
     }
 
-    func testTheDockStartsFoldedAndNeverMovesTheCanvas() {
+    func testTheDockStartsFoldedAndTheCanvasMakesRoom() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
             let suffix = appearance == "dark" ? " dark" : ""
@@ -40,26 +40,27 @@ final class OneThumbTests: XCTestCase {
             attachScreenshot("OneThumb-folded\(suffix)", app)
             expand.tap()
             XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5), "Tools shows the dock")
-            assertSame(settledFrame(of: canvas), folded, "Tools moved the canvas", appearance)
+            assertMadeRoom(app, folded, "Tools", appearance)
             let fold = app.buttons["dock.fold"]
             XCTAssertTrue(fold.waitForExistence(timeout: 5), "With the dock up the same button folds it")
             fold.tap()
             XCTAssertTrue(app.buttons["tool.redact"].waitForNonExistence(timeout: 5), "Tools folds the dock")
+            assertSame(settledFrame(of: canvas), folded, "Folding the dock", appearance)
 
             app.tapMargin()
             XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5), "A tap on the page shows the dock")
             XCTAssertTrue(app.buttons["tool.redact"].isHittable)
             XCTAssertTrue(app.tray.exists, "The dock has its tray")
-            assertSame(settledFrame(of: canvas), folded, "The dock moved the canvas", appearance)
+            assertMadeRoom(app, folded, "The dock", appearance)
             attachScreenshot("OneThumb-ready\(suffix)", app)
 
             app.tapMargin()
             XCTAssertTrue(app.buttons["tool.redact"].waitForNonExistence(timeout: 5), "Another tap folds the dock")
-            assertSame(settledFrame(of: canvas), folded, "Folding the dock moved the canvas", appearance)
+            assertSame(settledFrame(of: canvas), folded, "Another tap folding the dock", appearance)
 
             app.tapMargin()
             XCTAssertTrue(app.openTool("redact"), "A tap on a tool opens it")
-            assertSame(settledFrame(of: canvas), folded, "Opening Hide moved the canvas", appearance)
+            assertMadeRoom(app, folded, "A tool", appearance)
             XCTAssertTrue(app.closeTool("redact"), "A tap on the open tool puts it away")
             app.terminate()
         }
@@ -213,11 +214,15 @@ final class OneThumbTests: XCTestCase {
         front.tap()
         XCTAssertTrue(front.waitForNonExistence(timeout: 5), "A pick puts the menu away")
 
-        // On the picture, since picking a mark can lift the picture over the dock.
+        // In the picture's own coordinates, since the dock can re-fit the picture as a mark is picked.
         func onPicture(_ element: XCUIElement) -> CGRect {
             let frame = settledFrame(of: element)
             let picture = settledFrame(of: canvas)
-            return frame.offsetBy(dx: -picture.minX, dy: -picture.minY)
+            return CGRect(
+                x: (frame.minX - picture.minX) / picture.width,
+                y: (frame.minY - picture.minY) / picture.height,
+                width: frame.width / picture.width,
+                height: frame.height / picture.height)
         }
         let arrowBefore = onPicture(arrow)
         let noteBefore = onPicture(note)
@@ -226,8 +231,11 @@ final class OneThumbTests: XCTestCase {
         let noteAfter = onPicture(note)
         attachScreenshot("OneThumb-drag-front-mark", app)
         XCTAssertGreaterThan(
-            arrowAfter.midY - arrowBefore.midY, 30, "The arrow on top moved: \(arrowBefore) to \(arrowAfter)")
-        assertSame(noteAfter, noteBefore, "The note under the arrow moved", "light")
+            arrowAfter.midY - arrowBefore.midY, 0.06, "The arrow on top moved: \(arrowBefore) to \(arrowAfter)")
+        let dx = noteAfter.midX - noteBefore.midX
+        let dy = noteAfter.midY - noteBefore.midY
+        XCTAssertLessThan(
+            (dx * dx + dy * dy).squareRoot(), 0.03, "The note under the arrow moved: \(noteBefore) to \(noteAfter)")
         app.terminate()
     }
 
@@ -322,13 +330,13 @@ final class OneThumbTests: XCTestCase {
     // MARK: Helpers
 
     private func waitForWords(_ app: XCUIApplication) {
-        let hint = app.anyElement("ready.hint")
-        XCTAssertTrue(hint.waitForExistence(timeout: 5), "The tray at rest has its line")
+        let chip = app.buttons["ready.hidden"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "The tray at rest has its hidden chip")
         let found = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label BEGINSWITH %@", "Tap a word"), object: hint)
+            predicate: NSPredicate(format: "value BEGINSWITH %@", "Tap a word"), object: chip)
         XCTAssertEqual(
             XCTWaiter.wait(for: [found], timeout: 60), .completed,
-            "The look found no words to tap. The tray says: \(hint.label)")
+            "The look found no words to tap. The chip says: \(String(describing: chip.value))")
     }
 
     private func tapTitleWord(_ app: XCUIApplication) {
@@ -368,6 +376,16 @@ final class OneThumbTests: XCTestCase {
         XCTAssertEqual(frame.minY, expected.minY, accuracy: 0.5, note)
         XCTAssertEqual(frame.width, expected.width, accuracy: 0.5, note)
         XCTAssertEqual(frame.height, expected.height, accuracy: 0.5, note)
+    }
+
+    /// The picture ends above the dock: the dock takes its room from the canvas instead of covering it.
+    private func assertMadeRoom(_ app: XCUIApplication, _ folded: CGRect, _ what: String, _ appearance: String) {
+        let picture = settledFrame(of: app.anyElement("editor.canvas"))
+        let tray = app.tray.frame
+        let note = "\(what) in \(appearance): picture \(picture), tray \(tray), folded \(folded)"
+        XCTAssertTrue(tray.height > 0, "The dock has no tray. \(note)")
+        XCTAssertLessThanOrEqual(picture.maxY, tray.minY + 1, "The picture runs under the dock. \(note)")
+        XCTAssertLessThanOrEqual(picture.width, folded.width + 0.5, "The picture grew. \(note)")
     }
 
     private func drag(_ app: XCUIApplication, in image: CGRect, from start: CGVector, to end: CGVector) {

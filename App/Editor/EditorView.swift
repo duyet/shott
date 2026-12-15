@@ -9,8 +9,7 @@ struct EditorView: View {
     @State private var isCopying = false
     @State private var isSaving = false
     @State private var didCopy = false
-    @State private var extra: ExtraTray?
-    @State private var dockWasShown = false
+    @State private var showsRecent = false
     @State private var isSwitching = false
     @State private var successCount = 0
     @State private var failureCount = 0
@@ -27,7 +26,9 @@ struct EditorView: View {
     @AppStorage(SettingKey.backdropMarksHint, store: SharedContainer.defaults) private var didShowBackdropMarksHint =
         false
     @State private var barWidth: CGFloat = 0
-    @State private var dockCover: CGFloat = TrayMetrics.height + 70
+    /// The dock's height in the rail, where it floats over the picture and the picture lifts what is picked into
+    /// view. Measured from the dock as it lays out.
+    @State private var dockCover: CGFloat = 0
     /// The height the action column has on a phone on its side. The keyboard can make it shorter than the column.
     @State private var railHeight: CGFloat = 0
     @Environment(\.layoutStyle) private var layout
@@ -71,10 +72,10 @@ struct EditorView: View {
                 if let panel { showBackdropMarksHintOnce(for: panel) }
             }
             .onChange(of: model.trayTool) { _, tool in
-                if tool != nil { extra = nil }
+                if tool != nil { showsRecent = false }
             }
             .onChange(of: model.showsDock) { _, shows in
-                if !shows { extra = nil }
+                if !shows { showsRecent = false }
             }
             .onAppear {
                 let arguments = ProcessInfo.processInfo.arguments
@@ -117,7 +118,7 @@ struct EditorView: View {
             .motion(.snappy, value: coach)
             .motion(.snappy, value: model.selection)
             .motion(.snappy, value: dockIsShown)
-            .motion(.snappy, value: extra)
+            .motion(.snappy, value: showsRecent)
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .sensoryFeedback(.success, trigger: successCount)
@@ -139,11 +140,12 @@ struct EditorView: View {
 
     // MARK: Arrangement
 
-    /// The picture fills the screen above the action row (beside it on a phone on its side) and keeps that frame from
-    /// open to Copy. The dock comes up over its lower part and changes no layout under it; the canvas pans what is
-    /// picked out from under the dock (`EditorCanvas.cover`).
+    /// The picture fills what the bars leave. Upright and on iPad the dock takes its own room at the bottom, so the
+    /// picture re-fits above it instead of hiding under it. On a phone on its side the dock floats in the corner,
+    /// since the height is short, and the picture lifts what is picked into view (`EditorCanvas.cover`).
     @ViewBuilder private var arranged: some View {
-        let canvas = EditorCanvas(model: model, cover: dockIsShown ? dockCover : 0).id(ObjectIdentifier(model))
+        let canvas = EditorCanvas(model: model, cover: layout == .rail && dockIsShown ? dockCover : 0)
+            .id(ObjectIdentifier(model))
             .overlay(alignment: .top) {
                 // A notice takes the top edge, so the size steps aside for it.
                 OutputSizeLabel(size: model.outputSize)
@@ -153,9 +155,13 @@ struct EditorView: View {
         switch layout {
         case .stacked, .wide:
             canvas
-                .overlay(alignment: .bottom) { dock }
                 .safeAreaInset(edge: .top, spacing: 0) { topBar }
-                .safeAreaInset(edge: .bottom, spacing: 0) { actionRow }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        dock
+                        actionRow
+                    }
+                }
         case .rail:
             canvas
                 .overlay(alignment: .bottomTrailing) { dock }
@@ -170,16 +176,21 @@ struct EditorView: View {
 
     // MARK: Dock
 
-    private enum ExtraTray: Equatable {
-        case more, recent
+    private var dockIsShown: Bool { model.dockIsShown || showsRecent }
+
+    /// One row at rest, two while a tool or Recent is open, or with the strip of several screenshots.
+    private var trayRowCount: Int {
+        showsRecent || model.trayTool != nil || model.document.images.count > 1 ? 2 : 1
     }
 
-    private var dockIsShown: Bool { model.dockIsShown || extra != nil }
-
-    private var trayHeight: CGFloat { TrayMetrics.height * min(max(textScale, 1), 1.3) }
+    private var trayHeight: CGFloat {
+        let rows = CGFloat(trayRowCount)
+        let height = rows * Theme.target + (rows - 1) * TrayMetrics.gap + 2 * TrayMetrics.padding
+        return height * min(max(textScale, 1), 1.3)
+    }
 
     private var showsLayoutCard: Bool {
-        showsLayout && model.trayTool == nil && extra == nil && model.document.images.count > 1
+        showsLayout && model.trayTool == nil && !showsRecent && model.document.images.count > 1
     }
 
     @ViewBuilder private var dock: some View {
@@ -197,7 +208,8 @@ struct EditorView: View {
                 }
             }
             .padding(.bottom, 8)
-            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+            // The dock is an inset, so its height animates with the layout; a fade is all it needs.
+            .motionTransition(.opacity)
         }
     }
 
@@ -210,6 +222,7 @@ struct EditorView: View {
             card()
         }
         .motion(.snappy, value: showsLayoutCard)
+        // The rail floats the dock over the picture, so the picture is told how much it covers.
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
@@ -222,21 +235,22 @@ struct EditorView: View {
             .frame(maxWidth: .infinity)
             .frame(height: trayHeight)
             .clipped()
+            .motion(.snappy, value: trayHeight)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("editor.tray")
     }
 
     @ViewBuilder private var trayContent: some View {
-        switch extra {
-        case .more?:
-            MoreTray(model: model) { extra = .recent }
-        case .recent?:
-            RecentTray(edits: model.recentEdits, currentID: model.recentID, onPick: switchTo)
-        case nil:
-            if let tool = model.trayTool {
-                panel(for: tool)
-            } else {
-                ReadyTray(model: model, showsLayout: $showsLayout)
+        if showsRecent {
+            RecentTray(
+                edits: model.recentEdits, currentID: model.recentID, onPick: switchTo,
+                onClose: { showsRecent = false })
+        } else if let tool = model.trayTool {
+            panel(for: tool)
+        } else {
+            ReadyTray(model: model, showsLayout: $showsLayout) {
+                showsRecent = true
+                Task { await model.reloadRecentEdits() }
             }
         }
     }
@@ -251,18 +265,15 @@ struct EditorView: View {
     /// ran their main-actor ForEach off the main thread and the app trapped on iPad.
     private var dockCard: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return VStack(spacing: 0) {
+        return VStack(spacing: 8) {
             tray
             if !model.isEditingText {
-                Rectangle()
-                    .fill(Theme.hairline)
-                    .frame(height: 1)
                 EditorTools(
                     model: model, coach: $coach, showsLabels: showsToolLabels, rowWidth: barWidth - 8,
                     isEnabled: toolsEnabled
                 )
                 .padding(.horizontal, 4)
-                .padding(.vertical, 3)
+                .padding(.bottom, 3)
             }
         }
         .frame(maxWidth: LayoutStyle.barWidth)
@@ -405,8 +416,6 @@ struct EditorView: View {
             history(.horizontal)
             Spacer(minLength: 0)
             dockToggle
-            Spacer(minLength: 0)
-            moreButton
         }
         .frame(maxWidth: LayoutStyle.barWidth)
         .padding(.horizontal, 16)
@@ -418,7 +427,7 @@ struct EditorView: View {
     }
 
     /// The top bar and the action row as one column at the trailing edge, where the height is short: Copy, Share and
-    /// Save at the top (Done in Crop), then Undo, Redo, More and Tools at the bottom. The keyboard can leave it less
+    /// Save at the top (Done in Crop), then Undo, Redo and Tools at the bottom. The keyboard can leave it less
     /// room than it needs, so it scrolls then instead of running off the top.
     private var actionRail: some View {
         ScrollView {
@@ -431,7 +440,6 @@ struct EditorView: View {
                 }
                 Spacer(minLength: 0)
                 history(.vertical)
-                moreButton
                 dockToggle
             }
             .padding(.horizontal, 6)
@@ -518,38 +526,11 @@ struct EditorView: View {
     private func toggleDock(isUp: Bool) {
         toast = nil
         if isUp {
-            extra = nil
+            showsRecent = false
             model.foldDock()
         } else {
             model.showsDock = true
         }
-    }
-
-    private var moreButton: some View {
-        let isOn = extra != nil
-        return Button(action: toggleMore) {
-            Image(systemName: "ellipsis")
-        }
-        .buttonStyle(IconButtonStyle(ground: .card, isOn: isOn))
-        .disabled(!toolsEnabled)
-        .accessibilityLabel("More")
-        .accessibilityHint("Add a screenshot and recent edits")
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityIdentifier("editor.more")
-    }
-
-    private func toggleMore() {
-        if extra != nil {
-            extra = nil
-            model.showsDock = dockWasShown
-            return
-        }
-        dockWasShown = model.showsDock
-        model.closeTray()
-        model.showsDock = true
-        toast = nil
-        extra = .more
-        Task { await model.reloadRecentEdits() }
     }
 
     /// Copy is the fastest way out and the one peach control, at the top right: it renders at full resolution, so it
@@ -622,7 +603,7 @@ struct EditorView: View {
     }
 
     private func switchTo(_ edit: RecentEdit) {
-        extra = nil
+        showsRecent = false
         guard edit.id != model.recentID, !isSwitching else { return }
         isSwitching = true
         Task {
@@ -630,7 +611,8 @@ struct EditorView: View {
             if let next = await model.switched(to: edit.id) {
                 model.trackClosed()
                 Analytics.shared.track(.editorOpened(.recent))
-                next.showsDock = dockWasShown
+                // The dock was up to show Recent, and stays up on the edit that opens in place.
+                next.showsDock = true
                 model = next
             } else {
                 failureCount += 1

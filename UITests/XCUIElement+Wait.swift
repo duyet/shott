@@ -19,6 +19,17 @@ extension XCUIElement {
         return XCTWaiter.wait(for: [hittable], timeout: timeout) == .completed
     }
 
+    /// Taps the element. SwiftUI can leave duplicate accessibility nodes after a tray changes height, and
+    /// `isHittable` may read a stale one, so when it does not turn hittable the tap goes to the element's point
+    /// anyway, which is what a finger does. The caller checks the state the tap was meant to change.
+    func tapWhenReady(timeout: TimeInterval = 2) {
+        if waitUntilHittable(timeout: timeout) {
+            tap()
+        } else {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+    }
+
     /// Whether a tool button says the edit uses the tool. Its value is "In use" while the tool is closed and
     /// "Open, in use" while it is open.
     var readsAsInUse: Bool { (value as? String ?? "").lowercased().contains("in use") }
@@ -38,7 +49,7 @@ extension XCUIApplication {
         let identifier = name.hasPrefix("tool.") ? name : "tool.\(name)"
         let tool = anyElement(identifier)
         guard tool.waitForExistence(timeout: timeout) else { return false }
-        tool.tap()
+        tool.tapWhenReady()
         if identifier == "tool.text" { return anyElement("note.field").waitForExistence(timeout: timeout) }
         return tool.waitUntilSelected(timeout: timeout)
     }
@@ -50,7 +61,7 @@ extension XCUIApplication {
         let identifier = name.hasPrefix("tool.") ? name : "tool.\(name)"
         let tool = anyElement(identifier)
         guard tool.waitForExistence(timeout: timeout) else { return false }
-        tool.tap()
+        tool.tapWhenReady()
         return tool.waitUntilNotSelected(timeout: timeout)
     }
 
@@ -85,10 +96,13 @@ extension XCUIApplication {
         return true
     }
 
+    /// Opens Recent from the chip in the dock's tray at rest, and waits for its first tile.
     @discardableResult
-    func openMore(timeout: TimeInterval = 5) -> Bool {
-        buttons["editor.more"].tap()
-        return anyElement("more.hint").waitForExistence(timeout: timeout)
+    func openRecent(timeout: TimeInterval = 5) -> Bool {
+        let chip = buttons["ready.recent"]
+        guard chip.waitForExistence(timeout: timeout) else { return false }
+        chip.tap()
+        return buttons["stack.0"].waitForExistence(timeout: timeout)
     }
 
     /// Taps a backdrop in the Backdrop tray's one row (`backdrop.choices`), which scrolls sideways: the row is

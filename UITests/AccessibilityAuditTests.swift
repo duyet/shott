@@ -69,8 +69,10 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-fixture", "-uitest"] + large
         app.launch()
         XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 15))
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.3))
-        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.36))
+        // On the picture itself: the dock takes room, so the window's fractions are not the picture's.
+        let canvas = app.anyElement("editor.canvas")
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
         from.press(forDuration: 0.2, thenDragTo: to)
         _ = app.buttons["redact.scope"].waitForExistence(timeout: 10)
         attachScreenshot("Large text Box bar", app)
@@ -80,6 +82,8 @@ final class AccessibilityAuditTests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ screen: String) {
         do {
             try app.performAccessibilityAudit { issue in
+                // The keyboard's prediction bar is the system's, not Shott's.
+                if issue.detailedDescription.contains("TUIPredictionViewCell") { return true }
                 let element = issue.element
                 let named =
                     element.map {

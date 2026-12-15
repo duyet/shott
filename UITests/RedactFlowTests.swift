@@ -210,6 +210,7 @@ final class RedactFlowTests: XCTestCase {
         let zoomed = expectation(for: NSPredicate(format: "value == %@", "Zoomed 2 times"), evaluatedWith: canvas)
         wait(for: [zoomed], timeout: 5)
         let scope = app.buttons["redact.scope"]
+        if scope.exists { attachScreenshot("Double tap picked something", app) }
         XCTAssertFalse(scope.exists, "The double tap only zooms")
 
         drag(app, in: image, from: CGVector(dx: 0.25, dy: 0.42), to: CGVector(dx: 0.75, dy: 0.58))

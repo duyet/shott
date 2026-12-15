@@ -99,7 +99,7 @@ final class LandscapeTests: XCTestCase {
         XCTAssertTrue(app.tray.waitForExistence(timeout: 5), "The tray opens beside the tools")
         for identifier in [
             "tool.backdrop", "tool.crop", "tool.redact", "tool.draw", "tool.arrow", "tool.text", "export.copy",
-            "editor.done", "editor.undo", "editor.more",
+            "editor.done", "editor.undo", "dock.fold",
         ] {
             XCTAssertTrue(app.buttons[identifier].isHittable, "\(identifier) is in reach with Hide open on its side")
         }

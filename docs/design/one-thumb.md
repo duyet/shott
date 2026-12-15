@@ -33,16 +33,15 @@ The output size is a small label at the top of the picture.
 
 ## 3. The dock
 
-The dock is one solid card over the lower part of the picture: a tray above the tools.
+The dock is one solid card under the picture: a tray above the tools. It takes its room from the canvas, so the
+picture re-fits above it.
 
 - At rest it is folded away. A tap on bare picture, or on the page around it, brings it up. The next such tap folds
   it. Opening a tool, picking a box, a line, an arrow or a note, and the action row's More bring it up too
   (`EditorModel.dockIsShown`).
-- The canvas keeps its frame. The dock is an overlay, so nothing under it is laid out again. `EditorView` measures
-  how much of the canvas it covers and gives that to `EditorCanvas.cover`.
-- When what is picked would sit under the dock, the picture moves up just far enough (a transform, at most the
-  dock's height). Two fingers can pan the covered part of the picture into view at any time. Crop is the one tool
-  that fits the picture above the dock, since all four corners must be in reach.
+- The canvas takes what the bars leave. Upright and on iPad the dock is an inset at the bottom, so when it comes up the picture re-fits above it; nothing is laid out under it. When a tool's options make the dock taller, the picture re-fits again, animated with the change. On a phone on its side the dock floats in the bottom corner over the picture, since the height is short: the picture keeps its size and lifts what is picked into view.
+- Two fingers can still pan a zoomed picture.
+- Crop needs no special fit: the picture is always above the dock, since all four corners must be in reach.
 - On a phone on its side the tools run down the trailing edge and the tray is a card beside them
   (`LayoutStyle.trayWidth`). On iPad the dock is the same card, 440 points wide.
 
@@ -173,13 +172,13 @@ and the tray's edge has the button that puts the keyboard away.
   menu: its items, Copy words only on a word, and each pick landing on the held spot.
 - `UITests/OneThumbTests.swift`: the captures `OneThumb-rest`, `OneThumb-ready`, `OneThumb-word-tapped`,
   `OneThumb-hold-menu`, `OneThumb-hide`, `OneThumb-arrow`, `OneThumb-text-typing`, `OneThumb-backdrop` and `OneThumb-home`, and the
-  check that the picture's frame is the same with the dock folded, up, and with a tool open.
+  check that the picture makes room: shorter from the bottom up with the dock up and with a tool open, and its old
+  frame again once folded.
 - UI tests launch with the dock up (`-uitest`), so they reach the tools. `-dockAtRest` keeps it folded as it is for
   everyone else.
 
 ## 7. Known limits
 
-- While a tool is open the lower part of the picture is under the dock. Two fingers pan it into view.
 - In Draw the first finger of a two-finger tap can leave a dot, which the undo then takes away.
 - Copy words reads a QR code only when the hold is on words next to it, or before the screenshot's words are read.
 - The hold menu opens with no tool open and in Hide. In Draw, Arrow and Text a still finger belongs to the tool.
@@ -196,19 +195,19 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 |---|---|---|
 | Top bar | Back on the left. On the right one export group: Share and Save in one card, then the coral Copy. | Every way out is in one place. Copy is one tap, and so are Share and Save. |
 | Top bar in Crop | Cancel on the left, Done on the right. | They take the place of Back and the export group, so there is one way to leave the mode. |
-| Picture | The canvas, with the output size at its top. | Its frame never changes: the bars are always there and the dock lies over it. |
-| Action row | Undo and Redo, Tools, More. | Under the picture, in reach of the thumb. |
-| Dock | The tray over the tools. | Over the lower part of the picture, above the action row. |
+| Picture | The canvas, with the output size at its top. | It takes what the bars leave, so it re-fits when the dock changes height. |
+| Action row | Undo and Redo, Tools. | Under the picture, in reach of the thumb. Tools is the only way into the dock. |
+| Dock | The tray over the tools. | Above the action row, in its own room, never over the picture. |
 
 - On a phone on its side the top bar and the action row are one column at the trailing edge: Copy, Share and Save
-  at the top (Done in Crop), then Undo, Redo, More and Tools. Back (Cancel in Crop) sits on the picture's top left
+  at the top (Done in Crop), then Undo, Redo and Tools. Back (Cancel in Crop) sits on the picture's top left
   corner.
 - On iPad the top bar spans the window and the action row and the dock are 440 points wide.
 - The share extension has the same bars.
-- More now holds Recent only. Add a screenshot is a tool on the dock. Each action is in one place.
+- Add a screenshot is a tool on the dock. Recent is a chip in the tray at rest. Each action is in one place.
 
 Identifiers: `editor.done` (Back), `export.copy`, `export.share`, `export.save`, `export.group`, `mode.cancel`,
-`mode.done`, `dock.expand`, `dock.fold`, `editor.undo`, `editor.redo`, `editor.more`, `editor.zoom`.
+`mode.done`, `dock.expand`, `dock.fold`, `editor.undo`, `editor.redo`, `ready.recent`, `editor.zoom`.
 
 ### 8.2 The states
 
@@ -293,8 +292,9 @@ Where an older section above disagrees, this section and section 8 win.
 ### The dock
 
 - The six tools run in this order: Backdrop, Draw, Arrow, Text, Hide, Crop, each an ink symbol over its name. Add comes seventh while the edit has room for another screenshot (never in the share extension), and opens the photo picker. A dock with room shows all seven. A narrower one shows six and half of Add and scrolls sideways (`EditorTools.scrollingCellWidth`). On a phone on its side the seven are one column. The names go where the dock is too narrow (the rail, and the accessibility text sizes). A hold on a tool shows its name.
-- A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot under it (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
-- The action row's More swaps the tray for Recent, which lists the other Recent edits in the tray and swaps the editor to one in place. The current edit is kept first.
+- A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot on its symbol's corner (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
+- The action row is Undo and Redo, then Tools at the trailing edge. Tools is the one way into the dock, and the dock is an inset: the picture gets shorter from the bottom up when it comes up, and never sits under it.
+- At rest the tray is one row: the hidden chip, the Recent chip when another edit exists, and the backdrops. A tool open shows its two option rows. Recent lists the other Recent edits and swaps the editor to one in place; its chip closes it again. The current edit is kept first.
 - `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the action row is a column at the trailing edge with Copy at the bottom right, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
 
 ### Hide
