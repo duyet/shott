@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.36](https://github.com/duyet/shott/compare/v0.1.35...v0.1.36) (2026-12-15)
+
+
+### Features
+
+* **editor:** one Tools button, and a dock that makes room ([d01d8a8](https://github.com/duyet/shott/commit/d01d8a8c6a2d96cf4fddedd51127376590f19643))
+
 ## [0.1.35](https://github.com/duyet/shott/compare/v0.1.34...v0.1.35) (2026-12-14)
 
 
