@@ -452,7 +452,7 @@ struct BackdropPanel: View {
         let isSeveral = model.document.images.count > 1
         return HStack(spacing: 8) {
             Label(
-                isSeveral ? "Drag a screenshot or the backdrop to move" : "Drag the screenshot to move it",
+                isSeveral ? "Drag a screenshot to move it. The padding stays equal" : "The picture stays centered",
                 systemImage: "hand.draw"
             )
             .font(.footnote)

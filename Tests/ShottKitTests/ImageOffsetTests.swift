@@ -4,7 +4,7 @@ import Testing
 @testable import Shott
 
 /// One screenshot of several moved by itself on the backdrop (`ShotImage.offset`): stored as a share of the canvas,
-/// applied after the arrangement, held on the canvas, and one undo step a drag.
+/// applied after the arrangement. The frame grows so the padding stays equal (issue #57). One drag is one undo step.
 @MainActor
 struct ImageOffsetTests {
     private static let red: (UInt8, UInt8, UInt8) = (220, 30, 30)
@@ -48,23 +48,24 @@ struct ImageOffsetTests {
         #expect(again.images.map(\.offset) == [.zero, ImageOffset(x: 0.25, y: -0.5)])
     }
 
-    /// The offset is a share of the canvas and moves that screenshot alone: the canvas keeps its size, the other
-    /// screenshot its place, and the group the backdrop moves stays where it was.
-    @Test func anOffsetMovesOneScreenshotAfterTheArrangement() {
+    /// Issue #57: a move separates that screenshot, and the backdrop grows so the padding around both stays equal.
+    @Test func anOffsetMovesOneScreenshotAndThePaddingStaysEqual() {
         var doc = document()
         let before = Layout.composition(for: doc)
         #expect(before.size == PixelSize(width: 260, height: 260))
         doc.updateImage(doc.images[1].id) { $0.offset = ImageOffset(x: 0.1, y: -0.2) }
         let after = Layout.composition(for: doc)
 
-        #expect(after.size == before.size)
-        #expect(after.group == before.group)
-        #expect(after.placements[0] == before.placements[0])
-        #expect(after.placements[1].cardRect == before.placements[1].cardRect.offsetBy(dx: 26, dy: -52))
-        #expect(after.placements[1].imageRect == before.placements[1].imageRect.offsetBy(dx: 26, dy: -52))
+        let gapX = after.placements[1].cardRect.minX - after.placements[0].cardRect.minX
+        let wasX = before.placements[1].cardRect.minX - before.placements[0].cardRect.minX
+        let gapY = after.placements[1].cardRect.minY - after.placements[0].cardRect.minY
+        let wasY = before.placements[1].cardRect.minY - before.placements[0].cardRect.minY
+        #expect(gapX - wasX == 26 && gapY - wasY == -52, "The move is that share of the canvas it left")
+        #expect(after.placements[0].cardRect.size == before.placements[0].cardRect.size)
+        expectEqualPadding(after)
     }
 
-    /// The same share is the same part of a bigger canvas, so the move survives a new padding or aspect.
+    /// The same share is the same gap on a taller canvas, so the move survives a new aspect.
     @Test func theOffsetIsAShareOfTheCanvas() {
         var doc = document()
         doc.updateImage(doc.images[0].id) { $0.offset = ImageOffset(x: 0, y: 0.1) }
@@ -72,27 +73,46 @@ struct ImageOffsetTests {
         let moved = Layout.composition(for: doc)
         doc.resetImageAdjustments()
         let still = Layout.composition(for: doc)
-        let dy = moved.placements[0].cardRect.minY - still.placements[0].cardRect.minY
-        #expect(Double(dy) == (0.1 * Double(moved.size.height)).rounded())
+        let gap = moved.placements[0].cardRect.minY - moved.placements[1].cardRect.minY
+        let was = still.placements[0].cardRect.minY - still.placements[1].cardRect.minY
+        #expect(Double(gap - was) == (0.1 * Double(still.size.height)).rounded())
+        expectEqualPadding(moved)
         #expect(!doc.hasAdjustedImages)
     }
 
-    @Test func anOffsetIsHeldOnTheCanvas() {
+    /// A move past the old edge grows the canvas instead of pinning the card to it. The padding stays equal.
+    @Test func anOffsetPastTheEdgeGrowsTheCanvas() {
         var doc = document()
         let id = doc.images[1].id
         doc.updateImage(id) { $0.offset = ImageOffset(x: 1, y: 1) }
-        var card = Layout.composition(for: doc).placements[1].cardRect
-        #expect(card.maxX == 260 && card.maxY == 260)
+        var layout = Layout.composition(for: doc)
+        var card = layout.placements[1].cardRect
+        #expect(layout.size.width > 260 && layout.size.height > 260)
+        #expect(card.minX >= 0 && card.minY >= 0)
+        #expect(card.maxX <= CGFloat(layout.size.width) && card.maxY <= CGFloat(layout.size.height))
+        expectEqualPadding(layout)
         doc.updateImage(id) { $0.offset = ImageOffset(x: -1, y: -1) }
-        card = Layout.composition(for: doc).placements[1].cardRect
-        #expect(card.minX == 0 && card.minY == 0)
+        layout = Layout.composition(for: doc)
+        card = layout.placements[1].cardRect
+        #expect(card.minX >= 0 && card.minY >= 0)
+        expectEqualPadding(layout)
+    }
+
+    private func expectEqualPadding(_ layout: Composition) {
+        let drawn = layout.placements.map { $0.cardRect.applying($0.transform) }
+        let bounds = drawn.dropFirst().reduce(drawn[0]) { $0.union($1) }
+        let left = bounds.minX
+        let right = CGFloat(layout.size.width) - bounds.maxX
+        let top = bounds.minY
+        let bottom = CGFloat(layout.size.height) - bounds.maxY
+        #expect(abs(left - right) <= 1 && abs(top - bottom) <= 1, "Padding differs: \(left) \(right) \(top) \(bottom)")
     }
 
     @Test func aDragStoresTheHeldOffset() {
         let doc = document()
         let id = doc.images[1].id
         let held = Layout.heldOffset(ImageOffset(x: 1, y: 0.005), of: id, in: doc)
-        #expect(held == ImageOffset(x: 30.0 / 260.0, y: 0), "30 pixels of room to the right, and y snaps back")
+        #expect(held == ImageOffset(x: 1, y: 0), "The frame grows, and y snaps back onto its place")
         #expect(Layout.heldOffset(held, of: id, in: doc) == held, "Holding it again changes nothing")
     }
 
@@ -100,17 +120,19 @@ struct ImageOffsetTests {
     @Test func theRenderAndTheMarksFollowTheMove() throws {
         var doc = document()
         let id = doc.images[1].id
-        let before = try #require(Layout.composition(for: doc).placement(of: id))
         doc.updateImage(id) { $0.offset = ImageOffset(x: 0, y: 0.2) }
-        let after = try #require(Layout.composition(for: doc).placement(of: id))
-        let mark = CGPoint(x: 50, y: 50)
-        #expect(after.canvasPoint(of: mark) == before.canvasPoint(of: mark).applying(.init(translationX: 0, y: 52)))
+        let layout = Layout.composition(for: doc)
+        let after = try #require(layout.placement(of: id))
+        let other = layout.placements[0]
+        #expect(after.cardRect.minY - other.cardRect.minY == 52, "The mark's card moved by that share")
+        let mark = after.canvasPoint(of: CGPoint(x: 50, y: 50))
+        #expect(abs(mark.x - after.cardRect.midX) < 1e-6 && abs(mark.y - after.cardRect.midY) < 1e-6)
 
         let grid = PixelGrid(try Renderer.render(doc))
-        let top = grid.pixel(180, 90)
-        #expect(top.g == 255 && top.b == 0, "The backdrop shows where the screenshot was")
-        let low = grid.pixel(180, 220)
-        #expect(low.b > 200 && low.g < 100, "The screenshot is drawn where it was moved to")
+        let at = grid.pixel(Int(after.cardRect.midX), Int(after.cardRect.midY))
+        #expect(at.b > 200 && at.g < 100, "The screenshot is drawn on its card")
+        let pad = grid.pixel(2, 2)
+        #expect(pad.g == 255 && pad.b == 0, "The backdrop fills the equal padding")
     }
 
     @Test func aDragIsOneUndoStep() throws {
@@ -120,7 +142,7 @@ struct ImageOffsetTests {
         model.setImageOffset(ImageOffset(x: 0.02, y: 0.1), of: id)
         model.setImageOffset(ImageOffset(x: 0.05, y: 0.2), of: id)
         model.endGesture()
-        #expect(model.document.images[1].offset == ImageOffset(x: 13.0 / 260.0, y: 52.0 / 260.0))
+        #expect(model.document.images[1].offset == ImageOffset(x: 0.05, y: 0.2))
 
         model.undo()
         #expect(model.document.images[1].offset == .zero)

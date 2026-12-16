@@ -88,7 +88,8 @@ Where an older section above disagrees, this section wins.
 - With Backdrop open, a drag that starts on one screenshot of several moves that one alone, and a drag that starts on the backdrop slides them all (`BackdropMoveOverlay`). It lives in Backdrop because a drag on the picture draws a box, a line or an arrow everywhere else. Reset positions puts every screenshot back (`EditorModel.resetImagePositions`).
 - `ShotImage.offset`, `scale` and `rotation` are applied after the arrangement: turn and scale about the card's
   center, then the move. With every offset at zero, scale at 1 and rotation at 0 the layout is what it was, and one
-  screenshot ignores all three.
+  screenshot ignores all three. With a backdrop, a move then reframes the canvas so the padding around the cards
+  stays equal on every side (issue #57). The canvas grows instead of pinning a card to the old edge.
 - With two or more screenshots and no tool open (or Backdrop open), the active one shows handles to resize, turn and
   move it (see "Resizing and turning one screenshot"). Reset in the strip's menu or the hold menu puts it back.
 

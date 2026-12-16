@@ -171,14 +171,60 @@ enum Layout {
             placements[index] = adjusted(
                 placements[index], scale: doc.images[index].scale, rotation: doc.images[index].rotation, on: size)
         }
-        // After the arrangement, so the canvas keeps its size and the other screenshots their places. A zero offset
-        // touches nothing, so an edit nobody moved renders as it did.
+        // A zero offset touches nothing, so an edit nobody moved renders as it did. With a backdrop, a move is a
+        // share of this canvas and the frame then grows so the padding around every card stays equal (issue #57).
+        // With no backdrop the canvas keeps its size and the card is held inside it.
+        let moved = doc.images.contains { $0.offset != .zero }
+        if moved, let backdrop = doc.backdrop {
+            for index in placements.indices where doc.images[index].offset != .zero {
+                let dx = CGFloat((doc.images[index].offset.x * Double(size.width)).rounded())
+                let dy = CGFloat((doc.images[index].offset.y * Double(size.height)).rounded())
+                placements[index].imageRect = placements[index].imageRect.offsetBy(dx: dx, dy: dy)
+                placements[index].cardRect = placements[index].cardRect.offsetBy(dx: dx, dy: dy)
+            }
+            let framed = equalPadding(placements, backdrop: backdrop, reference: reference)
+            return Composition(size: framed.size, placements: framed.placements, group: framed.group)
+        }
         for index in placements.indices where doc.images[index].offset != .zero {
             let move = shift(doc.images[index].offset, of: placements[index], on: size)
             placements[index].imageRect = placements[index].imageRect.offsetBy(dx: move.width, dy: move.height)
             placements[index].cardRect = placements[index].cardRect.offsetBy(dx: move.width, dy: move.height)
         }
         return Composition(size: size, placements: placements, group: CGRect(origin: origin, size: groupSize))
+    }
+
+    /// The canvas around `placements` after a move: the same padding on every side of the cards' bounds, then the
+    /// aspect, with the bounds centered. A move changes where the cards sit relative to each other, not which side
+    /// of the backdrop is thin.
+    private static func equalPadding(
+        _ placements: [Placement], backdrop: Backdrop, reference: Double
+    ) -> (placements: [Placement], size: PixelSize, group: CGRect) {
+        let drawn = placements.map { $0.cardRect.applying($0.transform) }
+        let bounds = drawn.dropFirst().reduce(drawn[0]) { $0.union($1) }
+        let padding = (clamp(backdrop.padding, 0, 1) * maxPaddingFraction * reference).rounded()
+        var width = max(Int(bounds.width.rounded(.up)) + 2 * Int(padding), 1)
+        var height = max(Int(bounds.height.rounded(.up)) + 2 * Int(padding), 1)
+        if let ratio = ratio(of: backdrop.aspect) {
+            if Double(width) / Double(height) < ratio {
+                width = Int((Double(height) * ratio).rounded(.up))
+            } else {
+                height = Int((Double(width) / ratio).rounded(.up))
+            }
+        }
+        let freeX = Double(width) - bounds.width
+        let freeY = Double(height) - bounds.height
+        let origin = CGPoint(x: (freeX / 2).rounded(), y: (freeY / 2).rounded())
+        let dx = origin.x - bounds.minX
+        let dy = origin.y - bounds.minY
+        let moved = placements.map { placement -> Placement in
+            var copy = placement
+            copy.imageRect = placement.imageRect.offsetBy(dx: dx, dy: dy)
+            copy.cardRect = placement.cardRect.offsetBy(dx: dx, dy: dy)
+            return copy
+        }
+        let group = CGRect(
+            x: origin.x, y: origin.y, width: bounds.width.rounded(.up), height: bounds.height.rounded(.up))
+        return (moved, PixelSize(width: width, height: height), group)
     }
 
     static func shift(_ offset: ImageOffset, of placement: Placement, on canvas: PixelSize) -> CGSize {
@@ -191,22 +237,12 @@ enum Layout {
             height: held(offset.y, span: canvas.height, low: drawn.minY, high: drawn.maxY))
     }
 
-    /// `offset` as the canvas lets the screenshot have it: the part its edges hold back is taken off, so the next
-    /// drag starts where the screenshot is, and a move that ends near the screenshot's own place snaps onto it.
+    /// `offset` snapped back onto the arrangement when a move ends near the screenshot's own place. The frame grows
+    /// to keep the padding equal, so a move is not held back by the canvas edge.
     static func heldOffset(_ offset: ImageOffset, of imageID: UUID, in doc: ShotDocument) -> ImageOffset {
-        guard doc.images.count > 1 else { return .zero }
-        var moved = doc
-        var still = doc
-        let snapped = ImageOffset(
-            x: abs(offset.x) < offsetSnap ? 0 : offset.x, y: abs(offset.y) < offsetSnap ? 0 : offset.y)
-        moved.updateImage(imageID) { $0.offset = snapped }
-        still.updateImage(imageID) { $0.offset = .zero }
-        let canvas = composition(for: moved)
-        guard let to = canvas.placement(of: imageID), let from = composition(for: still).placement(of: imageID)
-        else { return .zero }
+        guard doc.images.count > 1, doc.images.contains(where: { $0.id == imageID }) else { return .zero }
         return ImageOffset(
-            x: Double(to.cardRect.minX - from.cardRect.minX) / Double(canvas.size.width),
-            y: Double(to.cardRect.minY - from.cardRect.minY) / Double(canvas.size.height))
+            x: abs(offset.x) < offsetSnap ? 0 : offset.x, y: abs(offset.y) < offsetSnap ? 0 : offset.y)
     }
 
     static let offsetSnap = 0.015

@@ -112,14 +112,34 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.count == 1, "The box stays")
     }
 
-    /// At rest on a dressed picture a drag moves it: the offsets follow the drag and stay inside the canvas.
-    @Test func aDragOnTheDressedPictureMovesIt() throws {
+    /// Issue #57: a drag on the only screenshot does not shove it off center. The padding stays equal.
+    @Test func aDragOnTheDressedPictureKeepsItCentered() throws {
         let model = try makeModel()
         #expect(model.beginPictureMove(atCanvas: CGPoint(x: 100, y: 200)) == nil, "No backdrop, nothing to move")
         model.chooseBackdropGradient(BackdropPresets.gradients[0].id)
         let move = try #require(model.beginPictureMove(atCanvas: CGPoint(x: 100, y: 200)))
-        model.movePicture(move, byCanvas: CGSize(width: 12, height: 12))
-        #expect(model.document.backdrop?.offsetX != 0 || model.document.backdrop?.offsetY != 0)
+        model.movePicture(move, byCanvas: CGSize(width: 40, height: -30))
+        #expect(model.document.backdrop?.offsetX == 0 && model.document.backdrop?.offsetY == 0)
+    }
+
+    /// Issue #57: reopening centers a picture the user did not resize, and keeps a place they made by resizing.
+    @Test func reopeningCentersThePictureUnlessTheUserResizedIt() throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-onethumb-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let recents = RecentStore(
+            directory: root.appending(path: "Recents"),
+            photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+        let defaults = try #require(UserDefaults(suiteName: "OneThumbTests.\(UUID().uuidString)"))
+        var parked = ShotDocument(source: SourceImage(RenderFixture.image(width: 200, height: 400)))
+        parked.backdrop = Backdrop(fill: .solid(RGBA(0, 1, 0)))
+        parked.backdrop?.offsetX = 0.8
+        parked.backdrop?.offsetY = -0.4
+        let centered = EditorModel(document: parked, recentID: UUID(), defaults: defaults, recents: recents)
+        #expect(centered.document.backdrop?.offsetX == 0 && centered.document.backdrop?.offsetY == 0)
+
+        parked.updateImage(parked.images[0].id) { $0.scale = 1.2 }
+        let kept = EditorModel(document: parked, recentID: UUID(), defaults: defaults, recents: recents)
+        #expect(kept.document.backdrop?.offsetX == 0.8 && kept.document.backdrop?.offsetY == -0.4)
     }
 
     @Test func aTapAwayLetsGoOfThePickedBox() throws {

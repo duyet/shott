@@ -420,13 +420,19 @@ final class EditorModel {
             recentID: nil, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents, analytics: analytics)
     }
 
-    /// Reopens a Recent edit exactly as it was left. The remembered backdrop is not applied to it.
+    /// Reopens a Recent edit as it was left, then centers it. Issue #57: the padding stays equal unless the user
+    /// resized a screenshot, which keeps the place they put it.
     convenience init(
         document: ShotDocument, recentID: UUID, defaults: UserDefaults = SharedContainer.defaults,
         previewMaxPixel: Int? = 1600, recents: RecentStore = .shared, analytics: Analytics = .shared
     ) {
+        var opened = document
+        if opened.images.allSatisfy({ $0.scale == 1 }) {
+            opened.backdrop?.offsetX = 0
+            opened.backdrop?.offsetY = 0
+        }
         self.init(
-            history: History(document), recentID: recentID, defaults: defaults, previewMaxPixel: previewMaxPixel,
+            history: History(opened), recentID: recentID, defaults: defaults, previewMaxPixel: previewMaxPixel,
             recents: recents, analytics: analytics)
     }
 
@@ -992,11 +998,14 @@ final class EditorModel {
         topMark(atCanvas: point, reach: 0, in: Layout.composition(for: document)) != nil
     }
 
-    /// Applies a drag from where `beginPictureMove` was: the offsets follow the finger, held inside the canvas.
+    /// Applies a drag from where `beginPictureMove` was. One screenshot of several follows the finger and the
+    /// frame keeps equal padding (`Layout.composition`). The whole group stays centered, so a drag there does not
+    /// leave one side of the backdrop thin, unless the user has resized a screenshot (issue #57).
     func movePicture(_ move: PictureMove, byCanvas translation: CGSize) {
         let layout = Layout.composition(for: document)
         switch move {
         case .group(let startX, let startY):
+            guard document.images.contains(where: { $0.scale != 1 }) else { return }
             let freeX = Double(layout.size.width) - layout.group.width
             let freeY = Double(layout.size.height) - layout.group.height
             let x = Layout.movedOffset(from: startX, by: Double(translation.width), free: freeX)

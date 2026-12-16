@@ -840,7 +840,8 @@ struct BackdropMoveOverlay: View {
     private func slide(dx: Double, dy: Double) {
         let layout = Layout.composition(for: model.document)
         let card = layout.group
-        guard let backdrop = model.document.backdrop else { return }
+        guard let backdrop = model.document.backdrop, model.document.images.contains(where: { $0.scale != 1 })
+        else { return }
         let freeX = Double(layout.size.width) - card.width
         let freeY = Double(layout.size.height) - card.height
         let x = Layout.movedOffset(from: backdrop.offsetX, by: dx * freeX / 10, free: freeX)
