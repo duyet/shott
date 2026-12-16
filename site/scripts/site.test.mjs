@@ -64,6 +64,7 @@ test("every page loads PostHog with no cookies and tags website events", async (
 test("the QR asset encodes the listing url on a white background", async () => {
   const svg = await readFile(path.join(dist, "app-store-qr.svg"), "utf8");
   assert.match(svg, /<path fill="#ffffff" d="M0 0h37v37H0z"\/>/);
+  assert.match(svg, /<desc>https:\/\/apps\.apple\.com\/app\/id6841496062<\/desc>/);
 });
 
 test("the privacy page names both analytics services in the app section", async () => {
