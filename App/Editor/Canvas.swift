@@ -745,12 +745,7 @@ struct BackdropMoveOverlay: View {
     let model: EditorModel
     let displaySize: CGSize
 
-    private enum Moving {
-        case group(x: Double, y: Double)
-        case image(UUID, from: ImageOffset)
-    }
-
-    @State private var moving: Moving?
+    @State private var moving: EditorModel.PictureMove?
 
     private static let space = "backdropMove"
 
@@ -775,7 +770,7 @@ struct BackdropMoveOverlay: View {
                 .accessibilityHint("Use the actions to move it. Recenter puts it back.")
                 .accessibilityDirectionActions { step in slide(dx: step.width, dy: step.height) }
                 .position(x: frame.midX, y: frame.midY)
-                .gesture(drag(layout: layout, k: k))
+                .gesture(drag(k: k))
             if isSeveral { accessibleImages(layout: layout, k: k) }
         }
         .frame(width: displaySize.width, height: displaySize.height)
@@ -784,46 +779,24 @@ struct BackdropMoveOverlay: View {
         .sensoryFeedback(.selection, trigger: inPlace) { before, now in now > before && moving != nil }
     }
 
-    private func drag(layout: Composition, k: CGFloat) -> some Gesture {
+    private func drag(k: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                guard let backdrop = model.document.backdrop else { return }
-                let current = moving ?? begin(at: value.startLocation, layout: layout, k: k, backdrop: backdrop)
+                guard model.document.backdrop != nil else { return }
                 if moving == nil {
-                    moving = current
+                    moving = model.beginPictureMove(
+                        atCanvas: CGPoint(x: value.startLocation.x / k, y: value.startLocation.y / k))
                     model.beginGesture()
                 }
-                switch current {
-                case .group(let startX, let startY):
-                    let freeX = Double(layout.size.width) - layout.group.width
-                    let freeY = Double(layout.size.height) - layout.group.height
-                    let x = Layout.movedOffset(from: startX, by: value.translation.width / k, free: freeX)
-                    let y = Layout.movedOffset(from: startY, by: value.translation.height / k, free: freeY)
-                    model.apply {
-                        $0.backdrop?.offsetX = x
-                        $0.backdrop?.offsetY = y
-                    }
-                case .image(let id, let from):
-                    let offset = ImageOffset(
-                        x: from.x + Double(value.translation.width / k) / Double(max(layout.size.width, 1)),
-                        y: from.y + Double(value.translation.height / k) / Double(max(layout.size.height, 1)))
-                    model.setImageOffset(offset, of: id)
-                }
+                guard let moving else { return }
+                model.movePicture(
+                    moving,
+                    byCanvas: CGSize(width: value.translation.width / k, height: value.translation.height / k))
             }
             .onEnded { _ in
                 moving = nil
                 model.endGesture()
             }
-    }
-
-    private func begin(at point: CGPoint, layout: Composition, k: CGFloat, backdrop: Backdrop) -> Moving {
-        let canvasPoint = CGPoint(x: point.x / k, y: point.y / k)
-        if layout.placements.count > 1, let under = layout.placement(at: canvasPoint),
-            let image = model.document.images.first(where: { $0.id == under.imageID })
-        {
-            return .image(image.id, from: image.offset)
-        }
-        return .group(x: backdrop.offsetX, y: backdrop.offsetY)
     }
 
     private func accessibleImages(layout: Composition, k: CGFloat) -> some View {

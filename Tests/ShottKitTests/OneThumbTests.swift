@@ -112,6 +112,16 @@ struct OneThumbTests {
         #expect(model.document.activeImage.redactions.count == 1, "The box stays")
     }
 
+    /// At rest on a dressed picture a drag moves it: the offsets follow the drag and stay inside the canvas.
+    @Test func aDragOnTheDressedPictureMovesIt() throws {
+        let model = try makeModel()
+        #expect(model.beginPictureMove(atCanvas: CGPoint(x: 100, y: 200)) == nil, "No backdrop, nothing to move")
+        model.chooseBackdropGradient(BackdropPresets.gradients[0].id)
+        let move = try #require(model.beginPictureMove(atCanvas: CGPoint(x: 100, y: 200)))
+        model.movePicture(move, byCanvas: CGSize(width: 12, height: 12))
+        #expect(model.document.backdrop?.offsetX != 0 || model.document.backdrop?.offsetY != 0)
+    }
+
     @Test func aTapAwayLetsGoOfThePickedBox() throws {
         let model = try makeModel(words: [first])
         model.tapPicture(at: center(first))

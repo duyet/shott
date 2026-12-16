@@ -94,7 +94,7 @@ One finger, with no tool open or in Hide (`EditorModel.tapPicture(at:)`):
 3. With something picked: lets go of it.
 4. On bare picture with no tool open: shows the dock, or folds it away.
 
-A drag still draws a box. A hold opens the menu (section 4.1).
+At rest on a dressed picture (one with a backdrop), a drag moves the picture instead: the group or the screenshot under the finger follows it, held inside the canvas (`EditorModel.beginPictureMove`). A drag that starts on a mark keeps its mark meaning, and Hide draws a box. A hold opens the menu (section 4.1).
 
 The words come from the Vision pass every new screenshot already gets when it opens (`TextFinder.scan` returns the
 private details and every word box). A reopened Recent, and a new screenshot with auto-hide off, get one words-only
@@ -193,7 +193,7 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 
 | Place | Holds | Notes |
 |---|---|---|
-| Top bar | Back on the left. On the right one export group: Share and Save in one card, then the coral Copy. | Every way out is in one place. Copy is one tap, and so are Share and Save. |
+| Top bar | Back on the left. On the right one coral export capsule: Copy, with a chevron holding Share and Save to Photos. | Every way out is in one place. Copy is one tap; Share and Save are two. |
 | Top bar in Crop | Cancel on the left, Done on the right. | They take the place of Back and the export group, so there is one way to leave the mode. |
 | Picture | The canvas, with the output size at its top. | It takes what the bars leave, so it re-fits when the dock changes height. |
 | Action row | Undo and Redo, Tools. | Under the picture, in reach of the thumb. Tools is the only way into the dock. |
@@ -206,7 +206,7 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 - The share extension has the same bars.
 - Add a screenshot is a tool on the dock. Recent is a chip in the tray at rest. Each action is in one place.
 
-Identifiers: `editor.done` (Back), `export.copy`, `export.share`, `export.save`, `export.group`, `mode.cancel`,
+Identifiers: `editor.done` (Back), `export.copy`, `export.menu`, `export.share`, `export.save`, `export.group`, `mode.cancel`,
 `mode.done`, `dock.expand`, `dock.fold`, `editor.undo`, `editor.redo`, `ready.recent`, `editor.zoom`.
 
 ### 8.2 The states

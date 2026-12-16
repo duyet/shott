@@ -332,8 +332,7 @@ struct EditorView: View {
             } else {
                 backButton
                 Spacer(minLength: 8)
-                exportPair(.horizontal)
-                copyButton
+                exportControl
             }
         }
         .frame(height: Theme.target)
@@ -349,21 +348,61 @@ struct EditorView: View {
         if model.isCropping { cancelButton } else { backButton }
     }
 
-    private func exportPair(_ axis: Axis) -> some View {
-        let stack = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+    /// One export control: Copy is the big tap, and the chevron holds Share and Save to Photos. One capsule
+    /// replaces the three controls the top right had (test feedback on build 36).
+    private var exportControl: some View {
+        let isRail = layout == .rail
+        let stack = isRail ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         return stack {
-            shareLink
-            Button(action: save) {
-                Image(systemName: "square.and.arrow.down")
+            Button {
+                copy()
+            } label: {
+                HStack(spacing: 8) {
+                    if isCopying {
+                        ProgressView()
+                            .tint(Theme.onAccent)
+                    } else {
+                        Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    if !isRail { Text(didCopy ? "Copied" : "Copy") }
+                }
+                .font(Theme.title(.headline))
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, isRail ? 0 : 14)
+                .frame(minWidth: isRail ? Theme.target : nil, minHeight: Theme.target)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(IconButtonStyle(ground: .clear))
-            .disabled(isSaving)
-            .accessibilityLabel("Save to Photos")
-            .accessibilityIdentifier("export.save")
+            .buttonStyle(PressScaleButtonStyle())
+            .disabled(isCopying)
+            .accessibilityLabel(didCopy ? "Copied" : "Copy")
+            .accessibilityIdentifier("export.copy")
+
+            Rectangle()
+                .fill(Theme.onAccent.opacity(0.18))
+                .frame(width: isRail ? 24 : 1, height: isRail ? 1 : 24)
+
+            Menu {
+                shareLink
+                Button(action: save) {
+                    Label("Save to Photos", systemImage: "square.and.arrow.down")
+                }
+                .disabled(isSaving)
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: isRail ? Theme.target : 34, height: isRail ? 32 : Theme.target)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Share or save")
+            .accessibilityIdentifier("export.menu")
         }
-        .floatingCard(Capsule())
+        .background(Capsule().fill(Theme.accentSoft))
+        .shadow(color: Theme.accentShadow, radius: 10, y: 5)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("export.group")
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     @ViewBuilder private var cancelButton: some View {
@@ -435,8 +474,7 @@ struct EditorView: View {
                 if model.isCropping {
                     doneButton
                 } else {
-                    copyButton
-                    exportPair(.vertical)
+                    exportControl
                 }
                 Spacer(minLength: 0)
                 history(.vertical)
@@ -531,30 +569,6 @@ struct EditorView: View {
         } else {
             model.showsDock = true
         }
-    }
-
-    /// Copy is the fastest way out and the one peach control, at the top right: it renders at full resolution, so it
-    /// shows progress and ignores repeat taps. On a phone on its side it is a round button with the symbol alone.
-    private var copyButton: some View {
-        let isRound = layout == .rail
-        return Button {
-            copy()
-        } label: {
-            HStack(spacing: 8) {
-                if isCopying {
-                    ProgressView()
-                        .tint(Theme.onAccent)
-                } else {
-                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                if !isRound { Text(didCopy ? "Copied" : "Copy") }
-            }
-        }
-        .buttonStyle(CapsuleButtonStyle(kind: .accent, width: isRound ? .round : .hug))
-        .disabled(isCopying)
-        .accessibilityLabel(didCopy ? "Copied" : "Copy")
-        .accessibilityIdentifier("export.copy")
     }
 
     /// Share settles the edit before it renders, and stays off while the look for private details runs or a box is

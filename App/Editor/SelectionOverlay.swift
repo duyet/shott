@@ -25,6 +25,7 @@ struct SelectionOverlay: View {
     private enum Action: Equatable {
         case draw(start: CGPoint, end: CGPoint)
         case reshape(handle: CropHandle, start: CGRect, began: Bool)
+        case move(target: EditorModel.PictureMove, start: CGPoint, k: CGFloat, began: Bool, translation: CGSize)
         case cancelled
     }
 
@@ -79,6 +80,9 @@ struct SelectionOverlay: View {
                 action = .cancelled
             case .reshape(_, _, let began)?:
                 if began { Task { await model.finishReshape() } }
+                action = .cancelled
+            case .move(_, _, _, let began, _)?:
+                if began { model.endGesture() }
                 action = .cancelled
             default:
                 break
@@ -239,7 +243,27 @@ struct SelectionOverlay: View {
                 ?? (frame.insetBy(dx: -6 / zoom, dy: -6 / zoom).contains(point) ? .move : nil)
             if let handle { return .reshape(handle: handle, start: selected.rect.cgRect, began: false) }
         }
+        if movesPicture, let target = pictureMove(at: point) {
+            let layout = Layout.composition(for: model.document)
+            let k = displaySize.width / CGFloat(max(layout.size.width, 1))
+            return .move(target: target, start: point, k: k, began: false, translation: .zero)
+        }
         return .draw(start: point, end: point)
+    }
+
+    /// At rest on a dressed picture a drag moves the picture. A drag on a mark keeps its meaning, and drawing a hide
+    /// area is Hide's.
+    private var movesPicture: Bool {
+        model.panel == nil && !model.isCropping && model.selection == nil && zoom <= 1
+            && model.document.backdrop != nil && model.holdMenu == nil
+    }
+
+    private func pictureMove(at point: CGPoint) -> EditorModel.PictureMove? {
+        let layout = Layout.composition(for: model.document)
+        let k = displaySize.width / CGFloat(max(layout.size.width, 1))
+        let canvasPoint = CGPoint(x: point.x / k, y: point.y / k)
+        guard !model.isMarkUnder(atCanvas: canvasPoint) else { return nil }
+        return model.beginPictureMove(atCanvas: canvasPoint)
     }
 
     private var drag: some Gesture {
@@ -255,6 +279,19 @@ struct SelectionOverlay: View {
                     switch current {
                     case .draw(let start, _):
                         action = .draw(start: start, end: value.location)
+                    case .move(let target, let start, let k, let began, _):
+                        let full = CGSize(
+                            width: value.location.x - start.x, height: value.location.y - start.y)
+                        // A short drag is a tap, so it picks or hides as before and moves nothing.
+                        let next = began || !SelectionGeometry.isTap(full, zoom: zoom) ? full : .zero
+                        if !began && next != .zero { model.beginGesture() }
+                        action = .move(
+                            target: target, start: start, k: k, began: began || next != .zero,
+                            translation: next)
+                        if began || next != .zero {
+                            model.movePicture(
+                                target, byCanvas: CGSize(width: next.width / k, height: next.height / k))
+                        }
                     case .reshape(let handle, let start, let began):
                         if !began && SelectionGeometry.isTap(value.translation, zoom: zoom) {
                             action = current
@@ -303,6 +340,14 @@ struct SelectionOverlay: View {
                         return
                     }
                     Task { await model.redact(rect) }
+                case .move(_, _, _, let began, _):
+                    if began {
+                        model.endGesture()
+                    } else {
+                        let point = SelectionGeometry.pixelPoint(
+                            local(value.location), displaySize: imageFrame.size, crop: crop)
+                        model.tapPicture(at: point)
+                    }
                 case .cancelled:
                     break
                 }

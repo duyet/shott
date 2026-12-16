@@ -126,15 +126,13 @@ final class VisualTourTests: XCTestCase {
         attachScreenshot("Backdrop dark", app)
         XCTAssertTrue(app.closeTool("backdrop"))
 
-        // On the picture itself: the dock takes room, so the window's fractions are not the picture's.
+        // Hide draws the box: at rest on a dressed picture a drag moves the picture instead.
+        XCTAssertTrue(app.openTool("redact"))
         let canvas = app.anyElement("editor.canvas")
         let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3))
         let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
         from.press(forDuration: 0.2, thenDragTo: to)
         if app.buttons["redact.scope"].waitForExistence(timeout: 10) { attachScreenshot("Box bar dark", app) }
-        XCTAssertTrue(app.buttons["tool.redact"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.closeTool("redact"))
-        XCTAssertTrue(app.openTool("redact"))
         attachScreenshot("Hide panel dark", app)
         XCTAssertTrue(app.closeTool("redact"))
         let copy = app.buttons["export.copy"]

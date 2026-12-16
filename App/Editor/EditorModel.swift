@@ -969,6 +969,50 @@ final class EditorModel {
 
     // MARK: Moving one screenshot
 
+    /// What a drag on the picture moves: the backdrop's offsets, or one screenshot's offset with several.
+    enum PictureMove: Equatable {
+        case group(x: Double, y: Double)
+        case image(UUID, from: ImageOffset)
+    }
+
+    /// What a drag from this canvas point moves, or nil when the picture has no backdrop to move in.
+    func beginPictureMove(atCanvas point: CGPoint) -> PictureMove? {
+        let layout = Layout.composition(for: document)
+        guard let backdrop = document.backdrop else { return nil }
+        if layout.placements.count > 1, let under = layout.placement(at: point),
+            let image = document.images.first(where: { $0.id == under.imageID })
+        {
+            return .image(image.id, from: image.offset)
+        }
+        return .group(x: backdrop.offsetX, y: backdrop.offsetY)
+    }
+
+    /// Whether a drag at this canvas point starts on a mark of the active screenshot.
+    func isMarkUnder(atCanvas point: CGPoint) -> Bool {
+        topMark(atCanvas: point, reach: 0, in: Layout.composition(for: document)) != nil
+    }
+
+    /// Applies a drag from where `beginPictureMove` was: the offsets follow the finger, held inside the canvas.
+    func movePicture(_ move: PictureMove, byCanvas translation: CGSize) {
+        let layout = Layout.composition(for: document)
+        switch move {
+        case .group(let startX, let startY):
+            let freeX = Double(layout.size.width) - layout.group.width
+            let freeY = Double(layout.size.height) - layout.group.height
+            let x = Layout.movedOffset(from: startX, by: Double(translation.width), free: freeX)
+            let y = Layout.movedOffset(from: startY, by: Double(translation.height), free: freeY)
+            apply {
+                $0.backdrop?.offsetX = x
+                $0.backdrop?.offsetY = y
+            }
+        case .image(let id, let from):
+            let offset = ImageOffset(
+                x: from.x + Double(translation.width) / Double(max(layout.size.width, 1)),
+                y: from.y + Double(translation.height) / Double(max(layout.size.height, 1)))
+            setImageOffset(offset, of: id)
+        }
+    }
+
     func setImageOffset(_ offset: ImageOffset, of id: UUID) {
         let held = Layout.heldOffset(offset, of: id, in: document)
         apply { $0.updateImage(id) { $0.offset = held } }

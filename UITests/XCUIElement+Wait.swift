@@ -19,13 +19,18 @@ extension XCUIElement {
         return XCTWaiter.wait(for: [hittable], timeout: timeout) == .completed
     }
 
-    /// Taps the element. SwiftUI can leave duplicate accessibility nodes after a tray changes height, and
-    /// `isHittable` may read a stale one, so when it does not turn hittable the tap goes to the element's point
-    /// anyway, which is what a finger does. The caller checks the state the tap was meant to change.
-    func tapWhenReady(timeout: TimeInterval = 2) {
-        if waitUntilHittable(timeout: timeout) {
+    /// Taps the element once the layout has settled. A dock that is still sliding in can have no hit point yet,
+    /// and asking for hittability then fails the test outright.
+    func tapWhenReady(timeout: TimeInterval = 3) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline, frame.isEmpty {
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        if isHittable {
             tap()
         } else {
+            // SwiftUI can leave duplicate accessibility nodes after a tray changes height, and `isHittable` may
+            // read a stale one; a tap at the button's point is what a finger does. The caller checks the state.
             coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
     }

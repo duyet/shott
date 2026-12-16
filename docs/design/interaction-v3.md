@@ -86,3 +86,13 @@ a phone on its side, and the 440 pt card on iPad.
 | Dock at rest | One tray row + tools |
 | Picture | Always re-fit |
 | While typing | Tray only |
+
+## 9. Export capsule and drag
+
+- The top right is one coral capsule: Copy, and a chevron holding Share and Save to Photos (`export.menu`). The
+  export group and Copy used to be two controls; test feedback on build 36 asked for the three icons to be merged.
+- At rest on a picture with a backdrop, a one-finger drag moves the picture: the group, or the screenshot under
+  the finger when there are several, held inside the canvas (`EditorModel.beginPictureMove`, `movePicture`). A
+  drag that starts on a mark keeps its mark meaning, and drawing a hide area is Hide's. A short drag is a tap and
+  does what a tap does. Zoomed in, a drag keeps its old meaning. With no backdrop there is nothing to move, so a
+  drag still draws a box.

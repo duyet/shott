@@ -32,8 +32,8 @@ final class OneThumbTests: XCTestCase {
             let folded = settledFrame(of: canvas)
             attachScreenshot("OneThumb-rest\(suffix)", app)
 
-            XCTAssertTrue(app.anyElement("export.share").waitUntilHittable(), "Share is beside Copy")
-            XCTAssertTrue(app.buttons["export.save"].waitUntilHittable(), "Save is beside Copy")
+            // One export capsule: Copy, and a chevron holding Share and Save to Photos.
+            XCTAssertTrue(app.buttons["export.menu"].waitUntilHittable(), "The export control holds the rest")
             attachScreenshot("OneThumb-export-group\(suffix)", app)
             let expand = app.buttons["dock.expand"]
             XCTAssertTrue(expand.isHittable, "Folded, the action row offers the tools")
