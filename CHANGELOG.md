@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.37](https://github.com/duyet/shott/compare/v0.1.36...v0.1.37) (2026-12-16)
+
+
+### Features
+
+* **editor:** one export capsule, and a drag that moves the picture ([4ca6008](https://github.com/duyet/shott/commit/4ca600838021bda34c20635d6fa2bf9e3ca6c0e8))
+
+
+### Bug Fixes
+
+* **editor:** keep equal backdrop padding when a picture moves ([ca4b2c5](https://github.com/duyet/shott/commit/ca4b2c5f062b83c741ce11e5b067c9d9fed8490c))
+
 ## [0.1.36](https://github.com/duyet/shott/compare/v0.1.35...v0.1.36) (2026-12-15)
 
 
