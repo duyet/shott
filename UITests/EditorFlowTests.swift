@@ -7,7 +7,8 @@ final class EditorFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testDraggingTheScreenshotMovesItOnTheBackdrop() throws {
+    /// Issue #57: a drag on the only screenshot does not leave one side of the backdrop thin.
+    func testDraggingTheScreenshotKeepsEqualPadding() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "-uitest"]
         app.launch()
@@ -24,13 +25,8 @@ final class EditorFlowTests: XCTestCase {
 
         let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 70, dy: -60)))
-        XCTAssertTrue(recenter.isEnabled, "The drag moved the screenshot off center")
-        attachScreenshot("Backdrop moved", app)
-
-        // Recenter sits below the sliders in the tray, which scrolls.
-        app.revealInTray(recenter)
-        recenter.tap()
-        XCTAssertFalse(recenter.isEnabled)
+        XCTAssertFalse(recenter.isEnabled, "The picture stays centered, so the padding stays equal")
+        attachScreenshot("Backdrop stays centered", app)
 
         XCTAssertTrue(app.closeTool("backdrop"), "A tap on the open tool puts it away")
         app.buttons["editor.done"].tap()
