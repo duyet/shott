@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.39](https://github.com/duyet/shott/compare/v0.1.38...v0.1.39) (2026-12-17)
+
+
+### Bug Fixes
+
+* **editor:** keep the canvas still while a screenshot is dragged ([ed4e00d](https://github.com/duyet/shott/commit/ed4e00def9be23e14af26ddde9023ab88f141b02))
+
 ## [0.1.38](https://github.com/duyet/shott/compare/v0.1.37...v0.1.38) (2026-12-16)
 
 
