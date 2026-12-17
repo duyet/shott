@@ -5,7 +5,13 @@
   "compatibility_date": "2026-10-01",
   "account_id": "23050adb6c92e313643a29e1ba64c88a",
   "workers_dev": false,
-  // The worker runs only for /ingest/* (PostHog relay, worker.js); every other path is served from dist as before.
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/ingest/*"] },
+  // The worker runs first for the PostHog relay and for pages that have a markdown twin, so Accept: text/markdown
+  // can be answered. Every other path is still served straight from dist.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/ingest/*", "/", "/pricing", "/pricing/", "/docs", "/docs/", "/changelog", "/changelog/", "/llms.txt"]
+  },
   "routes": [{ "pattern": "shott.duyet.net", "custom_domain": true }]
 }

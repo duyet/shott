@@ -39,9 +39,13 @@ export default {
       if (file.ok) {
         const headers = new Headers(file.headers);
         headers.set("content-type", "text/markdown; charset=utf-8");
+        headers.set("vary", "Accept");
         return new Response(file.body, { status: 200, headers });
       }
     }
-    return env.ASSETS.fetch(request);
+    const page = await env.ASSETS.fetch(request);
+    const headers = new Headers(page.headers);
+    headers.set("vary", "Accept");
+    return new Response(page.body, { status: page.status, headers });
   },
 };
