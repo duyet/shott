@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.38](https://github.com/duyet/shott/compare/v0.1.37...v0.1.38) (2026-12-16)
+
+
+### Bug Fixes
+
+* **site:** the App Store QR opens the listing ([6361d7d](https://github.com/duyet/shott/commit/6361d7df8daf65f0abc7fce49b32441bee982f50))
+
 ## [0.1.37](https://github.com/duyet/shott/compare/v0.1.36...v0.1.37) (2026-12-16)
 
 
