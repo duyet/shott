@@ -94,7 +94,7 @@ One finger, with no tool open or in Hide (`EditorModel.tapPicture(at:)`):
 3. With something picked: lets go of it.
 4. On bare picture with no tool open: shows the dock, or folds it away.
 
-At rest on a dressed picture (one with a backdrop), a drag on one screenshot of several moves that screenshot and the frame grows so the padding around every card stays equal (issue #57, `EditorModel.beginPictureMove`). A drag on the only screenshot, or on the backdrop, leaves the picture centered unless a screenshot was resized. A drag that starts on a mark keeps its mark meaning, and Hide draws a box. A hold opens the menu (section 4.1).
+At rest on a dressed picture (one with a backdrop), a drag on one screenshot of several moves that screenshot inside the canvas it started on, so the card stays under the finger. When the finger lifts, the frame grows so the padding around every card stays equal (issue #57, `EditorModel.beginPictureMove`). A drag on the only screenshot, or on the backdrop, leaves the picture centered unless a screenshot was resized. A drag that starts on a mark keeps its mark meaning, and Hide draws a box. A hold opens the menu (section 4.1).
 
 The words come from the Vision pass every new screenshot already gets when it opens (`TextFinder.scan` returns the
 private details and every word box). A reopened Recent, and a new screenshot with auto-hide off, get one words-only

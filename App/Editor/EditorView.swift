@@ -360,7 +360,7 @@ struct EditorView: View {
                 HStack(spacing: 8) {
                     if isCopying {
                         ProgressView()
-                            .tint(Theme.onAccent)
+                            .tint(Theme.page)
                     } else {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .contentTransition(.symbolEffect(.replace))
@@ -368,7 +368,7 @@ struct EditorView: View {
                     if !isRail { Text(didCopy ? "Copied" : "Copy") }
                 }
                 .font(Theme.title(.headline))
-                .foregroundStyle(Theme.onAccent)
+                .foregroundStyle(Theme.page)
                 .padding(.horizontal, isRail ? 0 : 14)
                 .frame(minWidth: isRail ? Theme.target : nil, minHeight: Theme.target)
                 .contentShape(Rectangle())
@@ -379,7 +379,7 @@ struct EditorView: View {
             .accessibilityIdentifier("export.copy")
 
             Rectangle()
-                .fill(Theme.onAccent.opacity(0.18))
+                .fill(Theme.page.opacity(0.28))
                 .frame(width: isRail ? 24 : 1, height: isRail ? 1 : 24)
 
             Menu {
@@ -391,15 +391,15 @@ struct EditorView: View {
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(Theme.onAccent)
+                    .foregroundStyle(Theme.page)
                     .frame(width: isRail ? Theme.target : 34, height: isRail ? 32 : Theme.target)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Share or save")
             .accessibilityIdentifier("export.menu")
         }
-        .background(Capsule().fill(Theme.accentSoft))
-        .shadow(color: Theme.accentShadow, radius: 10, y: 5)
+        .background(Capsule().fill(Theme.ink))
+        .shadow(color: .black.opacity(0.16), radius: 10, y: 5)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("export.group")
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

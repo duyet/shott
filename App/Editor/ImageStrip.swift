@@ -87,13 +87,13 @@ struct ImageStrip: View {
         let isActive = image.id == model.document.activeImageID
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return ImageThumbnail(image: image)
-            .frame(width: Theme.target, height: Theme.target)
+            .frame(width: 38, height: 38)
             .clipShape(shape)
             .overlay { shape.strokeBorder(Theme.hairline, lineWidth: 1) }
-            .padding(3)
+            .frame(width: Theme.target, height: Theme.target)
             .overlay {
                 if isActive {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2.5)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
                 }
             }
             .contentShape(.rect)
@@ -161,13 +161,13 @@ private struct ImageThumbnail: View {
     @State private var thumbnail: CGImage?
 
     var body: some View {
-        // The top of a tall screenshot, where its title is, reads better than its middle.
+        // The whole screenshot, fitted in the square. Filling the square cut a tall shot down to a strip.
         Theme.softFill
-            .overlay(alignment: .top) {
+            .overlay {
                 if let thumbnail {
                     Image(decorative: thumbnail, scale: 1)
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                         .rotationEffect(.degrees(Double(Orientation.normalized(image.quarters)) * 90))
                 }
             }

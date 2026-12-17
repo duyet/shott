@@ -27,10 +27,9 @@ sets these itself. Where this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 - `kind: .soft` (the default) is every ordinary action on a card. `.card` is one on the page or over the picture
   (Tools, Cancel, the zoom chip): a solid card with the shadow of `floatingCard`. `.ink` is the one main action of a
-  card, a sheet or a mode (Done, Share on the consent card). `.accent` is Copy alone, the primary action: the soft
-  peach `Theme.accentSoft` (the coral softened to a pastel, `#F6AE96`, `#EFA188` in dark), words in
-  `Theme.onAccent`, the dark ink in both appearances, and a neutral shadow (`Theme.accentShadow`), not a coral glow.
-  The coral `Theme.accent` is kept for thin marks: the Copied check, a selection ring, a switch. Home's Paste is the
+  card, a sheet or a mode (Done, Share on the consent card). Copy is that ink too, drawn by the editor as one
+  capsule with its chevron (`Theme.ink`, words in `Theme.page`, a neutral shadow). The coral `Theme.accent` is for
+  thin marks: the Copied check, a selection ring, a switch. Home's Paste is the
   system `PasteButton`, kept coral (`Theme.accent`): iOS draws its label white, and only that control reads the
   clipboard without asking.
 - `isOn` fills a soft capsule ink, for a chip that is picked (an aspect, Same size).
@@ -60,7 +59,7 @@ styles, text looks) passes the ink to its drawing itself.
 | Pressed | A shrink to 0.96 (`pressFeedback`), and the soft ground one step darker (`Theme.pressedFill`). |
 | Disabled | `Theme.disabledOpacity` (0.4). Copy does not dim: it shows progress. |
 | A group | Buttons that belong together share one card: `.clear` icon buttons in a `floatingCard` capsule (Undo and Redo, Share and Save). |
-| Colors | Ink on `Theme.softFill` or `Theme.surface`; `Theme.page` on ink; `Theme.onAccent` on the peach (`Theme.accentSoft`). |
+| Colors | Ink on `Theme.softFill` or `Theme.surface`; `Theme.page` on ink, including Copy. |
 
 ## 3. Symbols
 

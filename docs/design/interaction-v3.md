@@ -89,10 +89,11 @@ a phone on its side, and the 440 pt card on iPad.
 
 ## 9. Export capsule and drag
 
-- The top right is one coral capsule: Copy, and a chevron holding Share and Save to Photos (`export.menu`). The
+- The top right is one ink capsule: Copy, and a chevron holding Share and Save to Photos (`export.menu`). The
   export group and Copy used to be two controls; test feedback on build 36 asked for the three icons to be merged.
-- At rest on a picture with a backdrop, a one-finger drag on one screenshot of several moves that screenshot.
-  The frame then grows so the padding on the left matches the right, and the top matches the bottom
+- At rest on a picture with a backdrop, a one-finger drag on one screenshot of several moves that screenshot
+  inside the canvas the drag started on. When the finger lifts, the frame grows so the padding on the left
+  matches the right, and the top matches the bottom
   (`Layout.equalPadding`, issue #57). A drag on the only screenshot, or on the backdrop, does not shove the
   picture off center, unless a screenshot was resized. A drag that starts on a mark keeps its mark meaning, and
   drawing a hide area is Hide's. A short drag is a tap and does what a tap does. Zoomed in, a drag keeps its old

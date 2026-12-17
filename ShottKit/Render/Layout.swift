@@ -56,6 +56,15 @@ struct Composition: Equatable, Sendable {
     }
 }
 
+/// The canvas a picture drag started on. While the finger is down the cards move inside this size, so the
+/// picture follows the finger and is not rebuilt and recentered on every touch. Letting go frames it again.
+struct CompositionHold: Equatable, Sendable {
+    var size: PixelSize
+    var offsets: [UUID: ImageOffset]
+    var backdropOffsetX: Double
+    var backdropOffsetY: Double
+}
+
 enum Layout {
     static let maxPaddingFraction = 0.3
     static let gapFraction = 0.25
@@ -105,7 +114,8 @@ enum Layout {
     /// Every screenshot of the edit laid out by its arrangement on one backdrop. One screenshot is laid out by
     /// `canvas(for:backdrop:)`, so its pixels never change with the arrangement, and its own move, size and turn are
     /// ignored.
-    static func composition(for doc: ShotDocument) -> Composition {
+    static func composition(for doc: ShotDocument, holding hold: CompositionHold? = nil) -> Composition {
+        if let hold { return composition(holding: hold, doc: doc) }
         if doc.images.count == 1 {
             let image = doc.images[0]
             let layout = canvas(for: image, backdrop: doc.backdrop)
@@ -191,6 +201,43 @@ enum Layout {
             placements[index].cardRect = placements[index].cardRect.offsetBy(dx: move.width, dy: move.height)
         }
         return Composition(size: size, placements: placements, group: CGRect(origin: origin, size: groupSize))
+    }
+
+    /// `doc` drawn in the canvas the drag started on. Offsets and the backdrop shift move the cards; the size stays.
+    private static func composition(holding hold: CompositionHold, doc: ShotDocument) -> Composition {
+        var basis = doc
+        basis.backdrop?.offsetX = hold.backdropOffsetX
+        basis.backdrop?.offsetY = hold.backdropOffsetY
+        for (id, offset) in hold.offsets {
+            basis.updateImage(id) { $0.offset = offset }
+        }
+        var composed = composition(for: basis)
+        let width = Double(hold.size.width)
+        let height = Double(hold.size.height)
+        for index in composed.placements.indices {
+            let id = composed.placements[index].imageID
+            let from = hold.offsets[id] ?? .zero
+            let now = doc.images.first { $0.id == id }?.offset ?? from
+            let dx = CGFloat(((now.x - from.x) * width).rounded())
+            let dy = CGFloat(((now.y - from.y) * height).rounded())
+            composed.placements[index].imageRect = composed.placements[index].imageRect.offsetBy(dx: dx, dy: dy)
+            composed.placements[index].cardRect = composed.placements[index].cardRect.offsetBy(dx: dx, dy: dy)
+        }
+        if let backdrop = doc.backdrop {
+            let freeX = width - composed.group.width
+            let freeY = height - composed.group.height
+            let dx = CGFloat((freeX / 2 * (backdrop.offsetX - hold.backdropOffsetX)).rounded())
+            let dy = CGFloat((freeY / 2 * (backdrop.offsetY - hold.backdropOffsetY)).rounded())
+            if dx != 0 || dy != 0 {
+                for index in composed.placements.indices {
+                    composed.placements[index].imageRect = composed.placements[index].imageRect.offsetBy(
+                        dx: dx, dy: dy)
+                    composed.placements[index].cardRect = composed.placements[index].cardRect.offsetBy(
+                        dx: dx, dy: dy)
+                }
+            }
+        }
+        return Composition(size: hold.size, placements: composed.placements, group: composed.group)
     }
 
     /// The canvas around `placements` after a move: the same padding on every side of the cards' bounds, then the

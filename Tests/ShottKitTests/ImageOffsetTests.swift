@@ -181,6 +181,22 @@ struct ImageOffsetTests {
         }
     }
 
+    @Test func aDragHoldsTheCanvasUntilTheFingerLifts() throws {
+        let model = try makeModel(document())
+        let start = Layout.composition(for: model.document)
+        let card = start.placements[1].cardRect
+        let move = model.beginPictureMove(atCanvas: CGPoint(x: card.midX, y: card.midY))
+        model.beginGesture()
+        model.movePicture(move!, byCanvas: CGSize(width: 80, height: 0))
+        let during = Layout.composition(for: model.document, holding: model.compositionHold)
+        #expect(during.size == start.size, "The frame stays put while the finger is down")
+        model.endGesture()
+        #expect(model.compositionHold == nil)
+        #expect(model.document.images[1].offset.x > 0)
+        let settled = Layout.composition(for: model.document)
+        #expect(settled.size.width >= start.size.width)
+    }
+
     @Test func zeroOffsetsChangeNoPlacement() {
         var doc = document()
         doc.arrangement = Arrangement(style: .cascade)

@@ -201,6 +201,8 @@ final class EditorModel {
     /// lays the ring, the boxes and the handles out from it, so they stay on the picture on screen while a newer
     /// render is in flight.
     private(set) var previewDocument: ShotDocument?
+    /// The hold `preview` was rendered with, so the rings use the same canvas as the picture on screen.
+    private(set) var previewHold: CompositionHold?
     var previewMaxPixel: Int? { didSet { if previewMaxPixel != oldValue { scheduleRender() } } }
     /// The preview's long side while a drag or a slider edits a draft, at most. Zoomed in, `previewMaxPixel` is nil so
     /// real pixels show, and rendering the whole picture at full size on every touch move hitches on a long capture.
@@ -335,7 +337,7 @@ final class EditorModel {
     /// How many whole previews and lifted-mark layers were rendered. Tests hold a drag to a budget with them.
     @ObservationIgnored private(set) var previewRenders = 0
     @ObservationIgnored private(set) var layerRenders = 0
-    @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?)?
+    @ObservationIgnored private var lastRender: (document: ShotDocument, maxPixel: Int?, hold: CompositionHold?)?
     /// Preview and export share the burned-in shot, so a backdrop drag or a Copy does not redact the pixels again.
     @ObservationIgnored private let renderCache = RenderCache()
     @ObservationIgnored private var pendingCommit: Task<Void, Never>?
@@ -481,6 +483,7 @@ final class EditorModel {
         cancelPendingCommit()
         if isReshaping { isReshaping = false }
         landLift()
+        compositionHold = nil
         if let editing = editingTextID {
             editingTextID = nil
             if document.activeImage.texts.first(where: { $0.id == editing })?.isBlank == true {
@@ -981,10 +984,17 @@ final class EditorModel {
         case image(UUID, from: ImageOffset)
     }
 
+    /// The canvas a picture drag started on. Nil except between `beginPictureMove` and `endGesture`.
+    private(set) var compositionHold: CompositionHold?
+
     /// What a drag from this canvas point moves, or nil when the picture has no backdrop to move in.
     func beginPictureMove(atCanvas point: CGPoint) -> PictureMove? {
         let layout = Layout.composition(for: document)
         guard let backdrop = document.backdrop else { return nil }
+        compositionHold = CompositionHold(
+            size: layout.size,
+            offsets: Dictionary(uniqueKeysWithValues: document.images.map { ($0.id, $0.offset) }),
+            backdropOffsetX: backdrop.offsetX, backdropOffsetY: backdrop.offsetY)
         if layout.placements.count > 1, let under = layout.placement(at: point),
             let image = document.images.first(where: { $0.id == under.imageID })
         {
@@ -998,11 +1008,11 @@ final class EditorModel {
         topMark(atCanvas: point, reach: 0, in: Layout.composition(for: document)) != nil
     }
 
-    /// Applies a drag from where `beginPictureMove` was. One screenshot of several follows the finger and the
-    /// frame keeps equal padding (`Layout.composition`). The whole group stays centered, so a drag there does not
+    /// Applies a drag from where `beginPictureMove` was, inside the canvas the drag started on. Letting go frames
+    /// the picture again so the padding stays equal. The whole group stays centered, so a drag there does not
     /// leave one side of the backdrop thin, unless the user has resized a screenshot (issue #57).
     func movePicture(_ move: PictureMove, byCanvas translation: CGSize) {
-        let layout = Layout.composition(for: document)
+        let layout = Layout.composition(for: document, holding: compositionHold)
         switch move {
         case .group(let startX, let startY):
             guard document.images.contains(where: { $0.scale != 1 }) else { return }
@@ -2509,7 +2519,8 @@ final class EditorModel {
             // A lift that has landed is let go once a preview with its mark shows.
             let landedToken = lift.flatMap { $0.isHeld ? nil : $0.token }
             let maxPixel = renderMaxPixel
-            if let lastRender, lastRender.document == input,
+            let hold = compositionHold
+            if let lastRender, lastRender.document == input, lastRender.hold == hold,
                 lastRender.maxPixel == maxPixel || (draft != nil && Self.covers(lastRender.maxPixel, maxPixel))
             {
                 // A drag that has not changed anything yet keeps the sharper picture it started on. A move of a lifted
@@ -2521,14 +2532,16 @@ final class EditorModel {
             // The crop view shows one screenshot of the edit. Pruning to it would drop the others' burned-in shots.
             let prunes = input.images.count == document.images.count
             let image = await Task.detached(priority: .userInitiated) {
-                try? Renderer.render(input, maxPixel: maxPixel, cache: cache, prunesCache: prunes)
+                try? Renderer.render(
+                    input, maxPixel: maxPixel, cache: cache, prunesCache: prunes, holding: hold)
             }.value
             previewRenders += 1
-            lastRender = (input, maxPixel)
+            lastRender = (input, maxPixel, hold)
             // A failed render keeps the last good preview. Export fails with its own error.
             if let image {
                 preview = image
                 previewDocument = input
+                previewHold = hold
                 showPreview(lifting: heldToken, landed: landedToken)
             } else if !didTrackPreviewFailure {
                 didTrackPreviewFailure = true

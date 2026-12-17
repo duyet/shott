@@ -181,7 +181,9 @@ struct EditorCanvas: View {
     /// The layout of the picture on screen, from the document the shown preview was rendered from. The ring, the
     /// overlays and the bars are laid out from it, so they stay on the picture while a newer render is in flight.
     private var shownComposition: Composition {
-        Layout.composition(for: model.previewDocument ?? model.document)
+        Layout.composition(
+            for: model.previewDocument ?? model.document,
+            holding: model.previewDocument == nil ? model.compositionHold : model.previewHold)
     }
 
     /// Whether the picture on screen has the edit's layout. Boxes, lines, arrows and notes map touches through the
@@ -750,7 +752,7 @@ struct BackdropMoveOverlay: View {
     private static let space = "backdropMove"
 
     var body: some View {
-        let layout = Layout.composition(for: model.document)
+        let layout = Layout.composition(for: model.document, holding: model.compositionHold)
         let k = displaySize.width / CGFloat(max(layout.size.width, 1))
         let card = layout.group
         let isSeveral = layout.placements.count > 1

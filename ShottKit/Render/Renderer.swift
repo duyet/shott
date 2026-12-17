@@ -12,10 +12,10 @@ enum Renderer {
     /// holds, unless `prunesCache` is false, for a render of part of the edit, such as the crop view's one screenshot.
     static func render(
         _ doc: ShotDocument, maxPixel: Int? = nil, photos: PhotoBackdropStore = .shared, cache: RenderCache? = nil,
-        prunesCache: Bool = true
+        prunesCache: Bool = true, holding hold: CompositionHold? = nil
     ) throws -> CGImage {
         if prunesCache { cache?.keep(Set(doc.images.map(\.id))) }
-        let composition = Layout.composition(for: doc)
+        let composition = Layout.composition(for: doc, holding: hold)
         let outSize = outputSize(canvas: composition.size, maxPixel: maxPixel, budget: outputBudget(for: doc))
         if doc.images.count == 1, doc.backdrop == nil {
             let image = doc.images[0]
