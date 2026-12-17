@@ -18,8 +18,19 @@ test("the QR code is desktop only", async () => {
   assert.match(html, /class="[^"]*max-sm:hidden [^"]*\[@media\(hover:none\)\]:hidden[^"]*"[^>]*><img src="\/app-store-qr.svg"/);
 });
 
+const pages = [
+  "index.html",
+  "pricing/index.html",
+  "docs/index.html",
+  "changelog/index.html",
+  "support/index.html",
+  "privacy/index.html",
+  "terms/index.html",
+  "404.html",
+];
+
 test("the Safari banner carries the app id on every page", async () => {
-  for (const file of ["index.html", "support/index.html", "privacy/index.html", "404.html"]) {
+  for (const file of ["index.html", "support/index.html", "privacy/index.html", "404.html", "pricing/index.html", "docs/index.html"]) {
     assert.match(await page(file), /<meta name="apple-itunes-app" content="app-id=6841496062"/, file);
   }
 });
@@ -39,7 +50,7 @@ test("the launch film plays with English captions, and phones get the vertical c
 });
 
 test("every page loads Google Tag Manager after consent defaults with ads denied", async () => {
-  for (const file of ["index.html", "support/index.html", "privacy/index.html", "terms/index.html", "404.html"]) {
+  for (const file of pages) {
     const html = await page(file);
     const consent = html.indexOf('gtag("consent", "default"');
     const tagManager = html.indexOf("googletagmanager.com/gtm.js");
@@ -51,7 +62,7 @@ test("every page loads Google Tag Manager after consent defaults with ads denied
 });
 
 test("every page loads PostHog with no cookies and tags website events", async () => {
-  for (const file of ["index.html", "support/index.html", "privacy/index.html", "terms/index.html", "404.html"]) {
+  for (const file of pages) {
     const html = await page(file);
     assert.match(html, /posthog.init\("phc_[A-Za-z0-9]+", \{[^}]*persistence: "memory"[^}]*disable_session_recording: true/, file);
     assert.match(html, /api_host: "https:\/\/shott.duyet.net\/ingest"/, file);
@@ -73,6 +84,64 @@ test("the privacy page names both analytics services in the app section", async 
   assert.match(app, /Google Analytics for Firebase/);
   assert.match(app, /PostHog/);
   assert.doesNotMatch(html, /no third-party code|random identifier that Shott makes/);
+});
+
+test("the home page states the free price, links the agent pages, and carries the app schema", async () => {
+  const html = await page("index.html");
+  assert.match(html, /Shott is free: \$0, no subscription, no in-app purchase and no watermark/);
+  assert.match(html, /<meta name="stoicrank-verify" content="33572569cb4b97c6d2aadf6c"/);
+  assert.match(html, /href="\/pricing\/"/);
+  assert.match(html, /href="\/docs\/"/);
+  assert.match(html, /href="\/changelog\/"/);
+  assert.match(html, /href="\/index\.md"/);
+  assert.match(html, /"@type":"SoftwareApplication"/);
+  assert.match(html, /"price":"0","priceCurrency":"USD"/);
+  assert.doesNotMatch(html, /aggregateRating/);
+});
+
+test("pricing, docs and changelog are readable text", async () => {
+  const pricing = await page("pricing/index.html");
+  assert.match(pricing, /<td[^>]*>\$0<\/td>/);
+  assert.match(pricing, /No subscription/);
+  const docs = await page("docs/index.html");
+  assert.match(docs, /There is no account and no login/);
+  assert.match(docs, /Edit in Shott/);
+  const changelog = await page("changelog/index.html");
+  assert.match(changelog, /0\.1\.39/);
+  assert.match(changelog, /keeps the canvas still/);
+});
+
+test("llms.txt names the app and links pricing, docs and changelog", async () => {
+  const text = await readFile(path.join(dist, "llms.txt"), "utf8");
+  assert.match(text, /^# Shott\n/);
+  assert.match(text, /https:\/\/shott\.duyet\.net\/pricing\//);
+  assert.match(text, /https:\/\/shott\.duyet\.net\/docs\//);
+  assert.match(text, /https:\/\/shott\.duyet\.net\/changelog\//);
+  assert.ok(text.length < 4000);
+});
+
+test("the worker serves markdown for Accept: text/markdown and leaves other paths alone", async () => {
+  const worker = await import("../worker.js");
+  assert.equal(worker.markdownPath("/"), "/index.md");
+  assert.equal(worker.markdownPath("/pricing/"), "/pricing.md");
+  const seen = [];
+  const files = { "/index.md": "# Shott\n\nFree." };
+  const env = {
+    ASSETS: {
+      fetch: (r) => {
+        const pathname = new URL(r.url).pathname;
+        seen.push(pathname);
+        const body = files[pathname];
+        return new Response(body ?? "missing", { status: body ? 200 : 404 });
+      },
+    },
+  };
+  const home = await worker.default.fetch(new Request("https://shott.duyet.net/", { headers: { accept: "text/markdown" } }), env);
+  assert.equal(home.headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.match(await home.text(), /^# Shott/);
+  const html = await worker.default.fetch(new Request("https://shott.duyet.net/pricing/"), env);
+  assert.equal(await html.text(), "missing");
+  assert.deepEqual(seen, ["/index.md", "/pricing/"]);
 });
 
 test("the worker relays /ingest to PostHog and serves every other path from the build", async () => {

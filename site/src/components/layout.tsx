@@ -72,9 +72,13 @@ function Footer() {
           </span>
         </div>
         <nav aria-label="Footer" className="-mx-3 flex flex-wrap gap-y-1 font-medium">
+          <a href="/pricing/" className={link}>Pricing</a>
+          <a href="/docs/" className={link}>Docs</a>
+          <a href="/changelog/" className={link}>Changelog</a>
           <a href="/support/" className={link}>Support</a>
           <a href="/privacy/" className={link}>Privacy</a>
           <a href="/terms/" className={link}>Terms</a>
+          <a href="/index.md" className={link}>Markdown</a>
           <a href="https://github.com/duyet/shott/issues" className={link}>GitHub</a>
         </nav>
       </div>

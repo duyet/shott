@@ -14,6 +14,24 @@ export const routes: RouteMeta[] = [
     description: "Shott is an iPhone screenshot editor. It hides emails and card numbers on open, blurs or redacts the rest, adds text, arrows and a backdrop, and copies.",
   },
   {
+    path: "/pricing/",
+    file: "pricing/index.html",
+    title: "Shott pricing",
+    description: "Shott is free. There is no subscription, no in-app purchase and no watermark. Every tool and backdrop is included.",
+  },
+  {
+    path: "/docs/",
+    file: "docs/index.html",
+    title: "Shott docs",
+    description: "How to open a screenshot, hide private details and copy the result. No account.",
+  },
+  {
+    path: "/changelog/",
+    file: "changelog/index.html",
+    title: "Shott changelog",
+    description: "Recent Shott releases for iPhone and iPad.",
+  },
+  {
     path: "/support/",
     file: "support/index.html",
     title: "Shott support: screenshot editor for iPhone",

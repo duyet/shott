@@ -1,0 +1,16 @@
+# Shott
+
+> Shott is a free iPhone and iPad screenshot editor. It hides emails, phone and card numbers on open, then blurs or redacts the rest, adds text, arrows and a backdrop, and copies a PNG. The price is $0. There is no subscription, no in-app purchase and no account. Images stay on the device.
+
+## Key pages
+- [Pricing](https://shott.duyet.net/pricing/): free, $0, no in-app purchase
+- [Docs](https://shott.duyet.net/docs/): setup, hiding and export, with no login
+- [Changelog](https://shott.duyet.net/changelog/): recent releases
+- [Support](https://shott.duyet.net/support/): answers and contact
+- [Download](https://apps.apple.com/app/id6841496062): the App Store listing
+
+## Markdown
+- [Home](https://shott.duyet.net/index.md)
+- [Pricing](https://shott.duyet.net/pricing.md)
+- [Docs](https://shott.duyet.net/docs.md)
+- [Changelog](https://shott.duyet.net/changelog.md)

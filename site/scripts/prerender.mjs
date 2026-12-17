@@ -12,6 +12,17 @@ const template = await readFile(path.join(dist, "index.html"), "utf8");
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+// Price matches /pricing/: free, $0, no rating (none is shown on the page).
+const softwareSchema = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Shott",
+  applicationCategory: "GraphicsApplication",
+  operatingSystem: "iOS, iPadOS",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  url: SITE_URL,
+});
+
 for (const route of [...routes, notFound]) {
   const url = SITE_URL + route.path;
   const head = [
@@ -22,6 +33,7 @@ for (const route of [...routes, notFound]) {
     `<meta property="og:description" content="${esc(route.description)}" />`,
     `<meta name="twitter:title" content="${esc(route.title)}" />`,
     `<meta name="twitter:description" content="${esc(route.description)}" />`,
+    route.path === "/" ? `<script type="application/ld+json">${softwareSchema}</script>` : "",
   ].filter(Boolean).join("\n    ");
   const html = template.replace("<!--head-html-->", () => head).replace("<!--app-html-->", () => render(route.path));
   const out = path.join(dist, route.file);
