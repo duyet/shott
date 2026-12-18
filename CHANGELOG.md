@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.40](https://github.com/duyet/shott/compare/v0.1.39...v0.1.40) (2026-12-17)
+
+
+### Features
+
+* **site:** publish pricing, docs and llms.txt ([5b2823b](https://github.com/duyet/shott/commit/5b2823b1bf833282dc421ed9042fa23c656e84ca))
+
+
+### Bug Fixes
+
+* **site:** answer Accept: text/markdown from the worker ([03ce683](https://github.com/duyet/shott/commit/03ce683b8ff8b3f36a8e0bf10ca5fa1a3dd8d9f9))
+
 ## [0.1.39](https://github.com/duyet/shott/compare/v0.1.38...v0.1.39) (2026-12-17)
 
 
