@@ -158,14 +158,22 @@ def set_whats_new(auth: str, build_id: str, text: str):
 
 
 def add_to_group(auth: str, group_id: str, name: str, build_id: str):
-    code, data = call(auth, "POST", f"/v1/betaGroups/{group_id}/relationships/builds", {
-        "data": [{"type": "builds", "id": build_id}],
-    })
-    if code in {204, 200, 201, 409}:
-        print(f"{name} group has the build")
+    """Apple's group endpoint 404s a build for a few minutes after it turns valid. Keep trying."""
+    deadline = time.time() + 5 * 60
+    while True:
+        code, data = call(auth, "POST", f"/v1/betaGroups/{group_id}/relationships/builds", {
+            "data": [{"type": "builds", "id": build_id}],
+        })
+        if code in {204, 200, 201, 409}:
+            print(f"{name} group has the build")
+            return
+        detail = (data.get("errors") or [{}])[0].get("detail", "")
+        if code == 404 and time.time() < deadline:
+            print(f"{name} group is not ready yet, retrying")
+            time.sleep(20)
+            continue
+        print(f"{name} group was not updated ({code}) {detail[:180]}")
         return
-    detail = (data.get("errors") or [{}])[0].get("detail", "")
-    print(f"{name} group was not updated ({code}) {detail[:180]}")
 
 
 def submit_for_beta_review(auth: str, build_id: str):
