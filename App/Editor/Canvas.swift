@@ -311,13 +311,11 @@ struct EditorCanvas: View {
         guard let under = composition.placement(at: canvasPoint), under.imageID != model.document.activeImageID
         else { return }
         if let active = composition.placement(of: model.document.activeImageID) {
-            let reach = Double(Self.markReach * k / zoom / CGFloat(max(active.scale, 0.0001)))
-            if model.activeMarkTouches(canvasPoint: canvasPoint, reach: reach) { return }
+            let pixelsPerPoint = Double(k / zoom / CGFloat(max(active.scale, 0.0001)))
+            if model.activeMarkTouches(canvasPoint: canvasPoint, pixelsPerPoint: pixelsPerPoint) { return }
         }
         model.activateImage(under.imageID)
     }
-
-    private static let markReach: CGFloat = 14
 
     private func isOnImageHandle(_ point: CGPoint, fitted: CGSize, knobInside: Bool) -> Bool {
         guard let active = activePlacement(fitted: fitted) else { return false }

@@ -80,11 +80,6 @@ enum StrokeGeometry {
         return path(stroke.points.map(\.cgPoint)).boundingBoxOfPath.insetBy(dx: -grow, dy: -grow)
     }
 
-    static func touches(_ stroke: Stroke, at point: PixelPoint, reach: Double, shortSide: Double) -> Bool {
-        let half = lineWidth(stroke.kind, width: stroke.width, shortSide: shortSide) / 2
-        return Double(distance(from: point.cgPoint, to: stroke.points.map(\.cgPoint))) <= half + reach
-    }
-
     static func distance(from point: CGPoint, to points: [CGPoint]) -> CGFloat {
         guard let first = points.first else { return .infinity }
         guard points.count > 1 else { return hypot(point.x - first.x, point.y - first.y) }

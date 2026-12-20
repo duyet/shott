@@ -110,7 +110,9 @@ struct ImageStrip: View {
                     Button("Reset", systemImage: "arrow.counterclockwise") { model.resetImage(image.id) }
                 }
                 if model.canAddImages {
-                    Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateImage(image.id) }
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        Task { await model.duplicateImage(image.id) }
+                    }
                 }
                 Button("Delete", systemImage: "trash", role: .destructive) { model.removeImage(image.id) }
                     .disabled(count < 2)
@@ -122,7 +124,7 @@ struct ImageStrip: View {
             .accessibilityAction { model.activateImage(image.id) }
             .accessibilityAction(named: "Move earlier") { model.moveImage(image.id, to: index - 1) }
             .accessibilityAction(named: "Move later") { model.moveImage(image.id, to: index + 1) }
-            .accessibilityAction(named: "Duplicate") { model.duplicateImage(image.id) }
+            .accessibilityAction(named: "Duplicate") { Task { await model.duplicateImage(image.id) } }
             .accessibilityAction(named: "Delete") { model.removeImage(image.id) }
             .accessibilityIdentifier("strip.image.\(index)")
     }

@@ -122,14 +122,17 @@ struct MultiImageEditingTests {
         #expect(model.document.images.map(\.id) == images.map(\.id))
     }
 
-    @Test func aDuplicateKeepsItsMarksUnderANewID() throws {
+    @Test func aDuplicateKeepsItsMarksUnderANewID() async throws {
         var first = shot(100, 200)
         first.arrows = [Arrow(start: PixelPoint(x: 1, y: 1), end: PixelPoint(x: 50, y: 50))]
         let model = try makeModel([first, shot(100, 200)])
-        model.duplicateImage(first.id)
+        await model.duplicateImage(first.id)
         let copy = model.document.images[1]
+        let copied = try #require(copy.arrows.first)
+        let original = try #require(first.arrows.first)
         #expect(copy.id != first.id)
-        #expect(copy.arrows == first.arrows)
+        #expect(copied.id != original.id, "The copy is not the same arrow")
+        #expect(copied.start == original.start && copied.end == original.end)
         #expect(copy.source === first.source, "The pixels are shared, never copied")
         #expect(model.document.activeImageID == copy.id)
     }

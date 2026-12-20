@@ -652,14 +652,14 @@ struct EditorModelTests {
         await second.reloadRecentEdits()
         #expect(second.hasOtherRecentEdits)
 
-        let next = try #require(await second.switched(to: firstID))
+        let next = try #require(openedModel(await second.switched(to: firstID)))
         #expect(next.recentID == firstID)
         #expect(next.document.backdrop != nil)
         let secondID = try #require(second.recentID)
         #expect(secondID != firstID)
         #expect(await recents.list().count == 2)
 
-        let back = try #require(await next.switched(to: secondID))
+        let back = try #require(openedModel(await next.switched(to: secondID)))
         #expect(back.recentID == secondID)
     }
 
@@ -671,7 +671,10 @@ struct EditorModelTests {
         await model.reloadRecentEdits()
         #expect(!model.hasOtherRecentEdits)
         let ownID = try #require(model.recentID)
-        #expect(await model.switched(to: ownID) == nil)
+        guard case .missing = await model.switched(to: ownID) else {
+            Issue.record("The open edit is not another Recent")
+            return
+        }
     }
 
     @Test func leavingKeepsAnEditWithChangesAndWritesItOnce() async throws {
@@ -1031,6 +1034,138 @@ struct EditorModelTests {
         #expect(kept.activeImage.redactions.count == 1)
     }
 
+    /// Back from the share extension or the shortcut, before the user has changed anything, used to see no undo step
+    /// and leave nothing in Recent. The details Vision was about to hide are the edit.
+    @Test func leavingWhilePrivateDetailsAreBeingReadKeepsThem() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let recents = makeRecents()
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: recents)
+        let scan = Task { await model.hidePrivateDetails() }
+        for _ in 0..<100_000 where !model.isScanning { await Task.yield() }
+        #expect(model.isScanning)
+        #expect(!model.canUndo)
+
+        #expect(await model.keepEdits())
+        #expect(await scan.value == 1)
+        let kept = try await recents.load(try #require(model.recentID))
+        #expect(kept.activeImage.redactions.count == 1)
+    }
+
+    /// A custom color shares one undo step only after a short pause. Leaving before that pause used to see no step
+    /// and keep nothing.
+    @Test func leavingCommitsAColorBeforeItSettles() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        let color = RGBA(0.2, 0.4, 0.6, 1)
+        model.applyCoalesced { $0.backdrop = Backdrop(fill: .solid(color)) }
+        #expect(!model.canUndo, "The color is still a draft")
+
+        #expect(await model.keepEdits())
+        #expect(model.canUndo)
+        let kept = try await recents.load(try #require(model.recentID))
+        #expect(kept.backdrop?.fill == .solid(color))
+    }
+
+    /// An untouched screenshot, with no draft and no scan, still leaves nothing in Recent.
+    @Test func leavingAnUntouchedScreenshotWritesNothing() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        #expect(!model.canUndo && !model.isGesturing && !model.hasPendingScans && !model.isPlacing)
+        #expect(await model.keepEdits())
+        #expect(model.recentID == nil)
+        #expect(await recents.list().isEmpty)
+    }
+
+    /// A full disk must not swap the open edit for another Recent.
+    @Test func aFailedKeepDoesNotOpenAnotherRecent() async throws {
+        let unusable = RecentStore(directory: URL(fileURLWithPath: "/dev/null/recents"))
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: unusable)
+        model.apply { $0.backdrop = Backdrop() }
+        guard case .notKept = await model.switched(to: UUID()) else {
+            Issue.record("A failed keep must not open another edit")
+            return
+        }
+        #expect(model.document.backdrop != nil)
+    }
+
+    /// A duplicate is its own marks, and it asks for its own words. The original's words are not handed to it.
+    @Test func aDuplicateAsksForItsOwnWordsAndMarkIDs() async throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: SettingKey.autoHide)
+        let model = EditorModel(source: try makeSource(), defaults: defaults, recents: makeRecents())
+        let redaction = Redaction(rect: PixelRect(x: 1, y: 1, width: 4, height: 4), style: .solid)
+        let stroke = Stroke(points: [PixelPoint(x: 2, y: 2), PixelPoint(x: 12, y: 8)])
+        let arrow = Arrow(start: PixelPoint(x: 1, y: 20), end: PixelPoint(x: 30, y: 40))
+        let note = TextNote(string: "Hi", center: PixelPoint(x: 16, y: 50))
+        model.apply {
+            $0.activeImage.redactions = [redaction]
+            $0.activeImage.strokes = [stroke]
+            $0.activeImage.arrows = [arrow]
+            $0.activeImage.texts = [note]
+            $0.activeImage.bringToFront(note.id)
+        }
+        let word = PixelRect(x: 20, y: 60, width: 8, height: 6)
+        model.rememberWords([word], in: model.document.activeImage.id)
+        let originalID = model.document.activeImage.id
+        await model.duplicateImage(originalID)
+
+        let original = try #require(model.document.images.first { $0.id == originalID })
+        let copy = try #require(model.document.images.first { $0.id != originalID })
+        #expect(markIDs(of: copy).isDisjoint(with: markIDs(of: original)))
+        #expect(!copy.markOrder.isEmpty)
+        #expect(Set(copy.markOrder).isDisjoint(with: Set(original.markOrder)))
+        #expect(copy.source === original.source)
+        #expect(model.tappableWords(in: originalID) == [word])
+        #expect(
+            model.tappableWords(in: copy.id) != [word],
+            "The original's words were not copied onto the new screenshot")
+        #expect(model.askedForWords.contains(copy.id), "The new screenshot gets its own words pass")
+        #expect(!model.askedForWords.contains(originalID))
+    }
+
+    @Test func aReopenedEditRestoresTheActiveScreenshot() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-active-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appending(path: "Recents", directoryHint: .isDirectory)
+        let recents = RecentStore(
+            directory: directory, photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+        var doc = ShotDocument(images: [
+            ShotImage(source: try makeSource()), ShotImage(source: try makeSource(width: 30, height: 50)),
+        ])
+        let active = doc.images[1].id
+        doc.activate(active)
+        let saved = try await recents.save(doc, id: nil)
+        #expect(try await recents.load(saved.id).activeImageID == active)
+
+        let encoded = try JSONEncoder().encode(doc.state)
+        let decoded = try JSONDecoder().decode(DocumentState.self, from: encoded)
+        #expect(decoded.activeImageID == active)
+        let object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["activeImageID"] as? String == active.uuidString)
+
+        let url = directory.appending(path: "\(saved.id.uuidString)/document.json")
+        var stored = try JSONDecoder().decode(StoredEdit.self, from: Data(contentsOf: url))
+        stored.state.activeImageID = nil
+        try JSONEncoder().encode(stored).write(to: url)
+        let legacy = try JSONDecoder().decode(DocumentState.self, from: JSONEncoder().encode(stored.state))
+        #expect(legacy.activeImageID == nil, "A payload without the key is the first screenshot")
+        #expect(try await recents.load(saved.id).activeImageID == doc.images[0].id)
+    }
+
+    @Test func twoDeliversLeaveTheSecondImageQueued() throws {
+        let inbox = IncomingImageInbox()
+        let first = try makeSource().cgImage
+        let second = try makeSource(width: 16, height: 16).cgImage
+        inbox.deliver(first)
+        inbox.deliver(second)
+        let taken = try #require(inbox.take())
+        #expect(taken.cgImage === first)
+        #expect(inbox.pending.count == 1)
+        #expect(inbox.next?.cgImage === second)
+    }
+
     @Test func twoSavesAtOnceKeepOneRecent() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
@@ -1130,6 +1265,23 @@ struct EditorModelTests {
         #expect(await previewLongSide(of: model, is: 20), "A move of the drag renders at the cap")
         model.endGesture()
         #expect(await previewLongSide(of: model, is: full), "The full size comes back when the drag ends")
+    }
+
+    /// The shape `RecentStore` writes. The store's own type is private, and this test only clears `activeImageID`.
+    private struct StoredEdit: Codable {
+        var edit: RecentEdit
+        var state: DocumentState
+        var sourceSizes: [PixelSize]
+    }
+
+    private func openedModel(_ result: EditorModel.SwitchResult) -> EditorModel? {
+        if case .opened(let model) = result { model } else { nil }
+    }
+
+    private func markIDs(of image: ShotImage) -> Set<UUID> {
+        Set(
+            image.redactions.map(\.id) + image.strokes.map(\.id) + image.arrows.map(\.id) + image.texts.map(\.id)
+                + image.markOrder)
     }
 
     /// Waits for the render the last change started, then reads the preview's long side. Waiting on the render

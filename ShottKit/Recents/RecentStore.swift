@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 
 struct RecentEdit: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
@@ -17,6 +18,42 @@ actor RecentStore {
         directory: SharedContainer.directory.appending(path: "Recents", directoryHint: .isDirectory))
 
     static let limit = 60
+    /// Posted in this process, and across processes, when a Recent is saved or removed. Home listens and lists again.
+    static let didChange = Notification.Name("oneni.shott.recents-did-change")
+    private static let changeName = "oneni.shott.recents-did-change" as CFString
+    /// How many notes this process is posting. The Darwin echo of its own note is not delivered twice.
+    private static let notingDepth = Mutex(0)
+    nonisolated(unsafe) private static var isWatching = false
+
+    /// Tells the app, including one already on screen, that Recent changed. The share extension and the shortcut save
+    /// in a moment the app may never leave the foreground, so a scene-phase reload would not see the new edit.
+    nonisolated static func noteChange() {
+        notingDepth.withLock { $0 += 1 }
+        defer { notingDepth.withLock { $0 -= 1 } }
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(rawValue: changeName), nil, nil, true)
+        // Home updates its list from this note, so it has to arrive on the main thread. Sync would deadlock when the
+        // main actor is already waiting on this store.
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: RecentStore.didChange, object: nil)
+        }
+    }
+
+    /// The other process's note arrives through Darwin. This process's own note is ignored here: `noteChange` already
+    /// posted `didChange`.
+    nonisolated static func startWatchingOtherProcesses() {
+        guard !isWatching else { return }
+        isWatching = true
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in
+                guard RecentStore.notingDepth.withLock({ $0 == 0 }) else { return }
+                Task { @MainActor in
+                    NotificationCenter.default.post(name: RecentStore.didChange, object: nil)
+                }
+            }, changeName, nil, .deliverImmediately)
+    }
+
     /// Every screenshot is kept as a lossless PNG, up to 36 MP, so sixty edits can fill the disk. Past this many
     /// bytes in all, the oldest edits go.
     static let maxBytes: Int64 = 1_500_000_000
@@ -112,6 +149,7 @@ actor RecentStore {
         removeSources(in: folder, keeping: Set(doc.images.map(\.id)))
 
         trim(keeping: id)
+        Self.noteChange()
         return edit
     }
 
@@ -157,6 +195,7 @@ actor RecentStore {
             throw error
         }
         trim(keeping: copyID)
+        Self.noteChange()
         return stored.edit
     }
 
@@ -216,7 +255,11 @@ actor RecentStore {
             // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
             try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder), keeping: keeping)
         }
-        return ShotDocument(images: images, backdrop: stored.state.backdrop, arrangement: stored.state.arrangement)
+        var document = ShotDocument(
+            images: images, backdrop: stored.state.backdrop, arrangement: stored.state.arrangement)
+        // Missing in an edit saved before the active screenshot was kept, which opens on the first, as it always did.
+        if let active = stored.state.activeImageID { document.activate(active) }
+        return document
     }
 
     private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {
@@ -287,11 +330,13 @@ actor RecentStore {
         let folder = folder(for: id)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         try FileManager.default.removeItem(at: folder)
+        Self.noteChange()
     }
 
     func deleteAll() async throws {
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)
+        Self.noteChange()
     }
 
     private nonisolated func folder(for id: UUID) -> URL {
