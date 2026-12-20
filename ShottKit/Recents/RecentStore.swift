@@ -19,8 +19,10 @@ actor RecentStore {
 
     static let limit = 60
     /// Posted in this process, and across processes, when a Recent is saved or removed. Home listens and lists again.
-    static let didChange = Notification.Name("oneni.shott.recents-did-change")
-    private static let changeName = "oneni.shott.recents-did-change" as CFString
+    private static let changeIdentifier = "oneni.shott.recents-did-change"
+    static let didChange = Notification.Name(changeIdentifier)
+    /// `CFString` is not Sendable, so it is made where it is used instead of kept in a static.
+    private static var changeName: CFString { changeIdentifier as CFString }
     /// How many notes this process is posting. The Darwin echo of its own note is not delivered twice.
     private static let notingDepth = Mutex(0)
     nonisolated(unsafe) private static var isWatching = false
