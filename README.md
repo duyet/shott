@@ -27,12 +27,12 @@ I wanted a quick, private screenshot editor on my iPhone, so I built one. Shott 
 
 ## What it does
 
-- **Open.** Pick a photo, open a file, or paste an image. **Paste** is a wide card at the top of Home only while an image is on the clipboard.
+- **Open.** Pick a photo, open a file, or paste an image. **Paste** sits under Photos and Files, only while the clipboard has an image Shott did not just copy.
 - **Backdrop.** Put the screenshot on a solid color or a gradient. Sliders set the size outside, the inset inside, the shadow, and the corners. More options set the outer corners and the aspect: auto, square, 4:5, 9:16, or 16:9.
 - **Crop.** Drag the crop frame, or lock an aspect. Undo and redo work on every change.
 - **Redact.** New screenshots open with emails, phone and card numbers, codes and keys already blurred; **Find private** in Hide looks again. Drag over anything else to blur, pixelate, black out or erase it, or hide only the text, with a color and strength you pick. Shott applies a redaction when it exports, so the hidden pixels are not in the file.
 - **Draw and Arrow.** Draw with a pen or a see-through marker, or point with an arrow. Lines, arrows and notes can go on the backdrop around the screenshot too.
-- **Text.** Drag over text or a QR code to copy it. Recognition runs on the iPhone.
+- **Text.** Tap Text to add a note and start typing. Hold a word, then tap Copy words, to copy the words around it. A QR code is read only when the hold is on words next to it, or before the screenshot's words have been read. Recognition runs on the iPhone.
 - **Export.** Copy a full-resolution PNG, save it to Photos, or share it.
 - **Recent.** A copied edit stays on Home and reopens with its backdrop.
 - **Share sheet and Shortcuts.** Choose **Edit in Shott** in the share sheet, or add the **Edit in Shott** action to a shortcut.

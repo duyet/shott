@@ -5,7 +5,7 @@ brought to the front (`docs/design/canvas-marks.md`, "Order"), and exported with
 
 ## Now
 
-Where an older section below disagrees, this section wins.
+Where an older section below disagrees, this section wins. Where the Controls section disagrees with `docs/design/one-thumb.md` section 8, that file wins.
 
 - Opening the Text tool adds a note holding the placeholder "Text" at the visible center and starts typing in it at once: the keyboard is up and the placeholder is selected, so typing replaces it. A tap on the image or the backdrop with Text open adds another there.
 - While the words are typed the tools step aside, and the action row and the tray ride above the keyboard, so Copy stays one tap away. The tray's edge has the button that puts the keyboard away (`note.doneTyping`).
@@ -64,29 +64,27 @@ Where an older section below disagrees, this section wins.
   not zoom.
 - The canvas sits above the keyboard, so the fitted picture already shows the note there. Zoomed in, the picture pans
   until the note's box is on screen (centered when it is bigger), and pans back when the typing ends.
-- Under the image (an iPhone upright) a slim card with Done takes the bar's place and rides above the keyboard, and
-  the Text panel's sheet steps aside while the typing lasts, so the picture keeps the room. Beside the image (an iPhone
-  on its side, an iPad) Done sits at the top of the Text panel, which opens if it was closed.
+- While the words are typed the tools step aside, and the action row and the tray ride above the keyboard, so Copy
+  stays one tap away and the picture keeps the room. The tray's edge has the button that puts the keyboard away
+  (`note.doneTyping`). Nothing opens as a sheet.
 - A letter draws the note's layer alone and never renders the whole picture. When the typing ends the preview
   renders once with the note, so what is typed is what Copy exports.
-- Done, a tap away from the note, the keyboard going away, picking anything else, another tool, Undo and Copy all
-  end the typing. Under the image, Done shows the note with its bar, where it is styled.
+- The keyboard button, the keyboard going away, picking anything else, another tool, Undo and Copy all
+  end the typing.
 - Adding a note is one undo step. Editing its words is one more, however many letters. Clearing all the words while
   editing removes the note as that step, so no empty note is left, and Undo brings the words back.
 
 ## Controls
 
-- `NoteBar` floats next to the picked note when no panel is open, placed with the same code as `RedactionBar` and
-  `ArrowBar`, with the same grab handle. It hides while the note moves and while it is typed in, when the typing's Done holds its place.
-- Row one: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit and Delete. Row two: the
-  five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one.
-  Row three: five color dots (coral, yellow, blue, black, white) and a More colors dot that opens `RedactPalette`
-  (#37); a hold on a dot opens it too. Row four: a size slider with a small and a large letter at its ends, for quick
+- `TextPanel` is a dock tray (`ToolTray`), the same kind as Arrow, not a bar floating next to the note and not a sheet. More is at the tray's edge. Beside it: Done typing while the note is typed in, Delete when a note is picked, or Add text when none is.
+- In view: the four styles as "Aa" drawn in that style, the current one filled ink, then Edit, then five color dots
+  (coral, yellow, blue, black, white) and a More colors dot that opens `RedactPalette`
+  (#37). A hold on a dot opens it too.
+- Behind More: the five fonts as "Aa" in each font, then an alignment button that steps left, center, right and shows the current one, then a size slider with a small and a large letter at its ends, for quick
   sizes. A note the handle made bigger than the slider's top shows the slider at its top and keeps its size until the
-  slider is moved.
-- The Text panel is a single-detent sheet on `Theme.page` with the same controls (`NoteStyleOptions`), "Add text",
-  Delete for the picked note and an ink Done.
-- Picking a note lets go of a box or an arrow, and the other way round, so one bar shows at a time.
+  slider is moved. Add text is in that set too.
+- The tray shows the same controls (`NoteStyleOptions`).
+- Picking a note lets go of a box or an arrow, and the other way round, so one mark is picked at a time.
 
 ## Styles
 

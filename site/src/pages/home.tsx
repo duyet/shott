@@ -42,6 +42,7 @@ const features: Feature[] = [
   {
     light: "Several on ", bold: "one backdrop", doodle: "plantFrame", more: "several", ground: "bg-lavender",
     text: "Open one screenshot, then add up to five more. A row, a column, a grid or a cascade, your call. They share one backdrop and copy as one picture.",
+    shots: [{ name: "multi", alt: "Three screenshots in a grid on one gradient backdrop" }],
   },
   {
     light: "Draw ", bold: "on it", doodle: "check", more: "draw", ground: "bg-sky",
@@ -65,17 +66,17 @@ const features: Feature[] = [
   },
   {
     light: "Copy ", bold: "text", doodle: "clipboard", more: "text", ground: "bg-blush",
-    text: "Hold a word in a screenshot and tap Copy words to grab the text around it. QR codes and links are read too, all on your device.",
+    text: "Hold a word in a screenshot and tap Copy words to grab the text around it. A QR code is read only when that hold is on words next to it, or before the screenshot's words have been read. Links are read too, all on your device.",
     shots: [{ name: "text", alt: "Shott after a hold on a message, with a toast saying Copied 2 lines" }],
   },
   {
     light: "Copy in ", bold: "one tap", doodle: "check", ground: "bg-coral-card", more: "export",
-    text: "One tap. Copied. Copy sits in the bottom corner, puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
-    shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the coral Copy button in the bottom corner" }],
+    text: "One tap. Copied. Copy sits in the top bar, puts a full-resolution PNG on the clipboard, keeps the edit in Recent and takes you home.",
+    shots: [{ name: "editor", alt: "A finished screenshot on a gradient backdrop with the Copy button in the top bar" }],
   },
   {
     light: "Back to your ", bold: "recent edits", doodle: "plantFrame", more: "open", ground: "bg-sky",
-    text: "Every edit stays in Recent on Home. In the editor, More then Recent swaps to another edit without leaving.",
+    text: "Every edit stays in Recent on Home. In the editor, the Recent chip in the tray swaps to another edit without leaving.",
     shots: [
       { name: "recent", alt: "Shott Home with a grid of recent edits" },
       { name: "stack", alt: "Recent edits listed under the picture in the editor, in dark mode" },

@@ -13,7 +13,7 @@ Everything is reached with the thumb of the hand that holds the phone, and the p
 
 - The picture has the room. At rest only one row sits under it.
 - Nothing opens as a sheet, in any layout, and nothing floats next to a mark.
-- Copy is always in the same place, one tap away: the bottom right corner. Home's Paste is in that corner too.
+- Copy is the top-bar ink capsule, one tap away. On a phone on its side it is the top of the trailing column. Home's Paste capsule is coral and sits in the bottom right corner.
 
 ## 2. The action row
 
@@ -193,7 +193,7 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 
 | Place | Holds | Notes |
 |---|---|---|
-| Top bar | Back on the left. On the right one coral export capsule: Copy, with a chevron holding Share and Save to Photos. | Every way out is in one place. Copy is one tap; Share and Save are two. |
+| Top bar | Back on the left. On the right one ink export capsule: Copy (`Theme.ink`, words in `Theme.page`), with a chevron holding Share and Save to Photos. | Every way out is in one place. Copy is one tap; Share and Save are two. |
 | Top bar in Crop | Cancel on the left, Done on the right. | They take the place of Back and the export group, so there is one way to leave the mode. |
 | Picture | The canvas, with the output size at its top. | It takes what the bars leave, so it re-fits when the dock changes height. |
 | Action row | Undo and Redo, Tools. | Under the picture, in reach of the thumb. Tools is the only way into the dock. |
@@ -295,7 +295,7 @@ Where an older section above disagrees, this section and section 8 win.
 - A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot on its symbol's corner (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
 - The action row is Undo and Redo, then Tools at the trailing edge. Tools is the one way into the dock, and the dock is an inset: the picture gets shorter from the bottom up when it comes up, and never sits under it.
 - At rest the tray is one row: the hidden chip, the Recent chip when another edit exists, and the backdrops. A tool open shows its two option rows. Recent lists the other Recent edits and swaps the editor to one in place; its chip closes it again. The current edit is kept first.
-- `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the action row is a column at the trailing edge with Copy at the bottom right, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
+- `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the top bar and the action row are a column at the trailing edge with Copy at the top, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
 
 ### Hide
 

@@ -6,7 +6,7 @@ An arrow points at one thing in a screenshot. It is drawn over the redacted pict
 
 ## Now
 
-Where an older section below disagrees, this section wins.
+Where an older section below disagrees, this section wins. Where the Controls section disagrees with `docs/design/one-thumb.md` section 8, that file wins.
 
 - Arrow is its own tool on the dock (`ArrowPanel`), after Draw. With it open a drag on the image or the backdrop draws one. A tap picks an arrow, in Arrow, in Draw or with no tool open, and a drag moves it. Points stay on the canvas (`EditorModel.onCanvas`).
 - The picked arrow shows three handles (`ArrowOverlay`): the ends aim it and the middle bends it.
@@ -40,18 +40,17 @@ Where an older section below disagrees, this section wins.
 
 ## Controls
 
-- `ArrowBar` floats next to the picked arrow when no panel is open. The canvas places it with the same code as
-  `RedactionBar` (above, else below, kept on screen) and it has the same grab handle.
-- Row one: the four styles as small drawings, the current one filled ink, then Delete. Row two: five color dots
+- `ArrowPanel` is a dock tray (`ToolTray`), not a bar floating next to the arrow and not a sheet. More is at the tray's edge. Beside it, Add an arrow places one with no drag when none is picked, and Delete removes the picked arrow.
+- In view: the four styles as small drawings, the current one filled ink, then five color dots
   (coral, yellow, blue, black, white), then a More colors dot (a ring of hues around a plus) that opens
-  `RedactPalette`. A hold on a dot opens it too. Row three: the edge (#37). An "Auto" chip (with "Edge" over it), then
+  `RedactPalette`. A hold on a dot opens it too.
+- Behind More: the edge (#37). An "Auto" chip (with "Edge" over it), then
   four edge dots (white, black, coral, yellow) and More colors. Auto is the old edge, white or ink to contrast with
-  the color. Row four: a width slider with a thin and a thick mark at its ends.
+  the color. Then a width slider with a thin and a thick mark at its ends.
 - Every style draws an edge, so the edge row shows for all four. For Outline the edge color also fills the inside,
   since the light fill is the edge's own fill.
-- Draw's panel in Arrow mode is a single-detent sheet on `Theme.page` with the row of nibs, then the same controls (`ArrowStyleOptions`), an
-  "Add an arrow" button for people who do not drag, Delete for the picked arrow and an ink Done.
-- Picking an arrow lets go of a box and picking a box lets go of an arrow, so one bar shows at a time.
+- The tray shows the same controls (`ArrowStyleOptions`).
+- Picking an arrow lets go of a box and picking a box lets go of an arrow, so one mark is picked at a time.
 
 ## Styles
 
