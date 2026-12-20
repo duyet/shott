@@ -43,49 +43,103 @@ jobs:
           fetch-depth: 25
 
       # CI skips pushes with no Swift change, so the tagged commit may have no run. Use the newest commit
-      # at or before it (20 at most) that has one, wait for it, and upload only when it succeeded.
+      # at or before it (20 at most) that has a full run, wait for it, and upload only when it succeeded.
+      # A slice run (`only=`) skips the device-build step, so it is never green for a tag.
       - name: Require a green CI run on this code
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          device_step="Select newest Xcode for the device build"
+          run_kind() {
+            local id=$1 jobs
+            jobs=$(gh run view "$id" --json jobs) || return 1
+            printf '%s\n' "$jobs" | jq -r --arg step "$device_step" '
+              [.jobs[].steps[]? | select(.name == $step) | (.conclusion // "")] as $c
+              | if ($c | length) == 0 then "unknown"
+                elif ($c | any(. != "skipped")) then "full"
+                else "slice" end'
+          }
+          skip_ids=" "
           run_sha=""
-          for sha in $(git rev-list --max-count=20 "$GITHUB_SHA"); do
-            n=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json databaseId --jq 'length')
-            if [ "$n" -gt 0 ]; then run_sha="$sha"; break; fi
-          done
-          if [ -z "$run_sha" ]; then
-            echo "::error::No ci.yml run on the 20 commits up to $GITHUB_SHA"
-            exit 1
-          fi
-          echo "Checking CI on $run_sha"
-          deadline=$((SECONDS + 6000))
-          reran=""
+          chosen_id=""
           while true; do
-            row=$(gh run list --workflow ci.yml --commit "$run_sha" --limit 1 --json status,conclusion,url,databaseId \
-              --jq '.[0] | "\(.status) \(.conclusion) \(.url) \(.databaseId)"')
-            status=${row%% *}
-            # A newer push cancels the run on main. Run it again once, so the tagged code itself is checked.
-            conclusion=$(echo "$row" | cut -d' ' -f2)
-            if [ "$status" = "completed" ] && [ "$conclusion" = "cancelled" ] && [ -z "$reran" ]; then
-              gh run rerun "$(echo "$row" | cut -d' ' -f4)"
-              reran=1
-              sleep 30
-              continue
-            fi
-            if [ "$status" = "completed" ]; then break; fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::CI on $run_sha was still $status after 100 minutes"
+            run_sha=""
+            chosen_id=""
+            for sha in $(git rev-list --max-count=20 "$GITHUB_SHA"); do
+              n=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json databaseId --jq 'length')
+              if [ "$sha" = "$GITHUB_SHA" ] && [ "$n" -eq 0 ]; then
+                # The run for a freshly pushed tag may still be created. Wait about 3 minutes before walking back.
+                for _ in 1 2 3 4 5 6; do
+                  sleep 30
+                  n=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json databaseId --jq 'length')
+                  if [ "$n" -gt 0 ]; then break; fi
+                done
+              fi
+              if [ "$n" -eq 0 ]; then continue; fi
+              runs=$(gh run list --workflow ci.yml --commit "$sha" --limit 20 --json databaseId --jq '.[].databaseId')
+              for id in $runs; do
+                case "$skip_ids" in *" $id "*) continue ;; esac
+                kind=$(run_kind "$id") || { echo "::error::gh run view $id failed"; exit 1; }
+                if [ "$kind" = "slice" ]; then continue; fi
+                if [ "$kind" = "unknown" ]; then
+                  echo "::error::Cannot tell if CI run $id is full or a slice: no step named '$device_step'"
+                  gh run view "$id" --json jobs
+                  exit 1
+                fi
+                run_sha="$sha"
+                chosen_id="$id"
+                break
+              done
+              if [ -n "$chosen_id" ]; then break; fi
+            done
+            if [ -z "$chosen_id" ]; then
+              echo "::error::No full ci.yml run on the 20 commits up to $GITHUB_SHA"
               exit 1
             fi
-            sleep 60
+            echo "Checking full CI run $chosen_id on $run_sha"
+            deadline=$((SECONDS + 6000))
+            reran=""
+            is_slice=""
+            while true; do
+              row=$(gh run view "$chosen_id" --json status,conclusion,url,databaseId \
+                | jq -r '"\(.status) \(.conclusion) \(.url) \(.databaseId)"')
+              status=${row%% *}
+              conclusion=$(echo "$row" | cut -d' ' -f2)
+              if [ "$status" = "completed" ]; then
+                kind=$(run_kind "$chosen_id") || { echo "::error::gh run view $chosen_id failed"; exit 1; }
+                if [ "$kind" = "slice" ]; then is_slice=1; break; fi
+                if [ "$kind" = "unknown" ]; then
+                  echo "::error::Cannot tell if CI run $chosen_id is full or a slice: no step named '$device_step'"
+                  gh run view "$chosen_id" --json jobs
+                  exit 1
+                fi
+                # A newer push cancels the run on main. Run it again once, so the tagged code itself is checked.
+                if [ "$conclusion" = "cancelled" ] && [ -z "$reran" ]; then
+                  gh run rerun "$chosen_id"
+                  reran=1
+                  sleep 30
+                  continue
+                fi
+                break
+              fi
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::CI run $chosen_id on $run_sha was still $status after 100 minutes"
+                exit 1
+              fi
+              sleep 60
+            done
+            if [ -n "$is_slice" ]; then
+              skip_ids="$skip_ids$chosen_id "
+              continue
+            fi
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::CI run $chosen_id on $run_sha ended $conclusion: $row"
+              exit 1
+            fi
+            echo "CI passed on $run_sha"
+            break
           done
-          conclusion=$(echo "$row" | cut -d' ' -f2)
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::CI on $run_sha ended $conclusion: $row"
-            exit 1
-          fi
-          echo "CI passed on $run_sha"
 
   testflight:
     needs: gate
