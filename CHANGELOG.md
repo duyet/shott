@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.41](https://github.com/duyet/shott/compare/v0.1.40...v0.1.41) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** mask dotted phone numbers and refuse App Store submit ([6b5a456](https://github.com/duyet/shott/commit/6b5a4561cf3932e02661ba96cfe96eda2ccd8196))
+* **editor:** keep a shortcut edit in Recent ([b39175e](https://github.com/duyet/shott/commit/b39175e2363e88598c667ea4707689e0ed4bdc21))
+* **editor:** keep edits through leaving, sharing, and reopening ([8404677](https://github.com/duyet/shott/commit/8404677a38d820aec021db91d7fcac81d6a28408))
+* **editor:** match mark hits to the drawn ink ([15a3b6f](https://github.com/duyet/shott/commit/15a3b6f19513fc5d44db006335d16894b4553211))
+* **recents:** keep the Darwin note name Sendable ([c225366](https://github.com/duyet/shott/commit/c2253661ecf5d82f8e5d77ae67d1dbc9053c9c73))
+
 ## [0.1.40](https://github.com/duyet/shott/compare/v0.1.39...v0.1.40) (2026-12-17)
 
 
