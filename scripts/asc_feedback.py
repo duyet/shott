@@ -8,6 +8,7 @@ this repo is public, and Actions logs and artifacts would publish it.
 Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64, as for asc_metadata.py.
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_feedback.py
       ... python scripts/asc_feedback.py --issues   (CI: one GitHub issue per new submission)
+      ... python scripts/asc_feedback.py --self-check   (mask only; no App Store Connect)
 
 --issues opens an issue labelled testflight-feedback for each submission that has none yet. The repo is
 public, so an issue carries only the comment (emails and phone numbers masked), build, device and OS. The
@@ -20,13 +21,47 @@ import sys
 import urllib.request
 from pathlib import Path
 
+# Email, or a phone. A phone is a 10-digit North American grouping (optional leading
+# +1, separators dot, dash or space), a leading + with those separators, or a run of
+# digits with spaces, parentheses and dashes. Dots are not enough on their own, so a
+# short version such as 0.1.40 stays visible.
+PRIVATE = re.compile(
+    r"[\w.+-]+@[\w-]+(\.[\w-]+)+"
+    r"|(?<!\d)(?:\+1[\s.]?)?(?:\(\d{3}\)|\d{3})[\s.\-]\d{3}[\s.\-]\d{4}(?!\d)"
+    r"|\+\d[\d ().-]{7,}\d"
+    r"|\+?\d[\d ()-]{7,}\d"
+)
+
+
+def self_check():
+    """Checks the mask. Does not call App Store Connect or print a sample."""
+    hidden = (
+        "555.123.4567",
+        "555-123-4567",
+        "555 123 4567",
+        "+1 (555) 123.4567",
+        "+1.555.123.4567",
+        "user@example.com",
+    )
+    visible = ("0.1.40", "v0.1.36", "2026")
+    ok = all(PRIVATE.sub("[hidden]", sample) == "[hidden]" for sample in hidden)
+    ok = ok and all(PRIVATE.sub("[hidden]", sample) == sample for sample in visible)
+    mixed = PRIVATE.sub("[hidden]", "0.1.40 555.123.4567 v0.1.36 2026")
+    ok = ok and mixed == "0.1.40 [hidden] v0.1.36 2026"
+    print("pass" if ok else "fail")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__" and "--self-check" in sys.argv[1:]:
+    sys.exit(self_check())
+
+# Imported after --self-check: asc_metadata reads the App Store Connect key at import.
 import asc_metadata as m
 
 OUT = Path(__file__).resolve().parent.parent / "feedback"
 SKIP = {"email"}
 LABEL = "testflight-feedback"
 TESTFLIGHT = f"https://appstoreconnect.apple.com/apps/{m.APP}/testflight/screenshots"
-PRIVATE = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+|\+?\d[\d ()-]{7,}\d")
 
 
 def gh(*args):
