@@ -75,6 +75,25 @@ struct RecentStoreTests {
         #expect(try await appStore.load(saved.id).state == doc.state)
     }
 
+    /// Home is often already on screen when the share extension or the shortcut saves. It only hears about that edit
+    /// through this note.
+    @Test func savingTellsTheAppARecentChanged() async throws {
+        let (store, directory) = makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let noted = Mutex(false)
+        let token = NotificationCenter.default.addObserver(
+            forName: RecentStore.didChange, object: nil, queue: nil
+        ) { _ in
+            noted.withLock { $0 = true }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        _ = try await store.save(edited(), id: nil)
+        for _ in 0..<100 where !noted.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(noted.withLock { $0 })
+    }
+
     @Test func updateKeepsIDAndBumpsUpdatedAt() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }

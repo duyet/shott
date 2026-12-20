@@ -1031,6 +1031,24 @@ struct EditorModelTests {
         #expect(kept.activeImage.redactions.count == 1)
     }
 
+    /// Back from the share extension or the shortcut, before the user has changed anything, used to see no undo step
+    /// and leave nothing in Recent. The details Vision was about to hide are the edit.
+    @Test func leavingWhilePrivateDetailsAreBeingReadKeepsThem() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let recents = makeRecents()
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: recents)
+        let scan = Task { await model.hidePrivateDetails() }
+        for _ in 0..<100_000 where !model.isScanning { await Task.yield() }
+        #expect(model.isScanning)
+        #expect(!model.canUndo)
+
+        #expect(await model.keepEdits())
+        #expect(await scan.value == 1)
+        let kept = try await recents.load(try #require(model.recentID))
+        #expect(kept.activeImage.redactions.count == 1)
+    }
+
     @Test func twoSavesAtOnceKeepOneRecent() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)

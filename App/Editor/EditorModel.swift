@@ -2427,15 +2427,14 @@ final class EditorModel {
 
     /// Keeps the edit in Recent when it has changes. Every way out of the editor calls this (Back, Copy, the app
     /// going to the background, another image taking the editor's place), so leaving never loses work. An untouched
-    /// screenshot leaves nothing behind. False when the edit could not be written.
+    /// screenshot leaves nothing behind. A look for private details, or a box still being placed, counts as a change
+    /// once it lands: Back from the share extension or the shortcut used to return before that and keep nothing.
+    /// False when the edit could not be written.
     @discardableResult
     func keepEdits() async -> Bool {
         finishEditingText()
-        guard canUndo || isPlacing else { return true }
-        if !canUndo {
-            await settle()
-            guard canUndo else { return true }
-        }
+        if !canUndo { await settle() }
+        guard canUndo else { return true }
         return await saveToRecents()
     }
 
@@ -2443,7 +2442,7 @@ final class EditorModel {
     /// seconds after it leaves the screen, and a save cut short there leaves a Recent with no document.
     func keepEditsBeforeSuspension() {
         finishEditingText()
-        guard canUndo || isPlacing else { return }
+        guard canUndo || isPlacing || hasPendingScans else { return }
         let save = Task { await keepEdits() }
         // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.
         let wait: @Sendable (Bool) -> Void = { expired in
@@ -2468,7 +2467,8 @@ final class EditorModel {
     var hasOtherRecentEdits: Bool { recentEdits.contains { $0.id != recentID } }
 
     func switched(to id: UUID) async -> EditorModel? {
-        if canUndo || isPlacing { await keepEdits() }
+        // A scan still running is part of this edit. Skipping it used to drop the boxes it was about to add.
+        await keepEdits()
         let keeping = Self.defaultPhotoIDs(in: defaults)
         // The share extension is ended by iOS at about 120 MB, so it opens another Recent at its own budget.
         let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount

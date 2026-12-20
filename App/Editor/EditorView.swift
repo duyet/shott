@@ -735,6 +735,9 @@ struct EditorView: View {
         // The stack button can swap `model` while this waits. The copy stays with the edit it started with.
         let model = model
         Task {
+            // Before the full-size render. In the share extension that render can end the process, and the edit
+            // would never reach Recent.
+            let kept = await model.saveToRecents()
             let png: Data
             do {
                 png = try await model.exportPNG()
@@ -753,7 +756,6 @@ struct EditorView: View {
             withAnimation(.snappy) { didCopy = true }
             AccessibilityNotification.Announcement("Copied").post()
             let shown = ContinuousClock.now
-            let kept = await model.saveToRecents()
             let defaults = SharedContainer.defaults
             var staysOpen = EditorModel.copyKeepsEditing(in: defaults)
             if !kept {
@@ -788,6 +790,8 @@ struct EditorView: View {
         isSaving = true
         let model = model
         Task {
+            // Before the full-size render, so a share extension ended during the export still leaves the edit.
+            let kept = await model.saveToRecents()
             let png: Data
             do {
                 png = try await model.exportPNG()
@@ -797,12 +801,19 @@ struct EditorView: View {
                 return
             }
             let result = await PhotoLibrary.add(png)
-            if result == .saved { await model.saveToRecents() }
             isSaving = false
             if didSave(result, failureMessage: "Couldn't save. Try again.") {
                 successCount += 1
                 model.trackExport(.save)
-                show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
+                if kept {
+                    show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
+                } else {
+                    failureCount += 1
+                    show(
+                        Toast(
+                            message: "Saved to Photos, but couldn't keep this edit.",
+                            symbol: "exclamationmark.triangle.fill"))
+                }
             }
         }
     }

@@ -57,6 +57,7 @@ final class HomeModel {
     }
 
     @ObservationIgnored private var didCheckFixture = false
+    @ObservationIgnored private var reloadGeneration = 0
     @ObservationIgnored private let store: RecentStore
     @ObservationIgnored private let analytics: Analytics
 
@@ -102,6 +103,13 @@ final class HomeModel {
         analytics.track(.editorOpened(origin))
     }
 
+    /// The shortcut can arrive while another edit is open. That edit is kept first, so it is on the Recent row.
+    func openFromShortcut(_ source: SourceImage) async {
+        if let current = opened?.model { await current.keepEdits() }
+        open([source], from: .shortcut)
+        await reloadRecents()
+    }
+
     func openFile(_ result: Result<URL, any Error>) {
         guard let url = try? result.get() else {
             analytics.track(.openFailed(.files))
@@ -125,7 +133,12 @@ final class HomeModel {
     private var keptPhotos: Set<String> { EditorModel.defaultPhotoIDs(in: SharedContainer.defaults) }
 
     func reloadRecents() async {
-        recents = await store.list()
+        reloadGeneration += 1
+        let generation = reloadGeneration
+        let listed = await store.list()
+        // A list started before a save finished must not paint over the one that saw it.
+        guard generation == reloadGeneration else { return }
+        recents = listed
     }
 
     func open(_ recent: RecentEdit) {
@@ -272,8 +285,13 @@ struct HomeView: View {
                 // The share extension may have kept an edit while the app was in the background.
                 Task { await model.reloadRecents() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: RecentStore.didChange)) { _ in
+                // Also when the app never left the foreground: an iPad beside Photos, or a shortcut just saved.
+                Task { @MainActor in await model.reloadRecents() }
+            }
             .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
-                if hasPending, let source = inbox.take() { model.open([source], from: .shortcut) }
+                guard hasPending, let source = inbox.take() else { return }
+                Task { await model.openFromShortcut(source) }
             }
             .preferredColorScheme(Self.requestedColorScheme)
     }
