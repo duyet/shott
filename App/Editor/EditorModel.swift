@@ -326,6 +326,8 @@ final class EditorModel {
     @ObservationIgnored private var isAutomatic = false
     /// Every word the look at a screenshot found, in the frame it had then, for a tap on a word. In memory only.
     private var foundWords: [UUID: (boxes: [PixelRect], size: PixelSize, quarters: Int)] = [:]
+    /// Screenshots a words pass has started for. The pass may find nothing. In memory only, and not a view update.
+    @ObservationIgnored private(set) var askedForWords: Set<UUID> = []
     /// What the last tap on bare picture did, and when. A double tap zooms and a two-finger tap undoes, and each
     /// starts as a tap: they take back what that tap did.
     @ObservationIgnored private var lastTap: (effect: TapEffect, at: ContinuousClock.Instant)?
@@ -520,8 +522,7 @@ final class EditorModel {
         apply { doc in
             for image in added { doc.insert(image) }
         }
-        guard Self.shouldAutoHide(in: defaults) else { return }
-        await hidePrivateDetails(inEach: added.map(\.id))
+        await scanJoined(added.map(\.id))
     }
 
     /// Puts another picture in the place of a screenshot. Its boxes, marks and crop belonged to the old picture, so
@@ -536,15 +537,26 @@ final class EditorModel {
         endGesture()
         selection = nil
         apply { $0.replace(id, with: image) }
-        if Self.shouldAutoHide(in: defaults) { await hidePrivateDetails(in: image.id) }
+        await scanJoined([image.id])
     }
 
-    func duplicateImage(_ id: UUID) {
+    func duplicateImage(_ id: UUID) async {
         guard document.canAddImage, let index = document.images.firstIndex(where: { $0.id == id }) else { return }
         endGesture()
         selection = nil
         let copy = document.images[index].duplicated()
         apply { $0.insert(copy, at: index + 1) }
+        await scanJoined([copy.id])
+    }
+
+    /// A screenshot that joined after open gets the same look a new edit does: private details when that is on, then
+    /// the words pass for any of these that still has none. The words are what a tap hides, and they are not copied
+    /// from another screenshot.
+    private func scanJoined(_ imageIDs: [UUID]) async {
+        let ids = imageIDs.filter { id in document.images.contains { $0.id == id } }
+        guard !ids.isEmpty else { return }
+        if Self.shouldAutoHide(in: defaults) { await hidePrivateDetails(inEach: ids) }
+        await readWords(in: ids)
     }
 
     func removeImage(_ id: UUID) {
@@ -1073,7 +1085,15 @@ final class EditorModel {
     /// Reads the words of each screenshot that no look has read yet, and hides nothing. A reopened edit, or a new one
     /// with auto-hide off, gets its words for taps this way. One Vision pass a screenshot, one at a time.
     func readWords() async {
-        for shot in document.images where foundWords[shot.id] == nil {
+        await readWords(in: document.images.map(\.id))
+    }
+
+    /// Reads the words of these screenshots when no look has read them yet. A screenshot added, replaced or duplicated
+    /// after open asks for its own pass, and nothing is copied from the one it came from.
+    func readWords(in imageIDs: [UUID]) async {
+        for id in imageIDs {
+            guard foundWords[id] == nil, let shot = document.images.first(where: { $0.id == id }) else { continue }
+            askedForWords.insert(id)
             let cache = renderCache
             let turned = await Task.detached(priority: .utility) { cache.orientedImage(of: shot) }.value
             guard let turned, let scan = try? await TextFinder.scan(in: turned) else { continue }
@@ -1255,6 +1275,23 @@ final class EditorModel {
             doc.activeImage.texts = doc.activeImage.texts.map { Orientation.rotateCW($0, in: size) }
             doc.activeImage.quarters = (Orientation.normalized(doc.activeImage.quarters) + 1) % 4
         }
+    }
+
+    /// The edit could not be written. The editor says so and stays, as Back does.
+    func noteCouldNotKeep() {
+        notice = EditorNotice(message: "Couldn't keep this edit. Tap back again to leave without it.")
+    }
+
+    /// Share asked to keep the edit and the write failed, so nothing is handed to the share sheet.
+    func noteShareNotKept() {
+        notice = EditorNotice(message: "Couldn't keep this edit, so nothing was shared.")
+    }
+
+    /// The share file could not be rendered. The Recent from the keep that already finished stays.
+    func noteShareFailed(_ error: Error) {
+        let cause = error as? ExportError ?? ExportError(error)
+        analytics.track(.exportFailed(.share, reason: cause == .redactionFailed ? .redaction : .render))
+        notice = EditorNotice(message: cause.message)
     }
 
     func trackExport(_ method: ExportMethod) {
@@ -2427,12 +2464,15 @@ final class EditorModel {
 
     /// Keeps the edit in Recent when it has changes. Every way out of the editor calls this (Back, Copy, the app
     /// going to the background, another image taking the editor's place), so leaving never loses work. An untouched
-    /// screenshot leaves nothing behind. A look for private details, or a box still being placed, counts as a change
-    /// once it lands: Back from the share extension or the shortcut used to return before that and keep nothing.
-    /// False when the edit could not be written.
+    /// screenshot leaves nothing behind. A color still settling, or a drag still open, is committed first, so it counts.
+    /// A look for private details, or a box still being placed, counts as a change once it lands: Back from the share
+    /// extension or the shortcut used to return before that and keep nothing. False when the edit could not be written.
     @discardableResult
     func keepEdits() async -> Bool {
         finishEditingText()
+        // A draft is not a step until the gesture ends. Committing it here does not touch a scan that is still running.
+        endGesture()
+        guard canUndo || isPlacing || hasPendingScans else { return true }
         if !canUndo { await settle() }
         guard canUndo else { return true }
         return await saveToRecents()
@@ -2442,11 +2482,16 @@ final class EditorModel {
     /// seconds after it leaves the screen, and a save cut short there leaves a Recent with no document.
     func keepEditsBeforeSuspension() {
         finishEditingText()
+        endGesture()
         guard canUndo || isPlacing || hasPendingScans else { return }
         let save = Task { await keepEdits() }
         // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.
         let wait: @Sendable (Bool) -> Void = { expired in
-            guard !expired else { return }
+            // The time is up. Stop waiting. A write that already finished stays; cancelling does not delete its folder.
+            guard !expired else {
+                save.cancel()
+                return
+            }
             let done = DispatchSemaphore(value: 0)
             Task {
                 _ = await save.value
@@ -2466,17 +2511,25 @@ final class EditorModel {
 
     var hasOtherRecentEdits: Bool { recentEdits.contains { $0.id != recentID } }
 
-    func switched(to id: UUID) async -> EditorModel? {
+    /// What opening another Recent did. A keep that fails leaves this editor where it is.
+    enum SwitchResult {
+        case opened(EditorModel)
+        case notKept
+        case missing
+    }
+
+    func switched(to id: UUID) async -> SwitchResult {
         // A scan still running is part of this edit. Skipping it used to drop the boxes it was about to add.
-        await keepEdits()
+        guard await keepEdits() else { return .notKept }
         let keeping = Self.defaultPhotoIDs(in: defaults)
         // The share extension is ended by iOS at about 120 MB, so it opens another Recent at its own budget.
         let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount
         guard id != recentID, let document = try? await recents.load(id, keeping: keeping, pixelBudget: pixelBudget)
-        else { return nil }
-        return EditorModel(
-            document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel, recents: recents,
-            analytics: analytics)
+        else { return .missing }
+        return .opened(
+            EditorModel(
+                document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel,
+                recents: recents, analytics: analytics))
     }
 
     /// What the preview renders, and the held lift whose mark it leaves out. While cropping, the canvas shows the

@@ -58,6 +58,7 @@ final class HomeModel {
 
     @ObservationIgnored private var didCheckFixture = false
     @ObservationIgnored private var reloadGeneration = 0
+    @ObservationIgnored private var isOpeningShortcut = false
     @ObservationIgnored private let store: RecentStore
     @ObservationIgnored private let analytics: Analytics
 
@@ -104,10 +105,27 @@ final class HomeModel {
     }
 
     /// The shortcut can arrive while another edit is open. That edit is kept first, so it is on the Recent row.
-    func openFromShortcut(_ source: SourceImage) async {
-        if let current = opened?.model { await current.keepEdits() }
+    /// False when it could not be kept: the shortcut image stays queued and this editor stays.
+    @discardableResult
+    func openFromShortcut(_ source: SourceImage) async -> Bool {
+        if let current = opened?.model, await current.keepEdits() == false {
+            current.noteCouldNotKeep()
+            return false
+        }
         open([source], from: .shortcut)
         await reloadRecents()
+        return true
+    }
+
+    /// Opens each shortcut image in turn. A keep that fails stops here and leaves the rest queued.
+    func openPendingShortcuts(in inbox: IncomingImageInbox) async {
+        guard !isOpeningShortcut else { return }
+        isOpeningShortcut = true
+        defer { isOpeningShortcut = false }
+        while let source = inbox.next {
+            guard await openFromShortcut(source) else { return }
+            _ = inbox.take()
+        }
     }
 
     func openFile(_ result: Result<URL, any Error>) {
@@ -289,9 +307,9 @@ struct HomeView: View {
                 // Also when the app never left the foreground: an iPad beside Photos, or a shortcut just saved.
                 Task { @MainActor in await model.reloadRecents() }
             }
-            .onChange(of: inbox.pending != nil, initial: true) { _, hasPending in
-                guard hasPending, let source = inbox.take() else { return }
-                Task { await model.openFromShortcut(source) }
+            .onChange(of: inbox.pending.count, initial: true) { _, count in
+                guard count > 0 else { return }
+                Task { await model.openPendingShortcuts(in: inbox) }
             }
             .preferredColorScheme(Self.requestedColorScheme)
     }
@@ -349,10 +367,13 @@ struct HomeView: View {
         }
     }
 
-    /// Recent is read before the editor goes away, so Home is already up to date when it shows.
+    /// Recent is read before the editor goes away, so Home is already up to date when it shows. A shortcut that opened
+    /// another edit while this was waiting keeps that editor: only the one that asked to close is cleared.
     private func closeEditor() {
+        let closingID = model.opened?.id
         Task {
             await model.reloadRecents()
+            guard model.opened?.id == closingID else { return }
             model.opened = nil
         }
     }

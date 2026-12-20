@@ -255,7 +255,11 @@ actor RecentStore {
             // The photo may have left the backdrop store since. A missing copy renders the default backdrop.
             try? photos.restore(id: photoID, contentsOf: backdropPhotoURL(photoID, in: folder), keeping: keeping)
         }
-        return ShotDocument(images: images, backdrop: stored.state.backdrop, arrangement: stored.state.arrangement)
+        var document = ShotDocument(
+            images: images, backdrop: stored.state.backdrop, arrangement: stored.state.arrangement)
+        // Missing in an edit saved before the active screenshot was kept, which opens on the first, as it always did.
+        if let active = stored.state.activeImageID { document.activate(active) }
+        return document
     }
 
     private static func pixelSize(ofImageAt url: URL) throws -> PixelSize {

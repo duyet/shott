@@ -74,8 +74,19 @@ struct MarkOrderTests {
         var image = self.image()
         image.bringToFront(arrow.id)
         let copy = image.duplicated()
-        #expect(copy.marks.map(\.id) == image.marks.map(\.id))
+        #expect(copy.marks.map(Self.markShape) == image.marks.map(Self.markShape), "The stack is the same")
+        #expect(Set(copy.marks.map(\.id)).isDisjoint(with: Set(image.marks.map(\.id))), "The marks are not shared")
+        #expect(copy.markOrder == copy.marks.map(\.id))
         #expect(ShotImage(source: image.source, state: image.state).marks.map(\.id) == image.marks.map(\.id))
+    }
+
+    /// Enough to tell two marks apart without their ids, so a duplicate can keep the order under new ones.
+    private static func markShape(_ mark: Mark) -> String {
+        switch mark {
+        case .stroke(let stroke): "\(stroke.kind) \(stroke.points)"
+        case .arrow(let arrow): "\(arrow.start) \(arrow.end)"
+        case .note(let note): note.string
+        }
     }
 
     /// An edit saved before marks could be reordered has no `markOrder` and opens in the old order.

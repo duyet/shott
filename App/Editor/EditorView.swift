@@ -571,23 +571,27 @@ struct EditorView: View {
         }
     }
 
-    /// Share settles the edit before it renders, and stays off while the look for private details runs or a box is
-    /// being placed, since the edit does not have them hidden yet. Copy and Save wait inside `exportPNG`.
+    /// Share writes Recent before it renders, and stays off while the look for private details runs, a box is being
+    /// placed, or a mark is lifted. The preview while a mark is lifted leaves that mark out, so it is not the picture
+    /// Share would send. Copy and Save wait inside their own save and `exportPNG`.
     private var shareLink: some View {
         let shot = ShotPNG(
-            settledDocument: { [model] in await model.settledDocument() },
+            save: { [model] in await model.saveToRecents() },
+            document: { [model] in model.document },
             render: { [model] document in try await model.pngData(of: document) },
-            onExport: { [model] in model.trackExport(.share) })
+            onExport: { [model] in model.trackExport(.share) },
+            onKeepFailed: { [model] in model.noteShareNotKept() },
+            onRenderFailed: { [model] error in model.noteShareFailed(error) })
         return ShareLink(item: shot, preview: sharePreview) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
         .buttonStyle(IconButtonStyle(ground: .clear))
-        .disabled(model.isScanning || model.hasPendingScans || model.isPlacing)
+        .disabled(model.isScanning || model.hasPendingScans || model.isPlacing || model.lift != nil)
         .accessibilityIdentifier("export.share")
     }
 
     private var sharePreview: SharePreview<Image, Never> {
-        if let preview = model.preview {
+        if model.lift == nil, let preview = model.preview {
             SharePreview("Screenshot", image: Image(decorative: preview, scale: 1))
         } else {
             SharePreview("Screenshot", image: Image(systemName: "photo"))
@@ -622,13 +626,20 @@ struct EditorView: View {
         isSwitching = true
         Task {
             defer { isSwitching = false }
-            if let next = await model.switched(to: edit.id) {
+            switch await model.switched(to: edit.id) {
+            case .opened(let next):
                 model.trackClosed()
                 Analytics.shared.track(.editorOpened(.recent))
                 // The dock was up to show Recent, and stays up on the edit that opens in place.
                 next.showsDock = true
                 model = next
-            } else {
+            case .notKept:
+                failureCount += 1
+                show(
+                    Toast(
+                        message: "Couldn't keep this edit, so it stays open.",
+                        symbol: "exclamationmark.triangle.fill"))
+            case .missing:
                 failureCount += 1
                 show(Toast(message: "This edit couldn't be opened.", symbol: "exclamationmark.triangle.fill"))
             }

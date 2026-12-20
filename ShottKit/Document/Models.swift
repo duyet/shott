@@ -477,14 +477,20 @@ struct DocumentState: Codable, Equatable, Sendable {
     var images: [ImageState]
     var backdrop: Backdrop?
     var arrangement: Arrangement
+    /// The screenshot the tools were on. An edit saved before this was kept omits it and opens on the first screenshot.
+    var activeImageID: UUID?
 
-    init(images: [ImageState], backdrop: Backdrop?, arrangement: Arrangement = Arrangement()) {
+    init(
+        images: [ImageState], backdrop: Backdrop?, arrangement: Arrangement = Arrangement(),
+        activeImageID: UUID? = nil
+    ) {
         self.images = images
         self.backdrop = backdrop
         self.arrangement = arrangement
+        self.activeImageID = activeImageID
     }
 
-    private enum CodingKeys: String, CodingKey { case images, backdrop, arrangement }
+    private enum CodingKeys: String, CodingKey { case images, backdrop, arrangement, activeImageID }
 
     /// An edit saved before an edit could hold several screenshots keeps its one screenshot's fields at the top.
     init(from decoder: any Decoder) throws {
@@ -500,6 +506,7 @@ struct DocumentState: Codable, Equatable, Sendable {
         }
         backdrop = try c.decodeIfPresent(Backdrop.self, forKey: .backdrop)
         arrangement = try c.decodeIfPresent(Arrangement.self, forKey: .arrangement) ?? Arrangement()
+        activeImageID = try c.decodeIfPresent(UUID.self, forKey: .activeImageID)
     }
 }
 
@@ -553,10 +560,37 @@ struct ShotImage: Identifiable, Equatable, Sendable {
         self.markOrder = state.markOrder
     }
 
-    /// The same screenshot with every edit on it, under a new id. The pixels are shared, never copied.
+    /// The same screenshot with every edit on it, under a new id. Its boxes, lines, arrows and notes get new ids too,
+    /// so the copy is not the same mark. The pixels are shared, never copied.
     func duplicated() -> ShotImage {
         var copy = state
         copy.id = UUID()
+        var ids: [UUID: UUID] = [:]
+        func fresh(_ id: UUID) -> UUID {
+            if let made = ids[id] { return made }
+            let made = UUID()
+            ids[id] = made
+            return made
+        }
+        copy.redactions = copy.redactions.map { old in
+            Redaction(
+                id: fresh(old.id), rect: old.rect, style: old.style, target: old.target, tint: old.tint,
+                strength: old.strength, drawn: old.drawn)
+        }
+        copy.strokes = copy.strokes.map { old in
+            Stroke(id: fresh(old.id), kind: old.kind, points: old.points, width: old.width, tint: old.tint)
+        }
+        copy.arrows = copy.arrows.map { old in
+            Arrow(
+                id: fresh(old.id), start: old.start, control: old.control, end: old.end, style: old.style,
+                width: old.width, tint: old.tint, edge: old.edge)
+        }
+        copy.texts = copy.texts.map { old in
+            TextNote(
+                id: fresh(old.id), string: old.string, center: old.center, size: old.size, rotation: old.rotation,
+                style: old.style, font: old.font, align: old.align, tint: old.tint)
+        }
+        copy.markOrder = copy.markOrder.map(fresh)
         return ShotImage(source: source, state: copy)
     }
 
@@ -659,7 +693,8 @@ struct ShotDocument: Equatable, Sendable {
     }
 
     var state: DocumentState {
-        DocumentState(images: images.map(\.state), backdrop: backdrop, arrangement: arrangement)
+        DocumentState(
+            images: images.map(\.state), backdrop: backdrop, arrangement: arrangement, activeImageID: activeImageID)
     }
 
     private var activeIndex: Int { images.firstIndex { $0.id == activeImageID } ?? 0 }
