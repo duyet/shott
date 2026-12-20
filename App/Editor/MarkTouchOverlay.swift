@@ -1,28 +1,33 @@
 import SwiftUI
 
 /// Where a finger touches a line, an arrow or a note on screen: the line widened to `EditorModel.lineReach` points each
-/// side, an arrow as wide as its head, and a note's turned box with a `noteReach` margin. `MarkTouchOverlay` and the
-/// tools' overlays take touches with these, so they agree.
+/// side, an arrow as wide as its head or the line reach, and a note's turned box with a `noteReach` margin.
+/// `MarkTouchOverlay` and the tools' overlays take touches with these, using `MarkHit`'s width rules so they agree.
 struct MarkTouchShape {
     let mapping: ImageMapping
     let zoom: CGFloat
     let shortSide: Double
+
+    /// How many image pixels one point on screen spans at this mapping and zoom.
+    var pixelsPerPoint: Double { Double(1 / zoom / max(mapping.scale, 0.0001)) }
 
     func path(_ mark: Mark) -> Path {
         let scale = mapping.scale
         switch mark {
         case .stroke(let stroke):
             let line = Path(StrokeGeometry.path(stroke.points.map { mapping.display($0.cgPoint) }))
-            let width = StrokeGeometry.lineWidth(stroke.kind, width: stroke.width, shortSide: shortSide)
-            return widened(line, to: CGFloat(width) * scale)
+            let reach = Double(EditorModel.lineReach) * pixelsPerPoint
+            let width = CGFloat(MarkHit.strokeTouchWidth(stroke, shortSide: shortSide, reach: reach)) * scale
+            return line.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         case .arrow(let arrow):
             var line = Path()
             let curve = ArrowGeometry.Curve(
                 start: mapping.display(arrow.start.cgPoint), through: mapping.display(arrow.control.cgPoint),
                 end: mapping.display(arrow.end.cgPoint))
-            line.addLines(curve.samples(24))
-            let width = CGFloat(ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide)) * scale
-            return widened(line, to: width * 2 * ArrowGeometry.headHalfWidth)
+            line.addLines(curve.samples())
+            let reach = Double(EditorModel.lineReach) * pixelsPerPoint
+            let width = CGFloat(MarkHit.arrowTouchWidth(arrow, shortSide: shortSide, reach: reach)) * scale
+            return line.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         case .note(let note):
             let margin = EditorModel.noteReach / zoom / max(scale, 0.0001)
             var box = Path()
@@ -30,11 +35,6 @@ struct MarkTouchShape {
             box.closeSubpath()
             return box
         }
-    }
-
-    private func widened(_ line: Path, to width: CGFloat) -> Path {
-        let band = max(width, 2 * EditorModel.lineReach / zoom)
-        return line.strokedPath(StrokeStyle(lineWidth: band, lineCap: .round, lineJoin: .round))
     }
 }
 
@@ -173,12 +173,12 @@ struct MarkTouchOverlay: View {
         guard hold == nil, !hasSecondFinger else { return }
         let model = model
         let point = model.canvasPoint(ofActiveImagePoint: mapping.pixel(start))
-        let reach = Double(EditorModel.lineReach / zoom / max(scale, 0.0001))
+        let pixelsPerPoint = shape.pixelsPerPoint
         hold = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             didHold = true
-            model.openHoldMenu(atCanvas: point, reach: reach)
+            model.openHoldMenu(atCanvas: point, pixelsPerPoint: pixelsPerPoint)
         }
     }
 

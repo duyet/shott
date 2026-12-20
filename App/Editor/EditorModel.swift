@@ -901,14 +901,27 @@ final class EditorModel {
     /// on a word the look found that no box hides, and anywhere on a screenshot no look has read yet, so the words can
     /// always be copied. Reset is offered on a screenshot of several moved, resized or turned by itself.
     func openHoldMenu(atCanvas canvasPoint: CGPoint, reach: Double = 0) {
+        openHoldMenu(atCanvas: canvasPoint, reachOf: { _ in reach })
+    }
+
+    /// Opens the hold menu with the finger's reach in image pixels for each mark, from `lineReach` and `noteReach`.
+    func openHoldMenu(atCanvas canvasPoint: CGPoint, pixelsPerPoint: Double) {
+        openHoldMenu(
+            atCanvas: canvasPoint,
+            reachOf: { mark in
+                Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint)
+            })
+    }
+
+    private func openHoldMenu(atCanvas canvasPoint: CGPoint, reachOf: (Mark) -> Double) {
         let composition = Layout.composition(for: document)
-        var mark = topMark(atCanvas: canvasPoint, reach: reach, in: composition)
+        var mark = topMark(atCanvas: canvasPoint, reachOf: reachOf, in: composition)
         if mark == nil {
             guard let target = Self.holdTarget(at: canvasPoint, in: composition, active: document.activeImageID)
             else { return }
             if target.imageID != document.activeImageID {
                 activateImage(target.imageID)
-                mark = topMark(atCanvas: canvasPoint, reach: reach, in: composition)
+                mark = topMark(atCanvas: canvasPoint, reachOf: reachOf, in: composition)
             }
         }
         guard let placement = composition.placement(of: document.activeImageID) else { return }
@@ -922,11 +935,13 @@ final class EditorModel {
         holdMenu = HoldMenu(canvasPoint: canvasPoint, point: point, mark: mark, items: items)
     }
 
-    /// The line, arrow or note of the active screenshot drawn on top within `reach` image pixels of a canvas point.
-    private func topMark(atCanvas canvasPoint: CGPoint, reach: Double, in composition: Composition) -> UUID? {
+    /// The line, arrow or note of the active screenshot drawn on top within its `reach` image pixels of a canvas point.
+    private func topMark(
+        atCanvas canvasPoint: CGPoint, reachOf: (Mark) -> Double, in composition: Composition
+    ) -> UUID? {
         guard let placement = composition.placement(of: document.activeImageID) else { return nil }
         let point = PixelPoint(placement.imagePoint(of: canvasPoint))
-        return document.activeImage.marks.last { touches($0, at: point, reach: reach) }?.id
+        return document.activeImage.marks.last { touches($0, at: point, reach: reachOf($0)) }?.id
     }
 
     func closeHoldMenu() {
@@ -1017,7 +1032,7 @@ final class EditorModel {
 
     /// Whether a drag at this canvas point starts on a mark of the active screenshot.
     func isMarkUnder(atCanvas point: CGPoint) -> Bool {
-        topMark(atCanvas: point, reach: 0, in: Layout.composition(for: document)) != nil
+        topMark(atCanvas: point, reachOf: { _ in 0 }, in: Layout.composition(for: document)) != nil
     }
 
     /// Applies a drag from where `beginPictureMove` was, inside the canvas the drag started on. Letting go frames
@@ -1967,11 +1982,6 @@ final class EditorModel {
         }
     }
 
-    private func touches(_ arrow: Arrow, at point: PixelPoint, reach: Double) -> Bool {
-        let half = ArrowGeometry.lineWidth(arrow.width, shortSide: shortSide) / 2
-        return Double(StrokeGeometry.distance(from: point.cgPoint, to: arrow.curve.samples(24))) <= half + reach
-    }
-
     func beginErasing() {
         beginGesture()
         selection = nil
@@ -1980,10 +1990,13 @@ final class EditorModel {
     func erase(at point: PixelPoint, reach: Double) {
         let strokes = Set(
             document.activeImage.strokes.filter {
-                StrokeGeometry.touches($0, at: point, reach: reach, shortSide: shortSide)
+                MarkHit.touches($0, at: point, reach: reach, shortSide: shortSide)
             }
             .map(\.id))
-        let arrows = Set(document.activeImage.arrows.filter { touches($0, at: point, reach: reach) }.map(\.id))
+        let arrows = Set(
+            document.activeImage.arrows.filter {
+                MarkHit.touches($0, at: point, reach: reach, shortSide: shortSide)
+            }.map(\.id))
         guard !strokes.isEmpty || !arrows.isEmpty else { return }
         apply { document in
             document.activeImage.strokes.removeAll { strokes.contains($0.id) }
@@ -2268,25 +2281,20 @@ final class EditorModel {
         Layout.effectiveCrop(document.activeImage).cgRect.contains(point.cgPoint) ? .image : .backdrop
     }
 
-    /// Whether a line, an arrow or a note of the active screenshot is within `reach` image pixels of a canvas point. A
+    /// Whether a line, an arrow or a note of the active screenshot is within its finger reach of a canvas point. A
     /// mark can lie over another screenshot, and a touch on it keeps its own screenshot active.
-    func activeMarkTouches(canvasPoint: CGPoint, reach: Double) -> Bool {
+    func activeMarkTouches(canvasPoint: CGPoint, pixelsPerPoint: Double) -> Bool {
         guard let placement = Layout.composition(for: document).placement(of: document.activeImageID) else {
             return false
         }
         let point = PixelPoint(placement.imagePoint(of: canvasPoint))
-        return document.activeImage.marks.contains { touches($0, at: point, reach: reach) }
+        return document.activeImage.marks.contains { mark in
+            touches(mark, at: point, reach: Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint))
+        }
     }
 
     private func touches(_ mark: Mark, at point: PixelPoint, reach: Double) -> Bool {
-        switch mark {
-        case .stroke(let stroke):
-            StrokeGeometry.touches(stroke, at: point, reach: reach, shortSide: shortSide)
-        case .arrow(let arrow):
-            touches(arrow, at: point, reach: reach)
-        case .note(let note):
-            TextNoteLayout(note, shortSide: shortSide).contains(point.cgPoint, margin: CGFloat(reach))
-        }
+        MarkHit.touches(mark, at: point, reach: reach, shortSide: shortSide)
     }
 
     /// The mark of `marks`, bottom to top as `ShotImage.marks`, drawn on top at `point`. Each reaches `reach(mark)`
@@ -2304,6 +2312,16 @@ final class EditorModel {
     /// How far past a note's box a finger still touches it, in points on screen.
     nonisolated static let noteReach: CGFloat = 10
 
+    /// The finger's reach for a mark in image pixels: `lineReach` for a line or arrow, `noteReach` for a note.
+    nonisolated static func imageReach(for mark: Mark, pixelsPerPoint: Double) -> Double {
+        let points: CGFloat
+        switch mark {
+        case .stroke, .arrow: points = lineReach
+        case .note: points = noteReach
+        }
+        return Double(points) * pixelsPerPoint
+    }
+
     /// The line, arrow or note of the active screenshot a touch at `point` of its turned frame lands on: the one drawn
     /// on top there (`ShotImage.marks`), whatever its kind, so an arrow brought to the front over a note takes the
     /// touch. `touched` is the mark whose touch area took it: a mark drawn over it that reaches the point takes the
@@ -2313,8 +2331,7 @@ final class EditorModel {
         let fromTouched = document.activeImage.marks.drop { $0.id != touched }
         guard let own = fromTouched.first else { return nil }
         let top = topMark(of: fromTouched, at: point) { mark in
-            if case .note = mark { return Double(Self.noteReach) * pixelsPerPoint }
-            return Double(Self.lineReach) * pixelsPerPoint
+            Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint)
         }
         return top ?? own
     }

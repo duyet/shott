@@ -100,9 +100,9 @@ struct StrokeGeometryTests {
 
     @Test func aTouchNearTheLineHitsAndOneFarAwayMisses() {
         let stroke = Stroke(points: [PixelPoint(x: 0, y: 100), PixelPoint(x: 200, y: 100)], width: 0)
-        #expect(StrokeGeometry.touches(stroke, at: PixelPoint(x: 100, y: 108), reach: 10, shortSide: 1000))
-        #expect(!StrokeGeometry.touches(stroke, at: PixelPoint(x: 100, y: 130), reach: 10, shortSide: 1000))
-        #expect(!StrokeGeometry.touches(stroke, at: PixelPoint(x: 260, y: 100), reach: 10, shortSide: 1000))
+        #expect(MarkHit.touches(stroke, at: PixelPoint(x: 100, y: 108), reach: 10, shortSide: 1000))
+        #expect(!MarkHit.touches(stroke, at: PixelPoint(x: 100, y: 130), reach: 10, shortSide: 1000))
+        #expect(!MarkHit.touches(stroke, at: PixelPoint(x: 260, y: 100), reach: 10, shortSide: 1000))
     }
 }
 
