@@ -53,12 +53,13 @@ jobs:
           device_step="Select newest Xcode for the device build"
           run_kind() {
             local id=$1 jobs
-            jobs=$(gh run view "$id" --json jobs) || return 1
+            jobs=$(gh run view "$id" --json status,jobs) || return 1
             printf '%s\n' "$jobs" | jq -r --arg step "$device_step" '
               [.jobs[].steps[]? | select(.name == $step) | (.conclusion // "")] as $c
-              | if ($c | length) == 0 then "unknown"
-                elif ($c | any(. != "skipped")) then "full"
-                else "slice" end'
+              | if ($c | length) > 0 then
+                  if ($c | any(. != "skipped")) then "full" else "slice" end
+                elif .status == "completed" then "unknown"
+                else "pending" end'
           }
           skip_ids=" "
           run_sha=""
