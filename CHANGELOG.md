@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.42](https://github.com/duyet/shott/compare/v0.1.41...v0.1.42) (2026-12-21)
+
+
+### Features
+
+* **editor:** focus a screenshot on tap and reorder it from a hold ([b080b63](https://github.com/duyet/shott/commit/b080b63056f807b25f8326d0dd12a6c34197459b))
+
 ## [0.1.41](https://github.com/duyet/shott/compare/v0.1.40...v0.1.41) (2026-12-20)
 
 
