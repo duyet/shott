@@ -194,3 +194,35 @@ executed by the same session on the owner's instruction ("address them all").
 - **Python tooling under `scripts/` has no unit tests**: it is release-time tooling, exercised by the release runs
   themselves; a test harness would cost more than it saves.
 
+## Round 4 - deep /improve, 2026-12-20
+
+Written at `92d7714` (main). The checkout also had an uncommitted Recent-keep diff (shortcut and share-extension
+edits not showing on Home); plan 038 built on it in its own worktree. Deep audit of App, ShottKit, ShottAction, Tests,
+workflows, scripts, site, and docs. Findings were re-read in the source before a plan was written. All six shipped on
+`main` as `v0.1.41` (TestFlight build 41, merge `b6fa25c`).
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|------|-------|----------|--------|------------|--------|
+| [034](034-pin-xcodegen.md) | Pin setup-xcodegen’s cache action and checksum the zip | P1 | S | - | DONE (`10efa1b`) |
+| [035](035-ci-gate.md) | The TestFlight gate ignores slice CI runs | P1 | S | - | DONE (`9b6239b`) |
+| [036](036-public-ci.md) | Mask dotted phone numbers, and refuse App Store submit | P2 | S | - | DONE (`6b5a456`) |
+| [037](037-docs-truth.md) | Docs and the site describe the editor that shipped | P2 | S | - | DONE (`1677e09`) |
+| [038](038-editor-leave.md) | Leaving, sharing, and reopening an edit does not drop it | P1 | L | uncommitted Recent-keep | DONE (`b39175e`, `8404677`) |
+| [039](039-mark-hit.md) | One mark hit-test matches the ink | P2 | M | 038 | DONE (`15a3b6f`) |
+
+The Sendable follow-up in `RecentStore` is `c225366`.
+
+### Considered and not planned (Round 4)
+
+- **Pin the `rhysd/actionlint` image, or commit `Package.resolved`:** plan 030 left container tags alone. A lockfile
+  needs the CI Xcode, which this machine does not have. The Firestore trait is unconfirmed.
+- **Downscaled Recent boxes stored against a full-size `sourceSize`:** not what `RecentStore` does. An edited image
+  stores the small boxes and the small size together.
+- **Multi-image Recents in the share extension, an arrow aimed at two screenshots, a QR code with no words beside
+  it:** written limits in `docs/design/multi-image.md` and `docs/design/one-thumb.md`. The site copy that overclaims
+  the QR is fixed in 037. The features are not.
+- **Paid download vs the free listing:** the US store and the site say free. `AGENTS.md` and `docs/app-store.md`
+  still say a one-time paid download. The owner picks. No paywall.
+- **Render performance:** nothing new. Blur and burn-in are already cached. Perf and film stay behind their CI
+  flags.
+
