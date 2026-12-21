@@ -231,4 +231,59 @@ struct MultiImageEditingTests {
         #expect(files.filter { $0.hasPrefix("source") } == ["source-\(images[1].id.uuidString).png"])
         #expect(try await store.load(saved.id).images.map(\.id) == [images[1].id])
     }
+
+    @Test func aScreenshotGoesToTheFrontAndTheBack() {
+        var doc = ShotDocument(images: [shot(100, 200), shot(100, 200), shot(100, 200)])
+        let ids = doc.images.map(\.id)
+        #expect(doc.canBringToFront(image: ids[0]) && !doc.canSendToBack(image: ids[0]))
+        #expect(!doc.canBringToFront(image: ids[2]) && doc.canSendToBack(image: ids[2]))
+        #expect(!doc.canBringToFront(image: UUID()) && !doc.canSendToBack(image: UUID()))
+        doc.bringToFront(image: ids[0])
+        #expect(doc.images.map(\.id) == [ids[1], ids[2], ids[0]])
+        doc.sendToBack(image: ids[0])
+        #expect(doc.images.map(\.id) == ids)
+    }
+
+    @Test func aTapOutsideLetsTheImageRingGoAndATapTakesItBack() throws {
+        let images = [shot(100, 200), shot(100, 200)]
+        let model = try makeModel(images)
+        #expect(model.isImageFocused)
+        model.unfocusImage()
+        #expect(!model.isImageFocused)
+        model.activateImage(images[0].id)
+        #expect(model.isImageFocused, "A tap on the active screenshot takes its ring and handles again")
+        model.unfocusImage()
+        model.activateImage(UUID())
+        #expect(!model.isImageFocused, "An id the edit does not hold changes nothing")
+        model.activateImage(images[1].id)
+        #expect(model.isImageFocused, "Another screenshot is focused")
+    }
+
+    @Test func aHoldOnABareScreenshotOffersItsOrder() async throws {
+        let images = [shot(100, 200), shot(100, 200), shot(100, 200)]
+        let model = try makeModel(images)
+        func hold(_ id: UUID) throws -> EditorModel.HoldMenu {
+            let placement = try #require(Layout.composition(for: model.document).placement(of: id))
+            model.openHoldMenu(
+                atCanvas: CGPoint(x: placement.cardRect.midX, y: placement.cardRect.midY), reach: 0)
+            return try #require(model.holdMenu)
+        }
+
+        var menu = try hold(images[0].id)
+        #expect(menu.mark == nil && menu.image == images[0].id)
+        #expect(menu.items.first == .bringImageToFront)
+        #expect(!menu.items.contains(.sendImageToBack), "It is at the back already")
+        await model.chooseFromHoldMenu(.bringImageToFront)
+        #expect(model.document.images.last?.id == images[0].id)
+        #expect(model.document.activeImageID == images[0].id, "Ordering keeps the active screenshot")
+
+        menu = try hold(images[0].id)
+        #expect(menu.items.first == .sendImageToBack)
+        #expect(!menu.items.contains(.bringImageToFront), "It is on top now")
+        await model.chooseFromHoldMenu(.sendImageToBack)
+        #expect(model.document.images.first?.id == images[0].id)
+
+        model.undo()
+        #expect(model.document.images.last?.id == images[0].id, "One undo puts it back on top")
+    }
 }

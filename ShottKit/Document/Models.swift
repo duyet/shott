@@ -742,6 +742,28 @@ struct ShotDocument: Equatable, Sendable {
         images.insert(image, at: min(max(index, 0), images.count))
     }
 
+    /// Whether `id` is a screenshot here with another drawn over it, so Bring to front would change something.
+    func canBringToFront(image id: UUID) -> Bool {
+        images.contains { $0.id == id } && images.last?.id != id
+    }
+
+    /// Whether `id` is a screenshot here with another drawn under it, so Send to back would change something.
+    func canSendToBack(image id: UUID) -> Bool {
+        images.contains { $0.id == id } && images.first?.id != id
+    }
+
+    /// Draws a screenshot over the others: `Renderer` draws them in order, so the last is on top.
+    mutating func bringToFront(image id: UUID) {
+        guard canBringToFront(image: id) else { return }
+        move(id, to: images.count - 1)
+    }
+
+    /// Draws a screenshot under the others.
+    mutating func sendToBack(image id: UUID) {
+        guard canSendToBack(image: id) else { return }
+        move(id, to: 0)
+    }
+
     mutating func replace(_ id: UUID, with image: ShotImage) {
         guard let index = images.firstIndex(where: { $0.id == id }), !images.contains(where: { $0.id == image.id })
         else { return }

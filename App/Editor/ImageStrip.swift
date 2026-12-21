@@ -105,6 +105,12 @@ struct ImageStrip: View {
                 return true
             }
             .contextMenu {
+                if model.document.canBringToFront(image: image.id) {
+                    Button("Bring to front", systemImage: "arrow.up.to.line") { model.bringImageToFront(image.id) }
+                }
+                if model.document.canSendToBack(image: image.id) {
+                    Button("Send to back", systemImage: "arrow.down.to.line") { model.sendImageToBack(image.id) }
+                }
                 Button("Replace", systemImage: "photo.badge.arrow.down") { replacing = image.id }
                 if image.isAdjusted {
                     Button("Reset", systemImage: "arrow.counterclockwise") { model.resetImage(image.id) }
@@ -124,6 +130,8 @@ struct ImageStrip: View {
             .accessibilityAction { model.activateImage(image.id) }
             .accessibilityAction(named: "Move earlier") { model.moveImage(image.id, to: index - 1) }
             .accessibilityAction(named: "Move later") { model.moveImage(image.id, to: index + 1) }
+            .accessibilityAction(named: "Bring to front") { model.bringImageToFront(image.id) }
+            .accessibilityAction(named: "Send to back") { model.sendImageToBack(image.id) }
             .accessibilityAction(named: "Duplicate") { Task { await model.duplicateImage(image.id) } }
             .accessibilityAction(named: "Delete") { model.removeImage(image.id) }
             .accessibilityIdentifier("strip.image.\(index)")

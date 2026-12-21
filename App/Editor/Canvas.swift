@@ -217,8 +217,9 @@ struct EditorCanvas: View {
     /// The handles that resize, turn and move the active screenshot of several (`ImageHandlesOverlay`): with no tool
     /// open or in Backdrop, while nothing is picked or typed in and the picture is not zoomed in.
     private var showsImageHandles: Bool {
-        model.document.images.count > 1 && !model.isCropping && (model.panel == nil || model.panel == .backdrop)
-            && model.selection == nil && !model.isEditingText && model.holdMenu == nil && zoom <= 1
+        model.isImageFocused && model.document.images.count > 1 && !model.isCropping
+            && (model.panel == nil || model.panel == .backdrop) && model.selection == nil && !model.isEditingText
+            && model.holdMenu == nil && zoom <= 1
     }
 
     @ViewBuilder
@@ -283,7 +284,7 @@ struct EditorCanvas: View {
 
     @ViewBuilder
     private func activeRing(fitted: CGSize) -> some View {
-        if shownComposition.placements.count > 1, let active = activePlacement(fitted: fitted) {
+        if model.isImageFocused, shownComposition.placements.count > 1, let active = activePlacement(fitted: fitted) {
             let placement = active.placement
             let k = active.scale
             let card = placement.cardRect
@@ -308,8 +309,13 @@ struct EditorCanvas: View {
         let composition = shownComposition
         let k = CGFloat(composition.size.width) / max(fitted.width, 1)
         let canvasPoint = CGPoint(x: point.x * k, y: point.y * k)
-        guard let under = composition.placement(at: canvasPoint), under.imageID != model.document.activeImageID
-        else { return }
+        // A touch on the backdrop, off every screenshot, lets go of the ring and handles.
+        guard let under = composition.placement(at: canvasPoint) else {
+            model.unfocusImage()
+            return
+        }
+        model.focusImage()
+        guard under.imageID != model.document.activeImageID else { return }
         if let active = composition.placement(of: model.document.activeImageID) {
             let pixelsPerPoint = Double(k / zoom / CGFloat(max(active.scale, 0.0001)))
             if model.activeMarkTouches(canvasPoint: canvasPoint, pixelsPerPoint: pixelsPerPoint) { return }

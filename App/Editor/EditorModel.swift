@@ -573,10 +573,29 @@ final class EditorModel {
 
     static let gestureHint = "Tap a word to hide it, or drag over an area"
 
+    /// The screenshot whose ring and handles a tap outside let go. Another screenshot's, or none, shows them.
+    private var unfocusedImageID: UUID?
+
+    /// Whether the active screenshot shows its ring and handles. A tap outside every screenshot lets them go, and a
+    /// tap on one takes them again. No tool depends on it.
+    var isImageFocused: Bool { unfocusedImageID != document.activeImageID }
+
+    /// Lets go of the active screenshot's ring and handles, without changing which one the tools act on.
+    func unfocusImage() {
+        unfocusedImageID = document.activeImageID
+    }
+
+    /// Shows the active screenshot's ring and handles again.
+    func focusImage() {
+        unfocusedImageID = nil
+    }
+
     /// Makes another screenshot the one the tools act on. What was picked belongs to the screenshot before, so it is
     /// let go.
     func activateImage(_ id: UUID) {
-        guard id != document.activeImageID, document.images.contains(where: { $0.id == id }) else { return }
+        guard document.images.contains(where: { $0.id == id }) else { return }
+        focusImage()
+        guard id != document.activeImageID else { return }
         endGesture()
         selection = nil
         recognized = nil
@@ -851,7 +870,8 @@ final class EditorModel {
     /// picked from it lands where the finger held.
     struct HoldMenu: Equatable, Identifiable {
         enum Item: String, Identifiable {
-            case bringToFront, sendToBack, arrow, text, pen, hideArea, crop, copyWords, resetImage
+            case bringToFront, sendToBack, bringImageToFront, sendImageToBack, arrow, text, pen, hideArea, crop,
+                copyWords, resetImage
 
             var id: String { rawValue }
 
@@ -859,6 +879,8 @@ final class EditorModel {
                 switch self {
                 case .bringToFront: "Bring to front"
                 case .sendToBack: "Send to back"
+                case .bringImageToFront: "Bring to front"
+                case .sendImageToBack: "Send to back"
                 case .arrow: "Arrow"
                 case .text: "Text"
                 case .pen: "Pen"
@@ -873,6 +895,8 @@ final class EditorModel {
                 switch self {
                 case .bringToFront: "arrow.up.to.line"
                 case .sendToBack: "arrow.down.to.line"
+                case .bringImageToFront: "arrow.up.to.line"
+                case .sendImageToBack: "arrow.down.to.line"
                 case .arrow: EditorTool.arrow.symbol
                 case .text: EditorTool.text.symbol
                 case .pen: "pencil.tip"
@@ -891,6 +915,8 @@ final class EditorModel {
         /// The line, arrow or note of that screenshot drawn on top at the spot, which Bring to front and Send to back
         /// move.
         let mark: UUID?
+        /// The screenshot under the finger, which its own Bring to front and Send to back move when no mark is there.
+        let image: UUID?
         let items: [Item]
     }
 
@@ -926,13 +952,20 @@ final class EditorModel {
         }
         guard let placement = composition.placement(of: document.activeImageID) else { return }
         let point = placement.imagePoint(of: canvasPoint)
+        let heldImage = composition.placement(at: canvasPoint)?.imageID
         var items: [HoldMenu.Item] = []
         if let mark, document.activeImage.canBringToFront(mark) { items.append(.bringToFront) }
         if let mark, document.activeImage.canSendToBack(mark) { items.append(.sendToBack) }
+        // A hold on the picture itself orders the screenshots; a hold on a mark orders the marks.
+        if mark == nil, let heldImage {
+            if document.canBringToFront(image: heldImage) { items.append(.bringImageToFront) }
+            if document.canSendToBack(image: heldImage) { items.append(.sendImageToBack) }
+        }
         items += [.arrow, .text, .pen, .hideArea, .crop]
         if holdsWord(at: point) { items.append(.copyWords) }
         if document.images.count > 1, document.activeImage.isAdjusted { items.append(.resetImage) }
-        holdMenu = HoldMenu(canvasPoint: canvasPoint, point: point, mark: mark, items: items)
+        holdMenu = HoldMenu(
+            canvasPoint: canvasPoint, point: point, mark: mark, image: heldImage, items: items)
     }
 
     /// The line, arrow or note of the active screenshot drawn on top within its `reach` image pixels of a canvas point.
@@ -956,6 +989,10 @@ final class EditorModel {
             if let mark = menu.mark { bringToFront(mark) }
         case .sendToBack:
             if let mark = menu.mark { sendToBack(mark) }
+        case .bringImageToFront:
+            if let image = menu.image { bringImageToFront(image) }
+        case .sendImageToBack:
+            if let image = menu.image { sendImageToBack(image) }
         case .arrow:
             addArrow(pointingAt: menu.point)
         case .text:
@@ -1001,6 +1038,22 @@ final class EditorModel {
         guard document.activeImage.canSendToBack(id) else { return }
         endGesture()
         apply { $0.activeImage.sendToBack(id) }
+    }
+
+    // MARK: The order of the screenshots
+
+    /// Draws a screenshot over the others, as one undo step. Nothing changes when it is on top already.
+    func bringImageToFront(_ id: UUID) {
+        guard document.canBringToFront(image: id) else { return }
+        endGesture()
+        apply { $0.bringToFront(image: id) }
+    }
+
+    /// Draws a screenshot under the others, as one undo step.
+    func sendImageToBack(_ id: UUID) {
+        guard document.canSendToBack(image: id) else { return }
+        endGesture()
+        apply { $0.sendToBack(image: id) }
     }
 
     // MARK: Moving one screenshot
