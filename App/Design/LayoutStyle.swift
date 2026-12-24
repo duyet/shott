@@ -62,17 +62,44 @@ struct LayoutChrome: Equatable {
             : LayoutStyle.readableWidth
         return LayoutChrome(style: style, dockWidth: dock, trayWidth: tray, columnWidth: column)
     }
+}
 
-    /// The size `fitting` should see. The keyboard shrinks the view and not the window, so typing must not move the
-    /// dock to the side. A turn or a resize changes the window bounds. With no window yet, the view's own size stands.
-    static func windowSize(measured: CGSize) -> CGSize {
-        let windows = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .filter { !$0.isHidden && $0.bounds.width > 1 && $0.bounds.height > 1 }
-        let window = windows.first(where: \.isKeyWindow) ?? windows.first
-        guard let bounds = window?.bounds.size else { return measured }
-        return bounds
+/// Reports the window bounds, which a turn or a resize changes and the keyboard does not. `UIApplication.shared` is
+/// unavailable in the share extension, so this reads the view's own window. The first pass stays `untilMeasured`.
+struct WindowChromeReader: UIViewRepresentable {
+    var onChange: (CGSize) -> Void
+
+    func makeUIView(context: Context) -> WindowChromeView {
+        let view = WindowChromeView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.onChange = onChange
+        return view
+    }
+
+    func updateUIView(_ view: WindowChromeView, context: Context) {
+        view.onChange = onChange
+    }
+}
+
+final class WindowChromeView: UIView {
+    var onChange: ((CGSize) -> Void)?
+    private var last = CGSize.zero
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        report()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        report()
+    }
+
+    private func report() {
+        guard let size = window?.bounds.size, size.width > 1, size.height > 1, size != last else { return }
+        last = size
+        onChange?(size)
     }
 }
 

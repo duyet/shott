@@ -123,13 +123,11 @@ struct EditorView: View {
             .motion(.snappy, value: dockIsShown)
             .motion(.snappy, value: showsRecent)
             .motion(.snappy, value: layout)
-            .onGeometryChange(for: CGSize.self) {
-                $0.size
-            } action: { measured in
-                let size = LayoutChrome.windowSize(measured: measured)
-                guard size.width > 1, size.height > 1 else { return }
-                let next = LayoutChrome.fitting(size)
-                if next != chrome { chrome = next }
+            .background {
+                WindowChromeReader { size in
+                    let next = LayoutChrome.fitting(size)
+                    if next != chrome { chrome = next }
+                }
             }
             .environment(\.layoutStyle, layout)
             .foregroundStyle(Theme.ink)
