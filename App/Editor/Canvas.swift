@@ -162,7 +162,7 @@ struct EditorCanvas: View {
     private func fittedPicture(_ preview: CGImage, area: CGSize, fit: HandleFit, lift: CGFloat) -> some View {
         let fitted = fittedSize(of: preview, in: area)
         let touchActivates = model.document.images.count > 1 && !model.isCropping
-        Image(preview, scale: 1, label: Text(canvasLabel))
+        return Image(preview, scale: 1, label: Text(canvasLabel))
             .resizable()
             .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
             .frame(width: fitted.width, height: fitted.height)
