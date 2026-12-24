@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.43](https://github.com/duyet/shott/compare/v0.1.42...v0.1.43) (2026-12-24)
+
+
+### Features
+
+* **editor:** follow the window when the iPad turns or resizes ([600d3de](https://github.com/duyet/shott/commit/600d3de69ce780ff58c8ab6c367d947cef6a4816))
+
 ## [0.1.42](https://github.com/duyet/shott/compare/v0.1.41...v0.1.42) (2026-12-21)
 
 
