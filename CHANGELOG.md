@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.45](https://github.com/duyet/shott/compare/v0.1.44...v0.1.45) (2026-12-24)
+
+
+### Bug Fixes
+
+* **editor:** attach the hold recognizer without GestureMask ([32ff4f0](https://github.com/duyet/shott/commit/32ff4f0c2901e3538bd095009fe02996468b34d9))
+* **editor:** give the fitted picture its own function ([5c146e3](https://github.com/duyet/shott/commit/5c146e30444830895111567120d09ea9437df385))
+* **editor:** keep a typed note above the keyboard and open a hold with a tool ([a5324b3](https://github.com/duyet/shott/commit/a5324b3cf654ba8160fbe827a2217051011ab34e))
+* **editor:** return the fitted picture from its function ([561fdfe](https://github.com/duyet/shott/commit/561fdfeb4153ea61eb4366eded89889488a0c7f3))
+* **editor:** split the canvas layout so it type-checks ([5be1301](https://github.com/duyet/shott/commit/5be130181bfcdb99408ebbb6fc239bcca4c27396))
+
 ## [0.1.44](https://github.com/duyet/shott/compare/v0.1.43...v0.1.44) (2026-12-24)
 
 
