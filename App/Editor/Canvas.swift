@@ -56,126 +56,7 @@ struct EditorCanvas: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // While a finger is down the area it started in is kept, so a dock that grows under the gesture
-            // (a mark picked opens its tray) cannot move the picture out from under it.
-            let screen = geometry.size
-            let area = isHoldingFit ? (heldArea ?? screen) : screen
-            let live = handleFit(area: area)
-            let fit = isHoldingFit ? heldFit : live
-            let lift = fit.lift
-            ZStack {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.tapMargin() }
-                    .accessibilityHidden(true)
-                if let preview = model.preview {
-                    let fitted = fittedSize(of: preview, in: area)
-                    let touchActivates = model.document.images.count > 1 && !model.isCropping
-                    Image(preview, scale: 1, label: Text(canvasLabel))
-                        .resizable()
-                        .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
-                        .frame(width: fitted.width, height: fitted.height)
-                        // On the image only: an identifier on a container replaces its children's, and the boxes
-                        // and handles need their own.
-                        .accessibilityValue(zoomValue)
-                        .accessibilityHint("Swipe up or down to zoom")
-                        .accessibilityAdjustableAction { direction in
-                            switch direction {
-                            case .increment: step(zoomBy: 1.5, area: area)
-                            case .decrement: step(zoomBy: 1 / 1.5, area: area)
-                            @unknown default: break
-                            }
-                        }
-                        .accessibilityDirectionActions("Pan") { step in
-                            panStep(CGSize(width: -step.width, height: -step.height), area: area)
-                        }
-                        .accessibilityIdentifier("editor.canvas")
-                        .background { Checkerboard() }
-                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
-                        .overlay {
-                            LiftedMarkView(
-                                model: model, preview: preview, composition: shownComposition, fitted: fitted)
-                        }
-                        .overlay { activeRing(fitted: fitted) }
-                        .overlay { toolOverlay(fitted: fitted, knobInside: fit.knobInside) }
-                        // At touch down, so a drag that starts on another screenshot already draws on it.
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .updating($isTouching) { _, touching, _ in touching = true }
-                                .onChanged { value in
-                                    guard value.translation == .zero else { return }
-                                    activateImage(at: value.startLocation, fitted: fitted, knobInside: fit.knobInside)
-                                },
-                            including: touchActivates ? .all : .subviews
-                        )
-                        .scaleEffect(zoom)
-                        .offset(pan)
-                        // A transform, so the dock coming up lays nothing out again.
-                        .offset(y: lift)
-                        .motion(.snappy, value: cover)
-                        .motion(.snappy, value: model.selection)
-                        .motion(.snappy, value: fit)
-                } else {
-                    ProgressView()
-                        .controlSize(.large)
-                }
-                holdMenuLayer(area: area, lift: lift)
-            }
-            .frame(width: area.width, height: area.height)
-            .clipped()
-            .contentShape(Rectangle())
-            .overlay(alignment: .top) { zoomChip(area: area) }
-            .motion(.snappy(duration: 0.2), value: showsZoomChip)
-            // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes, lines and notes. The
-            // crop handles keep the picture still.
-            .simultaneousGesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
-            .gesture(
-                TwoFingerPan { translation in
-                    isTwoFingerPanning = true
-                    pan = clampedPan(
-                        CGSize(width: pan.width + translation.width, height: pan.height + translation.height),
-                        area: area)
-                } onEnd: {
-                    isTwoFingerPanning = false
-                }
-            )
-            // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
-            // pinch and the two-finger pan.
-            .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
-            .gesture(
-                StillHold { start in
-                    openHoldWhileTool(at: start, area: area, lift: lift)
-                },
-                including: holdsDuringTool ? .all : .none
-            )
-            .onAppear {
-                updatePreviewResolution(area)
-                heldFit = live
-            }
-            .onChange(of: live) { _, new in
-                if !isHoldingFit { heldFit = new }
-            }
-            .onChange(of: isHoldingFit) { _, holding in
-                heldArea = holding ? screen : nil
-                if !holding { heldFit = live }
-            }
-            .onChange(of: cover) {
-                withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
-            }
-            .onChange(of: area) {
-                updatePreviewResolution(area)
-                keepTypedNoteInView(area: area)
-            }
-            .onChange(of: model.editingTextID) { _, id in
-                if id != nil {
-                    if panBeforeTyping == nil { panBeforeTyping = pan }
-                    keepTypedNoteInView(area: area)
-                } else if let before = panBeforeTyping {
-                    panBeforeTyping = nil
-                    withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(before, area: area) }
-                }
-            }
-            .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
+            laidOut(geometry)
         }
         // The crop view is another picture, so the zoom starts over. Hide, Draw and Text keep it.
         .onChange(of: model.isCropping) {
@@ -194,6 +75,132 @@ struct EditorCanvas: View {
                 if abs(overlap - keyboardOverlap) > 0.5 { keyboardOverlap = overlap }
             }
         }
+    }
+
+    /// The picture, its gestures and the hold, in the canvas the bars leave. Its own function, so the modifier chain
+    /// stays short enough to type-check.
+    @ViewBuilder
+    private func laidOut(_ geometry: GeometryProxy) -> some View {
+        // While a finger is down the area it started in is kept, so a dock that grows under the gesture
+        // (a mark picked opens its tray) cannot move the picture out from under it.
+        let screen = geometry.size
+        let area = isHoldingFit ? (heldArea ?? screen) : screen
+        let live = handleFit(area: area)
+        let fit = isHoldingFit ? heldFit : live
+        let lift = fit.lift
+        ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { model.tapMargin() }
+                .accessibilityHidden(true)
+            if let preview = model.preview {
+                let fitted = fittedSize(of: preview, in: area)
+                let touchActivates = model.document.images.count > 1 && !model.isCropping
+                Image(preview, scale: 1, label: Text(canvasLabel))
+                    .resizable()
+                    .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
+                    .frame(width: fitted.width, height: fitted.height)
+                    // On the image only: an identifier on a container replaces its children's, and the boxes
+                    // and handles need their own.
+                    .accessibilityValue(zoomValue)
+                    .accessibilityHint("Swipe up or down to zoom")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: step(zoomBy: 1.5, area: area)
+                        case .decrement: step(zoomBy: 1 / 1.5, area: area)
+                        @unknown default: break
+                        }
+                    }
+                    .accessibilityDirectionActions("Pan") { step in
+                        panStep(CGSize(width: -step.width, height: -step.height), area: area)
+                    }
+                    .accessibilityIdentifier("editor.canvas")
+                    .background { Checkerboard() }
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
+                    .overlay {
+                        LiftedMarkView(
+                            model: model, preview: preview, composition: shownComposition, fitted: fitted)
+                    }
+                    .overlay { activeRing(fitted: fitted) }
+                    .overlay { toolOverlay(fitted: fitted, knobInside: fit.knobInside) }
+                    // At touch down, so a drag that starts on another screenshot already draws on it.
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 0)
+                            .updating($isTouching) { _, touching, _ in touching = true }
+                            .onChanged { value in
+                                guard value.translation == .zero else { return }
+                                activateImage(at: value.startLocation, fitted: fitted, knobInside: fit.knobInside)
+                            },
+                        including: touchActivates ? .all : .subviews
+                    )
+                    .scaleEffect(zoom)
+                    .offset(pan)
+                    // A transform, so the dock coming up lays nothing out again.
+                    .offset(y: lift)
+                    .motion(.snappy, value: cover)
+                    .motion(.snappy, value: model.selection)
+                    .motion(.snappy, value: fit)
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+            }
+            holdMenuLayer(area: area, lift: lift)
+        }
+        .frame(width: area.width, height: area.height)
+        .clipped()
+        .contentShape(Rectangle())
+        .overlay(alignment: .top) { zoomChip(area: area) }
+        .motion(.snappy(duration: 0.2), value: showsZoomChip)
+        // Simultaneous, so a pinch still zooms while the image takes drags to draw boxes, lines and notes. The
+        // crop handles keep the picture still.
+        .simultaneousGesture(zoomGestures(area: area), including: model.isCropping ? .subviews : .all)
+        .gesture(
+            TwoFingerPan { translation in
+                isTwoFingerPanning = true
+                pan = clampedPan(
+                    CGSize(width: pan.width + translation.width, height: pan.height + translation.height),
+                    area: area)
+            } onEnd: {
+                isTwoFingerPanning = false
+            }
+        )
+        // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
+        // pinch and the two-finger pan.
+        .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
+        .gesture(
+            StillHold { start in
+                openHoldWhileTool(at: start, area: area, lift: lift)
+            },
+            including: holdsDuringTool ? .all : .none
+        )
+        .onAppear {
+            updatePreviewResolution(area)
+            heldFit = live
+        }
+        .onChange(of: live) { _, new in
+            if !isHoldingFit { heldFit = new }
+        }
+        .onChange(of: isHoldingFit) { _, holding in
+            heldArea = holding ? screen : nil
+            if !holding { heldFit = live }
+        }
+        .onChange(of: cover) {
+            withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
+        }
+        .onChange(of: area) {
+            updatePreviewResolution(area)
+            keepTypedNoteInView(area: area)
+        }
+        .onChange(of: model.editingTextID) { _, id in
+            if id != nil {
+                if panBeforeTyping == nil { panBeforeTyping = pan }
+                keepTypedNoteInView(area: area)
+            } else if let before = panBeforeTyping {
+                panBeforeTyping = nil
+                withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(before, area: area) }
+            }
+        }
+        .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
     }
 
     /// A still finger opens the hold menu while Backdrop, Draw, Arrow or Text is open. Hide already does, and Crop
