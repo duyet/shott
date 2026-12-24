@@ -122,11 +122,12 @@ struct EditorCanvas: View {
         // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
         // pinch and the two-finger pan.
         .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
+        // No `including:` here: this recognizer is not a `Gesture`, and `openHoldWhileTool` ignores it unless a
+        // tool that wants the hold is open.
         .gesture(
             StillHold { start in
                 openHoldWhileTool(at: start, area: area, lift: lift)
-            },
-            including: holdsDuringTool ? .all : .none
+            }
         )
         .onAppear {
             updatePreviewResolution(area)
@@ -907,8 +908,8 @@ private final class KeyboardOverlapView: UIView {
 
     private func report() {
         let overlap: CGFloat
-        if let keyboardFrame, let window, bounds.width > 1, bounds.height > 1 {
-            let inWindow = window.convert(keyboardFrame, from: window.screen.coordinateSpace)
+        if let keyboardFrame, let window, let scene = window.windowScene, bounds.width > 1, bounds.height > 1 {
+            let inWindow = window.convert(keyboardFrame, from: scene.screen.coordinateSpace)
             let hit = bounds.intersection(convert(inWindow, from: window))
             let coversBottom = !hit.isNull && hit.maxY >= bounds.maxY - 1
             overlap = coversBottom ? hit.height : 0
