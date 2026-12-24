@@ -72,6 +72,10 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(tray.waitForExistence(timeout: 5))
         XCTAssertTrue(app.windows.firstMatch.frame.contains(tray.frame), "The Hide tray is whole on its side")
         XCTAssertTrue(redact.isHittable, "The tools stay in reach on its side")
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(
+            canvas(app).frame.height, min(window.width, window.height) * 0.7,
+            "On its side the picture keeps the height: \(canvas(app).frame)")
         attachScreenshot("iPad Landscape Hide")
         XCTAssertTrue(app.closeTool("redact"))
 

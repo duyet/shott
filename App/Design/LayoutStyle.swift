@@ -1,30 +1,75 @@
+import CoreGraphics
 import SwiftUI
 
-/// How a screen arranges itself for the space it has. Views read it from `\.layoutStyle`, never the size classes
-/// themselves, so the rules for iPhone upright, iPhone on its side and iPad live here.
+/// How a screen arranges itself. `stacked` is a tall narrow window (a phone upright, a narrow iPad pane). `rail` is a
+/// window wider than it is tall, when the side chrome fits (a phone or iPad on its side, a short Stage Manager
+/// window). `wide` is a tall iPad window: the same bottom dock as `stacked`, centered and kept to `barWidth`.
 enum LayoutStyle: Equatable {
     case stacked
     case rail
     case wide
 
-    init(horizontal: UserInterfaceSizeClass?, vertical: UserInterfaceSizeClass?) {
-        // Vertical first: a Pro Max phone on its side reports a regular width.
-        if vertical == .compact {
-            self = .rail
-        } else if horizontal == .regular {
-            self = .wide
-        } else {
-            self = .stacked
-        }
-    }
-
     static let readableWidth: CGFloat = 640
     static let barWidth: CGFloat = 440
-    /// The tray beside the tools on a phone on its side: about as wide as it is on an upright phone, the width its
-    /// rows are drawn for.
+    /// The tray beside the tools on its side: about as wide as it is on an upright phone, the width its rows are
+    /// drawn for. A narrow window gets less (`LayoutChrome.trayWidth`).
     static let trayWidth: CGFloat = 344
 }
 
+/// The chrome for one window size. Rotation and a resize both arrive as a new size, so this is the one rule for
+/// iPhone, iPad, Split View and Stage Manager. Views read `\.layoutStyle` and keep their own `LayoutChrome` from
+/// `fitting`; nothing reads the size classes.
+struct LayoutChrome: Equatable {
+    var style: LayoutStyle
+    /// Max width of the bottom dock and the action row.
+    var dockWidth: CGFloat
+    /// Width of the tray beside the tools when `style` is `.rail`.
+    var trayWidth: CGFloat
+    /// Home's column. A phone stays at `readableWidth`. An iPad grows with the window, up to 960.
+    var columnWidth: CGFloat
+
+    /// Shown for the first layout pass, before the window reports a size. A phone upright.
+    static let untilMeasured = LayoutChrome(
+        style: .stacked, dockWidth: LayoutStyle.barWidth, trayWidth: LayoutStyle.trayWidth,
+        columnWidth: LayoutStyle.readableWidth)
+
+    /// The action column is 68 points and the tool column is 56 (`EditorView`). Below this width they cannot sit
+    /// beside the picture, so a wide-but-tiny window keeps the bottom dock.
+    private static let railMinWidth: CGFloat = 480
+    private static let wideMinWidth: CGFloat = 700
+    private static let columnMax: CGFloat = 960
+    private static let sideChrome: CGFloat = 68 + 56 + 16
+
+    static func fitting(_ size: CGSize) -> LayoutChrome {
+        let width = size.width
+        let height = size.height
+        let style: LayoutStyle
+        if width > height, width >= railMinWidth {
+            style = .rail
+        } else if width >= wideMinWidth {
+            style = .wide
+        } else {
+            style = .stacked
+        }
+        let tray = min(LayoutStyle.trayWidth, max(180, width - sideChrome))
+        let dock = min(LayoutStyle.barWidth, max(200, width - 32))
+        // A short window (a phone on its side) keeps the 640 point column. A tall one, an iPad upright or on its
+        // side, grows with the window so Home is not a phone column in a large screen.
+        let column =
+            width >= wideMinWidth && height >= wideMinWidth
+            ? min(columnMax, max(LayoutStyle.readableWidth, width - 48))
+            : LayoutStyle.readableWidth
+        return LayoutChrome(style: style, dockWidth: dock, trayWidth: tray, columnWidth: column)
+    }
+}
+
+private struct LayoutStyleKey: EnvironmentKey {
+    static let defaultValue = LayoutStyle.stacked
+}
+
 extension EnvironmentValues {
-    var layoutStyle: LayoutStyle { LayoutStyle(horizontal: horizontalSizeClass, vertical: verticalSizeClass) }
+    var layoutStyle: LayoutStyle {
+        get { self[LayoutStyleKey.self] }
+        set { self[LayoutStyleKey.self] = newValue }
+    }
 }

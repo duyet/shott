@@ -202,7 +202,7 @@ is used most behind More and cut its rows. The buttons are those of `docs/design
 - On a phone on its side the top bar and the action row are one column at the trailing edge: Copy, Share and Save
   at the top (Done in Crop), then Undo, Redo and Tools. Back (Cancel in Crop) sits on the picture's top left
   corner.
-- On iPad the top bar spans the window and the action row and the dock are 440 points wide.
+- On iPad upright the top bar spans the window and the action row and the dock are 440 points wide. On its side, and in any window wider than it is tall, the chrome is the rail, so the picture keeps the height.
 - The share extension has the same bars.
 - Add a screenshot is a tool on the dock. Recent is a chip in the tray at rest. Each action is in one place.
 
@@ -295,7 +295,7 @@ Where an older section above disagrees, this section and section 8 win.
 - A tool the edit already uses (a backdrop, a line, an arrow, a note, a hide, a crop or a turn) has a small ink dot on its symbol's corner (`EditorModel.isInUse`). The open tool sits on an ink ground, a pressed one on its own pastel.
 - The action row is Undo and Redo, then Tools at the trailing edge. Tools is the one way into the dock, and the dock is an inset: the picture gets shorter from the bottom up when it comes up, and never sits under it.
 - At rest the tray is one row: the hidden chip, the Recent chip when another edit exists, and the backdrops. A tool open shows its two option rows. Recent lists the other Recent edits and swaps the editor to one in place; its chip closes it again. The current edit is kept first.
-- `LayoutStyle` is the one reader of the size classes. `stacked` is an iPhone upright or a narrow iPad window. `rail` is compact height (an iPhone on its side): the top bar and the action row are a column at the trailing edge with Copy at the top, the tools run down that edge and the tray is a card beside them. `wide` is a regular iPad window: `stacked` with the dock and the action row about 440 points wide and centered.
+- `LayoutChrome.fitting` is the one decision, and it reads the window size, so a turn or a resize picks the chrome again even when the size class does not change. `rail` is a window wider than it is tall, once it is at least 480 points wide: the top bar and the action row are a column at the trailing edge with Copy at the top, the tools run down that edge and the tray is a card beside them. The tray shrinks so it stays on screen. `wide` is a tall window at least 700 points wide: the bottom dock, 440 points wide and centered, and Home's column grows with the window up to 960. `stacked` is anything narrower and taller, a phone upright or a narrow pane.
 
 ### Hide
 

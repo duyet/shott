@@ -29,9 +29,12 @@ struct EditorView: View {
     /// The dock's height in the rail, where it floats over the picture and the picture lifts what is picked into
     /// view. Measured from the dock as it lays out.
     @State private var dockCover: CGFloat = 0
-    /// The height the action column has on a phone on its side. The keyboard can make it shorter than the column.
+    /// The height the action column has when the chrome is a rail. The keyboard can make it shorter than the column.
     @State private var railHeight: CGFloat = 0
-    @Environment(\.layoutStyle) private var layout
+    /// The window's chrome. The first pass is the phone upright look, then the real size replaces it, including a
+    /// turn or a resize that never changes the size class.
+    @State private var chrome = LayoutChrome.untilMeasured
+    private var layout: LayoutStyle { chrome.style }
     private let onClose: () -> Void
     private let onCopy: (Data) -> Void
     private let hidesPrivateDetailsOnOpen: Bool
@@ -119,6 +122,13 @@ struct EditorView: View {
             .motion(.snappy, value: model.selection)
             .motion(.snappy, value: dockIsShown)
             .motion(.snappy, value: showsRecent)
+            .motion(.snappy, value: layout)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                guard size.width > 1, size.height > 1 else { return }
+                let next = LayoutChrome.fitting(size)
+                if next != chrome { chrome = next }
+            }
+            .environment(\.layoutStyle, layout)
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .sensoryFeedback(.success, trigger: successCount)
@@ -276,7 +286,7 @@ struct EditorView: View {
                 .padding(.bottom, 3)
             }
         }
-        .frame(maxWidth: LayoutStyle.barWidth)
+        .frame(maxWidth: chrome.dockWidth)
         .clipShape(shape)
         .floatingCard(shape)
         .onGeometryChange(for: CGFloat.self) {
@@ -290,7 +300,7 @@ struct EditorView: View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return
             tray
-            .frame(width: LayoutStyle.trayWidth)
+            .frame(width: chrome.trayWidth)
             .clipShape(shape)
             .floatingCard(shape)
     }
@@ -456,7 +466,7 @@ struct EditorView: View {
             Spacer(minLength: 0)
             dockToggle
         }
-        .frame(maxWidth: LayoutStyle.barWidth)
+        .frame(maxWidth: chrome.dockWidth)
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)

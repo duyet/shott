@@ -248,7 +248,9 @@ struct HomeView: View {
     @State private var hasClipboardImage = HomeView.clipboardHoldsAnotherImage()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutStyle) private var layoutStyle
+    /// The window's chrome. The first pass is the phone column, then the real size replaces it.
+    @State private var chrome = LayoutChrome.untilMeasured
+    private var layoutStyle: LayoutStyle { chrome.style }
     private let inbox = IncomingImageInbox.shared
 
     /// UI tests pass `-appearance dark` or `-appearance light` to capture both appearances on one simulator.
@@ -335,7 +337,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .frame(maxWidth: LayoutStyle.readableWidth, alignment: .leading)
+            .frame(maxWidth: chrome.columnWidth, alignment: .leading)
             .padding(.horizontal, Theme.Space.page)
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
@@ -348,6 +350,13 @@ struct HomeView: View {
         }
         .foregroundStyle(Theme.ink)
         .background { Theme.page.ignoresSafeArea() }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            guard size.width > 1, size.height > 1 else { return }
+            let next = LayoutChrome.fitting(size)
+            if next != chrome { chrome = next }
+        }
+        .environment(\.layoutStyle, layoutStyle)
+        .motion(.snappy, value: layoutStyle)
         .accessibilityHidden(model.opened != nil)
         .overlay { editor }
         .animation(reduceMotion ? nil : Animation.snappy(duration: 0.28), value: model.opened?.id)
@@ -441,7 +450,7 @@ struct HomeView: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(model.isLoading)
-        .frame(maxWidth: LayoutStyle.readableWidth)
+        .frame(maxWidth: chrome.columnWidth)
         .padding(.horizontal, Theme.Space.page)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
