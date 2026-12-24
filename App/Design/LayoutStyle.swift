@@ -1,5 +1,6 @@
 import CoreGraphics
 import SwiftUI
+import UIKit
 
 /// How a screen arranges itself. `stacked` is a tall narrow window (a phone upright, a narrow iPad pane). `rail` is a
 /// window wider than it is tall, when the side chrome fits (a phone or iPad on its side, a short Stage Manager
@@ -60,6 +61,18 @@ struct LayoutChrome: Equatable {
             ? min(columnMax, max(LayoutStyle.readableWidth, width - 48))
             : LayoutStyle.readableWidth
         return LayoutChrome(style: style, dockWidth: dock, trayWidth: tray, columnWidth: column)
+    }
+
+    /// The size `fitting` should see. The keyboard shrinks the view and not the window, so typing must not move the
+    /// dock to the side. A turn or a resize changes the window bounds. With no window yet, the view's own size stands.
+    static func windowSize(measured: CGSize) -> CGSize {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .filter { !$0.isHidden && $0.bounds.width > 1 && $0.bounds.height > 1 }
+        let window = windows.first(where: \.isKeyWindow) ?? windows.first
+        guard let bounds = window?.bounds.size else { return measured }
+        return bounds
     }
 }
 

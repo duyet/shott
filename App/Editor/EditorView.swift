@@ -125,7 +125,8 @@ struct EditorView: View {
             .motion(.snappy, value: layout)
             .onGeometryChange(for: CGSize.self) {
                 $0.size
-            } action: { size in
+            } action: { measured in
+                let size = LayoutChrome.windowSize(measured: measured)
                 guard size.width > 1, size.height > 1 else { return }
                 let next = LayoutChrome.fitting(size)
                 if next != chrome { chrome = next }
