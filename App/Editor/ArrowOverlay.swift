@@ -266,7 +266,7 @@ struct ArrowOverlay: View {
                 case .drawing, .reshaping:
                     model.finishArrowGesture()
                 case .idle, .pressing:
-                    tap()
+                    if model.holdMenu == nil { tap() }
                 case .cancelled:
                     break
                 }

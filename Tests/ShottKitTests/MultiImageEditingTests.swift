@@ -21,6 +21,18 @@ struct MultiImageEditingTests {
                 photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops"))))
     }
 
+    @Test func aHoldOnThePictureShowsItsHandlesWhileAToolStaysOpen() throws {
+        let images = [shot(100, 200), shot(100, 200)]
+        let model = try makeModel(images)
+        model.toggleInDock(.draw)
+        let card = try #require(Layout.composition(for: model.document).placement(of: images[0].id)).cardRect
+        model.openHoldMenu(atCanvas: CGPoint(x: card.midX, y: card.midY))
+        #expect(model.panel == .draw && model.handlesWhileTool)
+        #expect(model.holdMenu != nil)
+        model.unfocusImage()
+        #expect(!model.handlesWhileTool)
+    }
+
     @Test func anArrowGoesOnTheActiveScreenshotOnly() throws {
         let images = [shot(100, 200), shot(100, 200)]
         let model = try makeModel(images)

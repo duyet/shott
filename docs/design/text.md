@@ -62,7 +62,8 @@ Where an older section below disagrees, this section wins. Where the Controls se
 - The box grows with each letter, and Return starts a new line. The corner handle still sizes and turns the note
   while it is typed in; the size is part of the typing's undo step. A double tap on the note selects a word and does
   not zoom.
-- The canvas sits above the keyboard, so the fitted picture already shows the note there. Zoomed in, the picture pans
+- The canvas pads its bottom by however much a docked keyboard covers, so the fitted picture sits above the keyboard
+  and the whole note stays in view (TestFlight #68). A floating keyboard does not move it. Zoomed in, the picture pans
   until the note's box is on screen (centered when it is bigger), and pans back when the typing ends.
 - While the words are typed the tools step aside, and the action row and the tray ride above the keyboard, so Copy
   stays one tap away and the picture keeps the room. The tray's edge has the button that puts the keyboard away

@@ -255,6 +255,14 @@ struct OneThumbTests {
 
     // MARK: The hold menu
 
+    @Test func aHoldWhileAToolIsOpenStillOpensTheMenu() throws {
+        let model = try makeModel()
+        model.toggleInDock(.draw)
+        model.openHoldMenu(atCanvas: bare)
+        #expect(model.panel == .draw)
+        #expect(model.holdMenu?.items == [.arrow, .text, .pen, .hideArea, .crop])
+    }
+
     @Test func aHoldOpensTheMenuWithCopyWordsOnAWord() throws {
         let model = try makeModel(words: [first])
         model.openHoldMenu(atCanvas: bare)

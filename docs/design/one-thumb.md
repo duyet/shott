@@ -114,8 +114,10 @@ Two gestures begin with a tap that must not count:
 ### 4.1 The hold menu
 
 TestFlight feedback #41 asked for a simpler editor, a hold that opens a menu, and more motion. The dock already
-answers the first. The hold is the second: a still finger on the picture for half a second, with no tool open or in
-Hide, opens a small menu at the finger (`EditorModel.openHoldMenu`, `HoldMenuView`).
+answers the first. The hold is the second: a still finger on the picture for half a second opens a small menu at
+the finger (`EditorModel.openHoldMenu`, `HoldMenuView`). It works with no tool open and with Backdrop, Draw, Arrow,
+Text or Hide open. Crop keeps the finger for its handles. A hold on the picture of several also shows that
+screenshot's handles while the tool stays open (`handlesWhileTool`); a tap on the backdrop lets them go.
 
 | Item | Identifier | What it does (`chooseFromHoldMenu`) |
 |---|---|---|

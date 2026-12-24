@@ -21,12 +21,14 @@ enum EditorTool: String, CaseIterable, Identifiable {
 
     var howTo: String {
         switch self {
-        case .backdrop: "Pick a color, photo, or wallpaper, then drag the shot to place it."
+        case .backdrop:
+            "Pick a color, photo, or wallpaper, then drag the shot to place it. Hold the picture for a menu."
         case .crop: "Drag the corners to trim. Rotate turns the picture."
         case .redact: "Tap a word or drag a box over anything you want to hide. Hold the picture for a menu."
-        case .draw: "Draw with a pen or a marker. The eraser takes away a line or an arrow it touches."
-        case .arrow: "Drag to draw an arrow. Drag its ends to aim it and its middle to bend it."
-        case .text: "Tap the image to add words. Drag them to move, and drag the corner to size and turn them."
+        case .draw: "Draw with a pen or a marker. The eraser takes away a line or an arrow it touches. Hold for a menu."
+        case .arrow: "Drag to draw an arrow. Drag its ends to aim it and its middle to bend it. Hold for a menu."
+        case .text:
+            "Tap the image to add words. Drag to move them, and drag the corner to size and turn them. Hold for a menu."
         }
     }
 
@@ -580,9 +582,14 @@ final class EditorModel {
     /// tap on one takes them again. No tool depends on it.
     var isImageFocused: Bool { unfocusedImageID != document.activeImageID }
 
+    /// A hold on the picture of several asked for its handles while a tool stayed open (TestFlight #69). A tap on the
+    /// backdrop lets them go.
+    var handlesWhileTool = false
+
     /// Lets go of the active screenshot's ring and handles, without changing which one the tools act on.
     func unfocusImage() {
         unfocusedImageID = document.activeImageID
+        handlesWhileTool = false
     }
 
     /// Shows the active screenshot's ring and handles again.
@@ -920,7 +927,8 @@ final class EditorModel {
         let items: [Item]
     }
 
-    /// A hold on the picture, at a canvas point, with no tool open or in Hide: opens the menu there. A hold on a line,
+    /// A hold on the picture, at a canvas point, opens the menu there. Hide does this on its own; Backdrop, Draw,
+    /// Arrow and Text do it from the canvas, so a tool being open does not block it. Crop does not. A hold on a line,
     /// an arrow or a note of the active screenshot, within `reach` image pixels, keeps it active, since a mark can lie
     /// over another screenshot. A hold over another screenshot of the edit makes that one active first. On a mark the
     /// menu offers Bring to front and Send to back, each only when it would change the order. Copy words is offered
@@ -964,6 +972,11 @@ final class EditorModel {
         items += [.arrow, .text, .pen, .hideArea, .crop]
         if holdsWord(at: point) { items.append(.copyWords) }
         if document.images.count > 1, document.activeImage.isAdjusted { items.append(.resetImage) }
+        // The picture's own handles, even while a tool stays open. A hold on a mark orders that mark instead.
+        if mark == nil, document.images.count > 1, heldImage != nil {
+            handlesWhileTool = true
+            focusImage()
+        }
         holdMenu = HoldMenu(
             canvasPoint: canvasPoint, point: point, mark: mark, image: heldImage, items: items)
     }

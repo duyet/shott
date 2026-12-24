@@ -39,6 +39,8 @@ struct EditorCanvas: View {
     @State private var zoomChipTask: Task<Void, Never>?
     @State private var panBeforeTyping: CGSize?
     @State private var holdMenuSize: CGSize?
+    /// How much of the canvas a docked keyboard covers, in points. Zero when the keyboard is away or floating.
+    @State private var keyboardOverlap: CGFloat = 0
     @State private var heldFit = HandleFit()
     /// The canvas area a touch began in, kept until it ends.
     @State private var heldArea: CGSize?
@@ -140,6 +142,12 @@ struct EditorCanvas: View {
             // A UIKit recognizer, which SwiftUI attaches only through `gesture`; its delegate lets it run beside the
             // pinch and the two-finger pan.
             .gesture(TwoFingerTap { model.undoByTwoFingerTap() })
+            .gesture(
+                StillHold { start in
+                    openHoldWhileTool(at: start, area: area, lift: lift)
+                },
+                including: holdsDuringTool ? .all : .none
+            )
             .onAppear {
                 updatePreviewResolution(area)
                 heldFit = live
@@ -176,6 +184,45 @@ struct EditorCanvas: View {
                 pan = .zero
             }
         }
+        // The keyboard covers the canvas instead of shrinking it (TestFlight #68). The padding is the covered
+        // strip, so the picture re-fits in the room above the keyboard. The reader sits outside the padding and
+        // keeps measuring the whole canvas, or the two would chase each other.
+        .padding(.bottom, model.isEditingText ? keyboardOverlap : 0)
+        .motion(.snappy, value: model.isEditingText ? keyboardOverlap : 0)
+        .background {
+            KeyboardOverlapReader { overlap in
+                if abs(overlap - keyboardOverlap) > 0.5 { keyboardOverlap = overlap }
+            }
+        }
+    }
+
+    /// A still finger opens the hold menu while Backdrop, Draw, Arrow or Text is open. Hide already does, and Crop
+    /// keeps its handles. TestFlight #69.
+    private var holdsDuringTool: Bool {
+        switch model.panel {
+        case .backdrop, .draw, .arrow, .text: true
+        case .redact, .crop, nil: false
+        }
+    }
+
+    private func openHoldWhileTool(at start: CGPoint, area: CGSize, lift: CGFloat) {
+        guard holdsDuringTool, model.holdMenu == nil, !model.isEditingText, !isTwoFingerPanning,
+            let preview = model.preview
+        else { return }
+        let fitted = fittedSize(of: preview, in: area)
+        let point = canvasPoint(ofScreen: start, fitted: fitted, area: area, lift: lift)
+        let pixelsPerPoint =
+            Double(shownComposition.size.width) / Double(max(fitted.width, 1)) / Double(max(zoom, 0.0001))
+        model.openHoldMenu(atCanvas: point, pixelsPerPoint: pixelsPerPoint)
+    }
+
+    /// The inverse of `onScreen`, plus the dock's lift, which the gesture's view has and `onScreen` does not.
+    private func canvasPoint(ofScreen point: CGPoint, fitted: CGSize, area: CGSize, lift: CGFloat) -> CGPoint {
+        let local = CGPoint(
+            x: fitted.width / 2 + (point.x - area.width / 2 - pan.width) / max(zoom, 0.0001),
+            y: fitted.height / 2 + (point.y - lift - area.height / 2 - pan.height) / max(zoom, 0.0001))
+        let k = fitted.width / CGFloat(max(shownComposition.size.width, 1))
+        return CGPoint(x: local.x / max(k, 0.0001), y: local.y / max(k, 0.0001))
     }
 
     /// The layout of the picture on screen, from the document the shown preview was rendered from. The ring, the
@@ -215,11 +262,12 @@ struct EditorCanvas: View {
     }
 
     /// The handles that resize, turn and move the active screenshot of several (`ImageHandlesOverlay`): with no tool
-    /// open or in Backdrop, while nothing is picked or typed in and the picture is not zoomed in.
+    /// open, in Backdrop, or after a hold on the picture while another tool is open (`handlesWhileTool`). Never while
+    /// something is picked or typed, or the picture is zoomed in.
     private var showsImageHandles: Bool {
-        model.isImageFocused && model.document.images.count > 1 && !model.isCropping
-            && (model.panel == nil || model.panel == .backdrop) && model.selection == nil && !model.isEditingText
-            && model.holdMenu == nil && zoom <= 1
+        let toolAllows = model.panel == nil || model.panel == .backdrop || model.handlesWhileTool
+        return model.isImageFocused && model.document.images.count > 1 && !model.isCropping && toolAllows
+            && model.selection == nil && !model.isEditingText && model.holdMenu == nil && zoom <= 1
     }
 
     @ViewBuilder
@@ -535,9 +583,9 @@ struct EditorCanvas: View {
         return max(min(Self.shift(picked.minY, picked.maxY, within: room), 0), -cover)
     }
 
-    /// The canvas sits above the keyboard, so the fitted picture already shows whole there. Zoomed in, the note whose
-    /// words are typed might be off screen or under where the keyboard came up, so the picture pans until the note's
-    /// box is inside the canvas, or centered when it is bigger. The pan from before the typing comes back when it ends.
+    /// The padding above brings the canvas up to the keyboard, so the fitted picture shows whole there. Zoomed in, the
+    /// note whose words are typed might be off screen, so the picture pans until the note's box is inside the canvas,
+    /// or centered when it is bigger. The pan from before the typing comes back when it ends.
     private func keepTypedNoteInView(area: CGSize) {
         guard zoom > 1, let preview = model.preview, let id = model.editingTextID,
             let note = model.document.activeImage.texts.first(where: { $0.id == id })
@@ -744,6 +792,122 @@ private struct TwoFingerTap: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
         if recognizer.state == .ended { action() }
+    }
+}
+
+/// A still finger for half a second. It runs beside the tool's drag and does not delay or cancel that drag, so a
+/// moving finger still draws. `allowableMovement` is the tap slop: past it, this hold fails and the tool keeps the
+/// finger.
+private struct StillHold: UIGestureRecognizerRepresentable {
+    let onHold: (CGPoint) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.5
+        recognizer.allowableMovement = SelectionGeometry.tapSlop
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesBegan = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        guard recognizer.state == .began else { return }
+        onHold(recognizer.location(in: recognizer.view))
+    }
+}
+
+/// How many points of this view a docked keyboard covers. A floating keyboard, or one that does not reach the bottom,
+/// reports zero: only a keyboard sitting on the bottom edge should lift the picture.
+private struct KeyboardOverlapReader: UIViewRepresentable {
+    var onChange: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> KeyboardOverlapView {
+        let view = KeyboardOverlapView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.onChange = onChange
+        return view
+    }
+
+    func updateUIView(_ view: KeyboardOverlapView, context: Context) {
+        view.onChange = onChange
+    }
+}
+
+private final class KeyboardOverlapView: UIView {
+    var onChange: ((CGFloat) -> Void)?
+    private var keyboardFrame: CGRect?
+    private var last: CGFloat = -1
+    private var observing = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { keyboardFrame = nil }
+        startObserving()
+        report()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        report()
+    }
+
+    private func startObserving() {
+        guard !observing else { return }
+        observing = true
+        let center = NotificationCenter.default
+        center.addObserver(
+            self, selector: #selector(keyboardChanged), name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil)
+        center.addObserver(
+            self, selector: #selector(keyboardChanged), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    /// Notifications arrive off the view's actor. The frame is plain data, so the hop back is the only shared state.
+    @objc nonisolated private func keyboardChanged(_ note: Notification) {
+        let hidden = note.name == UIResponder.keyboardWillHideNotification
+        let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+        Task { @MainActor in
+            if hidden || frame == nil {
+                self.keyboardFrame = nil
+            } else {
+                self.keyboardFrame = frame
+            }
+            self.report()
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    private func report() {
+        let overlap: CGFloat
+        if let keyboardFrame, let window, bounds.width > 1, bounds.height > 1 {
+            let inWindow = window.convert(keyboardFrame, from: window.screen.coordinateSpace)
+            let hit = bounds.intersection(convert(inWindow, from: window))
+            let coversBottom = !hit.isNull && hit.maxY >= bounds.maxY - 1
+            overlap = coversBottom ? hit.height : 0
+        } else {
+            overlap = 0
+        }
+        let next = overlap.isFinite ? max(0, overlap) : 0
+        guard abs(next - last) > 0.5 else { return }
+        last = next
+        onChange?(next)
     }
 }
 

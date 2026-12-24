@@ -136,7 +136,7 @@ struct StrokeOverlay: View {
     }
 
     private func surfaceTapped(at location: CGPoint) {
-        guard lastTouchWasTap else { return }
+        guard lastTouchWasTap, model.holdMenu == nil else { return }
         lastTouchWasTap = false
         model.tapInDraw(at: PixelPoint(pixel(location)), reach: reachPixels)
     }
@@ -206,7 +206,7 @@ struct StrokeOverlay: View {
                         case .moving:
                             model.endGesture()
                         case .idle, .pressing:
-                            model.selectStroke(stroke.id)
+                            if model.holdMenu == nil { model.selectStroke(stroke.id) }
                         case .drawing, .erasing, .cancelled:
                             break
                         }

@@ -115,6 +115,7 @@ struct NoteOverlay: View {
             .contentShape(Rectangle())
             .gesture(
                 EditorCanvas.singleTap { location in
+                    guard model.holdMenu == nil else { return }
                     model.addText(at: PixelPoint(clamped(pixel(location))))
                 }
             )
@@ -190,7 +191,7 @@ struct NoteOverlay: View {
     }
 
     private func tapped(_ note: TextNote) {
-        guard lastTouchWasTap else { return }
+        guard lastTouchWasTap, model.holdMenu == nil else { return }
         lastTouchWasTap = false
         if model.editingTextID == note.id { return }
         if model.selectedTextID == note.id {
