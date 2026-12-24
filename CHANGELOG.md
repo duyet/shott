@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.44](https://github.com/duyet/shott/compare/v0.1.43...v0.1.44) (2026-12-24)
+
+
+### Bug Fixes
+
+* **editor:** keep the dock put when the keyboard opens ([8d69f2b](https://github.com/duyet/shott/commit/8d69f2b7026f8154855318f631b574bc82633394))
+* **editor:** read the window from the view, not UIApplication ([a37e75c](https://github.com/duyet/shott/commit/a37e75c880296529a1b5e5b0649a9c22466073e7))
+
 ## [0.1.43](https://github.com/duyet/shott/compare/v0.1.42...v0.1.43) (2026-12-24)
 
 
