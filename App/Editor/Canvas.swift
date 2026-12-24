@@ -94,52 +94,7 @@ struct EditorCanvas: View {
                 .onTapGesture { model.tapMargin() }
                 .accessibilityHidden(true)
             if let preview = model.preview {
-                let fitted = fittedSize(of: preview, in: area)
-                let touchActivates = model.document.images.count > 1 && !model.isCropping
-                Image(preview, scale: 1, label: Text(canvasLabel))
-                    .resizable()
-                    .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
-                    .frame(width: fitted.width, height: fitted.height)
-                    // On the image only: an identifier on a container replaces its children's, and the boxes
-                    // and handles need their own.
-                    .accessibilityValue(zoomValue)
-                    .accessibilityHint("Swipe up or down to zoom")
-                    .accessibilityAdjustableAction { direction in
-                        switch direction {
-                        case .increment: step(zoomBy: 1.5, area: area)
-                        case .decrement: step(zoomBy: 1 / 1.5, area: area)
-                        @unknown default: break
-                        }
-                    }
-                    .accessibilityDirectionActions("Pan") { step in
-                        panStep(CGSize(width: -step.width, height: -step.height), area: area)
-                    }
-                    .accessibilityIdentifier("editor.canvas")
-                    .background { Checkerboard() }
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
-                    .overlay {
-                        LiftedMarkView(
-                            model: model, preview: preview, composition: shownComposition, fitted: fitted)
-                    }
-                    .overlay { activeRing(fitted: fitted) }
-                    .overlay { toolOverlay(fitted: fitted, knobInside: fit.knobInside) }
-                    // At touch down, so a drag that starts on another screenshot already draws on it.
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 0)
-                            .updating($isTouching) { _, touching, _ in touching = true }
-                            .onChanged { value in
-                                guard value.translation == .zero else { return }
-                                activateImage(at: value.startLocation, fitted: fitted, knobInside: fit.knobInside)
-                            },
-                        including: touchActivates ? .all : .subviews
-                    )
-                    .scaleEffect(zoom)
-                    .offset(pan)
-                    // A transform, so the dock coming up lays nothing out again.
-                    .offset(y: lift)
-                    .motion(.snappy, value: cover)
-                    .motion(.snappy, value: model.selection)
-                    .motion(.snappy, value: fit)
+                fittedPicture(preview, area: area, fit: fit, lift: lift)
             } else {
                 ProgressView()
                     .controlSize(.large)
@@ -201,6 +156,55 @@ struct EditorCanvas: View {
             }
         }
         .onChange(of: zoom > Self.fullResolutionZoom) { updatePreviewResolution(area) }
+    }
+
+    /// The fitted picture and the touches on it. Its own function, so the modifier chain type-checks.
+    private func fittedPicture(_ preview: CGImage, area: CGSize, fit: HandleFit, lift: CGFloat) -> some View {
+        let fitted = fittedSize(of: preview, in: area)
+        let touchActivates = model.document.images.count > 1 && !model.isCropping
+        Image(preview, scale: 1, label: Text(canvasLabel))
+            .resizable()
+            .interpolation(zoom > 4 && isFullSize(preview) ? .none : .high)
+            .frame(width: fitted.width, height: fitted.height)
+            // On the image only: an identifier on a container replaces its children's, and the boxes
+            // and handles need their own.
+            .accessibilityValue(zoomValue)
+            .accessibilityHint("Swipe up or down to zoom")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(zoomBy: 1.5, area: area)
+                case .decrement: step(zoomBy: 1 / 1.5, area: area)
+                @unknown default: break
+                }
+            }
+            .accessibilityDirectionActions("Pan") { step in
+                panStep(CGSize(width: -step.width, height: -step.height), area: area)
+            }
+            .accessibilityIdentifier("editor.canvas")
+            .background { Checkerboard() }
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 18, y: 8)
+            .overlay {
+                LiftedMarkView(model: model, preview: preview, composition: shownComposition, fitted: fitted)
+            }
+            .overlay { activeRing(fitted: fitted) }
+            .overlay { toolOverlay(fitted: fitted, knobInside: fit.knobInside) }
+            // At touch down, so a drag that starts on another screenshot already draws on it.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isTouching) { _, touching, _ in touching = true }
+                    .onChanged { value in
+                        guard value.translation == .zero else { return }
+                        activateImage(at: value.startLocation, fitted: fitted, knobInside: fit.knobInside)
+                    },
+                including: touchActivates ? .all : .subviews
+            )
+            .scaleEffect(zoom)
+            .offset(pan)
+            // A transform, so the dock coming up lays nothing out again.
+            .offset(y: lift)
+            .motion(.snappy, value: cover)
+            .motion(.snappy, value: model.selection)
+            .motion(.snappy, value: fit)
     }
 
     /// A still finger opens the hold menu while Backdrop, Draw, Arrow or Text is open. Hide already does, and Crop
