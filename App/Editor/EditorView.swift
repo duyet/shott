@@ -123,7 +123,9 @@ struct EditorView: View {
             .motion(.snappy, value: dockIsShown)
             .motion(.snappy, value: showsRecent)
             .motion(.snappy, value: layout)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: { size in
                 guard size.width > 1, size.height > 1 else { return }
                 let next = LayoutChrome.fitting(size)
                 if next != chrome { chrome = next }
