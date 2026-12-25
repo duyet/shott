@@ -428,4 +428,64 @@ struct OneThumbTests {
         #expect(model.document == before, "Cancel takes back every change made in Crop")
         #expect(model.panel == nil)
     }
+
+    /// `pixelsPerPoint` is canvas pixels per screen point, divided by `Placement.scale` when the mark is tested. At
+    /// scale 1 the finger still reaches `lineReach` image pixels. A resized screenshot's scale is larger, so the same
+    /// canvas reach covers fewer image pixels. One screenshot ignores its own scale, so the resize uses two.
+    @Test func aHoldReachesFourteenImagePixelsAtScaleOneAndFewerWhenResized() throws {
+        let model = try makeModel()
+        let stroke = Stroke(points: [PixelPoint(x: 20, y: 100), PixelPoint(x: 180, y: 100)], width: 0)
+        model.apply { $0.activeImage.strokes = [stroke] }
+        let id = model.document.activeImageID
+        let placement = try #require(Layout.composition(for: model.document).placement(of: id))
+        #expect(abs(placement.scale - 1) < 1e-9, "One screenshot is laid out at scale 1")
+
+        func held(_ imagePoint: CGPoint, pixelsPerPoint: Double) throws -> UUID? {
+            model.closeHoldMenu()
+            let placed = try #require(Layout.composition(for: model.document).placement(of: id))
+            model.openHoldMenu(atCanvas: placed.canvasPoint(of: imagePoint), pixelsPerPoint: pixelsPerPoint)
+            return model.holdMenu?.mark
+        }
+
+        #expect(try held(CGPoint(x: 100, y: 114), pixelsPerPoint: 1) == stroke.id, "14 image pixels is lineReach")
+        #expect(try held(CGPoint(x: 100, y: 116), pixelsPerPoint: 1) == nil, "16 image pixels is past lineReach")
+        #expect(try held(CGPoint(x: 100, y: 102), pixelsPerPoint: 0) == nil, "A reach of 0 misses off the ink")
+
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-onethumb-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let defaults = try #require(UserDefaults(suiteName: "OneThumbTests.\(UUID().uuidString)"))
+        let backdrop = Backdrop(
+            padding: 1, shadow: 0, innerRadius: 0, aspect: .square, fill: .solid(RGBA(0, 1, 0, 1)))
+        var images = [
+            ShotImage(source: SourceImage(RenderFixture.image(width: 100, height: 100))),
+            ShotImage(source: SourceImage(RenderFixture.image(width: 100, height: 100))),
+        ]
+        let resizedStroke = Stroke(points: [PixelPoint(x: 10, y: 50), PixelPoint(x: 90, y: 50)], width: 0)
+        images[1].strokes = [resizedStroke]
+        images[1].scale = 2
+        let resized = EditorModel(
+            document: ShotDocument(images: images, backdrop: backdrop, arrangement: Arrangement(gap: 0)),
+            recentID: UUID(), defaults: defaults,
+            recents: RecentStore(
+                directory: root.appending(path: "Recents"),
+                photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops"))))
+        resized.activateImage(images[1].id)
+        let grown = try #require(Layout.composition(for: resized.document).placement(of: images[1].id))
+        #expect(grown.scale > 1.5, "Resizing changed Placement.scale to \(grown.scale)")
+        let reduced = Double(EditorModel.lineReach) / grown.scale
+
+        func heldResized(_ imagePoint: CGPoint, pixelsPerPoint: Double) throws -> UUID? {
+            resized.closeHoldMenu()
+            let placed = try #require(Layout.composition(for: resized.document).placement(of: images[1].id))
+            resized.openHoldMenu(atCanvas: placed.canvasPoint(of: imagePoint), pixelsPerPoint: pixelsPerPoint)
+            return resized.holdMenu?.mark
+        }
+
+        // Inside the reduced reach, and between that reach and an unscaled reach of 14, so the far point misses only
+        // because the reach was divided by the scale.
+        let near = CGPoint(x: 50, y: 50 + reduced / 2)
+        let far = CGPoint(x: 50, y: 50 + reduced + 2)
+        #expect(try heldResized(near, pixelsPerPoint: 1) == resizedStroke.id)
+        #expect(try heldResized(far, pixelsPerPoint: 1) == nil)
+    }
 }

@@ -217,9 +217,11 @@ struct EditorCanvas: View {
         }
     }
 
+    /// Waits while the picture on screen is not the edit's layout: the finger is mapped through the preview, and the
+    /// menu hits the edit.
     private func openHoldWhileTool(at start: CGPoint, area: CGSize, lift: CGFloat) {
         guard holdsDuringTool, model.holdMenu == nil, !model.isEditingText, !isTwoFingerPanning,
-            let preview = model.preview
+            layoutIsShown, let preview = model.preview
         else { return }
         let fitted = fittedSize(of: preview, in: area)
         let point = canvasPoint(ofScreen: start, fitted: fitted, area: area, lift: lift)

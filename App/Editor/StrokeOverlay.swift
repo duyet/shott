@@ -93,6 +93,12 @@ struct StrokeOverlay: View {
     }
 
     private func surfaceChanged(_ value: DragGesture.Value) {
+        if model.holdMenu != nil {
+            // The hold already opened. The rest of this finger must not draw.
+            live = []
+            phase = .cancelled
+            return
+        }
         switch phase {
         case .cancelled, .moving:
             return

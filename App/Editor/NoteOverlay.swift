@@ -305,6 +305,11 @@ struct NoteOverlay: View {
     private func drag(begin: @escaping () -> Phase?, shape: @escaping (Phase, CGSize) -> TextNote?) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                if model.holdMenu != nil {
+                    // The hold already opened. The rest of this finger must not draw.
+                    phase = .cancelled
+                    return
+                }
                 switch phase {
                 case .cancelled:
                     return

@@ -239,6 +239,11 @@ struct ArrowOverlay: View {
     ) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                if model.holdMenu != nil {
+                    // The hold already opened. The rest of this finger must not draw.
+                    phase = .cancelled
+                    return
+                }
                 let origin: Arrow
                 switch phase {
                 case .cancelled:

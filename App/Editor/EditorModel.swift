@@ -939,11 +939,14 @@ final class EditorModel {
     }
 
     /// Opens the hold menu with the finger's reach in image pixels for each mark, from `lineReach` and `noteReach`.
+    /// `pixelsPerPoint` is canvas pixels per screen point. It is divided by the active screenshot's `Placement.scale`
+    /// as each mark is tested, so a hold that activates another screenshot uses that one's scale.
     func openHoldMenu(atCanvas canvasPoint: CGPoint, pixelsPerPoint: Double) {
         openHoldMenu(
             atCanvas: canvasPoint,
             reachOf: { mark in
-                Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint)
+                let scale = Layout.composition(for: document).placement(of: document.activeImageID)?.scale ?? 1
+                Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint / max(scale, 0.0001))
             })
     }
 

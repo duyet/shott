@@ -170,7 +170,13 @@ struct SelectionOverlay: View {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             hold.didHold = true
-            model.openHoldMenu(atCanvas: point)
+            let imagePerPoint = Double(
+                CGFloat(crop.width) / max(imageFrame.width, 0.0001) / max(zoom, 0.0001))
+            let scale =
+                Layout.composition(for: model.document).placement(of: model.document.activeImageID)?.scale ?? 1
+            // Canvas pixels per screen point. The model divides by the scale again, including after the active
+            // screenshot changes.
+            model.openHoldMenu(atCanvas: point, pixelsPerPoint: imagePerPoint * scale)
         }
     }
 
