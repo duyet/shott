@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.49](https://github.com/duyet/shott/compare/v0.1.48...v0.1.49) (2026-12-25)
+
+
+### Bug Fixes
+
+* **editor:** open Hide when the box exists ([32c2b24](https://github.com/duyet/shott/commit/32c2b245f0c55e6a19bdaf43f043e84718666498))
+
 ## [0.1.48](https://github.com/duyet/shott/compare/v0.1.47...v0.1.48) (2026-12-25)
 
 
