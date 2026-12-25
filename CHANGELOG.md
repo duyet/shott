@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.47](https://github.com/duyet/shott/compare/v0.1.46...v0.1.47) (2026-12-25)
+
+
+### Bug Fixes
+
+* **editor:** read free memory as the whole number iOS returns ([056f8d8](https://github.com/duyet/shott/commit/056f8d82029a273524b9a3c4a38082e1c59f5561))
+* **editor:** return the hold reach for each mark ([8e028c8](https://github.com/duyet/shott/commit/8e028c8edad674d87384be696b516a13fe1346fb))
+
 ## [0.1.46](https://github.com/duyet/shott/compare/v0.1.45...v0.1.46) (2026-12-25)
 
 
