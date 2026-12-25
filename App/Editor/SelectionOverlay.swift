@@ -261,11 +261,6 @@ struct SelectionOverlay: View {
                     switch current {
                     case .draw(let start, _):
                         action = .draw(start: start, end: value.location)
-                        // A real drag opens Hide. A tap still picks or hides, and Arrow, Draw and Text keep their own
-                        // drag because this layer is not up while they are.
-                        if model.panel != .redact, !SelectionGeometry.isTap(value.translation, zoom: zoom) {
-                            model.focus(.redact)
-                        }
                     case .reshape(let handle, let start, let began):
                         if !began && SelectionGeometry.isTap(value.translation, zoom: zoom) {
                             action = current
@@ -313,6 +308,9 @@ struct SelectionOverlay: View {
                         model.tapPicture(at: point)
                         return
                     }
+                    // Opening Hide while the finger is down rebuilds the canvas and cancels this gesture, so the box
+                    // never lands. The tray opens once the box is committed.
+                    model.focus(.redact)
                     Task { await model.redact(rect) }
                 case .cancelled:
                     break
