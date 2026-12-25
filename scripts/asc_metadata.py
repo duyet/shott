@@ -24,6 +24,8 @@ from pathlib import Path
 
 import jwt
 
+from asc_version import pick_editable, submission_version_ids, submit_decision
+
 API = "https://api.appstoreconnect.apple.com"
 CFG = json.loads((Path(__file__).with_name("asc_metadata.json")).read_text())
 
@@ -119,15 +121,15 @@ def one(items, **match):
 
 
 def editable_version():
-    states = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
     vs = get_all(f"/v1/apps/{APP}/appStoreVersions?filter[platform]={CFG['platform']}&limit=50")
-    for v in vs:
-        if v["attributes"].get("appStoreState") in states:
-            if v["attributes"].get("versionString") != CFG["versionString"]:
-                call("PATCH", f"/v1/appStoreVersions/{v['id']}", {"data": {"type": "appStoreVersions", "id": v["id"],
-                    "attributes": {"versionString": CFG["versionString"]}}})
-                return v["id"], f"renamed from {v['attributes'].get('versionString')}"
-            return v["id"], "found"
+    row, how = pick_editable(vs, CFG["versionString"])
+    if how == "found":
+        return row["id"], "found"
+    if how == "rename":
+        old = row["attributes"].get("versionString")
+        call("PATCH", f"/v1/appStoreVersions/{row['id']}", {"data": {"type": "appStoreVersions", "id": row["id"],
+            "attributes": {"versionString": CFG["versionString"]}}})
+        return row["id"], f"renamed from {old}"
     r = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
         "attributes": {"platform": CFG["platform"], "versionString": CFG["versionString"]},
         "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
@@ -313,19 +315,23 @@ def step_submit():
         raise ApiError(f"version {name} has no build attached; run the build step first")
     train = call("GET", f"/v1/builds/{build['id']}/preReleaseVersion").get("data") or {}
     train_version = train.get("attributes", {}).get("version")
-    if train_version != name:
-        raise ApiError(
-            f"version {name} has build {build['attributes'].get('version')} from {train_version}, not {name}")
     open_subs = get_all(f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]={CFG['platform']}"
                         "&filter[state]=READY_FOR_REVIEW&limit=5")
     if open_subs:
         sid = open_subs[0]["id"]
+        items = get_all(f"/v1/reviewSubmissions/{sid}/items?limit=20")
     else:
+        sid = None
+        items = []
+    ids = submission_version_ids(items)
+    decision = submit_decision(name, CFG["versionString"], train_version, ids, vid)
+    if decision != "submit":
+        raise ApiError(decision)
+    if sid is None:
         sid = call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions",
             "attributes": {"platform": CFG["platform"]},
             "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]["id"]
-    items = get_all(f"/v1/reviewSubmissions/{sid}/items?limit=20")
-    if not items:
+    if not ids:
         call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
             "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sid}},
             "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
