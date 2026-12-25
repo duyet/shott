@@ -37,6 +37,8 @@ struct EditorCanvas: View {
     @State private var isTwoFingerPanning = false
     @State private var showsZoomChip = false
     @State private var zoomChipTask: Task<Void, Never>?
+    /// The area-driven preview budget, delayed until the canvas size stops changing.
+    @State private var resolutionTask: Task<Void, Never>?
     @State private var panBeforeTyping: CGSize?
     @State private var holdMenuSize: CGSize?
     /// How much of the canvas a docked keyboard covers, in points. Zero when the keyboard is away or floating.
@@ -144,7 +146,7 @@ struct EditorCanvas: View {
             withAnimation(reduceMotion ? nil : .snappy) { pan = clampedPan(pan, area: area) }
         }
         .onChange(of: area) {
-            updatePreviewResolution(area)
+            schedulePreviewResolution(area)
             keepTypedNoteInView(area: area)
         }
         .onChange(of: model.editingTextID) { _, id in
@@ -668,6 +670,17 @@ struct EditorCanvas: View {
         return CGSize(
             width: min(max(proposed.width, -limitX), limitX),
             height: min(max(proposed.height, -limitY - up), limitY))
+    }
+
+    /// The dock, the tray and the keyboard animate the canvas height. Each frame would be a new budget and a new
+    /// render, and the picture only needs the size it settles at.
+    private func schedulePreviewResolution(_ area: CGSize) {
+        resolutionTask?.cancel()
+        resolutionTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            updatePreviewResolution(area)
+        }
     }
 
     private func updatePreviewResolution(_ area: CGSize) {
