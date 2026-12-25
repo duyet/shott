@@ -80,6 +80,9 @@ struct EditorView: View {
             .onChange(of: model.showsDock) { _, shows in
                 if !shows { showsRecent = false }
             }
+            .onChange(of: model.showsScreenshots) { _, shows in
+                showsLayout = shows
+            }
             .onAppear {
                 let arguments = ProcessInfo.processInfo.arguments
                 if arguments.contains("-uitest"), !arguments.contains("-dockAtRest") { model.showsDock = true }

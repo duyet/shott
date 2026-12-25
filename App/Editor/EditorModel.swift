@@ -195,6 +195,8 @@ final class EditorModel {
     }
     var cropAspect: CropAspect = .free
     var showsDock = false
+    /// The screenshots tray is up: the list, another one, and how they sit. A tap on a screenshot of several opens it.
+    private(set) var showsScreenshots = false
     private(set) var wordsHiddenByTap = 0
     private(set) var wordFade: WordFade?
     private(set) var holdMenu: HoldMenu?
@@ -636,6 +638,7 @@ final class EditorModel {
     }
 
     func open(_ tool: EditorTool) {
+        showsScreenshots = false
         taps += 1
         if tool == .backdrop, document.backdrop == nil {
             isAutomatic = true
@@ -690,6 +693,58 @@ final class EditorModel {
         holdMenu = nil
         lastTap = nil
         showsDock = false
+        showsScreenshots = false
+    }
+
+    /// The list of screenshots, a way to add one, and the layout. It takes the tray while no tool is open.
+    func openScreenshots() {
+        guard document.images.count > 1, !isCropping else { return }
+        endGesture()
+        if panel != nil { panel = nil }
+        showsScreenshots = true
+        showsDock = true
+        holdMenu = nil
+    }
+
+    func toggleScreenshots() {
+        if showsScreenshots, panel == nil {
+            showsScreenshots = false
+        } else {
+            openScreenshots()
+        }
+    }
+
+    /// Opens a tool's controls without adding a backdrop or a note. A tap on a mark uses this, so the next drag
+    /// follows that tool.
+    func focus(_ tool: EditorTool) {
+        showsScreenshots = false
+        guard panel != tool else { return }
+        panel = tool
+    }
+
+    /// Lines the screenshots up and lets each keep its own size, so the choice shows. On a backdrop the whole group
+    /// also moves that way: a row goes up or down, a column goes to the side.
+    func setAlignment(_ align: Arrangement.Align) {
+        let current = document.arrangement
+        let share: Double =
+            switch align {
+            case .start: -1
+            case .center: 0
+            case .end: 1
+            }
+        let movesGroup = document.backdrop != nil && current.style != .grid
+        let placed = document.backdrop.map { current.style == .column ? $0.offsetX : $0.offsetY }
+        guard current.align != align || current.matchSizes || (movesGroup && placed != share) else { return }
+        apply { document in
+            document.arrangement.align = align
+            document.arrangement.matchSizes = false
+            guard document.backdrop != nil, document.arrangement.style != .grid else { return }
+            if document.arrangement.style == .column {
+                document.backdrop?.offsetX = share
+            } else {
+                document.backdrop?.offsetY = share
+            }
+        }
     }
 
     // MARK: Crop is a mode
@@ -767,6 +822,11 @@ final class EditorModel {
         lastTap = nil
         if selection != nil {
             selection = nil
+            return
+        }
+        // A tap on a screenshot of several opens its list and layout. A tap on the backdrop keeps Backdrop.
+        if document.images.count > 1, !isCropping, !isOnBackdrop(point) {
+            openScreenshots()
             return
         }
         guard panel == nil else { return }
@@ -2415,14 +2475,17 @@ final class EditorModel {
         switch document.activeImage.marks.first(where: { $0.id == id }) {
         case .stroke?:
             selectStroke(id)
+            focus(.draw)
         case .arrow?:
             selectArrow(id)
+            focus(.arrow)
         case .note?:
             if editingTextID == id { return }
             if selectedTextID == id {
                 editText(id)
             } else {
                 selectText(id)
+                focus(.text)
             }
         case nil:
             break

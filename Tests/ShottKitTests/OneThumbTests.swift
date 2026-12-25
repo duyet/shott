@@ -498,4 +498,70 @@ struct OneThumbTests {
         #expect(!EditorModel.memoryIsLow(availableBytes: budget, inExtension: true))
         #expect(!EditorModel.memoryIsLow(availableBytes: budget - 1, inExtension: false))
     }
+
+    @Test func aTapOnAScreenshotOfSeveralOpensTheirTray() throws {
+        let model = try makeSeveral()
+        #expect(!model.showsScreenshots && !model.showsDock)
+        model.tapPicture(at: CGPoint(x: 20, y: 20))
+        #expect(model.showsScreenshots && model.showsDock && model.panel == nil)
+        model.tapPicture(at: CGPoint(x: 30, y: 40))
+        #expect(model.showsScreenshots, "A second tap keeps the screenshots open")
+        model.toggleScreenshots()
+        #expect(!model.showsScreenshots)
+    }
+
+    @Test func aTapOnAnArrowOpensArrow() throws {
+        let model = try makeModel()
+        let arrow = model.beginArrow(at: PixelPoint(x: 30, y: 40))
+        model.endGesture()
+        #expect(model.panel == nil)
+        model.tapMark(arrow.id)
+        #expect(model.panel == .arrow && model.selectedArrowID == arrow.id && model.trayTool == .arrow)
+    }
+
+    @Test func aTapOnALineOpensDrawAndANoteOpensTextWithoutTyping() throws {
+        let model = try makeModel()
+        model.addStroke([PixelPoint(x: 10, y: 10), PixelPoint(x: 80, y: 10)])
+        let stroke = try #require(model.document.activeImage.strokes.last)
+        model.tapMark(stroke.id)
+        #expect(model.panel == .draw && model.selection == .stroke(stroke.id))
+
+        let note = model.addText(at: PixelPoint(x: 40, y: 80))
+        model.selectText(nil)
+        model.tapMark(note.id)
+        #expect(model.panel == .text && model.selectedTextID == note.id)
+        #expect(model.editingTextID == nil, "The first tap opens Text and leaves the keyboard down")
+        model.tapMark(note.id)
+        #expect(model.editingTextID == note.id, "The next tap types in the note")
+    }
+
+    /// Issue #73: Same size is on by default, so Align changed nothing. Aligning lets each screenshot keep its size
+    /// and, on a backdrop, moves the row up, down, or back to the middle.
+    @Test func aligningARowMovesItAndTurnsOffSameSize() throws {
+        let model = try makeSeveral()
+        model.chooseBackdropGradient(BackdropPresets.gradients[0].id)
+        let before = Layout.composition(for: model.document).group.minY
+        model.setAlignment(.start)
+        #expect(model.document.arrangement.align == .start)
+        #expect(!model.document.arrangement.matchSizes)
+        #expect(model.document.backdrop?.offsetY == -1)
+        #expect(Layout.composition(for: model.document).group.minY < before)
+        model.undo()
+        #expect(model.document.arrangement.align == .center && model.document.arrangement.matchSizes)
+        #expect(model.document.backdrop?.offsetY == 0)
+    }
+
+    private func makeSeveral() throws -> EditorModel {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-onethumb-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let recents = RecentStore(
+            directory: root.appending(path: "Recents"),
+            photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+        let defaults = try #require(UserDefaults(suiteName: "OneThumbTests.\(UUID().uuidString)"))
+        return EditorModel(
+            sources: [
+                SourceImage(RenderFixture.image(width: 120, height: 240)),
+                SourceImage(RenderFixture.image(width: 120, height: 100)),
+            ], defaults: defaults, recents: recents)
+    }
 }

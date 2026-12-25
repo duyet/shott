@@ -83,7 +83,7 @@ struct LayoutControls: View {
                     symbol: align.symbol(for: arrangement.style), title: align.title,
                     isSelected: arrangement.align == align, identifier: "layout.align.\(align.rawValue)"
                 ) {
-                    model.apply { $0.arrangement.align = align }
+                    model.setAlignment(align)
                 }
             }
         }

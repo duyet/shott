@@ -92,9 +92,18 @@ One finger, with no tool open or in Hide (`EditorModel.tapPicture(at:)`):
 2. On a word the look found that is not hidden yet: hides it at once as a text box over that word. It is one undo
    step, answers with a light haptic, and the box is picked, so the tray shows its options.
 3. With something picked: lets go of it.
-4. On bare picture with no tool open: shows the dock, or folds it away.
+4. On a screenshot of several, not on the backdrop: opens the screenshots (`EditorModel.openScreenshots`). The dock
+   comes up on their list, another one can be added, and the layout opens. A second tap leaves it open. Add does the
+   same once there are two; with one screenshot Add still adds the next one.
+5. On a line, an arrow or a note: picks it and opens that tool (`EditorModel.focus`). The first tap on a note does
+   not start typing; the next tap does. The next drag follows the tool: Arrow draws an arrow, Draw draws a line.
+6. On bare picture with one screenshot and no tool open: shows the dock, or folds it away.
+7. On the backdrop, with no tool open: opens Backdrop, as in section 8.3.
 
-At rest on a dressed picture (one with a backdrop), a drag on one screenshot of several moves that screenshot inside the canvas it started on, so the card stays under the finger. When the finger lifts, the frame grows so the padding around every card stays equal (issue #57, `EditorModel.beginPictureMove`). A drag on the only screenshot, or on the backdrop, leaves the picture centered unless a screenshot was resized. A drag that starts on a mark keeps its mark meaning, and Hide draws a box. A hold opens the menu (section 4.1).
+A drag on the picture, with no tool open or with Hide open, draws a box and opens Hide. A drag that starts on a mark
+keeps its mark meaning. With Arrow, Draw or Text open, the drag belongs to that tool. Backdrop still moves a
+screenshot (`EditorModel.beginPictureMove`), and the handles still resize, turn and move one. A hold opens the menu
+(section 4.1).
 
 The words come from the Vision pass every new screenshot already gets when it opens (`TextFinder.scan` returns the
 private details and every word box). A reopened Recent, and a new screenshot with auto-hide off, get one words-only
@@ -170,8 +179,10 @@ and the tray's edge has the button that puts the keyboard away.
 ## 6. Tests
 
 - `Tests/ShottKitTests/OneThumbTests.swift`: a tap on a word is one box and one undo step, hidden words are not
-  offered again, the dock toggles, the two-finger tap and the double tap take their first tap back, and the hold
-  menu: its items, Copy words only on a word, and each pick landing on the held spot.
+  offered again, the dock toggles, a tap on a screenshot of several opens the screenshots, a tap on an arrow, a line
+  or a note opens that tool, aligning a row turns Same size off and moves it, the two-finger tap and the double tap
+  take their first tap back, and the hold menu: its items, Copy words only on a word, and each pick landing on the
+  held spot.
 - `UITests/OneThumbTests.swift`: the captures `OneThumb-rest`, `OneThumb-ready`, `OneThumb-word-tapped`,
   `OneThumb-hold-menu`, `OneThumb-hide`, `OneThumb-arrow`, `OneThumb-text-typing`, `OneThumb-backdrop` and `OneThumb-home`, and the
   check that the picture makes room: shorter from the bottom up with the dock up and with a tool open, and its old
@@ -232,7 +243,7 @@ that has a backdrop) brings the dock up with Backdrop open (`EditorModel.tapPict
 
 - With a box, a line, an arrow or a note picked, the first tap only lets go of it.
 - With Draw, Arrow, Text or Hide open the tap keeps the meaning it has there.
-- A tap on a screenshot keeps its meaning: pick the screenshot, hide a word, or show the dock.
+- A tap on a screenshot of several opens the screenshots. A tap on the only screenshot hides a word or shows the dock.
 - With no backdrop nothing new happens.
 - A double tap zooms, so the Backdrop its first tap opened closes again (`takeBackWordTap`).
 

@@ -73,13 +73,35 @@ struct EditorTools: View {
 
     private var showsCellLabels: Bool { showsLabels && axis == .horizontal && !isLarge }
 
-    private var addCell: some View {
-        AddImagesButton(model: model) {
+    @ViewBuilder private var addCell: some View {
+        if model.document.images.count > 1 {
+            screenshotsCell
+        } else {
+            AddImagesButton(model: model) {
+                ToolCell(
+                    symbol: "photo.badge.plus", title: "Add", isInUse: false, isOpen: false,
+                    showsLabel: showsCellLabels, axis: axis, isLarge: isLarge)
+            }
+            .buttonStyle(ToolButtonStyle())
+            .accessibilityIdentifier("tool.add")
+        }
+    }
+
+    /// With two or more screenshots Add opens their list and layout. With one it still adds the next one.
+    private var screenshotsCell: some View {
+        let isOpen = model.showsScreenshots && model.panel == nil
+        return Button {
+            guard coach == nil else { return }
+            model.toggleScreenshots()
+        } label: {
             ToolCell(
-                symbol: "photo.badge.plus", title: "Add", isInUse: false, isOpen: false, showsLabel: showsCellLabels,
+                symbol: "photo.badge.plus", title: "Add", isInUse: false, isOpen: isOpen, showsLabel: showsCellLabels,
                 axis: axis, isLarge: isLarge)
         }
-        .buttonStyle(ToolButtonStyle())
+        .buttonStyle(ToolButtonStyle(pressed: Theme.Pastel.sky.color, isOpen: isOpen))
+        .accessibilityLabel("Screenshots")
+        .accessibilityHint(isOpen ? "Closes the screenshots" : "Shows the screenshots and their layout")
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
         .accessibilityIdentifier("tool.add")
     }
 
