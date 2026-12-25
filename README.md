@@ -51,10 +51,13 @@ open Shott.xcodeproj
 
 Run the **Shott** scheme on an iOS 26 simulator. The app uses Swift 6, Apple frameworks and two analytics packages (Firebase Analytics and PostHog), which Swift Package Manager resolves on the first build.
 
-CI builds and tests every push to `main`. The UI tests attach their captures to the run as the `ui-screenshots` artifact.
+CI builds and tests a push to `main`. A push which only touches the ignored paths (`**/*.md`, `docs/**`, `site/**`,
+`design/**`, `.claude/**`, `.herdr-desk.json`, and `LICENSE`) does not start CI. A branch run is
+`gh workflow run ci.yml --ref <branch>`. The UI tests attach their captures to the run as the `ui-screenshots` artifact.
 
 Before pushing, run the checks CI runs: `scripts/check-rules.sh` for the code rules in `AGENTS.md`,
-`scripts/swift-format.sh lint` for style (Docker; `fix` rewrites in place), and actionlint for the workflows.
+`scripts/swift-format.sh lint` for style (Docker; `fix` rewrites in place), and actionlint for the workflows
+(`docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color`).
 `scripts/ci-watch.sh <run-id>` waits on a run and reruns jobs cancelled for lack of a runner.
 
 ## Release flow

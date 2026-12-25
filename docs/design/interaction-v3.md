@@ -73,9 +73,10 @@ swaps the tray for the recent edits. The gesture hint becomes a first-run coach 
 
 ## 7. Unchanged
 
-The top bar (Back, the export group, the coral Copy), the hold menu, the double tap and the two-finger tap,
-each tool's tray contents and its More and Delete edge buttons, zoom, the output size label, the rail column on
-a phone on its side, and the 440 pt card on iPad.
+The top bar (Back, the export group, Copy as the ink capsule), the hold menu, the double tap and the two-finger tap,
+each tool's tray contents and its More and Delete edge buttons, zoom, the output size label, and the rail column on
+a phone on its side. iPad chrome comes from `LayoutChrome.fitting`: rail when the window is wider than it is tall
+and at least 480 points wide, wide only when the window is tall and at least 700 points wide.
 
 ## 8. Decisions
 

@@ -16,11 +16,8 @@ Where an older section below disagrees, this section wins. Where the Controls se
 
 ## Where it lives
 
-- Text is the third tool on the bar, after Arrow and before Hide: Backdrop, Arrow, Text, Hide, Crop, then the wand and
-  Copy. Its pastel is sky, the one no other tool used.
-- Five tools, the wand and Copy with its word do not fit a 375 to 402 point phone upright. The bar picks with
-  `ViewThatFits`: Copy with its word where there is room (a Pro Max, an iPad), the ink circle with the symbol alone
-  otherwise. Its label stays "Copy".
+- Text is the fourth tool, after Draw and Arrow. The dock is Backdrop, Draw, Arrow, Text, Hide, Crop, then Add. Copy
+  is the ink capsule in the top bar. Its pastel is sky, the one no other tool used.
 - Copying words out of the picture stays a hold on a word with no panel open. A hold on a note picks the note instead.
 - The loop with a note is open, Text (a placeholder note appears), tap the note, type, Done, Copy: five taps and the
   typing. A note nobody edits keeps its placeholder and is exported.

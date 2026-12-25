@@ -183,7 +183,8 @@ and the tray's edge has the button that puts the keyboard away.
 
 - In Draw the first finger of a two-finger tap can leave a dot, which the undo then takes away.
 - Copy words reads a QR code only when the hold is on words next to it, or before the screenshot's words are read.
-- The hold menu opens with no tool open and in Hide. In Draw, Arrow and Text a still finger belongs to the tool.
+- The hold opens with no tool and with Backdrop, Draw, Arrow, Text, or Hide. Crop keeps the finger for its handles.
+  The menu is section 4.1.
 
 ## 8. Interaction v2
 
