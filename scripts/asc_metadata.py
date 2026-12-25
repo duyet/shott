@@ -11,6 +11,7 @@ Auth (env, never printed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (base64 
 Run:  uv run -q --with pyjwt --with cryptography python scripts/asc_metadata.py [step ...]
 Steps: appinfo agerating contentrights version review testflight availability build (default: all)
        submit (only when named): sends the version in Prepare for Submission, as it is, to App Review.
+       cancel (only when named): takes a submission that is waiting for review out of the queue.
        status (only when named, read only): version states, release type, builds and review submissions.
 """
 import base64
@@ -358,7 +359,22 @@ def step_status():
     return res
 
 
-ON_REQUEST = {"submit": step_submit, "status": step_status, "whatsnew": step_whatsnew}
+def step_cancel():
+    """Takes a submission that is waiting for review out of the queue. Named only, never part of the default run."""
+    subs = get_all(
+        f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]={CFG['platform']}"
+        "&filter[state]=WAITING_FOR_REVIEW&limit=5")
+    if not subs:
+        return ["no submission waiting for review"]
+    res = []
+    for submission in subs:
+        call("PATCH", f"/v1/reviewSubmissions/{submission['id']}", {"data": {
+            "type": "reviewSubmissions", "id": submission["id"], "attributes": {"canceled": True}}})
+        res.append(f"canceled review submission {submission['id']}")
+    return res
+
+
+ON_REQUEST = {"submit": step_submit, "status": step_status, "whatsnew": step_whatsnew, "cancel": step_cancel}
 
 if __name__ == "__main__":
     failed = 0
