@@ -308,9 +308,8 @@ struct SelectionOverlay: View {
                         model.tapPicture(at: point)
                         return
                     }
-                    // Opening Hide while the finger is down rebuilds the canvas and cancels this gesture, so the box
-                    // never lands. The tray opens once the box is committed.
-                    model.focus(.redact)
+                    // The box is selected when it lands, and that selection opens Hide. Opening it here, before the
+                    // box exists, shows a tray with nothing to delete.
                     Task { await model.redact(rect) }
                 case .cancelled:
                     break
