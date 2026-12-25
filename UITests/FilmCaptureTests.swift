@@ -316,7 +316,7 @@ final class FilmCaptureTests: XCTestCase {
     /// to come and go, so a capture shows the editor at rest. The share extension keeps its own settings, so there it
     /// may not show at all. The dock's own line ("Tap a word to hide it. Drag ...") stays, so only the toast counts.
     private func waitOutTheHint(_ app: XCUIApplication) {
-        let hint = app.staticTexts["Tap a word to hide it, or drag over an area"]
+        let hint = app.staticTexts["Tap a word or drag to hide. Hold for a menu. Tools has more."]
         if hint.waitForExistence(timeout: 12) {
             XCTAssertTrue(hint.waitForNonExistence(timeout: 8), "The hint should go by itself")
         }

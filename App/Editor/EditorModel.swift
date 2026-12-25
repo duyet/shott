@@ -582,7 +582,7 @@ final class EditorModel {
         apply { $0.move(id, to: index) }
     }
 
-    static let gestureHint = "Tap a word to hide it, or drag over an area"
+    static let gestureHint = "Tap a word or drag to hide. Hold for a menu. Tools has more."
 
     /// The screenshot whose ring and handles a tap outside let go. Another screenshot's, or none, shows them.
     private var unfocusedImageID: UUID?

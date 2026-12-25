@@ -44,7 +44,7 @@ final class EditorFlowTests: XCTestCase {
 
         XCTAssertTrue(app.openTool("crop"), "Crop opens in the dock")
         XCTAssertFalse(
-            app.staticTexts["Tap a word to hide it, or drag over an area"].exists,
+            app.staticTexts["Tap a word or drag to hide. Hold for a menu. Tools has more."].exists,
             "The first-run hint is about the bare editor and stays off a tool")
         attachScreenshot("2 Crop panel", app)
         // gif-crop-* frames become the website's crop and turn animation. Four quarter turns end where they began.

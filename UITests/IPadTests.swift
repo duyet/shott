@@ -293,7 +293,7 @@ final class IPadTests: XCTestCase {
         let app = launchFixture(appearance: "dark")
         XCTAssertTrue(app.buttons["export.copy"].isHittable)
         // The first-run hint covers the top of the picture for 3 seconds.
-        let hint = app.staticTexts["Tap a word to hide it, or drag over an area"]
+        let hint = app.staticTexts["Tap a word or drag to hide. Hold for a menu. Tools has more."]
         XCTAssertTrue(hint.waitForNonExistence(timeout: 10), "The hint goes away")
         // It leaves the accessibility tree before it has faded out (CI run 47540710225).
         Thread.sleep(forTimeInterval: 1)
