@@ -150,6 +150,8 @@ test("the worker relays /ingest to PostHog and serves every other path from the 
   assert.equal(target("/ingest/e/?ip=0&ver=1"), "https://us.i.posthog.com/e/?ip=0&ver=1");
   assert.equal(target("/ingest/flags/?v=2"), "https://us.i.posthog.com/flags/?v=2");
   assert.equal(target("/ingest/static/array.js"), "https://us-assets.i.posthog.com/static/array.js");
+  assert.equal(worker.ingestTarget(new URL("https://shott.duyet.net/ingest//evil.example/")), null);
+  assert.equal(worker.ingestTarget(new URL("https://shott.duyet.net/ingest/\\evil.example")), null);
   const seen = [];
   const env = { ASSETS: { fetch: (r) => (seen.push(new URL(r.url).pathname), new Response("asset")) } };
   const real = globalThis.fetch;
@@ -158,6 +160,11 @@ test("the worker relays /ingest to PostHog and serves every other path from the 
     assert.equal(await (await worker.default.fetch(new Request("https://shott.duyet.net/privacy/"), env)).text(), "asset");
     const sent = new Request("https://shott.duyet.net/ingest/e/", { method: "POST", body: "{}", headers: { cookie: "a=b" } });
     assert.equal(await (await worker.default.fetch(sent, env)).text(), "relayed");
+    const offHost = await worker.default.fetch(new Request("https://shott.duyet.net/ingest//evil.example/"), env);
+    assert.equal(offHost.status, 404);
+    assert.equal(await offHost.text(), "Not found");
+    const backslash = await worker.default.fetch(new Request("https://shott.duyet.net/ingest/\\evil.example"), env);
+    assert.equal(backslash.status, 404);
   } finally {
     globalThis.fetch = real;
   }

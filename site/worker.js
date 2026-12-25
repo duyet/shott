@@ -6,7 +6,14 @@ const SCRIPTS = "us-assets.i.posthog.com";
 export function ingestTarget(url) {
   const path = url.pathname.slice("/ingest".length) || "/";
   const host = path.startsWith("/static/") || path.startsWith("/array/") ? SCRIPTS : EVENTS;
-  return new URL(path + url.search, "https://" + host);
+  let target;
+  try {
+    target = new URL(path + url.search, "https://" + host);
+  } catch {
+    return null;
+  }
+  if (target.protocol !== "https:" || target.host !== host || target.username || target.password) return null;
+  return target;
 }
 
 // A page's markdown twin. "/" is /index.md. Other HTML routes are the same path with .md.
@@ -20,10 +27,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/ingest/")) {
+      const target = ingestTarget(url);
+      if (target === null) return new Response("Not found", { status: 404 });
       const headers = new Headers(request.headers);
       headers.delete("cookie");
       const hasBody = request.method !== "GET" && request.method !== "HEAD";
-      return fetch(ingestTarget(url), { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: "manual" });
+      return fetch(target, { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: "manual" });
     }
     if (url.pathname === "/llms.txt") {
       const file = await env.ASSETS.fetch(request);
