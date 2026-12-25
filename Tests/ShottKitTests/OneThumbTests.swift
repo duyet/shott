@@ -580,4 +580,54 @@ struct OneThumbTests {
                 SourceImage(RenderFixture.image(width: 120, height: 100)),
             ], defaults: defaults, recents: recents)
     }
+
+    /// Copy words took a slice a third of the picture wide, which cut a chat or a receipt off at its sides. It takes
+    /// whole lines now, and no more of them than the slice reached.
+    @Test func copyWordsTakesWholeLinesOfTheParagraphHeld() {
+        let crop = PixelRect(x: 0, y: 0, width: 300, height: 600)
+        func line(_ y: Int) -> [PixelRect] {
+            [
+                PixelRect(x: 10, y: y, width: 30, height: 20), PixelRect(x: 50, y: y, width: 40, height: 20),
+                PixelRect(x: 220, y: y, width: 60, height: 20),
+            ]
+        }
+        func area(_ point: CGPoint, _ words: [PixelRect], in crop: PixelRect) -> PixelRect {
+            let area = EditorModel.copyArea(around: point, words: words, crop: crop)
+            #expect(crop.cgRect.contains(area.text.cgRect) && crop.cgRect.contains(area.codes.cgRect))
+            #expect(area.codes.width == crop.width / 3 && area.codes.height == crop.height / 6)
+            return area.text
+        }
+
+        let slice = PixelRect(x: 100, y: 250, width: 100, height: 100)
+        #expect(area(CGPoint(x: 150, y: 300), [], in: crop) == slice, "No words known: the part around the finger")
+
+        // Lines 8 apart are a paragraph. The next one, 40 further down, is another.
+        let page = line(300) + line(328) + line(356) + line(416)
+        let held = area(CGPoint(x: 70, y: 310), page, in: crop)
+        #expect(held.x < 10 && held.x + held.width > 280, "Whole lines, past the slice on both sides")
+        #expect(held.y < 300 && held.y + held.height > 348, "The next line of the paragraph is in reach")
+        #expect(held.y + held.height < 416, "The next paragraph is not copied")
+
+        let long = (0..<12).flatMap { line(100 + 28 * $0) }
+        let part = area(CGPoint(x: 70, y: 278), long, in: crop)
+        #expect(part.y > 200 && part.y + part.height < 360, "A long list is not copied whole")
+
+        let moved = PixelRect(x: 40, y: 80, width: 300, height: 600)
+        let outside = [PixelRect(x: 0, y: 0, width: 10, height: 10)]
+        #expect(
+            area(CGPoint(x: 190, y: 380), outside, in: moved) == PixelRect(x: 140, y: 330, width: 100, height: 100),
+            "A word outside the crop is not in the picture")
+    }
+
+    @Test func aHoldAtTheEndOfALineCopiesItsStart() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail Jane tomorrow"], width: 1100, height: 320, fontSize: 64)
+        let defaults = try #require(UserDefaults(suiteName: "OneThumbTests.\(UUID().uuidString)"))
+        let model = EditorModel(source: SourceImage(image), defaults: defaults)
+        await model.readWords()
+        let last = try #require(model.tappableWords().filter { $0.y < 110 }.max { $0.x < $1.x })
+        await model.copyText(atCanvas: center(last))
+        let text = model.recognized?.text ?? ""
+        #expect(text.contains("Hello") && text.contains("team"), "Copied \(text)")
+    }
 }

@@ -68,18 +68,22 @@ enum TextFinder {
         }.value
     }
 
-    static func recognize(in image: CGImage, rect: PixelRect) async throws -> [RecognizedItem] {
+    /// The text in `rect` and the QR codes in `codes`, or in `rect` when that is nil.
+    static func recognize(in image: CGImage, rect: PixelRect, codes: PixelRect? = nil) async throws -> [RecognizedItem]
+    {
         let region = try Region(image, rect)
+        let codeRegion = try codes.map { try Region(image, $0) } ?? region
         return try await Task.detached(priority: .userInitiated) {
             let text = textRequest(for: region)
             let barcodes = VNDetectBarcodesRequest()
             barcodes.symbologies = [.qr]
-            try VNImageRequestHandler(cgImage: region.image, options: [:]).perform([text, barcodes])
+            try VNImageRequestHandler(cgImage: region.image, options: [:]).perform([text])
+            try VNImageRequestHandler(cgImage: codeRegion.image, options: [:]).perform([barcodes])
 
             var items: [RecognizedItem] = []
             var seen = Set<String>()
             var payloads = (barcodes.results ?? []).compactMap(\.payloadStringValue)
-            if payloads.isEmpty { payloads = coreImagePayloads(in: region) }
+            if payloads.isEmpty { payloads = coreImagePayloads(in: codeRegion) }
             for payload in payloads where seen.insert(payload).inserted {
                 items.append(.code(payload: payload))
             }
@@ -162,6 +166,11 @@ enum TextFinder {
         return PixelRect(x: region.x + x0, y: region.y + y0, width: x1 - x0, height: y1 - y0)
     }
 
+    /// Whether the gap between two lines this tall starts a new paragraph. Copied text gets a blank line there.
+    static func isParagraphGap(_ gap: CGFloat, _ height: CGFloat, _ nextHeight: CGFloat) -> Bool {
+        gap > 0.8 * max(height, nextHeight)
+    }
+
     private static func joinedText(from observations: [VNRecognizedTextObservation]) -> String {
         let lines =
             observations
@@ -173,7 +182,7 @@ enum TextFinder {
         for (box, string) in lines {
             if let previous {
                 let gap = previous.minY - box.maxY
-                out += gap > 0.8 * max(previous.height, box.height) ? "\n\n" : "\n"
+                out += isParagraphGap(gap, previous.height, box.height) ? "\n\n" : "\n"
             }
             out += string
             previous = box

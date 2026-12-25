@@ -15,7 +15,7 @@ Every sentence in the listing traces to a row here.
 | Backdrop: solid colors, 18 gradients with Linear or Mesh, 12 wallpapers, your own photo, blur | `BackdropPresets.swift`, `BackdropPanel.swift`, `PhotoBackdropStore.swift` |
 | Padding, shadow, inset, corner radius; aspect auto, 1:1, 4:5, 9:16, 16:9 | `Backdrop`, `Aspect` in `Models.swift` |
 | Crop, rotate, zoom in to 64 times or one pixel at 40 points, undo and redo | `CropPanel.swift`, `Canvas.swift`, `ZoomRange.swift`, `History.swift` |
-| Copy text: a hold on a word, then Copy words, reads the patch around it, a QR code in it too; Join lines and Open link | `EditorModel.openHoldMenu`, `EditorModel.copyText(atCanvas:)`, `TextFinder.recognize`, `RecognizedCopy` |
+| Copy text: a hold on a word, then Copy words, reads the whole lines around it, and a QR code there; Join lines and Open link | `EditorModel.openHoldMenu`, `EditorModel.copyText(atCanvas:)`, `TextFinder.recognize`, `RecognizedCopy` |
 | A tap on a word hides it | `EditorModel.tapPicture(at:)`, `tappableWords` |
 | New screenshots open with the last backdrop; light and dark follow the system, dark is a warm cocoa | `SettingKey.lastBackdrop`, `Theme.swift` |
 | Arrow tool: four styles, color, width, bend | `ArrowStyle` in `Models.swift`, `ArrowBar`, `ArrowOverlay` |

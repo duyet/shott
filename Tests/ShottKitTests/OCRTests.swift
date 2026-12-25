@@ -73,6 +73,16 @@ struct OCRTests {
         #expect(left < image.width / 4, "The Japanese part should be read, not only the number")
     }
 
+    /// Copy words reads whole lines of text, and the code beside them is taller than a line.
+    @Test func aCodeOutsideTheTextIsReadInItsOwnArea() async throws {
+        let image = Fixtures.qr("https://example.com")
+        let strip = PixelRect(x: 0, y: 0, width: image.width, height: 30)
+        let whole = PixelRect(x: 0, y: 0, width: image.width, height: image.height)
+        #expect(
+            try await TextFinder.recognize(in: image, rect: strip, codes: whole)
+                == [.code(payload: "https://example.com")])
+    }
+
     @Test func decodesTheQRCodePayloadFirst() async throws {
         let image = Fixtures.qr("https://example.com")
         let items = try await recognizeLogged(image, "qr")

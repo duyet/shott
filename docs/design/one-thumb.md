@@ -140,7 +140,7 @@ screenshot's handles while the tool stays open (`handlesWhileTool`); a tap on th
 | Pen | `hold.pen` | Opens Draw with the pen. |
 | Hide area | `hold.hideArea` | Adds a box around the spot, inside the picture, picked. |
 | Crop | `hold.crop` | Opens Crop. |
-| Copy words | `hold.copyWords` | Copies the words around the spot (`copyText(atCanvas:)`), as the hold itself did before. |
+| Copy words | `hold.copyWords` | Copies the whole lines of the paragraph around the spot (`copyText(atCanvas:)`), within a sixth of the picture's height, and a QR code there. |
 | Reset | `hold.resetImage` | On a screenshot of several moved, resized or turned by itself: puts it back at its arranged place, size and angle (`EditorModel.resetImage`). One undo step. |
 
 - Bring to front and Send to back show only when the hold is on a line, an arrow or a note of the screenshot, and
@@ -321,7 +321,7 @@ Where an older section above disagrees, this section and section 8 win.
 - A tap on the blur or pixelate button that is already picked steps its strength (soft, middle, strong, then soft again; `EditorModel.nextStrength`), as one undo step.
 - Every row of color dots (hide, draw, arrow, text) ends with a More colors dot (`MoreColorsDot`, a ring of hues). It opens the fuller set of colors (`RedactPalette`, a fixed grid, never the system color picker), and so does a hold on a color. A tint is a preset or a custom RGB (`RedactTint.custom`).
 - A box moves with a drag and resizes from its corners. One finger draws, moves and resizes at any zoom; two fingers pan. The last choices are remembered.
-- Copy words (`EditorModel.copyText(atCanvas:)`) copies the words around the spot, and a bar at the top offers Join lines and Open link.
+- Copy words (`EditorModel.copyText(atCanvas:)`) copies the lines around the spot, whole, and a bar at the top offers Join lines and Open link.
 
 ### Backdrop
 

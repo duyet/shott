@@ -2396,8 +2396,9 @@ final class EditorModel {
     // MARK: Text
 
     /// Reads the text and QR codes in `rect`, in source pixels, as the picture shows them: with every box burned in,
-    /// so text a box hides never reaches the clipboard. The editor copies the result.
-    func recognize(_ rect: PixelRect) async {
+    /// so text a box hides never reaches the clipboard. The editor copies the result. QR codes are looked for in
+    /// `codes` instead when it is given.
+    func recognize(_ rect: PixelRect, codes: PixelRect? = nil) async {
         pendingSelection = rect
         await settle()
         let shot = document.activeImage
@@ -2411,12 +2412,15 @@ final class EditorModel {
         var items: [RecognizedItem]?
         // Never fall back to the original: a picture that could not be burned in reads as empty. Text outside the
         // crop is not in the picture, so it is not read.
-        let local = CGRect(x: rect.x - crop.x, y: rect.y - crop.y, width: rect.width, height: rect.height)
-            .intersection(CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
-        if let visible, !local.isNull, local.width >= 1, local.height >= 1 {
-            let inCrop = PixelRect(
+        func inCrop(_ rect: PixelRect) -> PixelRect? {
+            let local = CGRect(x: rect.x - crop.x, y: rect.y - crop.y, width: rect.width, height: rect.height)
+                .intersection(CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+            guard !local.isNull, local.width >= 1, local.height >= 1 else { return nil }
+            return PixelRect(
                 x: Int(local.minX), y: Int(local.minY), width: Int(local.width), height: Int(local.height))
-            items = try? await TextFinder.recognize(in: visible, rect: inCrop)
+        }
+        if let visible, let text = inCrop(rect) {
+            items = try? await TextFinder.recognize(in: visible, rect: text, codes: codes.flatMap(inCrop))
         }
         pendingSelection = nil
         guard let copy = RecognizedCopy(items ?? []) else {
@@ -2609,6 +2613,51 @@ final class EditorModel {
         return (placement.imageID, placement.imagePoint(of: canvasPoint))
     }
 
+    /// What Copy words reads for a hold at `point`, in the turned frame. The part around the finger is a third of the
+    /// crop wide and a sixth tall. On its own it cuts lines off at its sides, so `text` is the whole lines of the
+    /// paragraph held: the line of the word nearest the finger, then each line that reaches into that part, with no
+    /// gap a copy would show as a blank line. With no words known, `text` is the part itself. `codes` always is:
+    /// Vision finds the words around a QR code, not the code.
+    static func copyArea(
+        around point: CGPoint, words: [PixelRect], crop: PixelRect
+    ) -> (text: PixelRect, codes: PixelRect) {
+        let width = max(min(crop.width / 3, crop.width), 1)
+        let height = max(min(crop.height / 6, crop.height), 1)
+        let part = PixelRect(
+            x: min(max(Int(point.x.rounded()) - width / 2, crop.x), crop.x + crop.width - width),
+            y: min(max(Int(point.y.rounded()) - height / 2, crop.y), crop.y + crop.height - height),
+            width: width, height: height)
+        func distance(to word: PixelRect) -> CGFloat {
+            let rect = word.cgRect
+            return hypot(
+                max(rect.minX - point.x, point.x - rect.maxX, 0), max(rect.minY - point.y, point.y - rect.maxY, 0))
+        }
+        var rest = words.filter { crop.cgRect.intersects($0.cgRect) }
+        guard let nearest = rest.min(by: { distance(to: $0) < distance(to: $1) }) else { return (part, part) }
+
+        var top = nearest.y, bottom = nearest.y + nearest.height
+        var lines = nearest.cgRect
+        func joins(_ word: PixelRect) -> Bool {
+            let gap = max(top - (word.y + word.height), word.y - bottom)
+            // On one line: they share half the height of the shorter.
+            if -gap * 2 >= min(word.height, bottom - top) { return true }
+            return word.y < part.y + part.height && part.y < word.y + word.height
+                && !TextFinder.isParagraphGap(CGFloat(gap), CGFloat(nearest.height), CGFloat(word.height))
+        }
+        while let index = rest.firstIndex(where: joins) {
+            let word = rest.remove(at: index)
+            top = min(top, word.y)
+            bottom = max(bottom, word.y + word.height)
+            lines = lines.union(word.cgRect)
+        }
+        // Word boxes hug the letters, and Vision reads a line badly when its letters touch the edge.
+        let margin = CGFloat(max(4, nearest.height / 4))
+        let text = lines.insetBy(dx: -margin, dy: -margin).intersection(crop.cgRect)
+        return (
+            PixelRect(x: Int(text.minX), y: Int(text.minY), width: Int(text.width), height: Int(text.height)), part
+        )
+    }
+
     func copyText(atCanvas canvasPoint: CGPoint) async {
         guard
             let target = Self.holdTarget(
@@ -2616,12 +2665,14 @@ final class EditorModel {
         else { return }
         if target.imageID != document.activeImageID { activateImage(target.imageID) }
         let point = target.point
-        let crop = Layout.effectiveCrop(document.activeImage)
-        let width = max(min(crop.width / 3, crop.width), 1)
-        let height = max(min(crop.height / 6, crop.height), 1)
-        let x = min(max(Int(point.x.rounded()) - width / 2, crop.x), crop.x + crop.width - width)
-        let y = min(max(Int(point.y.rounded()) - height / 2, crop.y), crop.y + crop.height - height)
-        await recognize(PixelRect(x: x, y: y, width: width, height: height))
+        let image = document.activeImage
+        let crop = Layout.effectiveCrop(image)
+        // Words a box hides count too, so a line keeps its length. The boxes are burned in before the text is read.
+        let words = foundWords[image.id].map {
+            Orientation.rotateCW($0.boxes, in: $0.size, quarters: image.quarters - $0.quarters)
+        }
+        let area = Self.copyArea(around: point, words: words ?? [], crop: crop)
+        await recognize(area.text, codes: area.codes)
     }
 
     func joinRecognizedLines() {
