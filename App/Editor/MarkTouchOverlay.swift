@@ -178,7 +178,11 @@ struct MarkTouchOverlay: View {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             didHold = true
-            model.openHoldMenu(atCanvas: point, pixelsPerPoint: pixelsPerPoint)
+            let scale =
+                Layout.composition(for: model.document).placement(of: model.document.activeImageID)?.scale ?? 1
+            // Canvas pixels per screen point. `pixelsPerPoint` is already image pixels, and the model divides by
+            // the scale again, including after the active screenshot changes.
+            model.openHoldMenu(atCanvas: point, pixelsPerPoint: pixelsPerPoint * scale)
         }
     }
 
