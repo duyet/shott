@@ -946,7 +946,7 @@ final class EditorModel {
             atCanvas: canvasPoint,
             reachOf: { mark in
                 let scale = Layout.composition(for: document).placement(of: document.activeImageID)?.scale ?? 1
-                Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint / max(scale, 0.0001))
+                return Self.imageReach(for: mark, pixelsPerPoint: pixelsPerPoint / max(scale, 0.0001))
             })
     }
 
