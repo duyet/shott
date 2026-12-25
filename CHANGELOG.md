@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.48](https://github.com/duyet/shott/compare/v0.1.47...v0.1.48) (2026-12-25)
+
+
+### Features
+
+* **editor:** a tap opens the controls for what you tapped ([22185b8](https://github.com/duyet/shott/commit/22185b80b348d51a523dacc9d13b65c09e9f4678))
+
+
+### Bug Fixes
+
+* **editor:** open Hide after a drag commits the box ([59952a7](https://github.com/duyet/shott/commit/59952a708ec9c38a598ab09e8d10584c13941113))
+
 ## [0.1.47](https://github.com/duyet/shott/compare/v0.1.46...v0.1.47) (2026-12-25)
 
 
