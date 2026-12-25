@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.46](https://github.com/duyet/shott/compare/v0.1.45...v0.1.46) (2026-12-25)
+
+
+### Bug Fixes
+
+* **editor:** a hold while a tool is open hits the mark and does not draw ([19d0729](https://github.com/duyet/shott/commit/19d072987b79cf3bc5865c3a64c84db5cf0ea741))
+* **editor:** render the preview once when the canvas size settles ([e92df14](https://github.com/duyet/shott/commit/e92df142fa6508bd2491dc6f829901c74c47cd17))
+* **editor:** skip the word scan in the share sheet when memory is low ([b438fe2](https://github.com/duyet/shott/commit/b438fe25d5a63cfeba535f0b97ac261e5e5bae56))
+* **editor:** the no-tool hold passes canvas pixels per point ([5041d65](https://github.com/duyet/shott/commit/5041d65b0c3f7a75ce3c264265b82aed18dd47cd))
+* **scripts:** pick the App Store version that already matches ([f8bb41d](https://github.com/duyet/shott/commit/f8bb41d62b87d4f62f9155cf001cb2c4b9b10360))
+* **site:** refuse an ingest path that leaves PostHog ([e3ceae6](https://github.com/duyet/shott/commit/e3ceae6f6b1ab989b20d00173ef5dc3971b6ba7e))
+
 ## [0.1.45](https://github.com/duyet/shott/compare/v0.1.44...v0.1.45) (2026-12-24)
 
 
