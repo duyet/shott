@@ -25,7 +25,7 @@
       "promotionalText": "About to share a screenshot with your email in it? Shott hides it the moment it opens. Add a backdrop, point an arrow, tap Copy. Your images stay on your device.",
       "supportUrl": "https://shott.duyet.net/support/",
       "marketingUrl": "https://shott.duyet.net/",
-      "whatsNew": "The picture stays up while you type, so the keyboard does not cover it. Hold the picture to open its controls with any tool open. On iPad, a turn or a resize changes the layout."
+      "whatsNew": "Hold a mark to select it, even while a tool is open. A resized picture keeps that hold on the mark."
     },
     "reviewDetail": {
       "contactEmail": "me@duyet.net",
