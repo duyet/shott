@@ -1289,8 +1289,9 @@ final class EditorModel {
 
     /// Whether this much free memory, in an extension, is too low to scan the picture. Where iOS reports none (0), it
     /// is not low. The extension check is a parameter so a test can reach the true branch without being an extension.
-    static func memoryIsLow(availableBytes: UInt64, inExtension: Bool) -> Bool {
-        inExtension && availableBytes > 0 && availableBytes < UInt64(lowMemoryBytes)
+    /// `availableBytes` is an `Int` because that is what `os_proc_available_memory()` returns in Swift.
+    static func memoryIsLow(availableBytes: Int, inExtension: Bool) -> Bool {
+        inExtension && availableBytes > 0 && availableBytes < lowMemoryBytes
     }
 
     /// True in the share extension when little memory is left.

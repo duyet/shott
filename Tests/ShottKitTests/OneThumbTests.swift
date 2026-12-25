@@ -492,7 +492,7 @@ struct OneThumbTests {
     /// Low memory is an extension with some free memory under the budget. Zero is iOS reporting none, not low, and the
     /// app itself is never low.
     @Test func lowMemoryIsOnlyAnExtensionUnderTheBudget() {
-        let budget = UInt64(EditorModel.lowMemoryBytes)
+        let budget = EditorModel.lowMemoryBytes
         #expect(!EditorModel.memoryIsLow(availableBytes: 0, inExtension: true))
         #expect(EditorModel.memoryIsLow(availableBytes: budget - 1, inExtension: true))
         #expect(!EditorModel.memoryIsLow(availableBytes: budget, inExtension: true))
