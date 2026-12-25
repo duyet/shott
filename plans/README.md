@@ -226,3 +226,24 @@ The Sendable follow-up in `RecentStore` is `c225366`.
 - **Render performance:** nothing new. Blur and burn-in are already cached. Perf and film stay behind their CI
   flags.
 
+## Round 5 - deep /improve, 2026-12-25
+
+Written at `bc7cf31` (main, v0.1.45 in App Review). The owner asked for every table finding, then main, then a ship.
+Direction items (copy the line under the finger, Open link in the share sheet, the first-run coach) were not selected.
+
+| Plan | Title | Priority | Effort | Depends on | Status |
+|------|-------|----------|--------|------------|--------|
+| [040](040-ingest-host.md) | The site ingest relay only fetches the two PostHog hosts | P1 | S | - | DONE (`e3ceae6`) |
+| [041](041-hold-menu.md) | A hold while a tool is open hits the right mark and does not also draw | P1 | M | - | DONE (`19d0729`, `5041d65`) |
+| [042](042-version-pick.md) | The App Store step picks the version that already matches | P1 | M | - | DONE (`f8bb41d`) |
+| [043](043-preview-settle.md) | The preview pixel budget waits until the canvas size settles | P2 | S | 041 | DONE (`e92df14`) |
+| [044](044-extension-words.md) | The share sheet skips the word scan when memory is low | P2 | S | 041 | DONE (`b438fe2`) |
+| [045](045-docs-truth.md) | The docs describe the editor that shipped | P2 | S | - | DONE (`449dfc8`) |
+
+### Considered and not planned (Round 5)
+
+- **Replace the drawn-box OCR with `foundWords`:** the regional request grows the rect and turns language correction on so a cut word is hidden whole. The full scan turns correction off. Not a duplicate.
+- **Copy words reads a fixed slice, Open link is hidden in the extension, the first-run coach is a toast:** direction, not selected.
+- **Cancel and Done while typing:** would hide Copy. Leave the tray button.
+- **Dependency bumps and `Package.resolved`:** no resolution bug. PostHog crash capture is off.
+
