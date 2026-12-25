@@ -552,13 +552,13 @@ final class EditorModel {
     }
 
     /// A screenshot that joined after open gets the same look a new edit does: private details when that is on, then
-    /// the words pass for any of these that still has none. The words are what a tap hides, and they are not copied
-    /// from another screenshot.
+    /// the words pass for any of these that still has none. Low memory skips both, since each is a Vision pass. The
+    /// words are what a tap hides, and they are not copied from another screenshot.
     private func scanJoined(_ imageIDs: [UUID]) async {
         let ids = imageIDs.filter { id in document.images.contains { $0.id == id } }
         guard !ids.isEmpty else { return }
         if Self.shouldAutoHide(in: defaults) { await hidePrivateDetails(inEach: ids) }
-        await readWords(in: ids)
+        if !Self.isMemoryLow { await readWords(in: ids) }
     }
 
     func removeImage(_ id: UUID) {
@@ -1287,11 +1287,15 @@ final class EditorModel {
     /// Below this much free memory it is not started.
     static let lowMemoryBytes = 50 * 1_048_576
 
-    /// True in the share extension when little memory is left. Where iOS reports none (0), it is not low.
+    /// Whether this much free memory, in an extension, is too low to scan the picture. Where iOS reports none (0), it
+    /// is not low. The extension check is a parameter so a test can reach the true branch without being an extension.
+    static func memoryIsLow(availableBytes: UInt64, inExtension: Bool) -> Bool {
+        inExtension && availableBytes > 0 && availableBytes < UInt64(lowMemoryBytes)
+    }
+
+    /// True in the share extension when little memory is left.
     static var isMemoryLow: Bool {
-        guard SharedContainer.isExtension else { return false }
-        let available = os_proc_available_memory()
-        return available > 0 && available < lowMemoryBytes
+        memoryIsLow(availableBytes: os_proc_available_memory(), inExtension: SharedContainer.isExtension)
     }
 
     static func shouldAutoHide(in defaults: UserDefaults) -> Bool {
