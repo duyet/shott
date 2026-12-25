@@ -7,6 +7,11 @@ name: TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag this upload is for, when the run itself is not that tag"
+        type: string
+        default: ""
   push:
     tags: ["v[0-9]*.[0-9]*.[0-9]*"]
 
@@ -24,14 +29,17 @@ jobs:
     timeout-minutes: 110
     steps:
       - name: Accept only a version tag
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          case "$GITHUB_REF_NAME" in
-            v[0-9]*.[0-9]*.[0-9]*) echo "Uploading $GITHUB_REF_NAME" ;;
+          name="${TAG:-$GITHUB_REF_NAME}"
+          case "$name" in
+            v[0-9]*.[0-9]*.[0-9]*) echo "Uploading $name" ;;
             *)
               {
                 echo "## TestFlight upload refused"
                 echo
-                echo "Got \`$GITHUB_REF_NAME\`. Only a vX.Y.Z tag uploads."
+                echo "Got \`$name\`. Only a vX.Y.Z tag uploads."
               } >> "$GITHUB_STEP_SUMMARY"
               exit 1
               ;;
@@ -83,10 +91,11 @@ jobs:
                 case "$skip_ids" in *" $id "*) continue ;; esac
                 kind=$(run_kind "$id") || { echo "::error::gh run view $id failed"; exit 1; }
                 if [ "$kind" = "slice" ]; then continue; fi
+                # A queued macOS job that never started has no device step. It is not a slice and not a
+                # result, so keep looking for a full run on this commit or the one before it.
                 if [ "$kind" = "unknown" ]; then
-                  echo "::error::Cannot tell if CI run $id is full or a slice: no step named '$device_step'"
-                  gh run view "$id" --json jobs
-                  exit 1
+                  echo "CI run $id has no device step; looking further back"
+                  continue
                 fi
                 run_sha="$sha"
                 chosen_id="$id"
@@ -111,9 +120,9 @@ jobs:
                 kind=$(run_kind "$chosen_id") || { echo "::error::gh run view $chosen_id failed"; exit 1; }
                 if [ "$kind" = "slice" ]; then is_slice=1; break; fi
                 if [ "$kind" = "unknown" ]; then
-                  echo "::error::Cannot tell if CI run $chosen_id is full or a slice: no step named '$device_step'"
-                  gh run view "$chosen_id" --json jobs
-                  exit 1
+                  echo "CI run $chosen_id ended without a device step; looking further back"
+                  is_slice=1
+                  break
                 fi
                 # A newer push cancels the run on main. Run it again once, so the tagged code itself is checked.
                 if [ "$conclusion" = "cancelled" ] && [ -z "$reran" ]; then

@@ -271,6 +271,21 @@ def step_availability():
     return res
 
 
+def step_whatsnew():
+    """Sets What's New and nothing else in the listing. The description, keywords and subtitle stay as they are."""
+    vid, how = editable_version()
+    text = CFG["version"]["localization"]["whatsNew"]
+    locs = get_all(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations?limit=50")
+    loc = one(locs, locale=LOCALE)
+    if loc is None:
+        raise ApiError(f"version has no {LOCALE} localization to put What's New on")
+    if loc["attributes"].get("whatsNew") == text:
+        return [f"whatsNew: already set ({how})"]
+    call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {
+        "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": text}}})
+    return [f"whatsNew: updated ({how})"]
+
+
 def step_build():
     """Attaches the newest VALID build of this version, so the version is ready for review."""
     vid, _ = editable_version()
@@ -296,6 +311,11 @@ def step_submit():
     build = call("GET", f"/v1/appStoreVersions/{vid}/build").get("data")
     if not build:
         raise ApiError(f"version {name} has no build attached; run the build step first")
+    train = call("GET", f"/v1/builds/{build['id']}/preReleaseVersion").get("data") or {}
+    train_version = train.get("attributes", {}).get("version")
+    if train_version != name:
+        raise ApiError(
+            f"version {name} has build {build['attributes'].get('version')} from {train_version}, not {name}")
     open_subs = get_all(f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]={CFG['platform']}"
                         "&filter[state]=READY_FOR_REVIEW&limit=5")
     if open_subs:
@@ -332,7 +352,7 @@ def step_status():
     return res
 
 
-ON_REQUEST = {"submit": step_submit, "status": step_status}
+ON_REQUEST = {"submit": step_submit, "status": step_status, "whatsnew": step_whatsnew}
 
 if __name__ == "__main__":
     failed = 0
