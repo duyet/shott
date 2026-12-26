@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.50](https://github.com/duyet/shott/compare/v0.1.49...v0.1.50) (2026-12-26)
+
+
+### Bug Fixes
+
+* **editor:** a tap on one of several screenshots opens Add ([26e67ee](https://github.com/duyet/shott/commit/26e67eed1d19c0ddf7499c53cafddd84775a8769))
+
 ## [0.1.49](https://github.com/duyet/shott/compare/v0.1.48...v0.1.49) (2026-12-25)
 
 
