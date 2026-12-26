@@ -89,12 +89,15 @@ the rest.
 One finger, with no tool open or in Hide (`EditorModel.tapPicture(at:)`):
 
 1. On a box: picks it.
-2. On a word the look found that is not hidden yet: hides it at once as a text box over that word. It is one undo
-   step, answers with a light haptic, and the box is picked, so the tray shows its options.
-3. With something picked: lets go of it.
-4. On a screenshot of several, not on the backdrop: opens the screenshots (`EditorModel.openScreenshots`). The dock
-   comes up on their list, another one can be added, and the layout opens. A second tap leaves it open. Add does the
-   same once there are two; with one screenshot Add still adds the next one.
+2. On a word the look found that is not hidden yet, with one screenshot or with Hide open: hides it at once as a
+   text box over that word. It is one undo step, answers with a light haptic, and the box is picked, so the tray
+   shows its options. With two or more screenshots and Hide not open, the word is left: the tap opens the screenshots
+   instead, because those pictures are full of words.
+3. With something picked, and one screenshot: lets go of it.
+4. On a screenshot of several, not on a box and not on the backdrop: opens the screenshots
+   (`EditorModel.openScreenshots`), even when the tap lands on a word or something else is picked. The dock comes up
+   on their list, another one can be added, and the layout opens. A second tap leaves it open. Add does the same
+   once there are two; with one screenshot Add still adds the next one.
 5. On a line, an arrow or a note: picks it and opens that tool (`EditorModel.focus`). The first tap on a note does
    not start typing; the next tap does. The next drag follows the tool: Arrow draws an arrow, Draw draws a line.
 6. On bare picture with one screenshot and no tool open: shows the dock, or folds it away.

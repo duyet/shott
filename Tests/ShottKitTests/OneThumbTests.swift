@@ -510,6 +510,22 @@ struct OneThumbTests {
         #expect(!model.showsScreenshots)
     }
 
+    /// The screenshots in TestFlight are full of words. A tap asks for the list, not a hidden word.
+    /// Hide still hides one.
+    @Test func aTapOnAWordOfSeveralOpensTheirTray() throws {
+        let model = try makeSeveral()
+        let word = PixelRect(x: 10, y: 20, width: 40, height: 16)
+        model.rememberWords([word], in: model.document.activeImageID)
+        model.tapPicture(at: CGPoint(x: 30, y: 28))
+        #expect(model.document.activeImage.redactions.isEmpty, "The word stays")
+        #expect(model.showsScreenshots && model.panel == nil && model.selection == nil)
+
+        model.open(.redact)
+        model.tapPicture(at: CGPoint(x: 30, y: 28))
+        #expect(model.document.activeImage.redactions.count == 1, "Hide still hides the word")
+        #expect(model.trayTool == .redact)
+    }
+
     @Test func aTapOnAnArrowOpensArrow() throws {
         let model = try makeModel()
         let arrow = model.beginArrow(at: PixelPoint(x: 30, y: 40))

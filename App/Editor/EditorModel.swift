@@ -697,10 +697,12 @@ final class EditorModel {
     }
 
     /// The list of screenshots, a way to add one, and the layout. It takes the tray while no tool is open.
+    /// A picked box or mark would keep its own tray, so it is let go.
     func openScreenshots() {
         guard document.images.count > 1, !isCropping else { return }
         endGesture()
         if panel != nil { panel = nil }
+        selection = nil
         showsScreenshots = true
         showsDock = true
         holdMenu = nil
@@ -805,6 +807,13 @@ final class EditorModel {
             if lastTap?.effect != .word(box.id) { lastTap = nil }
             selection = .redaction(box.id)
             lastTap = (.box(box.id), .now)
+            return
+        }
+        // Several screenshots are full of words. A tap on one asks for their list, not a hidden word. Hide still
+        // hides a word, and one screenshot still does.
+        if document.images.count > 1, !isCropping, panel != .redact, !isOnBackdrop(point) {
+            lastTap = nil
+            openScreenshots()
             return
         }
         if let word = word(at: point) {
