@@ -26,7 +26,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 160
     steps:
       - name: Accept only a version tag
         env:
@@ -108,7 +108,7 @@ jobs:
               exit 1
             fi
             echo "Checking full CI run $chosen_id on $run_sha"
-            deadline=$((SECONDS + 6000))
+            deadline=$((SECONDS + 9000))
             reran=""
             is_slice=""
             while true; do
@@ -134,7 +134,7 @@ jobs:
                 break
               fi
               if [ "$SECONDS" -ge "$deadline" ]; then
-                echo "::error::CI run $chosen_id on $run_sha was still $status after 100 minutes"
+                echo "::error::CI run $chosen_id on $run_sha was still $status after 150 minutes"
                 exit 1
               fi
               sleep 60
