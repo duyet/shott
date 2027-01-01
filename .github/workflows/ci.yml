@@ -87,7 +87,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
   build-test:
-    runs-on: macos-26
+    runs-on: xcode-27
     # The suite took 56 to 63 minutes once Draw, several screenshots and the Text placeholder landed.
     timeout-minutes: 90
     steps:
@@ -102,19 +102,9 @@ jobs:
           if [[ ! "$ONLY" =~ ^Shott(Kit|UI)Tests(/[A-Za-z0-9_]+){0,2}$ ]]; then echo "::error::only=$ONLY is not a test target, class or test"; exit 1; fi
           case "$GITHUB_REF" in refs/heads/main|refs/tags/*) echo "::error::only= runs on branches, never on $GITHUB_REF"; exit 1 ;; esac
 
-      - name: Select Xcode 26
-        run: |
-          # 26.6's Simulator SDK has a Network.tbd that tapi rejects ("Got empty plain scalar").
-          # 26.5 is on the same runner and links. The device build below uses the newest Xcode.
-          if [ -d /Applications/Xcode_26.5.app ]; then
-            XCODE=/Applications/Xcode_26.5.app
-          else
-            XCODE=$(printf '%s\n' /Applications/Xcode_26*.app | sort -V | tail -1)
-          fi
-          if [ ! -d "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls -d /Applications/*.app; exit 1; fi
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
-          echo "XCODE_VER=$(basename "$XCODE" .app)" >> "$GITHUB_ENV"
+      # The same Xcode as the TestFlight archive, so the tests run what ships.
+      - name: Select Xcode
+        run: .github/scripts/select-xcode.sh
 
       # SwiftPM checkouts (Firebase is large) are cloned into SourcePackages and cached, keyed on the Xcode and the
       # package pins in project.yml (there is no Package.resolved: the project is generated). Every xcodebuild below
@@ -134,13 +124,14 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin)["devices"]
-          # SKTestSession is broken on the iOS 26.3 to 26.5 runtimes (FB22237318), so prefer 26.2.
           runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
-          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
-          for runtime in preferred + runtimes:
-              for d in data[runtime]:
-                  if d["name"].startswith("iPhone") and d["isAvailable"]:
-                      print(d["udid"]); sys.exit(0)
+          # "iPhone 18 Pro" first, then any iPhone that is not the foldable one.
+          for runtime in runtimes:
+              phones = [d for d in data[runtime]
+                        if d["name"].startswith("iPhone") and d["name"] != "iPhone Duo" and d["isAvailable"]]
+              phones.sort(key=lambda d: d["name"] != "iPhone 18 Pro")
+              if phones:
+                  print(phones[0]["udid"]); sys.exit(0)
           sys.exit(1)')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           echo "Using simulator $UDID"
@@ -291,8 +282,7 @@ jobs:
           import json, sys
           data = json.load(sys.stdin)["devices"]
           runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
-          preferred = [r for r in runtimes if r.endswith("iOS-26-2")]
-          for runtime in preferred + runtimes:
+          for runtime in runtimes:
               pads = [d for d in data[runtime] if d["name"].startswith("iPad") and d["isAvailable"]]
               # The 13-inch iPad Pro first: App Store Connect asks for 13-inch iPad screenshots.
               pads.sort(key=lambda d: ("Pro" not in d["name"], "13-inch" not in d["name"]))
@@ -399,12 +389,10 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # testflight.yml looks for this step by name to tell a full run from an only= slice.
       - name: Select newest Xcode for the device build
         if: ${{ !inputs.only }}
-        run: |
-          XCODE=$(printf '%s\n' /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | grep -vi beta | grep -E 'Xcode_[0-9.]+\.app$' | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
+        run: .github/scripts/select-xcode.sh
 
       # The device build stays in this job, after the tests, on purpose. A parallel job would need a second macOS
       # runner (scarce: shared with another repo, so it often queues for longer than the 3.7 minutes it saves), would
