@@ -1870,7 +1870,8 @@ final class EditorModel {
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
         // picture, as every other box does. They go to the screenshot that was read, whichever is active now.
         guard let now = document.images.first(where: { $0.id == shot.id }) else { return 0 }
-        // The committed boxes, not the draft's: a text box being dragged hides its whole outline only until the drag ends.
+        // The committed boxes, not the draft's: a text box being dragged hides its whole outline only
+        // until the drag ends.
         let existing = history.current.images.first { $0.id == shot.id }?.redactions ?? []
         let added = Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
             .filter { box in
