@@ -86,6 +86,21 @@ struct SensitiveTextTests {
         #expect(found("\(name)hunter2-horse") == ["hunter2-horse"])
     }
 
+    /// Dashboards write the name as words, with spaces.
+    @Test(arguments: ["API Key: ", "Secret key: ", "Secret access key = ", "Client secret: "])
+    func findsAValueAssignedToASpacedName(name: String) {
+        #expect(found("\(name)hunter2-horse") == ["hunter2-horse"])
+    }
+
+    /// One-time codes are often shown in two groups of three.
+    @Test(arguments: [
+        ("Your verification code is 123 456", "123 456"), ("Code: 123-456", "123-456"),
+        ("123 456 is your verification code", "123 456"),
+    ])
+    func findsACodeWrittenInTwoGroups(line: String, code: String) {
+        #expect(found(line) == [code])
+    }
+
     /// A short password is still a password. The 8 character minimum of an assigned key missed these.
     @Test(arguments: [
         ("Password: hunter2", "hunter2"), ("password=ab12", "ab12"), ("PIN: 7x9q", "7x9q"), ("Passcode: 2580", "2580"),
