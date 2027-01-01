@@ -90,6 +90,18 @@ struct BackdropPanel: View {
 
     // MARK: Every backdrop, in one row
 
+    /// One tile of the row, identified by the name the row scrolls to. That name has to be the `ForEach` id: on iOS 27
+    /// `scrollTo` does nothing with an `.id()` that differs from it.
+    private struct Tile<Value>: Identifiable {
+        let id: String
+        let index: Int
+        let value: Value
+    }
+
+    private func tiles<Value>(_ values: [Value], id: (Int, Value) -> String) -> [Tile<Value>] {
+        values.enumerated().map { Tile(id: id($0.offset, $0.element), index: $0.offset, value: $0.element) }
+    }
+
     private var selectedID: String? {
         // Prefixed: a gradient and a wallpaper can share a name ("sorbet"), and a scroll target must be unique.
         if let id = currentPhotoID { return "photo.\(id)" }
@@ -119,12 +131,10 @@ struct BackdropPanel: View {
             .disabled(isSavingPhotos)
             .accessibilityLabel("Your photo")
             .accessibilityIdentifier("backdrop.photo.pick")
-            ForEach(Array(photoIDs.enumerated()), id: \.element) { index, id in
-                photoTile(id, index: index).id("photo.\(id)")
-            }
-            ForEach(BackdropPresets.wallpaperIDs, id: \.self) { id in wallpaperTile(id).id("wallpaper.\(id)") }
-            ForEach(Array(BackdropPresets.gradients.enumerated()), id: \.element.id) { index, preset in
-                gradientSwatch(preset, index: index).id("gradient.\(preset.id)")
+            ForEach(tiles(photoIDs) { "photo.\($1)" }) { photoTile($0.value, index: $0.index) }
+            ForEach(tiles(BackdropPresets.wallpaperIDs) { "wallpaper.\($1)" }) { wallpaperTile($0.value) }
+            ForEach(tiles(BackdropPresets.gradients) { "gradient.\($1.id)" }) { tile in
+                gradientSwatch(tile.value, index: tile.index)
             }
             solids
             ColorPicker("Custom Color", selection: customColor, supportsOpacity: false)
@@ -148,7 +158,8 @@ struct BackdropPanel: View {
     ]
 
     private var solids: some View {
-        ForEach(Array(BackdropPresets.solids.enumerated()), id: \.offset) { index, color in
+        ForEach(tiles(BackdropPresets.solids) { index, _ in "solid.\(index)" }) { tile in
+            let (index, color) = (tile.index, tile.value)
             Button {
                 choose(.solid(color))
             } label: {
@@ -165,7 +176,6 @@ struct BackdropPanel: View {
                     .frame(width: Theme.target, height: Theme.target)
             }
             .buttonStyle(PressScaleButtonStyle())
-            .id("solid.\(index)")
             .accessibilityLabel(
                 Self.solidNames.indices.contains(index) ? Self.solidNames[index] : "Color \(index + 1)"
             )
@@ -210,7 +220,7 @@ struct BackdropPanel: View {
     private static let swatchRing: CGFloat = 3
 
     /// One row of swatches that scrolls sideways and bleeds to the panel's edges. It opens with the `selected` swatch
-    /// (a `ForEach` id) in view. Every swatch is built at once, so each is there for VoiceOver and the UI tests.
+    /// (a tile's `ForEach` id) in view. Every swatch is built at once, so each is there for VoiceOver and the UI tests.
     private func swatchRow(selected: String?, @ViewBuilder _ swatches: () -> some View) -> some View {
         let content = swatches()
         return ScrollViewReader { proxy in
