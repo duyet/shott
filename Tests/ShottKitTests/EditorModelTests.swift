@@ -885,6 +885,28 @@ struct EditorModelTests {
         #expect(model.document.activeImage.redactions.count == 1, "and leaves what Shott hid")
     }
 
+    /// A moved text box reads the words of its new place after the move is already a step. Undo and Redo before the
+    /// answer used to bring the box back with the old place's words, so the new place showed.
+    @Test func aMoveRedoneBeforeItsWordsAreReadHidesTheWholeBox() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 600, fontSize: 96)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 600))
+        guard case .text? = model.selectedRedaction?.target else { return }
+        let moved = PixelRect(x: 0, y: 300, width: 900, height: 280)
+
+        model.beginReshape()
+        model.reshapeSelectedRedaction(moved)
+        let pending = Task { @MainActor in await model.finishReshape() }
+        while !model.isPlacing { await Task.yield() }
+        model.undo()
+        model.redo()
+        await pending.value
+
+        let box = try #require(model.document.activeImage.redactions.first)
+        #expect(box.rect == moved)
+        #expect(box.hides(moved))
+    }
+
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)

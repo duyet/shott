@@ -1719,6 +1719,11 @@ final class EditorModel {
         let shaped = selected.rect
         // The box stays lifted until its words are found again, so the moved area never shows them unhidden.
         let token = holdLiftForPlacement(of: id)
+        // Until Vision has read the new place, the step hides all of it. The words from the old place used to stay in
+        // it, so an Undo and Redo, or a turn, before the answer showed what the box was moved onto.
+        if history.current.activeImage.redactions.first(where: { $0.id == id })?.rect != shaped {
+            update(id) { $0.target = .text(boxes: [shaped]) }
+        }
         // The move is one undo step now. A drag that starts while Vision reads opens its own draft, which this call
         // must never commit.
         endGesture()
