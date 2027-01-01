@@ -1699,9 +1699,24 @@ final class EditorModel {
 
     func reshapeSelectedRedaction(_ rect: PixelRect) {
         guard let id = selectedRedactionID else { return }
+        let committed = history.current.images.first { $0.id == document.activeImageID }?.redactions
+            .first { $0.id == id }
         apply { document in
             guard let index = document.activeImage.redactions.firstIndex(where: { $0.id == id }) else { return }
-            document.activeImage.redactions[index].rect = rect
+            var box = document.activeImage.redactions[index]
+            box.rect = rect
+            // A text box hides only the words found where it was. Until its new place is read it hides all of it, so a
+            // Copy, Back or Undo that ends the drag early never shows what it was moved onto.
+            if case .text = box.target {
+                if let committed, committed.rect == rect {
+                    box.target = committed.target
+                    box.drawn = committed.drawn
+                } else {
+                    box.target = .text(boxes: [rect])
+                    box.drawn = rect
+                }
+            }
+            document.activeImage.redactions[index] = box
         }
     }
 
@@ -1719,11 +1734,6 @@ final class EditorModel {
         let shaped = selected.rect
         // The box stays lifted until its words are found again, so the moved area never shows them unhidden.
         let token = holdLiftForPlacement(of: id)
-        // Until Vision has read the new place, the step hides all of it. The words from the old place used to stay in
-        // it, so an Undo and Redo, or a turn, before the answer showed what the box was moved onto.
-        if history.current.activeImage.redactions.first(where: { $0.id == id })?.rect != shaped {
-            update(id) { $0.target = .text(boxes: [shaped]) }
-        }
         // The move is one undo step now. A drag that starts while Vision reads opens its own draft, which this call
         // must never commit.
         endGesture()

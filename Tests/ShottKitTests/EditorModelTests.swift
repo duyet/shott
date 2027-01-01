@@ -908,6 +908,30 @@ struct EditorModelTests {
         #expect(box.hides(moved))
     }
 
+    /// Copy, Back or the app going to the background ends a drag before the move's own end can run. The box used to be
+    /// kept with the words of its old place, and switching it to Area put it back there.
+    @Test func aMoveEndedEarlyHidesTheWholeBox() async throws {
+        let image = Fixtures.text(["Hello Shott 123"], width: 900, height: 600, fontSize: 96)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 0, width: 900, height: 600))
+        guard case .text? = model.selectedRedaction?.target else { return }
+        let found = try #require(model.selectedRedaction)
+        let moved = PixelRect(x: 0, y: 300, width: 900, height: 280)
+
+        model.beginReshape()
+        model.reshapeSelectedRedaction(moved)
+        model.reshapeSelectedRedaction(found.rect)
+        #expect(model.selectedRedaction == found, "A drag back to where it started keeps its words")
+        model.reshapeSelectedRedaction(moved)
+        model.endGesture()
+
+        let box = try #require(model.document.activeImage.redactions.first)
+        #expect(box.rect == moved)
+        #expect(box.hides(moved))
+        await model.chooseRedactScope(.area)
+        #expect(model.document.activeImage.redactions.first?.rect == moved)
+    }
+
     /// A save in the middle, then Undo back to the start, left Recent with the later step. Here that step has no box,
     /// so sharing the edit from Home sent what the editor still hid.
     @Test func leavingAfterUndoingASavedStepKeepsWhatIsOnScreen() async throws {
