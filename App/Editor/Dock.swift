@@ -12,9 +12,10 @@ struct ReadyTray: View {
     var body: some View {
         ToolTray {
             HStack(spacing: 8) {
-                hiddenChip
+                // The chips are measured first and the backdrops scroll in what is left, or the count is cut short.
+                hiddenChip.layoutPriority(1)
                 if model.hasOtherRecentEdits {
-                    recentChip
+                    recentChip.layoutPriority(1)
                 }
                 if model.document.images.count == 1 {
                     backdrops
