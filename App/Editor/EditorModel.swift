@@ -1724,7 +1724,10 @@ final class EditorModel {
     /// area when it finds none, so a word it hid before never shows again.
     func finishReshape() async {
         // Decided now, not when the placement runs: a Copy or Back in between ends the gesture and closes the draft.
-        guard let selected = selectedRedaction, case .text = selected.target, draft != nil else {
+        // A drag that ends where it began has its words already. Reading them again could drop one.
+        guard let selected = selectedRedaction, case .text = selected.target, draft != nil,
+            history.current.images.flatMap(\.redactions).first(where: { $0.id == selected.id }) != selected
+        else {
             endGesture()
             return
         }
@@ -1867,7 +1870,8 @@ final class EditorModel {
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
         // picture, as every other box does. They go to the screenshot that was read, whichever is active now.
         guard let now = document.images.first(where: { $0.id == shot.id }) else { return 0 }
-        let existing = now.redactions
+        // The committed boxes, not the draft's: a text box being dragged hides its whole outline only until the drag ends.
+        let existing = history.current.images.first { $0.id == shot.id }?.redactions ?? []
         let added = Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
             .filter { box in
                 // Skipped only when a box already hides the detail itself. Sitting inside a text box's outline is

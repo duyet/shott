@@ -922,6 +922,9 @@ struct EditorModelTests {
         model.reshapeSelectedRedaction(moved)
         model.reshapeSelectedRedaction(found.rect)
         #expect(model.selectedRedaction == found, "A drag back to where it started keeps its words")
+        await model.finishReshape()
+        #expect(model.selectedRedaction == found, "And releasing there does not read them again")
+        model.beginReshape()
         model.reshapeSelectedRedaction(moved)
         model.endGesture()
 
@@ -930,6 +933,22 @@ struct EditorModelTests {
         #expect(box.hides(moved))
         await model.chooseRedactScope(.area)
         #expect(model.document.activeImage.redactions.first?.rect == moved)
+    }
+
+    /// The look can land while a text box is dragged over a detail. That box hides its whole outline only until the
+    /// drag ends, so the detail still gets a box of its own.
+    @Test func aBoxDraggedOverADetailAsTheLookLandsDoesNotStandInForIt() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 0, width: 1100, height: 100))
+        guard case .text? = model.selectedRedaction?.target else { return }
+
+        model.beginReshape()
+        model.reshapeSelectedRedaction(PixelRect(x: 0, y: 0, width: 1100, height: 320))
+        #expect(await model.hidePrivateDetails() == 1)
+        model.endGesture()
+        #expect(model.document.activeImage.redactions.count == 2)
     }
 
     /// A save in the middle, then Undo back to the start, left Recent with the later step. Here that step has no box,
