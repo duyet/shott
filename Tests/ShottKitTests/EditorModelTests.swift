@@ -951,6 +951,23 @@ struct EditorModelTests {
         #expect(model.document.activeImage.redactions.count == 2)
     }
 
+    @Test(arguments: [true, false])
+    func aBoxDraggedOffADetailAsTheLookLandsDoesNotStandInForIt(movedFirst: Bool) async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        await model.redact(PixelRect(x: 0, y: 100, width: 1100, height: 220))
+        #expect(model.selectedRedaction != nil)
+        let away = PixelRect(x: 0, y: 0, width: 1100, height: 100)
+
+        model.beginReshape()
+        if movedFirst { model.reshapeSelectedRedaction(away) }
+        #expect(await model.hidePrivateDetails() == 1)
+        model.reshapeSelectedRedaction(away)
+        model.endGesture()
+        #expect(model.document.activeImage.redactions.count == 2)
+    }
+
     /// A save in the middle, then Undo back to the start, left Recent with the later step. Here that step has no box,
     /// so sharing the edit from Home sent what the editor still hid.
     @Test func leavingAfterUndoingASavedStepKeepsWhatIsOnScreen() async throws {

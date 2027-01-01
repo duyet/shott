@@ -1870,9 +1870,10 @@ final class EditorModel {
         // A turn made while Vision read used to drop the result without a word. The found boxes turn with the
         // picture, as every other box does. They go to the screenshot that was read, whichever is active now.
         guard let now = document.images.first(where: { $0.id == shot.id }) else { return 0 }
-        // The committed boxes, not the draft's: a text box being dragged hides its whole outline only
-        // until the drag ends.
-        let existing = history.current.images.first { $0.id == shot.id }?.redactions ?? []
+        // A box counts only when a gesture cannot take it away: committed, the same on screen, and not under a finger.
+        let held = isReshaping ? selectedRedactionID : nil
+        let committed = history.current.images.first { $0.id == shot.id }?.redactions ?? []
+        let existing = committed.filter { $0.id != held && now.redactions.contains($0) }
         let added = Orientation.rotateCW(found, in: scanned, quarters: now.quarters - quarters)
             .filter { box in
                 // Skipped only when a box already hides the detail itself. Sitting inside a text box's outline is
