@@ -663,6 +663,23 @@ struct EditorModelTests {
         #expect(back.recentID == secondID)
     }
 
+    /// The view's own pass ran for the edit it appeared with, so one opened in place has to ask for its words itself.
+    @Test func anEditOpenedInPlaceReadsItsWordsForTaps() async throws {
+        let recents = makeRecents()
+        let defaults = try makeDefaults()
+        let first = EditorModel(source: try makeSource(), defaults: defaults, recents: recents)
+        first.apply { $0.backdrop = Backdrop() }
+        #expect(await first.saveToRecents())
+        let firstID = try #require(first.recentID)
+
+        let second = EditorModel(source: try makeSource(width: 40, height: 30), defaults: defaults, recents: recents)
+        let next = try #require(openedModel(await second.switched(to: firstID)))
+        for _ in 0..<1000 where next.askedForWords.isEmpty {
+            await Task.yield()
+        }
+        #expect(next.askedForWords == Set(next.document.images.map(\.id)))
+    }
+
     @Test func theOpenEditAloneDoesNotOfferAStack() async throws {
         let recents = makeRecents()
         let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)

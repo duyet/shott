@@ -2715,10 +2715,13 @@ final class EditorModel {
         let pixelBudget = SharedContainer.isExtension ? ImageLoader.extensionPixelCount : ImageLoader.maxPixelCount
         guard id != recentID, let document = try? await recents.load(id, keeping: keeping, pixelBudget: pixelBudget)
         else { return .missing }
-        return .opened(
-            EditorModel(
-                document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel,
-                recents: recents, analytics: analytics))
+        let next = EditorModel(
+            document: document, recentID: id, defaults: defaults, previewMaxPixel: previewMaxPixel,
+            recents: recents, analytics: analytics)
+        // The editor reads words when it appears, and it does not appear again for an edit that opens in place.
+        // Without this pass a tap on a word hides nothing there.
+        if !Self.isMemoryLow { Task { await next.readWords() } }
+        return .opened(next)
     }
 
     /// What the preview renders, and the held lift whose mark it leaves out. While cropping, the canvas shows the
