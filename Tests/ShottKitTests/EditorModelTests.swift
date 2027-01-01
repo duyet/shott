@@ -907,6 +907,25 @@ struct EditorModelTests {
         #expect(box.hides(moved))
     }
 
+    /// A save in the middle, then Undo back to the start, left Recent with the later step. Here that step has no box,
+    /// so sharing the edit from Home sent what the editor still hid.
+    @Test func leavingAfterUndoingASavedStepKeepsWhatIsOnScreen() async throws {
+        let recents = makeRecents()
+        var document = ShotDocument(source: try makeSource())
+        document.activeImage.redactions = [Redaction(rect: PixelRect(x: 4, y: 4, width: 20, height: 20), style: .solid)]
+        let id = try await recents.save(document, id: nil).id
+        let model = EditorModel(
+            document: try await recents.load(id), recentID: id, defaults: try makeDefaults(), recents: recents)
+
+        model.apply { $0.activeImage.redactions = [] }
+        #expect(await model.saveToRecents())
+        model.undo()
+        #expect(!model.canUndo)
+        #expect(await model.keepEdits())
+
+        #expect(try await recents.load(id).activeImage.redactions.count == 1)
+    }
+
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)

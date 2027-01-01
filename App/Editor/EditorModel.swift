@@ -2651,7 +2651,9 @@ final class EditorModel {
 
     /// Keeps the edit in Recent when it has changes. Every way out of the editor calls this (Back, Copy, the app
     /// going to the background, another image taking the editor's place), so leaving never loses work. An untouched
-    /// screenshot leaves nothing behind. A color still settling, or a drag still open, is committed first, so it counts.
+    /// screenshot leaves nothing behind. An edit saved once is saved again even with nothing left to undo: Recent may
+    /// hold a later step, such as one without a box that Undo has since brought back.
+    /// A color still settling, or a drag still open, is committed first, so it counts.
     /// A look for private details, or a box still being placed, counts as a change once it lands: Back from the share
     /// extension or the shortcut used to return before that and keep nothing. False when the edit could not be written.
     @discardableResult
@@ -2659,9 +2661,9 @@ final class EditorModel {
         finishEditingText()
         // A draft is not a step until the gesture ends. Committing it here does not touch a scan that is still running.
         endGesture()
-        guard canUndo || isPlacing || hasPendingScans else { return true }
+        guard canUndo || saving != nil || isPlacing || hasPendingScans else { return true }
         if !canUndo { await settle() }
-        guard canUndo else { return true }
+        guard canUndo || saving != nil else { return true }
         return await saveToRecents()
     }
 
@@ -2670,7 +2672,7 @@ final class EditorModel {
     func keepEditsBeforeSuspension() {
         finishEditingText()
         endGesture()
-        guard canUndo || isPlacing || hasPendingScans else { return }
+        guard canUndo || saving != nil || isPlacing || hasPendingScans else { return }
         let save = Task { await keepEdits() }
         // Sendable, so the block carries no main-actor isolation: iOS calls it on a background queue.
         let wait: @Sendable (Bool) -> Void = { expired in
