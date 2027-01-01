@@ -7,15 +7,15 @@ import Testing
 /// Renders of fixed edits, held to the exact pixels they had before several images could share one edit. A change to
 /// the render pipeline that moves one pixel of a one-image edit fails here.
 struct GoldenRenderTests {
-    /// "plain", "bare-small" and "solid" are from CI run 47837856600, before the model held several images. "marked"
-    /// and "marked-small" are from CI run 48229634223, after marks moved onto the canvas over the backdrop
-    /// (docs/design/canvas-marks.md).
+    /// "plain" is from CI run 47837856600, before the model held several images. The other four draw text, which iOS 27
+    /// smooths differently, so they are from CI run 53142293537. Against the iOS 26 renders only text edge pixels
+    /// moved, and every hidden area matched.
     static let expected: [String: String] = [
         "plain": "90x180-66c17fa171a8c6573b53ffbc836fa6d2",
-        "bare-small": "200x104-1ed6430565e043090db611a1eb9cc4cd",
-        "marked": "314x314-61fba87de11464e4c111d25031544568",
-        "marked-small": "180x180-6dc4a30d84b8581d8b1b3a318e36258f",
-        "solid": "136x242-6f56dc623f0cdb16c0654e4eb057effb",
+        "bare-small": "200x104-d772b898e6a61675bf5aaa7a20cb5635",
+        "marked": "314x314-fbd27f2f0ad3a6ac2e995dc54dae4c8d",
+        "marked-small": "180x180-f53f12a0c227dcbcd7bc9bff33e82267",
+        "solid": "136x242-71727f6f7797fb0da98f5aa75be52889",
     ]
 
     private static func shot(width: Int, height: Int) -> ShotDocument {
