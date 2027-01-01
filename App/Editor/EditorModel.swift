@@ -480,6 +480,13 @@ final class EditorModel {
         }
     }
 
+    /// A change Shott makes when Vision answers, which can be in the middle of a drag or of typing. It is its own undo
+    /// step there too, so undoing the drag never takes the boxes with it.
+    private func applyOwnStep(_ change: (inout ShotDocument) -> Void) {
+        history.apply(change)
+        if draft != nil { change(&draft!) }
+    }
+
     func beginGesture() {
         cancelPendingCommit()
         if draft == nil { draft = history.current }
@@ -1592,7 +1599,7 @@ final class EditorModel {
             let redaction = Redaction(
                 rect: fit, style: redactStyle, target: target, tint: redactTint,
                 strength: redactStrength, drawn: Self.drawnArea(rect, for: target))
-            apply { $0.updateImage(imageID) { $0.redactions.append(redaction) } }
+            applyOwnStep { $0.updateImage(imageID) { $0.redactions.append(redaction) } }
             if document.activeImageID == imageID { selection = .redaction(redaction.id) }
             analytics.track(.redactionAdded(style: redaction.style, scope: RedactScope(target)))
         }
@@ -1859,7 +1866,7 @@ final class EditorModel {
             return 0
         }
         isAutomatic = true
-        apply { $0.updateImage(shot.id) { $0.redactions.append(contentsOf: added) } }
+        applyOwnStep { $0.updateImage(shot.id) { $0.redactions.append(contentsOf: added) } }
         isAutomatic = false
         notice = EditorNotice(
             message: added.count == 1 ? "Hid 1 private detail" : "Hid \(added.count) private details")

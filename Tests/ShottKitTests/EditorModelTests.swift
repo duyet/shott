@@ -869,6 +869,22 @@ struct EditorModelTests {
         #expect(model.document.activeImage.redactions == [box])
     }
 
+    /// The look can land while a drag or a note being typed is open. Its boxes used to join that step, so one Undo of
+    /// the drag showed the private detail again.
+    @Test func undoingADragOpenWhenTheLookLandsKeepsTheBoxes() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        model.beginGesture()
+        model.apply { $0.backdrop = Backdrop() }
+        #expect(await model.hidePrivateDetails() == 1)
+        model.endGesture()
+
+        model.undo()
+        #expect(model.document.backdrop == nil, "Undo takes the drag back")
+        #expect(model.document.activeImage.redactions.count == 1, "and leaves what Shott hid")
+    }
+
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)
