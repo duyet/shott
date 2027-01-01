@@ -647,6 +647,9 @@ struct EditorView: View {
                 // The dock was up to show Recent, and stays up on the edit that opens in place.
                 next.showsDock = true
                 model = next
+                // This view does not appear again for an edit that opens in place, so its words are read here.
+                // Without this pass a tap on a word hides nothing there.
+                if !EditorModel.isMemoryLow { Task { await next.readWords() } }
             case .notKept:
                 failureCount += 1
                 show(
