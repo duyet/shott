@@ -88,8 +88,8 @@ jobs:
 
   build-test:
     runs-on: xcode-27
-    # On the Xcode 27 runners the whole job takes just over 90 minutes, 45 of them in the iPhone UI tests.
-    timeout-minutes: 120
+    # These limits only catch a hang. On the Xcode 27 runners the job takes about two hours, and its speed varies.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -215,7 +215,7 @@ jobs:
       # prefix: the tests read SHOTT_PERF (Tests/ShottKitTests/PerfGate.swift).
       # FilmFixtureTests writes the film's fixtures and the stat card's renders to FILM_DIR, set only with film=true.
       - name: Unit tests
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           TEST_RUNNER_SHOTT_PERF: ${{ inputs.perf && '1' || '0' }}
           FILM: ${{ inputs.film }}
@@ -249,7 +249,7 @@ jobs:
       # The launch film (FilmCaptureTests, about ten minutes) runs only in a run started with film=true.
       - name: UI tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 60
+        timeout-minutes: 75
         env:
           FILM: ${{ inputs.film }}
           ONLY: ${{ inputs.only }}
@@ -312,7 +312,7 @@ jobs:
 
       - name: iPad UI tests
         if: ${{ !cancelled() && steps.ipad.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           set -o pipefail
           xcodebuild test-without-building \
