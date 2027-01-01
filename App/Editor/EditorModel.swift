@@ -755,7 +755,19 @@ final class EditorModel {
 
     func cancelCrop() {
         endGesture()
-        if let start = cropStart, start != document { apply { $0 = start } }
+        if var start = cropStart {
+            // A box that landed during Crop, from the look for private details or a box still being placed, is not
+            // Crop's to take back. It stays, turned back with the picture.
+            for image in document.images {
+                start.updateImage(image.id) { old in
+                    let known = Set(old.redactions.map(\.id))
+                    old.redactions += Orientation.rotateCW(
+                        image.redactions.filter { !known.contains($0.id) }, in: image.orientedSize,
+                        quarters: old.quarters - image.quarters)
+                }
+            }
+            if start != document { apply { $0 = start } }
+        }
         cropStart = nil
         dropStaleCropAspect()
         panel = nil

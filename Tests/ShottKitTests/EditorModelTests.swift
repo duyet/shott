@@ -854,6 +854,21 @@ struct EditorModelTests {
         #expect(box.target == expected.target)
     }
 
+    /// Crop can be open while the look for private details is still running. Cancel used to put back the edit from
+    /// before the look landed, which took its boxes away.
+    @Test func cancelInCropKeepsWhatShottHidWhileCropping() async throws {
+        let image = Fixtures.text(
+            ["Hello Shott team", "Mail jane@example.com"], width: 1100, height: 320, fontSize: 64)
+        let model = EditorModel(source: SourceImage(image), defaults: try makeDefaults(), recents: makeRecents())
+        model.open(.crop)
+        #expect(await model.hidePrivateDetails() == 1)
+        let box = try #require(model.document.activeImage.redactions.first)
+        model.rotateClockwise()
+        model.cancelCrop()
+        #expect(model.document.activeImage.quarters == 0, "Cancel still takes the turn back")
+        #expect(model.document.activeImage.redactions == [box])
+    }
+
     @Test func eachLoopReportsHowManyStepsItTook() async throws {
         let analyticsDefaults = try makeDefaults()
         analyticsDefaults.set(true, forKey: Analytics.optOutKey)
