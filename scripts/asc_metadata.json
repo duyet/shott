@@ -25,7 +25,7 @@
       "promotionalText": "About to share a screenshot with your email in it? Shott hides it the moment it opens. Add a backdrop, point an arrow, tap Copy. Your images stay on your device.",
       "supportUrl": "https://shott.duyet.net/support/",
       "marketingUrl": "https://shott.duyet.net/",
-      "whatsNew": "Hold a mark to select it, even while a tool is open. A resized picture keeps that hold on the mark."
+      "whatsNew": "Private details stay hidden more reliably, including after you cancel a crop or use Undo, and Shott now catches more API keys and one-time codes. Tapping a word to hide it also works after you switch edits from Recent."
     },
     "reviewDetail": {
       "contactEmail": "me@duyet.net",
