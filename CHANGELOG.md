@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.51](https://github.com/duyet/shott/compare/v0.1.50...v0.1.51) (2027-01-02)
+
+
+### Features
+
+* **site:** use a painted share card ([c6ffe46](https://github.com/duyet/shott/commit/c6ffe46c40fa4f1c69a012fa6f9f24c4e91a57da))
+
+
+### Bug Fixes
+
+* **editor:** read words from the view after opening an edit from Recent ([20d0c9f](https://github.com/duyet/shott/commit/20d0c9f923f00b8c23d8b05a291c5de151617ca5))
+* **editor:** show the whole hidden count next to Recent and the backdrops ([7592e6f](https://github.com/duyet/shott/commit/7592e6f44bd0c069cc49b598860e79586b0e3632))
+* **editor:** tap a word to hide it after opening another edit from Recent ([d6ca461](https://github.com/duyet/shott/commit/d6ca4614cfcaacc5b068383e9b593d7df70e5921))
+* hide a detail under a box that is being dragged away ([33b86a6](https://github.com/duyet/shott/commit/33b86a6ba5fdf5f68c3b6abed7677c6771265132))
+* **hide:** a box dragged over a detail no longer stops it being hidden ([ac887df](https://github.com/duyet/shott/commit/ac887df6df6ee101508adc92b079ca27c486f773))
+* **hide:** a moved box stays hidden if you undo and redo right away ([0d36ce9](https://github.com/duyet/shott/commit/0d36ce985db6da546ddfced37cdce1545748007b))
+* **hide:** a moved text box hides its whole area as soon as it moves ([dd9b3c4](https://github.com/duyet/shott/commit/dd9b3c461704952d86981be2cfa0e98aa75a4b04))
+* **hide:** find API keys written with spaces and codes split in two ([7aa93a6](https://github.com/duyet/shott/commit/7aa93a6f8a3b1e06b5c9ee8dc8351a0b9d8a7808))
+* **hide:** keep hidden private details when you cancel Crop ([0a26002](https://github.com/duyet/shott/commit/0a260024684efe8c0420f9559c87664aef0f8763))
+* **hide:** undo no longer removes the boxes Shott added while you were dragging ([aeee529](https://github.com/duyet/shott/commit/aeee52967f5d2190f4b41e802860d9b334a138ac))
+* **recent:** keep the edit as you see it after undoing a saved step ([b2d6223](https://github.com/duyet/shott/commit/b2d62239273467be47143591e0b6175d52fd058e))
+* scroll the backdrop row to the selected tile on iOS 27 ([385a046](https://github.com/duyet/shott/commit/385a046aa478bd867ea0d8e5c347319910bc662c))
+
 ## [0.1.50](https://github.com/duyet/shott/compare/v0.1.49...v0.1.50) (2026-12-26)
 
 
