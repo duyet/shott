@@ -587,7 +587,7 @@ struct EditorView: View {
 
     /// Share writes Recent before it renders, and stays off while the look for private details runs, a box is being
     /// placed, or a mark is lifted. The preview while a mark is lifted leaves that mark out, so it is not the picture
-    /// Share would send. Copy and Save wait inside their own save and `exportPNG`.
+    /// Share would send. Copy and Save wait inside `exportAndKeep`.
     private var shareLink: some View {
         let shot = ShotPNG(
             save: { [model] in await model.saveToRecents() },
@@ -763,12 +763,10 @@ struct EditorView: View {
         // The stack button can swap `model` while this waits. The copy stays with the edit it started with.
         let model = model
         Task {
-            // Before the full-size render. In the share extension that render can end the process, and the edit
-            // would never reach Recent.
-            let kept = await model.saveToRecents()
             let png: Data
+            let keeping: Task<Bool, Never>
             do {
-                png = try await model.exportPNG()
+                (png, keeping) = try await model.exportAndKeep()
             } catch {
                 isCopying = false
                 exportFailed(.copy, error)
@@ -786,7 +784,7 @@ struct EditorView: View {
             let shown = ContinuousClock.now
             let defaults = SharedContainer.defaults
             var staysOpen = EditorModel.copyKeepsEditing(in: defaults)
-            if !kept {
+            if await !keeping.value {
                 // The PNG is on the clipboard, but the edit is not in Recent. Say so and stay open,
                 // as Back does, so the user can try again or leave knowingly.
                 failureCount += 1
@@ -818,11 +816,10 @@ struct EditorView: View {
         isSaving = true
         let model = model
         Task {
-            // Before the full-size render, so a share extension ended during the export still leaves the edit.
-            let kept = await model.saveToRecents()
             let png: Data
+            let keeping: Task<Bool, Never>
             do {
-                png = try await model.exportPNG()
+                (png, keeping) = try await model.exportAndKeep()
             } catch {
                 isSaving = false
                 exportFailed(.save, error)
@@ -833,7 +830,7 @@ struct EditorView: View {
             if didSave(result, failureMessage: "Couldn't save. Try again.") {
                 successCount += 1
                 model.trackExport(.save)
-                if kept {
+                if await keeping.value {
                     show(Toast(message: "Saved to Photos", symbol: "checkmark.circle.fill", isSuccess: true))
                 } else {
                     failureCount += 1

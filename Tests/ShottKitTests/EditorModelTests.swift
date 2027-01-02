@@ -1149,6 +1149,26 @@ struct EditorModelTests {
         #expect(await model.saveToRecents() == false)
     }
 
+    /// Copy takes the picture without waiting for Recent, so both must still hold the same edit, a drag left open
+    /// included, and a full disk must not stop the copy.
+    @Test func copyExportsAndKeepsTheSameEdit() async throws {
+        let recents = makeRecents()
+        let model = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: recents)
+        model.beginGesture()
+        model.applyCoalesced { $0.backdrop = Backdrop(padding: 0.4) }
+        let copied = try await model.exportAndKeep()
+        #expect(await copied.keeping.value)
+        #expect(copied.png == (try Exporter.pngData(Renderer.render(model.document))))
+        let kept = try await recents.load(try #require(model.recentID))
+        #expect(kept.backdrop == model.document.backdrop && kept.backdrop?.padding == 0.4)
+
+        let unusable = RecentStore(directory: URL(fileURLWithPath: "/dev/null/recents"))
+        let full = EditorModel(source: try makeSource(), defaults: try makeDefaults(), recents: unusable)
+        let unkept = try await full.exportAndKeep()
+        #expect(!unkept.png.isEmpty)
+        #expect(await unkept.keeping.value == false)
+    }
+
     /// Leaving the editor while Vision looks for private details kept the edit without the boxes it was about to add,
     /// and a reopened Recent is never scanned again.
     @Test func aSaveDuringTheScanKeepsWhatItHides() async throws {

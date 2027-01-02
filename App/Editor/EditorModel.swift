@@ -1495,6 +1495,16 @@ final class EditorModel {
         return try await pngData(of: document)
     }
 
+    /// The PNG for Copy and Save to Photos, and the save to Recent that goes with it, which may still be running: the
+    /// first save of an edit encodes each screenshot as a PNG of its own, and the export needs none of that. In the
+    /// share extension the save comes first. iOS can end it during the full-size render, and the edit would be gone.
+    func exportAndKeep() async throws -> (png: Data, keeping: Task<Bool, Never>) {
+        endGesture()
+        let keeping = Task { await saveToRecents() }
+        if SharedContainer.isExtension { _ = await keeping.value }
+        return (try await exportPNG(), keeping)
+    }
+
     /// The PNG of `document`, rendered from this editor's cache, so the burned-in shot is not made twice. In the share
     /// extension (ended by iOS at about 120 MB) the preview and the cache are let go before the PNG is encoded, and
     /// the preview is made again after.

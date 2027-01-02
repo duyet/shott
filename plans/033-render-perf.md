@@ -108,6 +108,27 @@ Other lines to read with them: `blur_look_mean_difference`, `blur_look_max_diffe
 `blur_ci_metal_first_ms` against `blur_ci_metal_ms` (what the warm-up saves once),
 `photo_backdrop_step_ms` and `zoomed_box_move_ms` (whole renders, comparable only within one run).
 
+## The first Copy of an edit (2027-01-02)
+
+A 1290 x 2796 screenshot is 3.6 MP, 14.4 MB. Reading it once is about half a millisecond of an iPhone's memory
+bandwidth, so Copy is held back by the work on a core, not by memory. What run 48323511625 says that work is:
+
+| Step | ms | Needed for the clipboard |
+|------|----|--------------------------|
+| Save to Recent: the screenshot as a PNG, a 600 px render, a JPEG, the document | not measured | no |
+| Render the export over a gradient | 75 | yes |
+| Encode the export as a PNG (4.5 MP, stripes) | 58 | yes |
+
+Copy ran the three one after the other, so the first Copy made two full-size PNGs before the clipboard had one. In
+the app the save now runs beside the export (`EditorModel.exportAndKeep`), and the editor still waits for it before
+it goes Home. The share extension keeps the old order, because iOS can end it during the export. The A/B line is
+`first_copy` (`RenderABPerfTests.theFirstCopyOfAnEdit`); no number is claimed here until a perf run prints it.
+
+What is left is Core Graphics (the draw and the shadow) and ImageIO's PNG encoder. A Size step is a 32 ms preview in
+the same run, over a 16.7 ms frame: about 10 ms is Core Graphics drawing the screenshot down (`bare_preview_ms`), and
+the rest is its clip, layer and shadow. Drawing from a smaller copy gives other pixels (see "What was not done, and
+why"). A drag of a box renders nothing (`live_drag_box`).
+
 ## The private-detail scan
 
 `TextFinder.sensitiveBoxes` asks Vision for the accurate level, language correction off, language detection on,

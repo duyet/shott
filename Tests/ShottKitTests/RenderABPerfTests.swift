@@ -28,6 +28,10 @@ struct RenderABPerfTests {
             olds.append(milliseconds(try ContinuousClock().measure(old)))
             news.append(milliseconds(try ContinuousClock().measure(new)))
         }
+        return report(name, olds: olds, news: news)
+    }
+
+    private static func report(_ name: String, olds: [Double], news: [Double]) -> (old: Double, new: Double) {
         let result = (old: Layout.median(olds), new: Layout.median(news))
         let line =
             "perf \(name)_old_ms=\(String(format: "%.2f", result.old))"
@@ -164,5 +168,48 @@ struct RenderABPerfTests {
         } new: {
             _ = Raster.ciContext.createCGImage(output, from: input.extent, format: .RGBA8, colorSpace: Raster.srgb)
         }
+    }
+
+    /// The first Copy of an edit, from the tap to the PNG the clipboard takes. The old way saved the edit to Recent
+    /// first: a second full-size PNG, of the screenshot, and a thumbnail. The new way leaves that running beside the
+    /// export. Each round opens the edit anew, since only the first save writes the screenshot.
+    @MainActor @Test func theFirstCopyOfAnEdit() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: "shott-copy-ab-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let recents = RecentStore(
+            directory: root.appending(path: "Recents"),
+            photos: PhotoBackdropStore(directory: root.appending(path: "Backdrops")))
+        let defaults = try #require(UserDefaults(suiteName: "RenderABPerfTests.\(UUID().uuidString)"))
+        let source = SourceImage(RenderFixture.image(width: 1290, height: 2796, stripes: true))
+        func opened() async -> EditorModel {
+            let model = EditorModel(source: source, defaults: defaults, recents: recents)
+            model.apply { $0.backdrop = Backdrop() }
+            await model.renderIdle()
+            return model
+        }
+
+        var olds: [Double] = [], news: [Double] = []
+        for round in 0..<10 {
+            let before = await opened()
+            var start = ContinuousClock.now
+            #expect(await before.saveToRecents())
+            let old = try await before.exportPNG()
+            let oldTime = Self.milliseconds(start.duration(to: .now))
+
+            let after = await opened()
+            start = .now
+            let new = try await after.exportAndKeep()
+            let newTime = Self.milliseconds(start.duration(to: .now))
+            #expect(await new.keeping.value)
+            #expect(new.png == old, "The same picture is copied")
+            // The first round warms both ways up.
+            if round > 0 {
+                olds.append(oldTime)
+                news.append(newTime)
+            }
+        }
+        let copy = Self.report("first_copy", olds: olds, news: news)
+        #expect(copy.new < copy.old * 0.8, "Copy does not wait for Recent: \(copy.new) ms against \(copy.old) ms")
     }
 }
